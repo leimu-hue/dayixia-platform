@@ -1,0 +1,144 @@
+# 搭一下 · 企业级 AI 代码生成平台
+
+基于 Spring Boot 3、Spring AI 与 React 构建的企业级 AI 应用生成平台。用户以自然语言描述需求，平台自动完成需求解析、生成策略选择与代码生成，并以流式输出实时呈现执行过程，最终产出可直接预览、编辑与部署的完整应用。
+
+## 项目简介
+
+「搭一下」是一套以 AI 开发实战与后端架构设计为核心的企业级 AI 代码生成平台，对标大厂 AI 应用生成类产品的完整技术链路。平台覆盖 AI 应用从需求输入、智能生成、可视化修改到部署发布的全生命周期，并配套面向运营与管理侧的企业级后台能力，重点实践 AI 智能体开发、工具调用与 AI 工作流等前沿技术方向。
+
+## 核心能力
+
+### 1. 智能代码生成
+
+用户输入需求描述后，AI 自动分析需求并选择合适的生成策略，通过工具调用直接生成代码文件（如项目结构、页面组件与配置文件）。生成过程采用流式输出，用户可实时观察 AI 的分析、规划与执行过程，而非等待最终结果。
+
+### 2. 可视化编辑
+
+生成的应用实时渲染展示。用户可进入编辑模式自由选择页面元素，系统自动解析元素的标签、内容与页面路径，并支持通过自然语言与 AI 对话快速修改页面内容与样式，直至达到预期效果。
+
+### 3. 一键部署分享
+
+支持将生成的应用一键部署至云端，自动截取页面封面图并返回可访问地址用于分享；同时支持完整项目源码打包下载，便于本地二次开发与二次部署。
+
+### 4. 企业级管理
+
+提供用户管理、应用管理、系统监控、业务指标监控等后台功能：管理员可设置精选应用，监控 AI 调用情况（请求量、错误率、耗时分布、Token 消耗速率）与系统性能（实例负载、接口耗时、调用拓扑与链路分析），支撑平台的日常运营与容量治理。
+
+## 系统架构
+
+后端采用 Maven 多模块架构，按职责拆分、统一版本管理：
+
+| 模块 | 职责 |
+| --- | --- |
+| `dayixia-common` | 公共能力：统一响应规范、错误码体系、全局异常处理、国际化消息 |
+| `dayixia-ai` | AI 能力：模型接入、智能体编排与 AI 工作流节点（基于 Spring AI） |
+| `dayixia-server` | 服务入口：启动类、配置管理、Web 接口 |
+
+前端基于 Vite + React 19 + Ant Design 6，并使用 Ant Design Pro 组件体系（ProComponents 3，ProLayout / ProForm / ProTable 等）搭建中后台界面；组件 API 可通过 `npx antd info <Component>` 查询。开发环境通过代理与后端联调；数据层使用 MySQL + MyBatis-Plus；AI 侧通过 OpenAI 兼容协议接入，可平滑切换 DeepSeek、OpenAI 等模型服务。
+
+## 技术栈
+
+| 端 | 技术 | 版本 |
+| --- | --- | --- |
+| 后端 | Spring Boot | 3.5.16 |
+| 后端 | Spring AI（OpenAI 兼容接口） | 1.1.8 |
+| 后端 | MyBatis-Plus | 3.5.19 |
+| 后端 | MySQL | 8.x |
+| 后端 | Lombok | 1.18.48 |
+| 后端 | MapStruct | 1.6.3 |
+| 前端 | React | 19 |
+| 前端 | Ant Design | 6 |
+| 前端 | ProComponents（Ant Design Pro 组件体系） | 3.1.16-beta |
+| 前端 | Vite | 8.4.1 |
+| 前端 | TypeScript | 7.0.2 |
+| 前端 | Biome（代码检查） | 2.6.9 |
+| 前端 | @ant-design/cli（组件 API 查询） | 6.6.0 |
+| 前端 | React Compiler（自动 memo 化） | 已启用 |
+
+## 目录结构
+
+```
+dayixia-platform/
+├── backend/                          # 后端（Maven 多模块）
+│   ├── pom.xml                       # 父 POM：版本统一管理
+│   ├── dayixia-common/               # 公共能力：统一响应、错误码、全局异常处理
+│   ├── dayixia-ai/                   # AI 能力：Spring AI 模型接入与封装
+│   └── dayixia-server/               # Web 入口：启动类、配置
+├── frontend/                         # 前端（Vite + React + TS + Ant Design 6）
+│   ├── src/App.tsx                   # ProLayout 外壳与页面入口
+│   ├── vite.config.ts                # 开发环境 /api 代理到 8080
+│   ├── tsconfig.json                 # TypeScript 严格检查
+│   ├── biome.json                    # 代码检查
+│   └── package.json
+├── docs/
+│   ├── hld/                          # 需求与概要设计文档
+│   └── demo/                         # 前端 demo 界面（原型、示例页面）
+├── sql/init.sql                      # 数据库初始化脚本
+├── AGENTS.md                         # AI Agent 协作约定
+└── README.md
+```
+
+## 快速开始
+
+### 1. 准备数据库
+
+要求 MySQL 8。创建数据库并执行初始化脚本：
+
+```bash
+mysql -uroot -p < sql/init.sql
+```
+
+### 2. 启动后端
+
+要求 JDK 17+、Maven 3.6+。
+
+```bash
+cd backend
+mvn -DskipTests install            # 首次：安装各模块到本地仓库
+mvn -pl dayixia-server spring-boot:run
+```
+
+### 3. 启动前端
+
+要求 Node 20+。开发服务默认端口 `5173`，`/api` 请求代理到后端 `8080`。
+
+```bash
+cd frontend
+npm install
+npm run dev                        # http://localhost:5173
+npm run lint                       # Biome + tsc 检查
+```
+
+组件 API 查询（避免凭记忆写错 antd 用法）：
+
+```bash
+npx antd info <Component>          # 查询组件属性/API
+```
+
+## 前端开发约定
+
+- **默认不写 `useMemo` / `useCallback` / `React.memo`**：项目已启用 React Compiler（`vite.config.ts` 中 `react({ compiler: true })`），组件内的值计算与回调会自动做细粒度缓存。
+- 仅在 Compiler 无法覆盖的场景手动 memo，例如：需要把稳定引用传给命令式第三方库、或实现 Compiler 不支持的副作用模式，并在注释中说明原因。
+
+## 环境变量
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `DB_HOST` | `localhost` | 数据库地址 |
+| `DB_PORT` | `3306` | 数据库端口 |
+| `DB_NAME` | `dayixia` | 数据库名 |
+| `DB_USERNAME` | `root` | 数据库账号 |
+| `DB_PASSWORD` | `root` | 数据库密码 |
+| `AI_API_KEY` | （空） | OpenAI 兼容接口的 API Key，调用 AI 前必须配置 |
+| `AI_BASE_URL` | `https://api.openai.com` | 可指向任意 OpenAI 兼容服务 |
+| `AI_MODEL` | `gpt-4o-mini` | 模型名称 |
+
+## 项目状态与演进
+
+当前处于项目初始化阶段，已完成 monorepo 工程骨架、后端多模块拆分、基础配置与前后端构建链路，核心能力将按章节逐步落地：
+
+1. AI 对话与工具调用
+2. 代码生成与运行沙箱
+3. 可视化编辑
+4. 一键部署与分享
+5. 运营监控与管理后台

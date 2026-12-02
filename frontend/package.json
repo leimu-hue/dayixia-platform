@@ -1,0 +1,29 @@
+{
+  "name": "dayixia-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --write ."
+  },
+  "dependencies": {
+    "@ant-design/pro-components": "^3.1.16-0",
+    "antd": "^6.7.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@ant-design/cli": "^6.7.2",
+    "@biomejs/biome": "^2.6.9",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxc-transform-react": "^0.156.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}
