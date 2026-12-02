@@ -40,8 +40,8 @@
 
 | 端 | 技术 | 版本 |
 | --- | --- | --- |
-| 后端 | Spring Boot | 3.5.16 |
-| 后端 | Spring AI（OpenAI 兼容接口） | 1.1.8 |
+| 后端 | Spring Boot | 4.2.0 |
+| 后端 | Spring AI（OpenAI 兼容接口） | 2.1.0 |
 | 后端 | MyBatis-Plus | 3.5.19 |
 | 后端 | MySQL | 8.x |
 | 后端 | Lombok | 1.18.48 |
