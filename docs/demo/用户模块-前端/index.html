@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>搭一下 · 用户模块前端 Demo</title>
+<style>
+  :root {
+    --primary: #1677ff;
+    --primary-hover: #4096ff;
+    --primary-active: #0958d9;
+    --primary-bg: #e6f4ff;
+    --danger: #ff4d4f;
+    --danger-bg: #fff2f0;
+    --success: #52c41a;
+    --success-bg: #f6ffed;
+    --text: rgba(0, 0, 0, .88);
+    --text-2: rgba(0, 0, 0, .65);
+    --text-3: rgba(0, 0, 0, .45);
+    --text-4: rgba(0, 0, 0, .25);
+    --border: #d9d9d9;
+    --divider: #f0f0f0;
+    --bg-layout: #f5f5f5;
+    --radius: 8px;
+    --radius-control: 6px;
+    --control-h: 40px;
+    --control-h-lg: 44px;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, .03), 0 2px 8px rgba(0, 0, 0, .06);
+    --shadow-pop: 0 6px 16px rgba(0, 0, 0, .08), 0 3px 6px -4px rgba(0, 0, 0, .12);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { height: 100%; }
+  @media (pointer: fine) { html { overscroll-behavior: none; } }
+  body {
+    margin: 0; min-height: 100%;
+    font: 14px/1.5715 var(--font);
+    color: var(--text);
+    background: var(--bg-layout);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input, select { font: inherit; }
+  button, a, label[for], select { touch-action: manipulation; }
+  :is(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important; clip-path: inset(50%) !important;
+    overflow: hidden !important; width: 1px !important; height: 1px !important;
+    margin: -1px !important; padding: 0 !important; border: 0 !important; white-space: nowrap !important;
+  }
+  [hidden] { display: none !important; }
+  .skip-link {
+    position: absolute; inset-inline-start: 12px; inset-block-start: -48px; z-index: 200;
+    background: #fff; color: var(--primary); padding: .55rem 1rem; border-radius: var(--radius);
+    box-shadow: var(--shadow-pop); transition: inset-block-start .15s;
+  }
+  .skip-link:focus-visible { inset-block-start: 12px; }
+
+  /* ============ 图标 ============ */
+  .icon { width: 1em; height: 1em; fill: currentColor; vertical-align: -.125em; flex: none; }
+
+  /* ============ 表单 ============ */
+  .field { display: flex; flex-direction: column; gap: .35rem; margin-block-end: 1.25rem; }
+  .field > label { font-weight: 500; }
+  .req, .err-icon { color: var(--danger); }
+  .hint { color: var(--text-3); font-size: 12px; }
+  .rules-list { color: var(--text-3); font-size: 12px; margin: 0 0 .35rem; padding-inline-start: 1.1rem; }
+
+  .input-wrap {
+    display: flex; align-items: center; gap: .5rem;
+    background: #fff; border: 1px solid var(--border); border-radius: var(--radius-control);
+    padding-inline: .85rem; min-height: var(--control-h);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .input-wrap:focus-within { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(22, 119, 255, .12); }
+  .input-wrap > .icon { color: var(--text-4); font-size: 16px; }
+  .input-wrap input {
+    flex: 1; min-width: 0; border: none; outline: none; background: none;
+    font-size: 15px; color: var(--text); padding: .55rem 0;
+  }
+  .input-wrap input:user-invalid { color: var(--text); }
+  .input-wrap:has(input:user-invalid) { border-color: var(--danger); }
+  .input-wrap:has(input:user-valid) { border-color: var(--success); }
+  .field:has(input:user-invalid) .rules-list { color: var(--danger); }
+  .input-suffix {
+    border: none; background: none; color: var(--text-4); padding: .25rem;
+    display: grid; place-items: center; border-radius: 50%;
+  }
+  .input-suffix:hover { color: var(--text-2); }
+  .error-msg { display: none; color: var(--danger); font-size: 12px; }
+  .field:has(input:user-invalid) .error-msg { display: block; }
+
+  .check-row { display: flex; align-items: center; justify-content: space-between; margin-block: 1.15rem; }
+  .check-row label { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
+  .check-row input { width: 16px; height: 16px; accent-color: var(--primary); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+    min-height: var(--control-h); padding: 0 22px;
+    border-radius: var(--radius-control); border: 1px solid var(--border);
+    background: #fff; color: var(--text); font-weight: 500;
+    transition: border-color .2s, color .2s, background-color .2s, box-shadow .2s, transform .1s;
+  }
+  .btn:hover { border-color: var(--primary); color: var(--primary); }
+  .btn:not(:disabled):active { transform: translateY(1px); background: #f5f5f5; border-color: var(--border); color: var(--text); }
+  .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+  .btn-primary:not(:disabled):active { background: var(--primary-active); border-color: var(--primary-active); color: #fff; }
+  .btn-danger { color: var(--danger); border-color: var(--danger); background: #fff; }
+  .btn-danger:hover { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
+  .btn-danger:not(:disabled):active { background: var(--danger-bg); }
+  .btn-lg { min-height: var(--control-h-lg); font-size: 16px; border-radius: var(--radius-control); }
+  .btn-block { width: 100%; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-link {
+    border: none; background: none; color: var(--primary);
+    padding: .15rem .35rem; font-weight: 500; border-radius: 4px;
+  }
+  .btn-link:hover { color: var(--primary-hover); text-decoration: underline; }
+  .btn-link.danger { color: var(--danger); }
+  .btn-link.danger:hover { color: #ff7875; }
+
+  /* ============ 登录 / 注册（Ant Design Pro 风格） ============ */
+  #view-auth {
+    min-height: 100vh; display: flex; flex-direction: column;
+    background:
+      radial-gradient(720px 420px at 82% 6%, rgba(22, 119, 255, .10), transparent 62%),
+      radial-gradient(560px 380px at 96% 30%, rgba(114, 46, 209, .08), transparent 60%),
+      radial-gradient(680px 460px at 8% 92%, rgba(22, 119, 255, .06), transparent 58%),
+      #fff;
+  }
+  .auth-main { flex: 1; display: grid; place-items: center; padding: 48px 16px 32px; }
+  .auth-box { width: min(400px, 100%); text-align: center; }
+  .auth-brand { display: flex; align-items: center; justify-content: center; gap: .85rem; margin-block-end: .75rem; }
+  .auth-logo {
+    width: 52px; height: 52px; border-radius: 14px;
+    background: linear-gradient(135deg, #1677ff, #69b1ff);
+    color: #fff; font-size: 26px; font-weight: 600;
+    display: grid; place-items: center;
+    box-shadow: 0 6px 18px rgba(22, 119, 255, .28);
+  }
+  .auth-brand h1 { margin: 0; font-size: 40px; font-weight: 600; letter-spacing: .02em; }
+  .auth-subtitle { color: var(--text-3); font-size: 15px; margin: 0 0 2.2rem; }
+
+  .tablist { display: flex; justify-content: center; gap: 2.25rem; margin-block-end: 1.6rem; }
+  .tablist [role="tab"] {
+    position: relative; border: none; background: none;
+    font-size: 16px; color: var(--text-2); padding: .45rem .25rem .65rem;
+  }
+  .tablist [role="tab"]:hover { color: var(--primary); }
+  .tablist [role="tab"][aria-selected="true"] { color: var(--primary); font-weight: 600; }
+  .tablist [role="tab"][aria-selected="true"]::after {
+    content: ""; position: absolute; inset: auto 0 0;
+    border-block-end: 3px solid var(--primary); border-radius: 2px;
+  }
+
+  .auth-actions { text-align: start; }
+  .auth-footer {
+    text-align: center; color: var(--text-3); font-size: 13px;
+    padding: 18px 16px 26px;
+  }
+  .auth-footer .meta { margin-block-start: .45rem; font-size: 12px; color: var(--text-4); }
+  .auth-footer .meta .icon { vertical-align: -.15em; }
+  .auth-footer a { color: var(--text-3); text-decoration: none; }
+  .auth-footer a:hover { color: var(--primary); }
+  .auth-footer .sep { margin-inline: .65rem; color: var(--divider); }
+  .quick-preview {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .35rem;
+    margin-block-start: 28px; padding: 10px 14px;
+    border: 1px dashed var(--border); border-radius: var(--radius);
+    color: var(--text-3); font-size: 13px;
+  }
+
+  /* ============ 平台布局（ProLayout 风格） ============ */
+  #view-app { min-height: 100vh; display: flex; flex-direction: column; }
+  .topbar {
+    display: flex; align-items: center; gap: 1rem;
+    height: 56px; padding-inline: 20px;
+    background: #fff; border-block-end: 1px solid var(--divider);
+    position: sticky; top: 0; z-index: 40;
+  }
+  .topbar-brand { display: flex; align-items: center; gap: .65rem; }
+  .topbar-logo {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, #1677ff, #69b1ff); color: #fff;
+    display: grid; place-items: center; font-weight: 600;
+  }
+  .topbar-brand h1 { margin: 0; font-size: 17px; font-weight: 600; white-space: nowrap; }
+  .demo-tag {
+    font-size: 12px; color: var(--primary); white-space: nowrap;
+    background: var(--primary-bg); border-radius: 999px; padding: .2rem .75rem;
+  }
+  .topbar-right { margin-inline-start: auto; display: flex; align-items: center; gap: 1rem; }
+  .demo-role { display: flex; align-items: center; gap: .45rem; font-size: 13px; color: var(--text-3); white-space: nowrap; }
+  .demo-role select {
+    min-height: 34px; border: 1px solid var(--border); border-radius: var(--radius-control);
+    padding-inline: .55rem; background: #fff; color: var(--text);
+  }
+  .user-menu { position: relative; }
+  .user-chip {
+    display: flex; align-items: center; gap: .55rem;
+    border: 1px solid transparent; border-radius: 999px;
+    background: none; padding: .3rem .75rem .3rem .35rem;
+    transition: background-color .2s, border-color .2s;
+  }
+  .user-chip:hover { background: var(--bg-layout); border-color: var(--divider); }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--primary-bg); color: var(--primary);
+    display: grid; place-items: center; font-weight: 600; overflow: hidden; flex: none;
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .user-chip .name { font-weight: 500; }
+  .user-chip .icon { color: var(--text-4); font-size: 11px; }
+  .menu-pop {
+    position: absolute; inset-inline-end: 0; top: calc(100% + 8px);
+    min-width: 168px; background: #fff; border-radius: 10px;
+    box-shadow: var(--shadow-pop); border: 1px solid var(--divider);
+    padding: .35rem; z-index: 50;
+  }
+  .menu-pop button {
+    display: flex; align-items: center; gap: .55rem; width: 100%;
+    text-align: start; padding: .55rem .75rem;
+    border: none; background: none; border-radius: 6px; color: var(--text);
+  }
+  .menu-pop button:hover { background: var(--bg-layout); color: var(--primary); }
+
+  .app-body { flex: 1; display: flex; align-items: stretch; }
+  .sider {
+    width: 220px; flex: none; background: #fff;
+    border-inline-end: 1px solid var(--divider); padding: 12px 8px;
+  }
+  .nav-group-title { font-size: 12px; color: var(--text-4); margin: 12px 16px 6px; }
+  .nav-link {
+    display: flex; align-items: center; gap: .65rem; width: 100%;
+    padding: .62rem 1rem; margin-block-end: 2px;
+    border: none; border-radius: 6px; background: none;
+    color: var(--text-2); font-size: 14px; text-align: start;
+    transition: background-color .2s, color .2s;
+  }
+  .nav-link:hover { color: var(--primary); background: var(--primary-bg); }
+  .nav-link[aria-current="page"] { color: #fff; background: var(--primary); font-weight: 500; }
+  .nav-link .icon { font-size: 16px; }
+
+  main { flex: 1; min-width: 0; padding: 22px 26px 40px; }
+  .page-header { display: flex; align-items: flex-start; gap: 16px; margin-block-end: 18px; }
+  .page-header > div:first-child { flex: 1; min-width: 0; }
+  .page-header h2 { margin: 0; font-size: 20px; font-weight: 600; }
+  .page-header p { margin: .35rem 0 0; color: var(--text-3); }
+  .card {
+    background: #fff; border-radius: var(--radius);
+    box-shadow: var(--shadow-card); padding: 22px 24px; margin-block-end: 16px;
+  }
+  .card h3 { margin: 0 0 16px; font-size: 16px; font-weight: 600; }
+
+  /* 首页 */
+  .hero {
+    border-radius: 12px; padding: 30px 32px; margin-block-end: 16px;
+    background: linear-gradient(120deg, #e6f4ff 0%, #f0f5ff 55%, #f9f0ff 100%);
+    border: 1px solid #d6e4ff;
+  }
+  .hero h2 { margin: 0 0 .55rem; font-size: 22px; font-weight: 600; color: var(--text); }
+  .hero p { margin: 0; color: var(--text-2); max-width: 46em; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .stat { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow-card); padding: 18px 22px; }
+  .stat .num { font-size: 26px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+  .stat .label { color: var(--text-3); font-size: 13px; margin-block-start: .25rem; }
+
+  /* 个人中心 */
+  .profile-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
+  @media (width < 900px) { .profile-grid { grid-template-columns: 1fr; } }
+  .avatar-upload { display: flex; align-items: center; gap: 18px; margin-block-end: 20px; }
+  .avatar-big {
+    width: 88px; height: 88px; border-radius: 50%; overflow: hidden; flex: none;
+    background: var(--primary-bg); color: var(--primary);
+    display: grid; place-items: center; font-size: 28px; font-weight: 600;
+  }
+  .avatar-big img { width: 100%; height: 100%; object-fit: cover; }
+  .upload-actions { display: flex; flex-direction: column; gap: .55rem; align-items: flex-start; }
+
+  /* ============ 列表管理页（ProTable 形态） ============ */
+  .list-card { padding: 0; overflow: hidden; }
+  .list-filter {
+    padding: 18px 24px 16px;
+    border-block-end: 1px solid var(--divider);
+  }
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
+  .filter-bar .f-item { display: flex; align-items: center; gap: .55rem; }
+  .filter-bar label { color: var(--text-2); white-space: nowrap; }
+  .filter-bar .input-wrap { min-height: var(--control-h); padding-inline: .75rem; width: 240px; }
+  .filter-bar .input-wrap input { font-size: 14px; padding-block: .35rem; }
+  .filter-bar select {
+    min-height: var(--control-h); width: 132px; border: 1px solid var(--border); border-radius: var(--radius-control);
+    background: #fff; color: var(--text); padding-inline: .75rem;
+  }
+
+  .list-toolbar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 16px 24px 6px;
+  }
+  .list-toolbar h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .list-toolbar .btn { min-height: 34px; padding: .35rem .95rem; margin-inline-start: auto; }
+
+  .table-wrapper {
+    overflow: auto; max-inline-size: 100%; max-block-size: min(560px, 62vh);
+    container-type: inline-size;
+  }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 960px; font-size: 14px; }
+  thead th {
+    background: #fafafa; color: var(--text-2); font-weight: 500;
+    padding: 12px 16px; text-align: start; white-space: nowrap;
+    border-block: 1px solid var(--divider);
+    position: sticky; inset-block-start: 0; z-index: 2;
+  }
+  tbody :is(th, td) {
+    padding: 13px 16px; text-align: start; white-space: nowrap;
+    border-block-end: 1px solid var(--divider);
+  }
+  :is(thead, tbody) :is(th, td):first-child { padding-inline-start: 24px; }
+  :is(thead, tbody) :is(th, td):last-child {
+    padding-inline-end: 24px;
+    position: sticky; inset-inline-end: 0; background: #fff;
+  }
+  thead th:last-child { background: #fafafa; }
+  tbody tr:hover :is(th, td):last-child { background: #fafafa; }
+  tbody tr { transition: background-color .15s; }
+  tbody tr:hover :is(th, td) { background: #fafafa; }
+  tbody tr:last-child :is(th, td) { border-block-end: none; }
+  :is(thead, tbody) :is(th, td) { border-inline-end: 1px solid var(--divider); }
+  :is(thead, tbody) :is(th, td):last-child { border-inline-end: none; }
+
+  .cell-user { display: inline-flex; align-items: center; gap: .6rem; font-weight: 500; }
+  .tag { display: inline-flex; align-items: center; gap: .35rem; padding: 0 8px; height: 22px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+  .tag-role { background: var(--primary-bg); color: var(--primary); }
+  .tag-me { background: var(--bg-layout); color: var(--text-3); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+  .dot-ok { background: var(--success); }
+  .dot-off { background: var(--danger); }
+  .status-ok { color: var(--success); }
+  .status-off { color: var(--danger); }
+  .time { color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+  .pagination {
+    display: flex; align-items: center; gap: 8px; justify-content: flex-end;
+    padding: 16px 24px 20px; color: var(--text-2);
+  }
+  .pagination .total { margin-inline-end: .35rem; font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .pagination select {
+    min-height: 32px; border: 1px solid var(--border); border-radius: 6px;
+    background: #fff; color: var(--text-2); padding-inline: .45rem;
+  }
+  .pager {
+    min-width: 32px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-control);
+    background: #fff; color: var(--text); display: grid; place-items: center; padding-inline: .35rem;
+    transition: border-color .2s, color .2s;
+  }
+  .pager:hover { border-color: var(--primary); color: var(--primary); }
+  .pager[aria-current="page"] { border-color: var(--primary); color: var(--primary); font-weight: 600; }
+  .pager:disabled { color: var(--text-4); cursor: not-allowed; }
+  .pager:disabled:hover { border-color: var(--border); color: var(--text-4); }
+
+  .empty { padding: 40px 16px; text-align: center; color: var(--text-3); }
+
+  /* ============ 顶栏扩展：折叠 / 全局搜索 / 通知 ============ */
+  .icon-btn {
+    position: relative; flex: none;
+    width: 36px; height: 36px; border: none; border-radius: 8px;
+    background: none; color: var(--text-2);
+    display: grid; place-items: center;
+    transition: background-color .2s, color .2s;
+  }
+  .icon-btn:hover { background: var(--bg-layout); color: var(--primary); }
+  .icon-btn .icon { font-size: 18px; }
+  .badge {
+    position: absolute; inset-block-start: 0; inset-inline-end: -1px;
+    width: 18px; height: 18px; border-radius: 50%; padding: 0;
+    background: var(--danger); color: #fff; font-size: 11px; line-height: 18px; text-align: center;
+  }
+  .global-search {
+    display: flex; align-items: center; gap: .5rem;
+    width: min(300px, 24vw); min-height: 36px;
+    background: var(--bg-layout); border: 1px solid transparent; border-radius: 8px;
+    padding-inline: .75rem;
+    transition: border-color .2s, background-color .2s;
+  }
+  .global-search:focus-within { background: #fff; border-color: var(--primary); }
+  .global-search .icon { color: var(--text-4); }
+  .global-search input {
+    flex: 1; min-width: 0; border: none; outline: none; background: none;
+    font-size: 13px; color: var(--text);
+  }
+  .notify-pop { min-width: 264px; }
+  .notify-pop .notify-title { margin: .35rem .65rem .45rem; font-size: 12px; color: var(--text-3); }
+  .notify-pop button { white-space: normal; text-align: start; font-size: 13px; }
+
+  /* ============ 页面标签栏 / 操作区 ============ */
+  .tabbar {
+    display: flex; align-items: center; gap: 6px;
+    margin: -22px -26px 16px; padding: 10px 26px;
+    background: #fff; border-block-end: 1px solid var(--divider);
+    overflow-x: auto; scrollbar-width: thin;
+  }
+  .tab {
+    display: inline-flex; align-items: center; gap: 2px; flex: none;
+    height: 32px; padding-inline: 4px;
+    border: 1px solid var(--divider); border-radius: var(--radius-control);
+    background: #fff; font-size: 13px; color: var(--text-2);
+    transition: color .2s, border-color .2s, background-color .2s;
+  }
+  .tab .tab-main {
+    border: none; background: none; color: inherit;
+    height: 100%; padding-inline: 8px 4px; white-space: nowrap;
+  }
+  .tab:has(.tab-main[aria-current="page"]) {
+    color: var(--primary); border-color: var(--primary); background: var(--primary-bg);
+  }
+  .tab .tab-main:hover { color: var(--primary); }
+  .tab-close {
+    width: 18px; height: 18px; border: none; border-radius: 50%;
+    background: none; color: var(--text-4); line-height: 1;
+    display: grid; place-items: center;
+  }
+  .tab-close:hover { background: var(--bg-layout); color: var(--text); }
+  .page-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+
+  .segmented { display: inline-flex; background: var(--bg-layout); border-radius: 8px; padding: 3px; }
+  .segmented button {
+    border: none; background: none; color: var(--text-2);
+    padding: .35rem .9rem; border-radius: 6px; font-size: 13px;
+    transition: background-color .2s, color .2s, box-shadow .2s;
+  }
+  .segmented button[aria-pressed="true"] {
+    background: #fff; color: var(--text); font-weight: 500;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .1);
+  }
+
+  /* ============ 表头排序 ============ */
+  .th-sort {
+    display: inline-flex; align-items: center; gap: .35rem;
+    border: none; background: none; color: inherit; font: inherit;
+    padding: 0; border-radius: 4px;
+  }
+  .th-sort:hover { color: var(--primary); }
+  .th-sort .sort-ind { color: var(--text-4); font-size: 11px; }
+  th[aria-sort="ascending"] .sort-ind,
+  th[aria-sort="descending"] .sort-ind { color: var(--primary); }
+
+  /* ============ 筛选条件标签 ============ */
+  .filter-tags {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 12px 24px; border-block-end: 1px solid var(--divider);
+    font-size: 13px; color: var(--text-3);
+  }
+  .filter-tags .chip {
+    display: inline-flex; align-items: center; gap: .4rem;
+    background: var(--primary-bg); color: var(--primary);
+    border-radius: 6px; padding: .2rem .65rem;
+  }
+  .filter-tags .chip button {
+    border: none; background: none; color: inherit;
+    padding: 0 .15rem; font-size: 12px; line-height: 1.3; border-radius: 3px;
+  }
+  .filter-tags .chip button:hover { background: rgba(22, 119, 255, .15); }
+
+  /* ============ 表格：加载 / 密度 / 页码跳转 ============ */
+  .table-wrapper[aria-busy="true"] { cursor: progress; }
+  .table-wrapper[aria-busy="true"] tbody { opacity: .45; }
+  .density-compact :is(thead, tbody) :is(th, td) { padding-block: 7px; }
+
+  .jump { display: inline-flex; align-items: center; gap: .4rem; font-size: 13px; margin-inline-start: .35rem; }
+  .jump input {
+    width: 52px; min-height: 32px; text-align: center;
+    border: 1px solid var(--border); border-radius: var(--radius-control); padding: 0 .3rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .empty .btn-link { display: inline-flex; margin-block-start: .65rem; }
+
+  /* ============ 侧边栏折叠 ============ */
+  .sider-collapsed .sider { width: 64px; padding-inline: 6px; }
+  .sider-collapsed .sider .label,
+  .sider-collapsed .nav-group-title { display: none; }
+  .sider-collapsed .nav-link { justify-content: center; padding: .65rem; }
+
+  /* ============ 对话框（antd 风格） ============ */
+  dialog {
+    border: none; border-radius: 10px; padding: 0;
+    width: min(420px, calc(100vw - 32px));
+    box-shadow: 0 12px 48px rgba(0, 0, 0, .18);
+    color: var(--text);
+  }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop { background: rgba(0, 0, 0, .45); overflow: hidden; overscroll-behavior: contain; }
+  .dlg-body { padding: 22px 24px 8px; display: flex; gap: 13px; }
+  .dlg-icon {
+    width: 22px; height: 22px; border-radius: 50%; flex: none; margin-block-start: 2px;
+    background: #fffbe6; color: #faad14; display: grid; place-items: center;
+  }
+  .dlg-icon.danger { background: var(--danger-bg); color: var(--danger); }
+  .dlg-title { margin: 0 0 .45rem; font-size: 16px; font-weight: 600; }
+  .dlg-text { margin: 0; color: var(--text-2); }
+  .dlg-actions {
+    display: flex; justify-content: flex-end; gap: 8px;
+    padding: 18px 24px 20px;
+  }
+  .dlg-actions .btn { min-height: 36px; }
+
+  /* ============ Toast ============ */
+  #toast-region {
+    position: fixed; inset-block-start: 16px; inset-inline-end: 16px;
+    display: flex; flex-direction: column; gap: 10px; z-index: 100;
+    width: min(360px, calc(100vw - 32px));
+  }
+  .toast {
+    display: flex; align-items: flex-start; gap: 10px;
+    background: #fff; border-radius: 8px; box-shadow: var(--shadow-pop);
+    padding: 12px 14px;
+  }
+  .toast .t-icon { color: var(--success); font-size: 16px; margin-block-start: 1px; }
+  .toast.err .t-icon { color: var(--danger); }
+  .toast .toast-text { flex: 1; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+  .toast .toast-close {
+    border: none; background: none; color: var(--text-4); border-radius: 4px;
+    padding: 0 .3rem; line-height: 1.5;
+  }
+  .toast .toast-close:hover { color: var(--text-2); background: var(--bg-layout); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .toast { animation: toast-in .2s ease-out; }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
+  }
+  @media (width < 1100px) {
+    .global-search { display: none; }
+  }
+  @media (width < 820px) {
+    .sider { width: 64px; padding-inline: 6px; }
+    .sider .label, .nav-group-title { display: none; }
+    .nav-link { justify-content: center; padding: .65rem; }
+    .topbar { gap: .65rem; padding-inline: 12px; }
+    /* 窄屏侧边栏已强制收成图标栏，折叠按钮无可见效果，直接隐藏避免“点击无效” */
+    #btn-collapse { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 图标 sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.4 0-8 2.7-8 6v1h16v-1c0-3.3-3.6-6-8-6Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Zm3 5a1.7 1.7 0 0 1 1 3.1V20h-2v-1.9A1.7 1.7 0 0 1 12 15Z"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm9 8 8-5H4l8 5Zm0 2L4 9.2V17h16V9.2L12 15Z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 9 7s-4 7-9 7-9-4.5-9-7 4-7 9-7Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3.3 2 2 3.3l3 3C2.5 7.7 1 9.7 1 12c0 2.5 4 7 9 7 1.4 0 2.7-.35 3.8-.95l3 3 1.3-1.3L3.3 2ZM12 7c5 0 9 4.5 9 7 0 .95-.9 2.3-2.3 3.5l-2.2-2.2A5 5 0 0 0 9.2 8.1L7 5.9C8.1 5.35 9.4 5 9.4 5H10l2 2Zm0 2a3 3 0 0 1 2.8 2l-3.8-3.8c.3-.13.65-.2 1-.2Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm3.5 12.1-1.4 1.4L12 13.4l-2.1 2.1-1.4-1.4 2.1-2.1-2.1-2.1 1.4-1.4 2.1 2.1 2.1-2.1 1.4 1.4-2.1 2.1 2.1 2.1Z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M10 2a8 8 0 1 0 4.9 14.3l4.4 4.4 1.4-1.4-4.4-4.4A8 8 0 0 0 10 2Zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m12 2.5 9 7.5v11h-6.5v-6h-5v6H3v-11l9-7.5Z"/></symbol>
+    <symbol id="i-team" viewBox="0 0 24 24"><path d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm8 1a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8 13c-3 0-6 1.6-6 4v2h12v-2c0-2.4-3-4-6-4Zm8 1c-.5 0-1 .05-1.5.15 1.2.9 2 2 2 3.35V20h6v-1.7c0-2.1-2.7-3.3-6.5-3.3Z"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M4 3h8v2H6v14h6v2H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm9 5 4 4-4 4v-3H9v-2h4V8Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 2 1 21h22L12 2Zm-1 7h2v6h-2V9Zm0 8h2v2h-2v-2Z"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5H7Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.75 6H22l-3.5 4.5L15 10h2.8A6 6 0 1 0 12 18v2a8 8 0 1 1 0-16Z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 5h18v2H3V5Zm0 6h18v2H3v-2Zm0 6h18v2H3v-2Z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 2a6 6 0 0 0-6 6v4l-2 3v1h16v-1l-2-3V8a6 6 0 0 0-6-6Zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3Z"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip-link" href="#main-content">跳到主要内容</a>
+
+<!-- 无障碍播报区 -->
+<p class="visually-hidden">通知播报区</p>
+<div id="sr-live" aria-live="polite"></div>
+
+<!-- ==================== 登录 / 注册 ==================== -->
+<section id="view-auth">
+  <div class="auth-main">
+    <div class="auth-box">
+      <div class="auth-brand">
+        <div class="auth-logo" aria-hidden="true">搭</div>
+        <h1>搭一下</h1>
+      </div>
+      <p class="auth-subtitle">「搭一下」企业级 AI 代码生成平台</p>
+
+      <div class="tablist" role="tablist" aria-label="账号入口">
+        <button type="button" role="tab" id="tab-login" aria-selected="true">账号登录</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false" tabindex="-1">注册</button>
+      </div>
+
+      <!-- 登录 -->
+      <div role="tabpanel" id="panel-login" aria-labelledby="tab-login">
+        <form id="form-login" action="#" method="post" class="auth-actions">
+          <div class="field">
+            <label for="login-account">账号 <span class="req" aria-hidden="true">*</span></label>
+            <div class="input-wrap">
+              <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
+              <input id="login-account" name="account" type="text" required
+                     placeholder="用户名或邮箱，如 dayixia…" aria-describedby="login-account-hint"
+                     autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false">
+              <button type="button" class="input-suffix" data-clear="login-account" aria-label="清空账号输入">
+                <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+              </button>
+            </div>
+            <span id="login-account-hint" class="hint">用户名或邮箱均可登录</span>
+            <div class="error-msg"><svg class="icon err-icon" aria-hidden="true"><use href="#i-warn"/></svg> 请输入用户名或邮箱。</div>
+          </div>
+
+          <div class="field">
+            <label for="login-password">密码 <span class="req" aria-hidden="true">*</span></label>
+            <div class="input-wrap">
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+              <input id="login-password" name="password" type="password" required minlength="8"
+                     placeholder="8–64 位，至少含字母与数字…"
+                     autocomplete="current-password" aria-describedby="login-password-hint">
+              <button type="button" class="input-suffix" data-toggle-pw="login-password" aria-pressed="false" aria-label="显示密码">
+                <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+              </button>
+            </div>
+            <span id="login-password-hint" class="hint">8–64 位，至少含字母与数字</span>
+            <div class="error-msg"><svg class="icon err-icon" aria-hidden="true"><use href="#i-warn"/></svg> 请输入密码（8–64 位，至少含字母与数字）。</div>
+          </div>
+
+          <div class="check-row">
+            <label><input type="checkbox" name="autoLogin" checked> 自动登录</label>
+            <button type="button" class="btn-link" id="btn-forgot">忘记密码？</button>
+          </div>
+
+          <button class="btn btn-primary btn-lg btn-block" type="submit">登录</button>
+        </form>
+      </div>
+
+      <!-- 注册 -->
+      <div role="tabpanel" id="panel-register" aria-labelledby="tab-register" hidden>
+        <form id="form-register" action="#" method="post" class="auth-actions">
+          <div class="field">
+            <label for="reg-username">用户名 <span class="req" aria-hidden="true">*</span></label>
+            <div class="input-wrap">
+              <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
+              <input id="reg-username" name="username" type="text" required
+                     placeholder="3–32 位字母、数字或下划线，如 dayixia_001…"
+                     pattern="[A-Za-z0-9_]{3,32}" aria-describedby="reg-username-hint"
+                     autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <span id="reg-username-hint" class="hint">3–32 位字母、数字或下划线</span>
+            <div class="error-msg"><svg class="icon err-icon" aria-hidden="true"><use href="#i-warn"/></svg> 用户名为 3–32 位字母、数字或下划线。</div>
+          </div>
+
+          <div class="field">
+            <label for="reg-email">邮箱 <span class="req" aria-hidden="true">*</span></label>
+            <div class="input-wrap">
+              <svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>
+              <input id="reg-email" name="email" type="email" required maxlength="128"
+                     placeholder="如 you@example.com…" aria-describedby="reg-email-hint"
+                     autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <span id="reg-email-hint" class="hint">用于登录与账号通知，全局唯一</span>
+            <div class="error-msg"><svg class="icon err-icon" aria-hidden="true"><use href="#i-warn"/></svg> 请输入有效的邮箱地址，例如 you@example.com。</div>
+          </div>
+
+          <div class="field">
+            <label for="reg-password">密码 <span class="req" aria-hidden="true">*</span></label>
+            <ul id="reg-password-rules" class="rules-list">
+              <li>8–64 位</li>
+              <li>至少包含字母和数字</li>
+            </ul>
+            <div class="input-wrap">
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+              <input id="reg-password" name="password" type="password" required
+                     pattern="(?=.*[A-Za-z])(?=.*\d).{8,64}" autocomplete="new-password"
+                     placeholder="8–64 位，至少含字母与数字…" aria-describedby="reg-password-rules">
+              <button type="button" class="input-suffix" data-toggle-pw="reg-password" aria-pressed="false" aria-label="显示密码">
+                <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+              </button>
+            </div>
+            <div class="error-msg"><svg class="icon err-icon" aria-hidden="true"><use href="#i-warn"/></svg> 密码需 8–64 位且同时包含字母与数字。</div>
+          </div>
+
+          <div class="field">
+            <label for="reg-confirm">确认密码 <span class="req" aria-hidden="true">*</span></label>
+            <div class="input-wrap">
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+              <input id="reg-confirm" name="confirmPassword" type="password" required
+                     autocomplete="new-password" placeholder="再次输入密码…"
+                     aria-describedby="reg-confirm-hint">
+              <button type="button" class="input-suffix" data-toggle-pw="reg-confirm" aria-pressed="false" aria-label="显示密码">
+                <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+              </button>
+            </div>
+            <span id="reg-confirm-hint" class="hint">仅用于前端校验，不会提交</span>
+            <div class="error-msg"><svg class="icon err-icon" aria-hidden="true"><use href="#i-warn"/></svg> 两次输入的密码不一致。</div>
+          </div>
+
+          <button class="btn btn-primary btn-lg btn-block" type="submit">注册并登录</button>
+        </form>
+      </div>
+
+      <div class="quick-preview">
+        <span>仅 Demo · 页面直达：</span>
+        <button type="button" class="btn-link" data-view="home">平台首页</button>
+        <span aria-hidden="true">·</span>
+        <button type="button" class="btn-link" data-view="profile">个人中心</button>
+        <span aria-hidden="true">·</span>
+        <button type="button" class="btn-link" data-view="admin">用户管理</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="auth-footer">
+    <div>搭一下 © 2026 · 企业级 AI 代码生成平台</div>
+    <div class="meta">
+      ver 1.0.0
+      <span class="sep">|</span>Spring Boot 4.2
+      <span class="sep">|</span>React 19
+      <span class="sep">|</span><a href="https://github.com/leimu-hue/dayixia-platform">GitHub</a>
+    </div>
+  </footer>
+</section>
+
+<!-- ==================== 平台 ==================== -->
+<div id="view-app" hidden>
+  <header class="topbar">
+    <button type="button" class="icon-btn" id="btn-collapse" aria-label="折叠侧边导航" aria-pressed="false">
+      <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
+    </button>
+    <div class="topbar-brand">
+      <div class="topbar-logo" aria-hidden="true">搭</div>
+      <h1>搭一下</h1>
+    </div>
+    <span class="demo-tag">演示 Demo · 数据为本地模拟</span>
+
+    <div class="global-search">
+      <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="global-search" name="globalSearch" type="search"
+             placeholder="全局搜索…（演示）" aria-label="全局搜索"
+             autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    </div>
+
+    <div class="topbar-right">
+      <div class="demo-role">
+        <label for="role-switch">演示身份</label>
+        <select id="role-switch" name="demoRole">
+          <option value="admin" selected>管理员（admin01）</option>
+          <option value="user">普通用户（user01）</option>
+        </select>
+      </div>
+      <div class="user-menu">
+        <button type="button" class="icon-btn" id="btn-notify" aria-expanded="false" aria-controls="notify-pop" aria-label="通知，2 条未读">
+          <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>
+          <span class="badge" aria-hidden="true">2</span>
+        </button>
+        <div class="menu-pop notify-pop" id="notify-pop" hidden>
+          <p class="notify-title">通知</p>
+          <button type="button">账号「user03」已被禁用</button>
+          <button type="button">系统于 12-03 02:00 完成升级</button>
+        </div>
+      </div>
+      <div class="user-menu">
+        <button type="button" class="user-chip" id="user-chip" aria-expanded="false" aria-controls="user-menu-pop">
+          <span class="avatar" id="chip-avatar" aria-hidden="true">A</span>
+          <span class="name" id="chip-name">admin01</span>
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </button>
+        <div class="menu-pop" id="user-menu-pop" hidden>
+          <button type="button" data-view="profile"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg> 个人中心</button>
+          <button type="button" id="btn-logout"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg> 退出登录</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-body">
+    <nav class="sider" id="sider" aria-label="主导航">
+      <p class="nav-group-title">工作台</p>
+      <button type="button" class="nav-link" data-view="home" aria-current="page" title="首页">
+        <svg class="icon" aria-hidden="true"><use href="#i-home"/></svg> <span class="label">首页</span>
+      </button>
+      <button type="button" class="nav-link" data-view="profile" title="个人中心">
+        <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg> <span class="label">个人中心</span>
+      </button>
+      <p class="nav-group-title" id="nav-admin-title">管理端</p>
+      <button type="button" class="nav-link" data-view="admin" id="nav-admin" title="用户管理">
+        <svg class="icon" aria-hidden="true"><use href="#i-team"/></svg> <span class="label">用户管理</span>
+      </button>
+    </nav>
+
+    <main id="main-content">
+      <nav class="tabbar" id="tabbar" aria-label="已打开页面标签"></nav>
+      <!-- 首页 -->
+      <section id="page-home">
+        <div class="hero">
+          <h2>欢迎来到「搭一下」</h2>
+          <p>这是用户模块前端 Demo：登录/注册、登录态与权限、个人中心（含头像上传）、管理端用户管理均可交互，整体遵循 Ant Design 视觉规范。</p>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><div class="num">10</div><div class="label">后端用户模块接口（05-API 文档）</div></div>
+          <div class="stat"><div class="num">4</div><div class="label">页面：登录/注册、首页、个人中心、用户管理</div></div>
+          <div class="stat"><div class="num">2</div><div class="label">新增依赖：react-router、TanStack Query</div></div>
+        </div>
+      </section>
+
+      <!-- 个人中心 -->
+      <section id="page-profile" hidden>
+        <div class="page-header">
+          <div>
+            <h2>个人中心</h2>
+            <p>维护你的昵称与头像，或修改登录密码。</p>
+          </div>
+        </div>
+
+        <div class="profile-grid">
+          <div class="card">
+            <h3>基本资料</h3>
+            <div class="avatar-upload">
+              <div class="avatar-big" id="avatar-preview" aria-hidden="true">A</div>
+              <div class="upload-actions">
+                <input type="file" id="avatar-file" name="avatar" accept="image/jpeg,image/png,image/webp"
+                       aria-describedby="avatar-hint" class="visually-hidden">
+                <label for="avatar-file" class="btn" role="button" tabindex="0">选择图片上传</label>
+                <span id="avatar-hint" class="hint">支持 jpg/png/webp，单张不超过 2&nbsp;MB</span>
+                <div class="error-msg" id="avatar-error" style="display:none">
+                  <svg class="icon err-icon" aria-hidden="true"><use href="#i-warn"/></svg>
+                  <span id="avatar-error-text"></span>
+                </div>
+              </div>
+            </div>
+            <form id="form-profile" action="#" method="post">
+              <div class="field">
+                <label for="pf-nickname">昵称</label>
+                <div class="input-wrap">
+                  <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
+                  <input id="pf-nickname" name="nickname" type="text" required minlength="1" maxlength="32"
+                         value="小搭" autocomplete="off" aria-describedby="pf-nickname-hint">
+                </div>
+                <span id="pf-nickname-hint" class="hint">1–32 个字符</span>
+                <div class="error-msg"><svg class="icon err-icon" aria-hidden="true"><use href="#i-warn"/></svg> 昵称需 1–32 个字符。</div>
+              </div>
+              <button class="btn btn-primary" type="submit">保存资料</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>修改密码</h3>
+            <form id="form-password" action="#" method="post">
+              <div class="field">
+                <label for="pw-old">原密码 <span class="req" aria-hidden="true">*</span></label>
+                <div class="input-wrap">
+                  <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+                  <input id="pw-old" name="oldPassword" type="password" required autocomplete="current-password">
+                  <button type="button" class="input-suffix" data-toggle-pw="pw-old" aria-pressed="false" aria-label="显示密码">
+                    <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="pw-new">新密码 <span class="req" aria-hidden="true">*</span></label>
+                <ul id="pw-new-rules" class="rules-list">
+                  <li>8–64 位</li>
+                  <li>至少包含字母和数字</li>
+                </ul>
+                <div class="input-wrap">
+                  <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+                  <input id="pw-new" name="newPassword" type="password" required
+                         pattern="(?=.*[A-Za-z])(?=.*\d).{8,64}" autocomplete="new-password"
+                         aria-describedby="pw-new-rules">
+                  <button type="button" class="input-suffix" data-toggle-pw="pw-new" aria-pressed="false" aria-label="显示密码">
+                    <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+                  </button>
+                </div>
+                <div class="error-msg"><svg class="icon err-icon" aria-hidden="true"><use href="#i-warn"/></svg> 新密码需 8–64 位且同时包含字母与数字。</div>
+              </div>
+              <div class="field">
+                <label for="pw-confirm">确认新密码 <span class="req" aria-hidden="true">*</span></label>
+                <div class="input-wrap">
+                  <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+                  <input id="pw-confirm" name="confirmPassword" type="password" required
+                         autocomplete="new-password" placeholder="再次输入新密码…"
+                         aria-describedby="pw-confirm-hint">
+                  <button type="button" class="input-suffix" data-toggle-pw="pw-confirm" aria-pressed="false" aria-label="显示密码">
+                    <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+                  </button>
+                </div>
+                <span id="pw-confirm-hint" class="hint">仅用于前端校验，不会提交</span>
+                <div class="error-msg"><svg class="icon err-icon" aria-hidden="true"><use href="#i-warn"/></svg> 两次输入的密码不一致。</div>
+              </div>
+              <button class="btn btn-primary" type="submit">修改密码</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- 用户管理 -->
+      <section id="page-admin" hidden>
+        <div class="page-header">
+          <div>
+            <h2>用户管理</h2>
+            <p>查看与管理平台用户账号，支持关键字与状态筛选；不能操作自己。</p>
+          </div>
+          <div class="page-actions">
+            <div class="segmented" role="group" aria-label="表格密度">
+              <button type="button" id="density-compact" aria-pressed="false">紧凑</button>
+              <button type="button" id="density-comfy" aria-pressed="true">舒适</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card list-card">
+          <search>
+            <form class="filter-bar list-filter" id="form-filter" action="#" method="get">
+              <div class="f-item">
+                <label for="flt-keyword">关键字</label>
+                <div class="input-wrap">
+                  <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                  <input id="flt-keyword" name="keyword" type="search"
+                         placeholder="用户名或邮箱，如 dayixia…"
+                         autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+                </div>
+              </div>
+              <div class="f-item">
+                <label for="flt-status">状态</label>
+                <select id="flt-status" name="status">
+                  <option value="">全部</option>
+                  <option value="1">正常</option>
+                  <option value="0">禁用</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" type="submit">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> 查询
+              </button>
+              <button class="btn" type="button" id="btn-reset">重置</button>
+            </form>
+          </search>
+
+          <div class="filter-tags" id="filter-tags" hidden>
+            <span>已选条件：</span>
+            <button type="button" class="btn-link" id="btn-clear-filters">清空筛选</button>
+          </div>
+
+          <div class="list-toolbar">
+            <h3 id="user-list-title">用户列表</h3>
+            <button class="btn" type="button" id="btn-refresh">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> 刷新
+            </button>
+          </div>
+
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="user-list-title">
+            <table class="user-table">
+              <caption class="visually-hidden">平台用户列表（本地模拟数据）</caption>
+              <thead>
+                <tr>
+                  <th scope="col">头像</th>
+                  <th scope="col" aria-sort="none"><button type="button" class="th-sort" data-sort="username">用户名 <span class="sort-ind" aria-hidden="true">↕</span></button></th>
+                  <th scope="col">邮箱</th>
+                  <th scope="col">昵称</th>
+                  <th scope="col">角色</th>
+                  <th scope="col">状态</th>
+                  <th scope="col" aria-sort="none"><button type="button" class="th-sort" data-sort="lastLogin">最近登录 <span class="sort-ind" aria-hidden="true">↕</span></button></th>
+                  <th scope="col" aria-sort="none"><button type="button" class="th-sort" data-sort="createTime">创建时间 <span class="sort-ind" aria-hidden="true">↕</span></button></th>
+                  <th scope="col">操作</th>
+                </tr>
+              </thead>
+              <tbody id="user-tbody"></tbody>
+            </table>
+            <p class="empty" id="table-empty" hidden>暂无数据</p>
+          </div>
+
+          <div class="pagination" id="pagination"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- 启用/禁用确认对话框 -->
+<dialog id="dlg-status" aria-labelledby="dlg-status-title">
+  <div class="dlg-body">
+    <span class="dlg-icon" id="dlg-icon" aria-hidden="true"><svg class="icon"><use href="#i-warn"/></svg></span>
+    <div>
+      <h2 class="dlg-title" id="dlg-status-title">确认操作</h2>
+      <p class="dlg-text" id="dlg-status-text">确定要禁用该账号吗？</p>
+    </div>
+  </div>
+  <form method="dialog" class="dlg-actions">
+    <button class="btn" value="cancel" autofocus>取消</button>
+    <button class="btn btn-primary" value="confirm" id="dlg-confirm-btn">确定</button>
+  </form>
+</dialog>
+
+<!-- Toast 容器 -->
+<div id="toast-region" role="region" aria-label="通知"></div>
+
+<script>
+  'use strict';
+
+  /* ==================== 模拟数据 ==================== */
+  const CURRENT = {
+    admin: { id: 1, username: 'admin01', email: 'admin01@example.com', nickname: '管理员小搭', role: 'admin' },
+    user:  { id: 2, username: 'user01',  email: 'user01@example.com',  nickname: '小搭',       role: 'user'  },
+  };
+
+  const users = [
+    { id: 1, username: 'admin01', email: 'admin01@example.com', nickname: '管理员小搭', role: 'admin', status: 1, lastLogin: '2026-12-03T10:00:00', createTime: '2026-11-20T09:00:00' },
+    { id: 2, username: 'user01',  email: 'user01@example.com',  nickname: '小搭',       role: 'user',  status: 1, lastLogin: '2026-12-03T09:30:00', createTime: '2026-11-21T14:30:00' },
+    { id: 3, username: 'user02',  email: 'user02@example.com',  nickname: '阿码',       role: 'user',  status: 1, lastLogin: '2026-12-02T18:45:00', createTime: '2026-11-22T11:15:00' },
+    { id: 4, username: 'user03',  email: 'user03@example.com',  nickname: '小云',       role: 'user',  status: 0, lastLogin: '2026-11-28T08:12:00', createTime: '2026-11-23T16:40:00' },
+    { id: 5, username: 'dayixia', email: 'dayixia@example.com', nickname: '搭搭',       role: 'user',  status: 1, lastLogin: '2026-12-01T20:05:00', createTime: '2026-11-25T10:20:00' },
+    { id: 6, username: 'demo01',  email: 'demo01@example.com',  nickname: '演示一号',   role: 'user',  status: 1, lastLogin: '2026-11-30T14:22:00', createTime: '2026-11-26T09:55:00' },
+    { id: 7, username: 'demo02',  email: 'demo02@example.com',  nickname: '演示二号',   role: 'user',  status: 0, lastLogin: '2026-11-25T11:03:00', createTime: '2026-11-27T13:35:00' },
+    { id: 8, username: 'ops01',   email: 'ops01@example.com',   nickname: '运维小哥',   role: 'user',  status: 1, lastLogin: '2026-12-03T08:40:00', createTime: '2026-11-28T17:10:00' },
+  ];
+
+  const dateTimeFmt = new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  });
+
+  /* ==================== 工具 ==================== */
+  const $ = (sel) => document.querySelector(sel);
+  const srLive = $('#sr-live');
+
+  function announce(text) {
+    srLive.textContent = '';
+    setTimeout(() => { srLive.textContent = text; }, 50);
+  }
+
+  function toast(message, type = 'ok') {
+    const el = document.createElement('div');
+    el.className = 'toast' + (type === 'err' ? ' err' : '');
+
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('class', 'icon t-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', type === 'err' ? '#i-warn' : '#i-check');
+    icon.append(use);
+
+    const text = document.createElement('span');
+    text.className = 'toast-text';
+    text.textContent = message;
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'toast-close';
+    close.setAttribute('aria-label', '关闭通知');
+    close.textContent = '×';
+    close.addEventListener('click', () => el.remove());
+
+    el.append(icon, text, close);
+    $('#toast-region').append(el);
+    announce(message);
+    setTimeout(() => el.remove(), 3000);
+  }
+
+  /* ==================== 状态与视图（URL 同步） ==================== */
+  const PREFS_KEY = 'dayixia-demo-prefs';
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify({
+        size: state.admin.size,
+        density: state.admin.density,
+        collapsed: state.admin.collapsed,
+        tabs: state.tabs.slice(),
+      }));
+    } catch {
+      // 隐私模式等存储不可用场景：偏好不持久化，不影响功能
+    }
+  }
+
+  function loadPrefs() {
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (!raw) return;
+      const prefs = JSON.parse(raw);
+      if ([5, 10, 20].includes(prefs.size)) state.admin.size = prefs.size;
+      if (prefs.density === 'compact' || prefs.density === 'comfy') state.admin.density = prefs.density;
+      if (typeof prefs.collapsed === 'boolean') state.admin.collapsed = prefs.collapsed;
+      if (Array.isArray(prefs.tabs)) {
+        const tabs = prefs.tabs.filter((v) => ['home', 'profile', 'admin'].includes(v));
+        if (tabs.length > 0) state.tabs = tabs.includes('home') ? tabs : ['home', ...tabs];
+      }
+    } catch {
+      // 偏好数据损坏时回退默认值
+    }
+  }
+
+  const state = {
+    view: 'auth',
+    role: 'admin',
+    avatarUrl: '',
+    dirty: false,
+    tabs: ['home'],
+    admin: {
+      keyword: '', status: '', page: 1, size: 5,
+      sortKey: '', sortDir: 'asc', density: 'comfy', collapsed: false,
+    },
+  };
+
+  function currentUser() { return CURRENT[state.role]; }
+
+  let ignoreHashChange = false;
+
+  // file:// 等受限协议下 replaceState 会抛 SecurityError，降级为直接写 hash
+  function applyHash(target) {
+    try {
+      history.replaceState(null, '', target);
+    } catch {
+      ignoreHashChange = true;
+      location.hash = target;
+    }
+  }
+
+  function syncHash() {
+    if (state.view === 'auth') { applyHash('#/login'); return; }
+    if (state.view === 'admin') {
+      const p = new URLSearchParams();
+      if (state.admin.keyword) p.set('keyword', state.admin.keyword);
+      if (state.admin.status !== '') p.set('status', state.admin.status);
+      p.set('page', String(state.admin.page));
+      if (state.admin.sortKey) {
+        p.set('sort', state.admin.sortKey);
+        p.set('dir', state.admin.sortDir);
+      }
+      const qs = p.toString();
+      applyHash('#/admin' + (qs ? '?' + qs : ''));
+      return;
+    }
+    applyHash('#/' + state.view);
+  }
+
+  function parseHash() {
+    const raw = location.hash.replace(/^#\//, '');
+    const [path, query] = raw.split('?');
+    return { path: path || 'home', params: new URLSearchParams(query || '') };
+  }
+
+  const VIEW_LABELS = { home: '首页', profile: '个人中心', admin: '用户管理' };
+
+  // 页面标签栏：首页固定，其余可关闭；点标签切回，关当前标签跳相邻标签
+  function renderTabs() {
+    const bar = $('#tabbar');
+    bar.textContent = '';
+    for (const view of state.tabs) {
+      const label = VIEW_LABELS[view];
+      const tab = document.createElement('span');
+      tab.className = 'tab';
+
+      const main = document.createElement('button');
+      main.type = 'button';
+      main.className = 'tab-main';
+      main.textContent = label;
+      if (view === state.view) main.setAttribute('aria-current', 'page');
+      main.addEventListener('click', () => showView(view));
+      tab.append(main);
+
+      if (view !== 'home') {
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'tab-close';
+        close.setAttribute('aria-label', `关闭${label}`);
+        close.textContent = '×';
+        close.addEventListener('click', () => closeTab(view));
+        tab.append(close);
+      }
+      bar.append(tab);
+    }
+  }
+
+  function closeTab(view) {
+    const i = state.tabs.indexOf(view);
+    if (i < 0 || view === 'home') return;
+    state.tabs.splice(i, 1);
+    if (state.view === view) {
+      const next = state.tabs[Math.min(i, state.tabs.length - 1)] ?? 'home';
+      showView(next);
+    } else {
+      renderTabs();
+      savePrefs();
+    }
+  }
+
+  function showView(name, { fromHash = false } = {}) {
+    if (name === 'auth') {
+      $('#view-app').hidden = true;
+      $('#view-auth').hidden = false;
+      state.view = 'auth';
+      syncHash();
+      return;
+    }
+    // 模拟路由守卫：普通用户访问管理页跳回首页
+    if (name === 'admin' && state.role !== 'admin') {
+      name = 'home';
+      toast('无权限访问用户管理，已返回首页', 'err');
+    }
+    $('#view-auth').hidden = true;
+    $('#view-app').hidden = false;
+    for (const page of ['home', 'profile', 'admin']) {
+      $('#page-' + page).hidden = page !== name;
+    }
+    for (const link of document.querySelectorAll('.nav-link')) {
+      if (link.dataset.view === name) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    state.view = name;
+    if (!state.tabs.includes(name)) state.tabs.push(name);
+    renderTabs();
+    savePrefs();
+    $('#user-menu-pop').hidden = true;
+    $('#user-chip').setAttribute('aria-expanded', 'false');
+    if (!fromHash) syncHash();
+    if (name === 'admin') renderTable();
+  }
+
+  function renderIdentity() {
+    const u = currentUser();
+    $('#chip-name').textContent = u.username;
+    $('#chip-avatar').textContent = u.username[0].toUpperCase();
+    $('#nav-admin').hidden = u.role !== 'admin';
+    $('#nav-admin-title').hidden = u.role !== 'admin';
+    $('#pf-nickname').value = u.nickname;
+  }
+
+  for (const link of document.querySelectorAll('[data-view]')) {
+    link.addEventListener('click', () => showView(link.dataset.view));
+  }
+
+  // 深链：#/login、#/home、#/profile、#/admin?keyword=&status=&page=
+  window.addEventListener('hashchange', () => {
+    if (ignoreHashChange) { ignoreHashChange = false; return; }
+    const { path, params } = parseHash();
+    if (path === 'login') { showView('auth', { fromHash: true }); return; }
+    if (path === 'admin') {
+      state.admin.keyword = params.get('keyword') ?? '';
+      state.admin.status = params.get('status') ?? '';
+      state.admin.page = Math.max(1, Number(params.get('page') ?? '1') || 1);
+      state.admin.sortKey = params.get('sort') ?? '';
+      state.admin.sortDir = params.get('dir') === 'desc' ? 'desc' : 'asc';
+      $('#flt-keyword').value = state.admin.keyword;
+      $('#flt-status').value = state.admin.status;
+    }
+    showView(path === 'admin' || path === 'profile' ? path : 'home', { fromHash: true });
+  });
+
+  /* ==================== Tab 切换（登录 / 注册） ==================== */
+  const tabs = [$('#tab-login'), $('#tab-register')];
+  const panels = { 'tab-login': $('#panel-login'), 'tab-register': $('#panel-register') };
+
+  function selectTab(tab) {
+    for (const t of tabs) {
+      const selected = t === tab;
+      t.setAttribute('aria-selected', String(selected));
+      t.tabIndex = selected ? 0 : -1;
+      panels[t.id].hidden = !selected;
+    }
+  }
+
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => selectTab(tab));
+  }
+  // 方向键移动焦点，激活（选中）交给点击/Enter（面板高度不同，采用激活式切换）
+  $('.tablist').addEventListener('keydown', (e) => {
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    let next = null;
+    if (e.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
+    if (e.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+    if (e.key === 'Home') next = tabs[0];
+    if (e.key === 'End') next = tabs[tabs.length - 1];
+    if (next) { e.preventDefault(); next.focus(); }
+  });
+
+  /* ==================== 输入辅助：清空 / 显示密码 ==================== */
+  for (const btn of document.querySelectorAll('[data-clear]')) {
+    const input = document.getElementById(btn.dataset.clear);
+    const toggle = () => { btn.hidden = !input.value; };
+    input.addEventListener('input', toggle);
+    toggle();
+    btn.addEventListener('click', () => {
+      input.value = '';
+      toggle();
+      input.focus();
+    });
+  }
+
+  for (const btn of document.querySelectorAll('[data-toggle-pw]')) {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.togglePw);
+      const shown = input.type === 'text';
+      input.type = shown ? 'password' : 'text';
+      btn.setAttribute('aria-pressed', String(!shown));
+      btn.setAttribute('aria-label', shown ? '显示密码' : '隐藏密码');
+      btn.querySelector('use').setAttribute('href', shown ? '#i-eye' : '#i-eye-off');
+    });
+  }
+
+  /* ==================== 表单：登录 / 注册 ==================== */
+  function bindConfirmMatch(confirmId, passwordId) {
+    const confirm = document.getElementById(confirmId);
+    const password = document.getElementById(passwordId);
+    const check = () => {
+      if (confirm.value && confirm.value !== password.value) {
+        confirm.setCustomValidity('两次输入的密码不一致');
+      } else {
+        confirm.setCustomValidity('');
+      }
+    };
+    confirm.addEventListener('input', check);
+    confirm.addEventListener('blur', check);
+    password.addEventListener('input', check); // 密码后改时联动复核一致性
+    confirm.form.addEventListener('submit', check);
+  }
+  bindConfirmMatch('reg-confirm', 'reg-password');
+  bindConfirmMatch('pw-confirm', 'pw-new');
+
+  function fakeSubmit(button, done) {
+    button.disabled = true;
+    const original = button.textContent;
+    button.textContent = '提交中…';
+    setTimeout(() => {
+      button.disabled = false;
+      button.textContent = original;
+      done();
+    }, 400);
+  }
+
+  $('#form-login').addEventListener('submit', (e) => {
+    e.preventDefault();
+    fakeSubmit(e.submitter ?? $('#form-login button[type="submit"]'), () => {
+      renderIdentity();
+      showView('home');
+      toast('登录成功，欢迎回来！');
+    });
+  });
+
+  $('#form-register').addEventListener('submit', (e) => {
+    e.preventDefault();
+    fakeSubmit(e.submitter ?? $('#form-register button[type="submit"]'), () => {
+      renderIdentity();
+      showView('home');
+      toast('注册成功，已自动登录');
+    });
+  });
+
+  $('#btn-forgot').addEventListener('click', () => {
+    toast('暂不支持找回密码，请联系管理员重置', 'err');
+  });
+
+  /* ==================== 退出登录 ==================== */
+  $('#btn-logout').addEventListener('click', () => {
+    showView('auth');
+    $('#form-login').reset();
+    state.dirty = false;
+    toast('已退出登录');
+  });
+
+  /* ==================== 用户下拉菜单 ==================== */
+  const userChip = $('#user-chip');
+  const userMenuPop = $('#user-menu-pop');
+  const notifyBtn = $('#btn-notify');
+  const notifyPop = $('#notify-pop');
+
+  function closePop(pop, trigger) {
+    pop.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+  }
+
+  userChip.addEventListener('click', () => {
+    const open = userMenuPop.hidden;
+    userMenuPop.hidden = !open;
+    userChip.setAttribute('aria-expanded', String(open));
+    if (open) closePop(notifyPop, notifyBtn);
+  });
+  notifyBtn.addEventListener('click', () => {
+    const open = notifyPop.hidden;
+    notifyPop.hidden = !open;
+    notifyBtn.setAttribute('aria-expanded', String(open));
+    if (open) closePop(userMenuPop, userChip);
+  });
+  for (const item of notifyPop.querySelectorAll('button')) {
+    item.addEventListener('click', () => {
+      closePop(notifyPop, notifyBtn);
+      toast('通知详情（演示）');
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!userMenuPop.hidden
+      && !e.target.closest('#user-chip') && !e.target.closest('#user-menu-pop')) {
+      closePop(userMenuPop, userChip);
+    }
+    if (!notifyPop.hidden
+      && !e.target.closest('#btn-notify') && !e.target.closest('#notify-pop')) {
+      closePop(notifyPop, notifyBtn);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!userMenuPop.hidden) { closePop(userMenuPop, userChip); userChip.focus(); }
+    if (!notifyPop.hidden) { closePop(notifyPop, notifyBtn); notifyBtn.focus(); }
+  });
+
+  /* ==================== 演示身份切换 ==================== */
+  $('#role-switch').addEventListener('change', (e) => {
+    state.role = e.target.value;
+    renderIdentity();
+    if (state.role !== 'admin') {
+      // 权限回收：普通用户不保留管理端标签（菜单同口径隐藏）
+      const i = state.tabs.indexOf('admin');
+      if (i >= 0) state.tabs.splice(i, 1);
+    }
+    showView(state.view === 'auth' ? 'home' : state.view);
+    toast(`已切换为${state.role === 'admin' ? '管理员（admin01）' : '普通用户（user01）'}`);
+  });
+
+  /* ==================== 头像上传（前端校验 + 预览） ==================== */
+  const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  const AVATAR_MAX = 2 * 1024 * 1024;
+
+  $('#avatar-file').addEventListener('change', (e) => {
+    const input = e.target;
+    const file = input.files && input.files[0];
+    const errBox = $('#avatar-error');
+    const errText = $('#avatar-error-text');
+    if (!file) return;
+
+    if (!AVATAR_TYPES.includes(file.type)) {
+      errText.textContent = '文件类型不支持，仅支持 jpg/png/webp。';
+      errBox.style.display = 'block';
+      input.value = '';
+      announce('文件类型不支持，仅支持 jpg/png/webp');
+      return;
+    }
+    if (file.size > AVATAR_MAX) {
+      errText.textContent = '文件大小超过 2 MB，请压缩后重试。';
+      errBox.style.display = 'block';
+      input.value = '';
+      announce('文件大小超过 2 MB，请压缩后重试');
+      return;
+    }
+    errBox.style.display = 'none';
+
+    if (state.avatarUrl) URL.revokeObjectURL(state.avatarUrl);
+    state.avatarUrl = URL.createObjectURL(file);
+    const preview = $('#avatar-preview');
+    preview.textContent = '';
+    const img = document.createElement('img');
+    img.src = state.avatarUrl;
+    img.alt = '头像预览';
+    img.width = 88;
+    img.height = 88;
+    preview.append(img);
+    toast('头像上传成功，保存资料后生效');
+  });
+
+  /* ==================== 个人中心表单（含未保存提醒） ==================== */
+  for (const form of [$('#form-profile'), $('#form-password')]) {
+    form.addEventListener('input', () => { state.dirty = true; });
+    form.addEventListener('submit', () => { state.dirty = false; });
+  }
+  window.addEventListener('beforeunload', (e) => {
+    if (state.dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  $('#form-profile').addEventListener('submit', (e) => {
+    e.preventDefault();
+    fakeSubmit(e.submitter, () => {
+      currentUser().nickname = $('#pf-nickname').value;
+      toast('资料已保存');
+    });
+  });
+
+  $('#form-password').addEventListener('submit', (e) => {
+    e.preventDefault();
+    fakeSubmit(e.submitter, () => {
+      e.target.reset();
+      toast('密码修改成功，请重新登录');
+      setTimeout(() => showView('auth'), 900);
+    });
+  });
+
+  /* ==================== 用户管理表格（筛选 + 分页） ==================== */
+  const dlg = $('#dlg-status');
+  let pendingUser = null;
+
+  function filteredUsers() {
+    const keyword = state.admin.keyword.toLowerCase();
+    const rows = users.filter((u) => {
+      const matchKeyword = !keyword
+        || u.username.toLowerCase().startsWith(keyword)
+        || u.email.toLowerCase().startsWith(keyword);
+      const matchStatus = state.admin.status === '' || String(u.status) === state.admin.status;
+      return matchKeyword && matchStatus;
+    });
+    const { sortKey, sortDir } = state.admin;
+    if (sortKey) {
+      const dir = sortDir === 'asc' ? 1 : -1;
+      rows.sort((a, b) => (a[sortKey] < b[sortKey] ? -1 : a[sortKey] > b[sortKey] ? 1 : 0) * dir);
+    }
+    return rows;
+  }
+
+  function renderPagination(total, pageCount) {
+    const box = $('#pagination');
+    box.textContent = '';
+
+    const totalEl = document.createElement('span');
+    totalEl.className = 'total';
+    totalEl.textContent = `共 ${total} 条`;
+    box.append(totalEl);
+
+    const sizeWrap = document.createElement('span');
+    const sizeSel = document.createElement('select');
+    sizeSel.setAttribute('aria-label', '每页条数');
+    for (const n of [5, 10, 20]) {
+      const opt = document.createElement('option');
+      opt.value = String(n);
+      opt.textContent = `${n} 条/页`;
+      opt.selected = n === state.admin.size;
+      sizeSel.append(opt);
+    }
+    sizeSel.addEventListener('change', () => {
+      state.admin.size = Number(sizeSel.value);
+      state.admin.page = 1;
+      savePrefs();
+      renderTable();
+    });
+    sizeWrap.append(sizeSel);
+    box.append(sizeWrap);
+
+    const prev = document.createElement('button');
+    prev.type = 'button';
+    prev.className = 'pager';
+    prev.setAttribute('aria-label', '上一页');
+    prev.textContent = '‹';
+    prev.disabled = state.admin.page <= 1;
+    prev.addEventListener('click', () => { state.admin.page -= 1; renderTable(); });
+    box.append(prev);
+
+    for (let p = 1; p <= pageCount; p += 1) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pager';
+      btn.textContent = String(p);
+      if (p === state.admin.page) btn.setAttribute('aria-current', 'page');
+      btn.addEventListener('click', () => { state.admin.page = p; renderTable(); });
+      box.append(btn);
+    }
+
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.className = 'pager';
+    next.setAttribute('aria-label', '下一页');
+    next.textContent = '›';
+    next.disabled = state.admin.page >= pageCount;
+    next.addEventListener('click', () => { state.admin.page += 1; renderTable(); });
+    box.append(next);
+
+    const jumpWrap = document.createElement('span');
+    jumpWrap.className = 'jump';
+    const jump = document.createElement('input');
+    jump.type = 'number';
+    jump.min = '1';
+    jump.max = String(pageCount);
+    jump.value = String(state.admin.page);
+    jump.setAttribute('aria-label', '跳转页码');
+    const go = () => {
+      state.admin.page = Math.min(pageCount, Math.max(1, Number(jump.value) || 1));
+      renderTable();
+    };
+    jump.addEventListener('change', go);
+    jump.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); go(); }
+    });
+    jumpWrap.append(document.createTextNode('前往'), jump, document.createTextNode('页'));
+    box.append(jumpWrap);
+  }
+
+  function renderTable({ loading = false } = {}) {
+    if (loading) {
+      const wrap = document.querySelector('.table-wrapper');
+      wrap.setAttribute('aria-busy', 'true');
+      setTimeout(() => {
+        wrap.removeAttribute('aria-busy');
+        renderTable();
+      }, 300);
+      return;
+    }
+
+    const rowsAll = filteredUsers();
+    const pageCount = Math.max(1, Math.ceil(rowsAll.length / state.admin.size));
+    if (state.admin.page > pageCount) state.admin.page = pageCount;
+    const start = (state.admin.page - 1) * state.admin.size;
+    const rows = rowsAll.slice(start, start + state.admin.size);
+
+    // 排序指示与 aria-sort 同步
+    for (const btn of document.querySelectorAll('.th-sort')) {
+      const active = state.admin.sortKey === btn.dataset.sort;
+      const th = btn.closest('th');
+      th.setAttribute('aria-sort', active ? (state.admin.sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
+      btn.querySelector('.sort-ind').textContent = active ? (state.admin.sortDir === 'asc' ? '↑' : '↓') : '↕';
+    }
+
+    const tbody = $('#user-tbody');
+    tbody.textContent = '';
+    const empty = $('#table-empty');
+    const hasFilter = Boolean(state.admin.keyword) || state.admin.status !== '';
+    if (rows.length === 0) {
+      empty.hidden = false;
+      empty.textContent = '';
+      empty.append(hasFilter ? '未找到匹配的用户，可调整或清除筛选条件。' : '暂无用户数据。');
+      if (hasFilter) {
+        const clear = document.createElement('button');
+        clear.type = 'button';
+        clear.className = 'btn-link';
+        clear.textContent = '清除筛选';
+        clear.addEventListener('click', clearFilters);
+        empty.append(document.createElement('br'), clear);
+      }
+    } else {
+      empty.hidden = true;
+    }
+
+    for (const u of rows) {
+      const tr = document.createElement('tr');
+
+      const tdAvatar = document.createElement('td');
+      const avatar = document.createElement('span');
+      avatar.className = 'avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = u.username[0].toUpperCase();
+      tdAvatar.append(avatar);
+
+      const th = document.createElement('th');
+      th.scope = 'row';
+      const nameWrap = document.createElement('span');
+      nameWrap.className = 'cell-user';
+      nameWrap.append(document.createTextNode(u.username));
+      if (u.id === currentUser().id) {
+        const me = document.createElement('span');
+        me.className = 'tag tag-me';
+        me.textContent = '我';
+        nameWrap.append(me);
+      }
+      th.append(nameWrap);
+
+      const tdEmail = document.createElement('td');
+      tdEmail.textContent = u.email;
+
+      const tdNickname = document.createElement('td');
+      tdNickname.textContent = u.nickname;
+
+      const tdRole = document.createElement('td');
+      const roleTag = document.createElement('span');
+      roleTag.className = 'tag tag-role';
+      roleTag.textContent = u.role === 'admin' ? '管理员' : '普通用户';
+      tdRole.append(roleTag);
+
+      const tdStatus = document.createElement('td');
+      const dot = document.createElement('span');
+      dot.className = 'dot ' + (u.status === 1 ? 'dot-ok' : 'dot-off');
+      dot.setAttribute('aria-hidden', 'true');
+      const statusText = document.createElement('span');
+      statusText.className = u.status === 1 ? 'status-ok' : 'status-off';
+      statusText.textContent = u.status === 1 ? '正常' : '禁用';
+      tdStatus.append(dot, statusText);
+
+      const tdLogin = document.createElement('td');
+      tdLogin.className = 'time';
+      tdLogin.textContent = dateTimeFmt.format(new Date(u.lastLogin));
+
+      const tdCreate = document.createElement('td');
+      tdCreate.className = 'time';
+      tdCreate.textContent = dateTimeFmt.format(new Date(u.createTime));
+
+      const tdAction = document.createElement('td');
+      if (u.id === currentUser().id) {
+        // 不能操作自己：当前登录用户行隐藏操作入口
+        tdAction.textContent = '—';
+      } else {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-link' + (u.status === 1 ? ' danger' : '');
+        btn.textContent = u.status === 1 ? '禁用' : '启用';
+        btn.addEventListener('click', () => {
+          pendingUser = u;
+          const disabling = u.status === 1;
+          $('#dlg-status-title').textContent = disabling ? '禁用账号' : '启用账号';
+          $('#dlg-status-text').textContent = disabling
+            ? `确定要禁用账号「${u.username}」吗？禁用后该账号将无法登录。`
+            : `确定要启用账号「${u.username}」吗？启用后该账号可以正常登录。`;
+          $('#dlg-icon').className = 'dlg-icon' + (disabling ? ' danger' : '');
+          $('#dlg-confirm-btn').className = 'btn' + (disabling ? ' btn-danger' : ' btn-primary');
+          dlg.showModal();
+        });
+        tdAction.append(btn);
+      }
+
+      tr.append(tdAvatar, th, tdEmail, tdNickname, tdRole, tdStatus, tdLogin, tdCreate, tdAction);
+      tbody.append(tr);
+    }
+
+    renderPagination(rowsAll.length, pageCount);
+    renderFilterTags();
+    syncHash();
+  }
+
+  // 确认对话框：读取 returnValue 判定按钮，随后重置防止残留
+  dlg.addEventListener('close', () => {
+    const choice = dlg.returnValue;
+    dlg.returnValue = '';
+    if (choice !== 'confirm' || !pendingUser) { pendingUser = null; return; }
+
+    const u = pendingUser;
+    u.status = u.status === 1 ? 0 : 1;
+    pendingUser = null;
+    renderTable();
+    toast(`账号「${u.username}」已${u.status === 1 ? '启用' : '禁用'}`);
+  });
+
+  function renderFilterTags() {
+    const box = $('#filter-tags');
+    const clearBtn = $('#btn-clear-filters');
+    for (const chip of box.querySelectorAll('.chip')) chip.remove();
+
+    const chips = [];
+    if (state.admin.keyword) chips.push(['关键字', state.admin.keyword]);
+    if (state.admin.status !== '') chips.push(['状态', state.admin.status === '1' ? '正常' : '禁用']);
+
+    for (const [label, value] of chips) {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = `${label}：${value}`;
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.setAttribute('aria-label', `移除筛选条件 ${label}`);
+      x.textContent = '×';
+      x.addEventListener('click', () => {
+        if (label === '关键字') { state.admin.keyword = ''; $('#flt-keyword').value = ''; }
+        else { state.admin.status = ''; $('#flt-status').value = ''; }
+        state.admin.page = 1;
+        renderTable();
+      });
+      chip.append(x);
+      box.insertBefore(chip, clearBtn);
+    }
+    box.hidden = chips.length === 0;
+  }
+
+  function clearFilters() {
+    $('#form-filter').reset();
+    state.admin.keyword = '';
+    state.admin.status = '';
+    state.admin.page = 1;
+    renderTable();
+  }
+
+  function applyDensity(density) {
+    state.admin.density = density;
+    $('#density-compact').setAttribute('aria-pressed', String(density === 'compact'));
+    $('#density-comfy').setAttribute('aria-pressed', String(density !== 'compact'));
+    document.querySelector('.table-wrapper').classList.toggle('density-compact', density === 'compact');
+    savePrefs();
+  }
+
+  function applyCollapsed(collapsed) {
+    state.admin.collapsed = collapsed;
+    $('#view-app').classList.toggle('sider-collapsed', collapsed);
+    const btn = $('#btn-collapse');
+    btn.setAttribute('aria-pressed', String(collapsed));
+    btn.setAttribute('aria-label', collapsed ? '展开侧边导航' : '折叠侧边导航');
+    savePrefs();
+  }
+
+  // 表头排序：同列点击切换升降序，新列默认用户名升序、日期降序
+  for (const btn of document.querySelectorAll('.th-sort')) {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.sort;
+      if (state.admin.sortKey === key) {
+        state.admin.sortDir = state.admin.sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.admin.sortKey = key;
+        state.admin.sortDir = key === 'username' ? 'asc' : 'desc';
+      }
+      renderTable();
+    });
+  }
+
+  $('#form-filter').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.admin.keyword = $('#flt-keyword').value.trim();
+    state.admin.status = $('#flt-status').value;
+    state.admin.page = 1;
+    renderTable({ loading: true });
+  });
+  $('#btn-reset').addEventListener('click', clearFilters);
+  $('#btn-clear-filters').addEventListener('click', clearFilters);
+  $('#btn-refresh').addEventListener('click', () => {
+    renderTable({ loading: true });
+    toast('用户列表已刷新');
+  });
+  $('#density-compact').addEventListener('click', () => applyDensity('compact'));
+  $('#density-comfy').addEventListener('click', () => applyDensity('comfy'));
+  $('#btn-collapse').addEventListener('click', () => applyCollapsed(!state.admin.collapsed));
+
+  /* ==================== 初始化 ==================== */
+  loadPrefs();
+  applyDensity(state.admin.density);
+  applyCollapsed(state.admin.collapsed);
+  renderIdentity();
+  if (location.hash && location.hash !== '#/login') {
+    // 深链优先：先按 hash 恢复视图与筛选状态，再渲染表格（渲染会回写 hash，不能先行覆盖）
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    renderTable();
+  } else {
+    renderTable();
+    syncHash();
+  }
+</script>
+</body>
+</html>

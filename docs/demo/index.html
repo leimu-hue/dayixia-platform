@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>搭一下 · 原型清单</title>
+<style>
+  :root {
+    --primary: #1677ff;
+    --primary-hover: #4096ff;
+    --primary-bg: #e6f4ff;
+    --text: rgba(0, 0, 0, .88);
+    --text-2: rgba(0, 0, 0, .65);
+    --text-3: rgba(0, 0, 0, .45);
+    --border: #d9d9d9;
+    --divider: #f0f0f0;
+    --radius: 8px;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, .03), 0 2px 8px rgba(0, 0, 0, .06);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 14px/1.5715 var(--font); color: var(--text);
+    background:
+      radial-gradient(720px 420px at 85% 0%, rgba(22, 119, 255, .08), transparent 62%),
+      #f5f5f5;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, a { touch-action: manipulation; }
+  :is(a, button):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+  h1 { text-wrap: balance; }
+
+  .wrap { max-width: 880px; margin: 0 auto; padding: 56px 20px 48px; }
+  .page-title { display: flex; align-items: center; gap: .85rem; margin-block-end: .5rem; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 12px; flex: none;
+    background: linear-gradient(135deg, #1677ff, #69b1ff); color: #fff;
+    display: grid; place-items: center; font-size: 22px; font-weight: 600;
+    box-shadow: 0 6px 18px rgba(22, 119, 255, .25);
+  }
+  .page-title h1 { margin: 0; font-size: 28px; font-weight: 600; }
+  .page-sub { color: var(--text-3); margin: 0 0 32px; }
+
+  .convention {
+    background: var(--primary-bg); border: 1px solid #d6e4ff; border-radius: var(--radius);
+    padding: 12px 16px; color: var(--text-2); margin-block-end: 24px; font-size: 13px;
+  }
+  .convention code {
+    background: #fff; border: 1px solid var(--divider); border-radius: 4px;
+    padding: 0 .4em; font-size: 12px;
+  }
+
+  .feature {
+    background: #fff; border-radius: 12px; box-shadow: var(--shadow-card);
+    padding: 24px 26px; margin-block-end: 18px;
+  }
+  .feature h2 { margin: 0 0 .35rem; font-size: 18px; font-weight: 600; }
+  .feature .desc { color: var(--text-3); margin: 0 0 16px; }
+  .feature .pages {
+    display: flex; flex-wrap: wrap; gap: 8px 10px;
+    margin-block-end: 18px; padding: 0; list-style: none;
+  }
+  .feature .pages li {
+    background: var(--primary-bg); color: var(--primary);
+    border-radius: 999px; padding: .25rem .85rem; font-size: 13px;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: .45rem;
+    min-height: 40px; padding: .55rem 1.35rem;
+    border-radius: var(--radius); border: 1px solid var(--border);
+    background: #fff; color: var(--text); font-weight: 500; text-decoration: none;
+    transition: border-color .2s, color .2s, background-color .2s;
+  }
+  .btn:hover { border-color: var(--primary); color: var(--primary); }
+  .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+
+  .footer { text-align: center; color: var(--text-3); font-size: 12px; margin-block-start: 36px; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="page-title">
+      <div class="logo" aria-hidden="true">搭</div>
+      <h1>搭一下 · 原型清单</h1>
+    </div>
+    <p class="page-sub">前端原型（Demo）统一归档于 <code>docs/demo/</code>，按功能分目录管理，打开对应原型可交互预览。</p>
+
+    <div class="convention">
+      目录约定：<code>docs/demo/&lt;功能&gt;/index.html</code> 为该功能原型入口；
+      同一功能的多个原型文件放同一子目录，新增功能新建子目录，避免平铺文件难以维护。
+    </div>
+
+    <section class="feature">
+      <h2>用户模块-前端</h2>
+      <p class="desc">账号入口、登录态与权限、个人中心、管理端用户管理的完整交互原型（Ant Design 视觉，数据为本地模拟）。</p>
+      <ul class="pages">
+        <li>登录</li>
+        <li>注册</li>
+        <li>平台首页</li>
+        <li>个人中心（头像上传）</li>
+        <li>用户管理（筛选 / 分页 / 启用禁用）</li>
+      </ul>
+      <div class="actions">
+        <a class="btn btn-primary" href="./用户模块-前端/index.html">打开原型</a>
+        <a class="btn" href="./用户模块-前端/index.html#/login">直达：登录 / 注册</a>
+        <a class="btn" href="./用户模块-前端/index.html#/home">直达：平台首页</a>
+        <a class="btn" href="./用户模块-前端/index.html#/profile">直达：个人中心</a>
+        <a class="btn" href="./用户模块-前端/index.html#/admin">直达：用户管理</a>
+      </div>
+    </section>
+
+    <p class="footer">搭一下 © 2026 · 原型仅用于设计评审，非生产实现</p>
+  </div>
+</body>
+</html>
