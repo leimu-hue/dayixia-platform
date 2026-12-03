@@ -137,7 +137,10 @@ export default function LoginPage() {
           submitter={{
             searchConfig: { submitText: mode === 'login' ? '登录' : '创建账号' },
             resetButtonProps: false,
-            submitButtonProps: { block: true },
+            // ProForm 默认把按钮渲染成 type="button" 且只挂 onClick，表单里没有提交按钮时浏览器不会把
+            // 输入框里的回车转成提交。改成原生 submit 后回车与点击走同一条路径，preventDefault 关掉
+            // ProForm 自带的 form.submit()，避免一次提交发两次请求。
+            submitButtonProps: { block: true, htmlType: 'submit', preventDefault: true },
           }}
         >
           {mode === 'login' ? (
