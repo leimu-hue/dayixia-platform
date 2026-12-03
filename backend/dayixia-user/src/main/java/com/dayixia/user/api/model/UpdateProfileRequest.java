@@ -13,7 +13,7 @@ import jakarta.validation.constraints.Size;
  */
 public record UpdateProfileRequest(
         @NotBlank @Size(min = 1, max = 32) String nickname,
-        @NotBlank @Size(max = 255) String avatar) {
+        @Size(max = 255) String avatar) {
 
     public UpdateProfileRequest {
         if (nickname == null || nickname.isBlank() || nickname.length() > 32) {

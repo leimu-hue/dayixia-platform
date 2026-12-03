@@ -9,6 +9,9 @@ import org.junit.jupiter.api.Test;
 import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
 
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+
 /**
  * 请求对象边界校验测试（对应测试计划第四章边界条件）。
  */
@@ -64,6 +67,14 @@ class RequestValidationTest {
 
         assertParamInvalid(() -> new UpdateProfileRequest("小搭", "a".repeat(256)));
         assertParamInvalid(() -> new UpdateProfileRequest("小搭", null));
+    }
+
+    @Test
+    void avatar_blankPassesBeanValidation() {
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
+        assertThat(validator.validate(new UpdateProfileRequest("小搭", ""))).isEmpty();
+        assertThat(validator.validate(new UpdateProfileRequest("小搭", "a".repeat(255)))).isEmpty();
     }
 
     @Test
