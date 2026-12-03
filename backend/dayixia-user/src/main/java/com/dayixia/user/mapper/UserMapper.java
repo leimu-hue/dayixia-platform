@@ -1,0 +1,67 @@
+package com.dayixia.user.mapper;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.dayixia.user.entity.SysUser;
+
+/**
+ * 账号表数据访问。
+ *
+ * <p>查询一律条件构造器 + 绑定参数，显式指定返回列；列表与详情查询排除密码列，
+ * 仅登录链路的凭证查询返回密码列。
+ */
+public interface UserMapper extends BaseMapper<SysUser> {
+
+    /**
+     * 按用户名或邮箱点查账号（登录链路专用，含密码列）。
+     *
+     * @param account 登录标识：用户名或邮箱
+     * @return 账号记录；不存在返回 null
+     */
+    default SysUser selectFullByAccount(String account) {
+        return selectOne(new LambdaQueryWrapper<SysUser>()
+                .eq(SysUser::getUsername, account)
+                .or()
+                .eq(SysUser::getEmail, account));
+    }
+
+    /**
+     * 按 ID 查询资料（不含密码列）。
+     *
+     * @param id 用户 ID
+     * @return 账号记录；不存在返回 null
+     */
+    default SysUser selectProfileById(Long id) {
+        return selectOne(profileWrapper().eq(SysUser::getId, id));
+    }
+
+    /**
+     * 管理端分页查询（不含密码列），按创建时间倒序。
+     *
+     * @param page   分页参数
+     * @param keyword 用户名或邮箱关键字（前缀匹配），可为空
+     * @param status 账号状态筛选，可为空
+     * @return 分页结果
+     */
+    default IPage<SysUser> selectPageUsers(IPage<SysUser> page, String keyword, Integer status) {
+        LambdaQueryWrapper<SysUser> wrapper = profileWrapper().orderByDesc(SysUser::getCreateTime);
+        if (keyword != null && !keyword.isBlank()) {
+            wrapper.and(condition -> condition
+                    .likeRight(SysUser::getUsername, keyword)
+                    .or()
+                    .likeRight(SysUser::getEmail, keyword));
+        }
+        if (status != null) {
+            wrapper.eq(SysUser::getStatus, status);
+        }
+        return selectPage(page, wrapper);
+    }
+
+    private static LambdaQueryWrapper<SysUser> profileWrapper() {
+        return new LambdaQueryWrapper<SysUser>()
+                .select(SysUser::getId, SysUser::getUsername, SysUser::getEmail, SysUser::getNickname,
+                        SysUser::getAvatar, SysUser::getRole, SysUser::getStatus,
+                        SysUser::getLastLoginTime, SysUser::getCreateTime);
+    }
+}

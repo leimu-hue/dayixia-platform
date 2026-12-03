@@ -5,9 +5,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
  * 应用启动类。
- * 放在根包 com.dayixia.platform 下，便于扫描 common / ai / server 各模块的组件。
+ * 扫描范围固定为 com.dayixia，覆盖 common / ai / user / server 各模块的组件。
  */
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = "com.dayixia")
 public class DayixiaApplication {
 
     public static void main(String[] args) {

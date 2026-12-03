@@ -1,0 +1,99 @@
+package com.dayixia.user.impl.security;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+
+import javax.crypto.SecretKey;
+
+import org.springframework.stereotype.Component;
+
+import com.dayixia.common.BusinessException;
+import com.dayixia.common.ErrorCode;
+import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.model.UserPrincipal;
+import com.dayixia.user.impl.config.AuthProperties;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+
+/**
+ * 登录凭证（JWT）签发与解析，认证体系中唯一的自研胶水层。
+ *
+ * <p>载荷：用户 ID、用户名、角色快照、签发时间、过期时间；HS256 对称签名。
+ */
+@Component
+public class JwtTokenProvider {
+
+    private static final String CLAIM_USERNAME = "username";
+    private static final String CLAIM_ROLE = "role";
+
+    private final SecretKey secretKey;
+    private final long expireSeconds;
+
+    public JwtTokenProvider(AuthProperties authProperties) {
+        this.secretKey = Keys.hmacShaKeyFor(authProperties.jwtSecret().getBytes(StandardCharsets.UTF_8));
+        this.expireSeconds = authProperties.jwtExpireSeconds();
+    }
+
+    /**
+     * 签发登录凭证。
+     *
+     * @param principal 登录态模型（用户 ID、用户名、角色）
+     * @return 签名后的令牌字符串
+     */
+    public String generate(UserPrincipal principal) {
+        Date now = new Date();
+        return Jwts.builder()
+                .subject(String.valueOf(principal.id()))
+                .claim(CLAIM_USERNAME, principal.username())
+                .claim(CLAIM_ROLE, principal.role().code())
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + expireSeconds * 1000))
+                .signWith(secretKey, Jwts.SIG.HS256)
+                .compact();
+    }
+
+    /**
+     * 解析登录凭证。
+     *
+     * @param token 令牌字符串
+     * @return 登录态模型（不含任何凭证类字段）
+     * @throws BusinessException 令牌无效（未登录）或令牌过期（登录已过期）
+     */
+    public UserPrincipal parse(String token) {
+        Claims claims;
+        try {
+            claims = Jwts.parser().verifyWith(secretKey).build().parseSignedClaims(token).getPayload();
+        } catch (ExpiredJwtException e) {
+            throw new BusinessException(ErrorCode.LOGIN_EXPIRED, e);
+        } catch (JwtException | IllegalArgumentException e) {
+            // 篡改、格式非法统一按未登录处理，不透出内部细节
+            throw new BusinessException(ErrorCode.NOT_LOGGED_IN, e);
+        }
+        return toPrincipal(claims);
+    }
+
+    /**
+     * 令牌有效期（秒）。
+     */
+    public long expireSeconds() {
+        return expireSeconds;
+    }
+
+    private UserPrincipal toPrincipal(Claims claims) {
+        String subject = claims.getSubject();
+        String username = claims.get(CLAIM_USERNAME, String.class);
+        String role = claims.get(CLAIM_ROLE, String.class);
+        if (subject == null || username == null || role == null) {
+            throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
+        }
+        try {
+            return new UserPrincipal(Long.valueOf(subject), username, Role.ofCode(role));
+        } catch (NumberFormatException e) {
+            throw new BusinessException(ErrorCode.NOT_LOGGED_IN, e);
+        }
+    }
+}

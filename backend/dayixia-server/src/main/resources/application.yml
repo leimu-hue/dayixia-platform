@@ -23,3 +23,15 @@ spring:
       base-url: ${AI_BASE_URL:https://api.openai.com}
       chat:
         model: ${AI_MODEL:gpt-4o-mini}
+
+# 用户模块：认证、缓存与文件存储
+dayixia:
+  auth:
+    # 令牌签名密钥由环境变量提供，禁止硬编码；缺失时启动失败
+    jwt-secret: ${JWT_SECRET}
+    jwt-expire-seconds: 7200
+  user:
+    cache-max-size: 1000
+    cache-ttl-seconds: 300
+  storage:
+    local-root: ${STORAGE_LOCAL_ROOT:./data/files}

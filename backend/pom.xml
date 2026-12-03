@@ -21,6 +21,7 @@
     <modules>
         <module>dayixia-common</module>
         <module>dayixia-ai</module>
+        <module>dayixia-user</module>
         <module>dayixia-server</module>
     </modules>
 
@@ -35,6 +36,8 @@
         <!-- Spring AI 2.x 对应 Spring Boot 4.x -->
         <spring-ai.version>2.1.0</spring-ai.version>
         <mybatis-plus.version>3.5.19</mybatis-plus.version>
+        <!-- JWT 登录凭证签发解析 -->
+        <jjwt.version>0.12.6</jjwt.version>
     </properties>
 
     <dependencyManagement>
@@ -64,6 +67,11 @@
             <dependency>
                 <groupId>com.dayixia</groupId>
                 <artifactId>dayixia-ai</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dayixia</groupId>
+                <artifactId>dayixia-user</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

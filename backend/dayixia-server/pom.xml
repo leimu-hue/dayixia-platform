@@ -24,6 +24,10 @@
             <artifactId>dayixia-ai</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.dayixia</groupId>
+            <artifactId>dayixia-user</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>

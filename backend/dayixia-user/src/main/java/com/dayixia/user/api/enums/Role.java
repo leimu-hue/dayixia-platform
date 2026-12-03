@@ -1,0 +1,40 @@
+package com.dayixia.user.api.enums;
+
+/**
+ * 平台角色。
+ *
+ * <p>code 与账号表 role 字段取值一致，用于登录凭证与出参对象。
+ */
+public enum Role {
+
+    /** 普通用户。 */
+    USER("user"),
+    /** 管理员。 */
+    ADMIN("admin");
+
+    private final String code;
+
+    Role(String code) {
+        this.code = code;
+    }
+
+    public String code() {
+        return code;
+    }
+
+    /**
+     * 按账号表角色取值解析角色。
+     *
+     * @param code 账号表 role 字段取值
+     * @return 对应角色；未知取值按最小权限返回 {@link #USER}
+     */
+    public static Role ofCode(String code) {
+        for (Role role : values()) {
+            if (role.code.equals(code)) {
+                return role;
+            }
+        }
+        // ponytail: 未知角色按最小权限兜底，出现即说明数据异常，需同步排查来源
+        return USER;
+    }
+}

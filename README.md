@@ -32,6 +32,7 @@
 | --- | --- |
 | `dayixia-common` | 公共能力：统一响应规范、错误码体系、全局异常处理、国际化消息 |
 | `dayixia-ai` | AI 能力：模型接入、智能体编排与 AI 工作流节点（基于 Spring AI） |
+| `dayixia-user` | 用户模块：账号、认证鉴权（JWT）、个人资料、头像上传与管理端用户管理 |
 | `dayixia-server` | 服务入口：启动类、配置管理、Web 接口 |
 
 前端基于 Vite + React 19 + Ant Design 6，并使用 Ant Design Pro 组件体系（ProComponents 3，ProLayout / ProForm / ProTable 等）搭建中后台界面；组件 API 可通过 `npx antd info <Component>` 查询。开发环境通过代理与后端联调；数据层使用 MySQL + MyBatis-Plus；AI 侧通过 OpenAI 兼容协议接入，可平滑切换 DeepSeek、OpenAI 等模型服务。
@@ -63,6 +64,7 @@ dayixia-platform/
 │   ├── pom.xml                       # 父 POM：版本统一管理
 │   ├── dayixia-common/               # 公共能力：统一响应、错误码、全局异常处理
 │   ├── dayixia-ai/                   # AI 能力：Spring AI 模型接入与封装
+│   ├── dayixia-user/                 # 用户模块：账号、认证鉴权与用户管理
 │   └── dayixia-server/               # Web 入口：启动类、配置
 ├── frontend/                         # 前端（Vite + React + TS + Ant Design 6）
 │   ├── src/App.tsx                   # ProLayout 外壳与页面入口
@@ -132,6 +134,8 @@ npx antd info <Component>          # 查询组件属性/API
 | `AI_API_KEY` | （空） | OpenAI 兼容接口的 API Key，调用 AI 前必须配置 |
 | `AI_BASE_URL` | `https://api.openai.com` | 可指向任意 OpenAI 兼容服务 |
 | `AI_MODEL` | `gpt-4o-mini` | 模型名称 |
+| `JWT_SECRET` | （无） | 登录令牌签名密钥（不少于 32 字符），缺失时启动失败 |
+| `STORAGE_LOCAL_ROOT` | `./data/files` | 头像等文件的本地存储根目录 |
 
 ## 项目状态与演进
 
