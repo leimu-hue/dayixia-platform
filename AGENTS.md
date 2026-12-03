@@ -14,13 +14,14 @@
 | --- | --- |
 | `backend/dayixia-common` | 公共能力：统一响应、错误码、全局异常、国际化消息 |
 | `backend/dayixia-ai` | AI 能力：Spring AI 模型接入、智能体与工作流封装 |
+| `backend/dayixia-user` | 用户模块：账号、认证鉴权、个人资料、头像上传与管理端用户管理 |
 | `backend/dayixia-server` | 服务入口：启动类、配置、Web 接口 |
-| `frontend/src` | 页面与业务代码（当前仅 ProLayout 外壳） |
+| `frontend/src` | 页面与业务代码：`api/` 请求层与出入参类型、`context/` 登录态、`pages/` 与 `components/`（层内按业务领域分子目录）、`router/` 路由与守卫 |
 | `docs/hld` | 需求与概要设计文档 |
 | `docs/demo` | 前端 demo 界面（原型、示例页面） |
 | `sql/` | 数据库初始化脚本 |
 
-依赖方向：`dayixia-server → dayixia-ai → dayixia-common`，禁止反向依赖。
+依赖方向：`dayixia-server → dayixia-ai / dayixia-user → dayixia-common`，禁止反向依赖。
 
 ## 3. 命令
 
@@ -59,6 +60,8 @@ npx antd info <Component>            # 写 antd / ProComponents 代码前必须�
 - 不要删除或改动父 POM 中的注解处理配置（`<proc>full</proc>`、`lombok` / `mapstruct-processor` / `lombok-mapstruct-binding` 三条 processor path）：JDK 23+ 默认关闭注解处理，删了 Lombok 与 MapStruct 都会失效。
 
 ### 4.2 前端（TypeScript / React）
+
+- 目录分层固定为 `api/`（请求层与出入参类型）、`context/`（全局状态如登录态）、`router/`（路由与守卫）、`pages/` 与 `components/`；`pages/`、`components/` 层内按业务领域分子目录（如 `pages/user/`），新增业务模块在层内新增领域子目录，不新建顶层目录。
 
 - tsconfig 已开启全严格检查（`strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes` 等），不得为绕过编译错误而关闭。
 - 禁止显式 `any`（Biome `suspicious.noExplicitAny = error`）；不确定类型用 `unknown` 并收窄。
