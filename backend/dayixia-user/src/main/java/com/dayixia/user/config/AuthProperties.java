@@ -1,4 +1,4 @@
-package com.dayixia.user.impl.config;
+package com.dayixia.user.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

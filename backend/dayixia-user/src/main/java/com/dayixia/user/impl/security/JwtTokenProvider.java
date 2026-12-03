@@ -11,7 +11,7 @@ import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.UserPrincipal;
-import com.dayixia.user.impl.config.AuthProperties;
+import com.dayixia.user.config.AuthProperties;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;

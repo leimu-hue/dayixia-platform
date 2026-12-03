@@ -1,4 +1,4 @@
-package com.dayixia.user.persistence;
+package com.dayixia.user.config;
 
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.Bean;

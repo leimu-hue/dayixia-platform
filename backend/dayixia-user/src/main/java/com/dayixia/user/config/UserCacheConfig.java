@@ -1,8 +1,7 @@
-package com.dayixia.user.impl.cache;
+package com.dayixia.user.config;
 
 import java.util.concurrent.TimeUnit;
 
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
@@ -20,7 +19,6 @@ import com.github.benmanes.caffeine.cache.Caffeine;
  */
 @Configuration
 @EnableCaching
-@EnableConfigurationProperties(UserCacheProperties.class)
 public class UserCacheConfig {
 
     /** 用户相关缓存名，缓存键统一为 user:{userId} 形式。 */

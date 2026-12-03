@@ -1,9 +1,8 @@
-package com.dayixia.user.impl.security;
+package com.dayixia.user.config;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,7 +27,9 @@ import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.Result;
 import com.dayixia.user.api.enums.Role;
-import com.dayixia.user.impl.config.AuthProperties;
+import com.dayixia.user.impl.security.DomainUserDetailsService;
+import com.dayixia.user.impl.security.JwtAuthenticationFilter;
+import com.dayixia.user.impl.security.JwtTokenProvider;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -45,7 +46,6 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 @Configuration
 @EnableWebSecurity
-@EnableConfigurationProperties(AuthProperties.class)
 @RequiredArgsConstructor
 public class SecurityConfig {
 

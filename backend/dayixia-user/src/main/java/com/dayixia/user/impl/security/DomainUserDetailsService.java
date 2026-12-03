@@ -1,5 +1,6 @@
 package com.dayixia.user.impl.security;
 
+import org.jspecify.annotations.NonNull;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -27,7 +28,7 @@ public class DomainUserDetailsService implements UserDetailsService {
     private final UserMapper userMapper;
 
     @Override
-    public UserDetails loadUserByUsername(String account) throws UsernameNotFoundException {
+    public UserDetails loadUserByUsername(@NonNull String account) throws UsernameNotFoundException {
         SysUser user = userMapper.selectFullByAccount(account);
         if (user == null) {
             throw new UsernameNotFoundException("Account not found");

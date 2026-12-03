@@ -1,10 +1,13 @@
-package com.dayixia.user.web;
+package com.dayixia.user.config;
 
 import java.util.List;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import com.dayixia.user.api.annotation.CurrentUser;
+import com.dayixia.user.web.support.CurrentUserArgumentResolver;
 
 import lombok.RequiredArgsConstructor;
 

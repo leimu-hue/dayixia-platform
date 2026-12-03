@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
+import com.dayixia.user.config.StorageProperties;
 
 /**
  * 本地头像存储测试（对应测试计划 2.10 存储部分）。

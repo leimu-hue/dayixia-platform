@@ -9,12 +9,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.FileStorage;
+import com.dayixia.user.config.StorageProperties;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,7 +25,6 @@ import lombok.RequiredArgsConstructor;
  * 读取时文件名走白名单校验，防路径穿越与探测。
  */
 @Component
-@EnableConfigurationProperties(StorageProperties.class)
 @RequiredArgsConstructor
 public class LocalFileStorage implements FileStorage {
 

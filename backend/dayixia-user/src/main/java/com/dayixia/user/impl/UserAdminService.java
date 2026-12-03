@@ -13,9 +13,9 @@ import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageResult;
 import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.UserPageQuery;
+import com.dayixia.user.config.UserCacheConfig;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.impl.cache.UserCacheConfig;
 import com.dayixia.user.mapper.UserMapper;
 
 import lombok.RequiredArgsConstructor;

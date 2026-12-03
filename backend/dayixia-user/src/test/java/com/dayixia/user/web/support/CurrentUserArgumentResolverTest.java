@@ -1,4 +1,4 @@
-package com.dayixia.user.web;
+package com.dayixia.user.web.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
