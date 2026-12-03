@@ -65,7 +65,8 @@ export default function AdminUsersPage() {
     {
       title: '状态',
       dataIndex: 'status',
-      key: 'statusFilter',
+      // 不设 key：ProTable 搜索表单的字段名取 column.name || column.key || column.dataIndex，
+      // 设了 key 就会注册成 key 名，onSubmit 里按 status 取不到值（表格列另用 statusTag 作 key 避免重名）
       hideInTable: true,
       valueType: 'select',
       // 用 options 显式传数字 value：valueEnum 的对象键在运行时是字符串，会与 0 | 1 类型不符
@@ -116,7 +117,7 @@ export default function AdminUsersPage() {
     {
       title: '状态',
       dataIndex: 'status',
-      key: 'status',
+      key: 'statusTag',
       search: false,
       render: (_, record) => (
         <Tag color={record.status === 1 ? 'success' : 'default'}>
