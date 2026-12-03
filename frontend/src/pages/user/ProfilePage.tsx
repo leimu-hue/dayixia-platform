@@ -1,0 +1,144 @@
+import { ProForm, ProFormText, type ProFormRef } from '@ant-design/pro-components'
+import { Card, message, Modal } from 'antd'
+import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { apiErrorMessage, ApiError } from '../../api/client'
+import AvatarUpload from '../../components/user/AvatarUpload'
+import { useAuth } from '../../context/AuthContext'
+import { changePassword, updateProfile } from '../../api/user'
+
+interface ProfileFormValues {
+  nickname: string
+}
+
+interface PasswordFormValues {
+  oldPassword: string
+  newPassword: string
+  confirm: string
+}
+
+const cardStyle = { maxWidth: 720 }
+
+export default function ProfilePage() {
+  const { user, applyUser, logout } = useAuth()
+  const navigate = useNavigate()
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatar ?? '')
+  const passwordFormRef = useRef<ProFormRef<PasswordFormValues> | undefined>(undefined)
+
+  if (!user) return null
+
+  const handleUpdateProfile = async (values: ProfileFormValues) => {
+    try {
+      const updated = await updateProfile({ nickname: values.nickname.trim(), avatar: avatarUrl })
+      applyUser(updated)
+      message.success('资料已更新')
+      return true
+    } catch (error) {
+      message.error(apiErrorMessage(error))
+      return false
+    }
+  }
+
+  const handleChangePassword = async (values: PasswordFormValues) => {
+    try {
+      await changePassword(values.oldPassword, values.newPassword)
+      passwordFormRef.current?.resetFields()
+      Modal.confirm({
+        title: '密码修改成功',
+        content: '为了账号安全，请使用新密码重新登录。',
+        okText: '重新登录',
+        cancelText: '稍后再说',
+        onOk: async () => {
+          await logout()
+          navigate('/login')
+        },
+      })
+      return true
+    } catch (error) {
+      // 42201-原密码错误：定位到原密码字段
+      if (error instanceof ApiError && error.code === 42201) {
+        passwordFormRef.current?.setFields([{ name: 'oldPassword', errors: [error.message] }])
+      } else {
+        message.error(apiErrorMessage(error))
+      }
+      return false
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <Card title="基本资料" style={cardStyle}>
+        <div style={{ marginBottom: 24 }}>
+          <div style={{ marginBottom: 8 }}>头像</div>
+          <AvatarUpload value={avatarUrl} onChange={setAvatarUrl} />
+        </div>
+        <ProForm<ProfileFormValues>
+          layout="vertical"
+          initialValues={{ nickname: user.nickname }}
+          onFinish={handleUpdateProfile}
+          submitter={{
+            searchConfig: { submitText: '保存资料' },
+            resetButtonProps: false,
+          }}
+        >
+          <ProFormText
+            name="nickname"
+            label="昵称"
+            placeholder="1–32 个字符"
+            rules={[
+              { required: true, message: '请输入昵称' },
+              { max: 32, message: '昵称不能超过 32 个字符' },
+            ]}
+          />
+        </ProForm>
+      </Card>
+
+      <Card title="修改密码" style={cardStyle}>
+        <ProForm<PasswordFormValues>
+          formRef={passwordFormRef}
+          layout="vertical"
+          onFinish={handleChangePassword}
+          submitter={{
+            searchConfig: { submitText: '修改密码' },
+            resetButtonProps: false,
+          }}
+        >
+          <ProFormText.Password
+            name="oldPassword"
+            label="原密码"
+            placeholder="请输入原密码"
+            rules={[{ required: true, message: '请输入原密码' }]}
+          />
+          <ProFormText.Password
+            name="newPassword"
+            label="新密码"
+            placeholder="8–64 位，需同时包含字母与数字"
+            rules={[
+              { required: true, message: '请输入新密码' },
+              {
+                pattern: /^(?=.*[A-Za-z])(?=.*\d)[\S]{8,64}$/,
+                message: '密码为 8–64 位，需同时包含字母与数字',
+              },
+            ]}
+          />
+          <ProFormText.Password
+            name="confirm"
+            label="确认新密码"
+            placeholder="请再次输入新密码"
+            rules={[
+              { required: true, message: '请再次输入新密码' },
+              {
+                validator: (_, value) => {
+                  if (!value || value === passwordFormRef.current?.getFieldValue('newPassword')) {
+                    return Promise.resolve()
+                  }
+                  return Promise.reject(new Error('两次输入的密码不一致'))
+                },
+              },
+            ]}
+          />
+        </ProForm>
+      </Card>
+    </div>
+  )
+}
