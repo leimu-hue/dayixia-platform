@@ -31,3 +31,9 @@ CREATE TABLE IF NOT EXISTS `sys_user`
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci COMMENT ='用户账号表';
+
+-- 初始化密码：admin123456
+INSERT INTO sys_user (username, email, password, nickname, role, status)
+VALUES ('admin01', 'admin01@example.com',
+        '$2a$10$RRj69/OmNj8FRe/t6CibWeXq.E7JLaB.iyDcV/dpqqjz/wVhD0d.W',
+        '管理员', 'admin', 1);
