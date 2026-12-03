@@ -10,10 +10,6 @@ dist/
 dist-ssr/
 *.local
 
-# 工具自动生成
-pnpm-lock.yaml
-pnpm-workspace.yaml
-
 # 环境变量
 .env
 .env.*
