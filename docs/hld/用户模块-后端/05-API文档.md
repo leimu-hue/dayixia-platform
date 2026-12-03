@@ -5,6 +5,7 @@
 | 版本 | 日期 | 作者 | 变更内容 |
 |------|------|------|----------|
 | 1.26.1203.2 | 2026-12-03 | leimu-hue | 初始版本 |
+| 1.26.1203.4 | 2026-12-03 | leimu-hue | 注册增加邮箱、登录改用户名或邮箱（account）；新增 2.9 上传头像与 2.10 获取头像文件；补充错误码 |
 
 ## 一、接口清单
 
@@ -24,25 +25,31 @@
 |--------|----------|------|----------|
 | 0 | 200 | 成功 | - |
 | 40001 | 400 | 参数校验失败 | 按提示修正参数 |
+| 40002 | 400 | 文件类型不支持 | 重新选择图片（jpg/png/webp） |
+| 40003 | 400 | 文件大小超过限制 | 压缩后重试（≤2MB） |
 | 40101 | 401 | 未登录或登录凭证无效 | 跳转登录页 |
 | 40102 | 401 | 登录已过期 | 跳转登录页重新登录 |
-| 40103 | 401 | 用户名或密码错误 | 重新输入 |
+| 40103 | 401 | 账号或密码错误 | 重新输入 |
 | 40104 | 401 | 账号已被禁用 | 联系管理员 |
 | 40301 | 403 | 无权限 | 返回首页或提示无权限 |
 | 40302 | 403 | 不能操作自己 | 更换操作对象 |
 | 40401 | 404 | 用户不存在 | 刷新后重试 |
+| 40402 | 404 | 文件不存在 | 刷新后重试 |
 | 40901 | 409 | 用户名已存在 | 更换用户名 |
+| 40902 | 409 | 邮箱已存在 | 更换邮箱 |
 | 42201 | 422 | 原密码错误 | 重新输入原密码 |
 | 50000 | 500 | 系统繁忙，请稍后重试 | 稍后重试 |
 
 | 模块 | 类型 | 接口 | 协议 | 鉴权 | 用途与场景描述 |
 |------|------|------|------|------|---------------|
-| 认证 | POST | /api/auth/register | HTTPS | 无需鉴权 | 用户名+密码注册，注册成功自动登录 |
-| 认证 | POST | /api/auth/login | HTTPS | 无需鉴权 | 登录并签发访问令牌 |
+| 认证 | POST | /api/auth/register | HTTPS | 无需鉴权 | 用户名+邮箱+密码注册，注册成功自动登录 |
+| 认证 | POST | /api/auth/login | HTTPS | 无需鉴权 | 用户名或邮箱+密码登录并签发访问令牌 |
 | 认证 | POST | /api/auth/logout | HTTPS | 需登录 | 登出，客户端丢弃令牌 |
 | 个人 | GET | /api/user/me | HTTPS | 需登录 | 查询当前登录用户信息 |
 | 个人 | PUT | /api/user/me | HTTPS | 需登录 | 修改昵称与头像 |
 | 个人 | PUT | /api/user/password | HTTPS | 需登录 | 修改密码 |
+| 个人 | POST | /api/user/avatar | HTTPS | 需登录 | 上传头像图片，返回访问 URL |
+| 文件 | GET | /api/files/avatars/{filename} | HTTPS | 无需鉴权 | 读取头像图片文件 |
 | 管理端 | GET | /api/admin/users | HTTPS | 需管理员 | 分页查询用户列表 |
 | 管理端 | PUT | /api/admin/users/{id}/status | HTTPS | 需管理员 | 启用/禁用账号 |
 
@@ -52,7 +59,7 @@
 
 **接口名称**：用户注册
 
-**描述**：用户以用户名与密码创建账号。用户名全局唯一（含已注销账号）；注册成功即签发访问令牌，用户可直接进入平台。
+**描述**：用户以用户名、邮箱与密码创建账号。用户名与邮箱均全局唯一（含已注销账号）；注册成功即签发访问令牌，用户可直接进入平台。
 
 **URI**：/api/auth/register
 
@@ -69,6 +76,7 @@
 ```json
 {
   "username": "dayixia_001",
+  "email": "dayixia@example.com",
   "password": "abc12345"
 }
 ```
@@ -78,6 +86,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | username | string | 是 | 用户名，3–32 位，仅字母/数字/下划线 |
+| email | string | 是 | 邮箱，标准邮箱格式，不超过 128 字符，全局唯一 |
 | password | string | 是 | 密码，8–64 位，至少含字母与数字 |
 
 **返回参数**：
@@ -91,6 +100,7 @@
 | data.expiresIn | long | 有效期（秒） |
 | data.user.id | long | 用户 ID |
 | data.user.username | string | 用户名 |
+| data.user.email | string | 邮箱 |
 | data.user.nickname | string | 昵称 |
 | data.user.avatar | string | 头像 URL，空串表示未设置 |
 | data.user.role | string | 角色：user / admin |
@@ -100,8 +110,9 @@
 | 响应码 | 说明 | 处理建议 |
 |--------|------|----------|
 | 0 | 成功 | 保存令牌，进入平台 |
-| 40001 | 参数校验失败 | 按提示修正用户名或密码 |
+| 40001 | 参数校验失败 | 按提示修正用户名、邮箱或密码 |
 | 40901 | 用户名已存在 | 更换用户名 |
+| 40902 | 邮箱已存在 | 更换邮箱 |
 
 **调用示例**：
 
@@ -122,6 +133,7 @@ POST /api/auth/register
     "user": {
       "id": 1,
       "username": "dayixia_001",
+      "email": "dayixia@example.com",
       "nickname": "",
       "avatar": "",
       "role": "user"
@@ -134,7 +146,7 @@ POST /api/auth/register
 
 **接口名称**：用户登录
 
-**描述**：以用户名与密码登录，成功后签发访问令牌。用户名不存在与密码错误合并为同一提示，防止账号枚举。
+**描述**：以用户名或邮箱（account）与密码登录，成功后签发访问令牌。登录标识不存在与密码错误合并为同一提示，防止账号枚举。
 
 **URI**：/api/auth/login
 
@@ -150,7 +162,7 @@ POST /api/auth/register
 
 ```json
 {
-  "username": "dayixia_001",
+  "account": "dayixia_001",
   "password": "abc12345"
 }
 ```
@@ -159,7 +171,7 @@ POST /api/auth/register
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| username | string | 是 | 用户名 |
+| account | string | 是 | 登录标识：用户名或邮箱 |
 | password | string | 是 | 密码 |
 
 **返回参数**：
@@ -173,6 +185,7 @@ POST /api/auth/register
 | data.expiresIn | long | 有效期（秒） |
 | data.user.id | long | 用户 ID |
 | data.user.username | string | 用户名 |
+| data.user.email | string | 邮箱 |
 | data.user.nickname | string | 昵称 |
 | data.user.avatar | string | 头像 URL |
 | data.user.role | string | 角色：user / admin |
@@ -183,7 +196,7 @@ POST /api/auth/register
 |--------|------|----------|
 | 0 | 成功 | 保存令牌，进入平台 |
 | 40001 | 参数校验失败 | 按提示修正 |
-| 40103 | 用户名或密码错误 | 重新输入 |
+| 40103 | 账号或密码错误 | 重新输入 |
 | 40104 | 账号已被禁用 | 联系管理员 |
 
 **调用示例**：
@@ -205,6 +218,7 @@ POST /api/auth/login
     "user": {
       "id": 1,
       "username": "dayixia_001",
+      "email": "dayixia@example.com",
       "nickname": "小搭",
       "avatar": "https://cdn.example.com/avatar/1.png",
       "role": "user"
@@ -289,6 +303,7 @@ Authorization: Bearer <accessToken>
 | msg | string | 提示信息 |
 | data.id | long | 用户 ID |
 | data.username | string | 用户名 |
+| data.email | string | 邮箱 |
 | data.nickname | string | 昵称 |
 | data.avatar | string | 头像 URL |
 | data.role | string | 角色：user / admin |
@@ -355,7 +370,7 @@ Authorization: Bearer <accessToken>
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | nickname | string | 是 | 昵称，1–32 个字符 |
-| avatar | string | 是 | 头像 URL，不超过 255 字符，可传空串表示清空 |
+| avatar | string | 是 | 头像 URL，不超过 255 字符，可传空串表示清空；可通过 2.9 上传获取 |
 
 **返回参数**：
 
@@ -467,7 +482,7 @@ Authorization: Bearer <accessToken>
 
 **接口名称**：管理端用户列表查询
 
-**描述**：管理员分页查询平台用户，支持按用户名关键字与账号状态筛选，按创建时间倒序返回。
+**描述**：管理员分页查询平台用户，支持按用户名或邮箱关键字与账号状态筛选，按创建时间倒序返回。
 
 **URI**：/api/admin/users
 
@@ -483,7 +498,7 @@ Authorization: Bearer <accessToken>
 |--------|------|------|------|------|
 | page | int | 否 | 页码，默认 1，小于 1 按 1 处理 | 1 |
 | size | int | 否 | 页大小，默认 10，最大 100 | 10 |
-| keyword | string | 否 | 用户名关键字（前缀匹配） | dayixia |
+| keyword | string | 否 | 用户名或邮箱关键字（前缀匹配） | dayixia |
 | status | int | 否 | 账号状态筛选：0-禁用，1-正常；不传查全部 | 1 |
 
 **请求体（Body）**：无
@@ -499,6 +514,7 @@ Authorization: Bearer <accessToken>
 | data.size | int | 当前页大小 |
 | data.list[].id | long | 用户 ID |
 | data.list[].username | string | 用户名 |
+| data.list[].email | string | 邮箱 |
 | data.list[].nickname | string | 昵称 |
 | data.list[].avatar | string | 头像 URL |
 | data.list[].role | string | 角色：user / admin |
@@ -536,6 +552,7 @@ Authorization: Bearer <accessToken>
       {
         "id": 1,
         "username": "dayixia_001",
+        "email": "dayixia@example.com",
         "nickname": "小搭",
         "avatar": "https://cdn.example.com/avatar/1.png",
         "role": "user",
@@ -616,4 +633,102 @@ Authorization: Bearer <accessToken>
   "msg": "",
   "data": null
 }
+```
+
+### 2.9 上传头像
+
+**接口名称**：上传头像图片
+
+**描述**：当前登录用户上传头像图片（jpg/png/webp，不超过 2MB），服务端保存后返回访问 URL。该 URL 随 2.5 修改个人资料写入头像字段后生效。
+
+**URI**：/api/user/avatar
+
+**协议**：HTTPS
+
+**请求方法**：POST
+
+**鉴权**：需登录（Bearer）
+
+**请求参数（Query String）**：无
+
+**请求体（Body）**：multipart/form-data
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| file | file | 是 | 头像图片文件，仅 jpg/png/webp，不超过 2MB |
+
+**返回参数**：
+
+| 属性 | 类型 | 说明 |
+|------|------|------|
+| code | long | 响应码 |
+| msg | string | 提示信息 |
+| data.url | string | 头像访问 URL（形如 /api/files/avatars/{文件名}） |
+
+**响应码说明**：
+
+| 响应码 | 说明 | 处理建议 |
+|--------|------|----------|
+| 0 | 成功 | 获取 URL 后随资料保存写入头像字段 |
+| 40001 | 参数校验失败（文件为空） | 重新选择文件 |
+| 40002 | 文件类型不支持 | 仅支持 jpg/png/webp |
+| 40003 | 文件大小超过限制 | 压缩至 2MB 以内后重试 |
+| 40101 / 40102 | 未登录 / 登录已过期 | 跳转登录页 |
+
+**调用示例**：
+
+```text
+POST /api/user/avatar
+Authorization: Bearer <accessToken>
+Content-Type: multipart/form-data
+（form 字段 file 携带图片二进制内容）
+```
+
+**返回示例**：
+
+```json
+{
+  "code": 0,
+  "msg": "",
+  "data": {
+    "url": "/api/files/avatars/5f2a9c1e7b3d4a86.png"
+  }
+}
+```
+
+### 2.10 获取头像文件
+
+**接口名称**：获取头像图片文件
+
+**描述**：按文件名读取头像图片，供浏览器图片标签展示。无需鉴权（图片标签无法携带请求头）；文件名由服务端生成并经白名单校验，文件名非法与文件缺失统一按"文件不存在"处理。
+
+**URI**：/api/files/avatars/{filename}
+
+**协议**：HTTPS
+
+**请求方法**：GET
+
+**鉴权**：无需鉴权
+
+**请求参数（Path）**：
+
+| 参数名 | 类型 | 必填 | 说明 | 示例 |
+|--------|------|------|------|------|
+| filename | string | 是 | 头像文件名（上传接口返回 URL 的末段） | 5f2a9c1e7b3d4a86.png |
+
+**请求体（Body）**：无
+
+**返回参数**：成功返回图片二进制内容（Content-Type 按扩展名：image/jpeg、image/png、image/webp）；失败返回统一响应结构。
+
+**响应码说明**：
+
+| 响应码 | 说明 | 处理建议 |
+|--------|------|----------|
+| 0（HTTP 200，body 为图片字节） | 成功 | - |
+| 40402 | 文件不存在（含文件名非法） | 提示重新上传头像 |
+
+**调用示例**：
+
+```text
+GET /api/files/avatars/5f2a9c1e7b3d4a86.png
 ```
