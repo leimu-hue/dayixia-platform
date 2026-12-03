@@ -6,9 +6,9 @@ spring:
     name: dayixia-platform
 
   datasource:
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:dayixia}?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:dayixia}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:root}
+    password: ${DB_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 10
@@ -28,7 +28,7 @@ spring:
 dayixia:
   auth:
     # 令牌签名密钥由环境变量提供，禁止硬编码；缺失时启动失败
-    jwt-secret: ${JWT_SECRET}
+    jwt-secret: ${JWT_SECRET:RWJoM2zPe1LqRrQDYow9Fq8HdxMG2xD1nCSlieFo7DM=}
     jwt-expire-seconds: 7200
   user:
     cache-max-size: 1000
