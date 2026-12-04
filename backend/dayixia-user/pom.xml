@@ -36,14 +36,10 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aspectj</artifactId>
         </dependency>
-        <!-- 用户资料读查询缓存 -->
+        <!-- 用户资料读查询缓存与凭证撤销缓存：缓存基础设施（自动装配） -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-cache</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.github.ben-manes.caffeine</groupId>
-            <artifactId>caffeine</artifactId>
+            <groupId>com.dayixia</groupId>
+            <artifactId>dayixia-cache</artifactId>
         </dependency>
         <!-- 登录凭证（JWT）签发与解析 -->
         <dependency>

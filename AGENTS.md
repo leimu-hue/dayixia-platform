@@ -13,6 +13,7 @@
 | 路径 | 职责 |
 | --- | --- |
 | `backend/dayixia-common` | 公共能力：统一响应、错误码、全局异常、国际化消息 |
+| `backend/dayixia-cache` | 缓存模块：缓存基础设施自动装配、规格配置、缓存名常量，业务模块引入即用 |
 | `backend/dayixia-ai` | AI 能力：Spring AI 模型接入、智能体与工作流封装 |
 | `backend/dayixia-user` | 用户模块：账号、认证鉴权、个人资料、头像上传与管理端用户管理 |
 | `backend/dayixia-server` | 服务入口：启动类、配置、Web 接口 |
@@ -21,7 +22,7 @@
 | `docs/demo` | 前端 demo 界面（原型、示例页面） |
 | `sql/` | 数据库初始化脚本 |
 
-依赖方向：`dayixia-server → dayixia-ai / dayixia-user → dayixia-common`，禁止反向依赖。
+依赖方向：`dayixia-server → dayixia-ai / dayixia-user → dayixia-common`；缓存基础设施 `dayixia-cache` 由业务模块按需引入（当前 `dayixia-user → dayixia-cache`），禁止反向依赖。
 
 ## 3. 命令
 

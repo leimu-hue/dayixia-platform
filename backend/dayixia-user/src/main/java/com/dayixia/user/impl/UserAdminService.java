@@ -8,12 +8,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.dayixia.cache.CacheNames;
 import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageResult;
 import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.UserPageQuery;
-import com.dayixia.user.config.UserCacheConfig;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
 import com.dayixia.user.mapper.UserMapper;
@@ -59,7 +59,7 @@ public class UserAdminService {
      * @param status     目标状态：0 禁用 / 1 正常
      * @throws BusinessException 状态值非法 / 不能操作自己 / 用户不存在
      */
-    @CacheEvict(cacheNames = UserCacheConfig.USER_CACHE, key = "'user:' + #userId")
+    @CacheEvict(cacheNames = CacheNames.USER, key = "'user:' + #userId")
     @Transactional
     public void updateUserStatus(Long operatorId, Long userId, Integer status) {
         if (status == null || (status != SysUser.STATUS_DISABLED && status != SysUser.STATUS_NORMAL)) {

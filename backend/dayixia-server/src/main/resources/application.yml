@@ -30,8 +30,14 @@ dayixia:
     # 令牌签名密钥由环境变量提供，禁止硬编码；缺失时启动失败
     jwt-secret: ${JWT_SECRET:RWJoM2zPe1LqRrQDYow9Fq8HdxMG2xD1nCSlieFo7DM=}
     jwt-expire-seconds: 7200
-  user:
-    cache-max-size: 1000
-    cache-ttl-seconds: 300
+  cache:
+    max-size: 1000
+    ttl-seconds: 300
+    specs:
+      # 凭证撤销缓存存活期覆盖凭证最长寿命（dayixia.auth.jwt-expire-seconds），过期即自然淘汰
+      auth-token-revoked:
+        ttl-seconds: 7200
+      user-revoked-at:
+        ttl-seconds: 7200
   storage:
     local-root: ${STORAGE_LOCAL_ROOT:./data/files}

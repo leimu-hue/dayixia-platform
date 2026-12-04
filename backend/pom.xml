@@ -20,6 +20,7 @@
 
     <modules>
         <module>dayixia-common</module>
+        <module>dayixia-cache</module>
         <module>dayixia-ai</module>
         <module>dayixia-user</module>
         <module>dayixia-server</module>
@@ -62,6 +63,11 @@
             <dependency>
                 <groupId>com.dayixia</groupId>
                 <artifactId>dayixia-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dayixia</groupId>
+                <artifactId>dayixia-cache</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

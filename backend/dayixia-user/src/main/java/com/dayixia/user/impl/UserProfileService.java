@@ -6,12 +6,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.dayixia.cache.CacheNames;
 import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.model.ChangePasswordRequest;
 import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserProfileVO;
-import com.dayixia.user.config.UserCacheConfig;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
 import com.dayixia.user.mapper.UserMapper;
@@ -41,7 +41,7 @@ public class UserProfileService {
      * @return 资料对象（不含密码字段）
      * @throws BusinessException 用户不存在
      */
-    @Cacheable(cacheNames = UserCacheConfig.USER_CACHE, key = "'user:' + #userId")
+    @Cacheable(cacheNames = CacheNames.USER, key = "'user:' + #userId")
     @Transactional(readOnly = true)
     public UserProfileVO getProfile(Long userId) {
         return userConverter.toProfile(requireUser(userId));
@@ -55,7 +55,7 @@ public class UserProfileService {
      * @return 更新后的资料对象
      * @throws BusinessException 用户不存在
      */
-    @CacheEvict(cacheNames = UserCacheConfig.USER_CACHE, key = "'user:' + #userId")
+    @CacheEvict(cacheNames = CacheNames.USER, key = "'user:' + #userId")
     @Transactional
     public UserProfileVO updateProfile(Long userId, UpdateProfileRequest request) {
         SysUser user = requireUser(userId);
@@ -72,7 +72,7 @@ public class UserProfileService {
      * @param request 密码修改请求（新密码格式由请求对象在边界处校验）
      * @throws BusinessException 用户不存在 / 原密码错误
      */
-    @CacheEvict(cacheNames = UserCacheConfig.USER_CACHE, key = "'user:' + #userId")
+    @CacheEvict(cacheNames = CacheNames.USER, key = "'user:' + #userId")
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest request) {
         // 取账号凭证直连数据库，不走缓存
