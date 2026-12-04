@@ -14,6 +14,7 @@ import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserProfileVO;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
+import com.dayixia.user.impl.security.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class UserProfileService {
     private final UserMapper userMapper;
     private final UserConverter userConverter;
     private final PasswordEncoder passwordEncoder;
+    private final TokenRevocationService tokenRevocationService;
 
     /**
      * 查询当前用户资料。
@@ -87,6 +89,8 @@ public class UserProfileService {
         patch.setId(userId);
         patch.setPassword(passwordEncoder.encode(request.newPassword()));
         userMapper.updateById(patch);
+        // 改密码即失效该用户此前签发的全部凭证，需重新登录
+        tokenRevocationService.revokeUser(userId);
         // 只记录变更事实，不记录任何密码内容
         log.info("Password changed userId={}", userId);
     }

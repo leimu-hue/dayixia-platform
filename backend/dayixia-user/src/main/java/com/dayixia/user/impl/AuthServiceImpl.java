@@ -1,6 +1,7 @@
 package com.dayixia.user.impl;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -24,6 +25,7 @@ import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
 import com.dayixia.user.impl.security.JwtTokenProvider;
+import com.dayixia.user.impl.security.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 
 import lombok.RequiredArgsConstructor;
@@ -49,6 +51,7 @@ public class AuthServiceImpl implements AuthService {
     private final CurrentUserContext currentUserContext;
     private final UserMapper userMapper;
     private final UserConverter userConverter;
+    private final TokenRevocationService tokenRevocationService;
 
     @Override
     @Transactional
@@ -92,8 +95,21 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void logout() {
-        Long userId = currentUserContext.find().map(UserPrincipal::id).orElse(0L);
-        log.info("User logout userId={}", userId);
+        Optional<UserPrincipal> user = currentUserContext.find();
+        if (user.isEmpty()) {
+            // 免登录路径：未登录登出幂等返回
+            log.info("Logout ignored, not logged in");
+            return;
+        }
+        Long userId = user.get().id();
+        Optional<String> tokenId = currentUserContext.currentTokenId();
+        if (tokenId.isPresent()) {
+            tokenRevocationService.revokeToken(tokenId.get());
+        } else {
+            // 存量凭证无唯一标识，按用户级撤销兜底（保守失效该用户全部凭证）
+            tokenRevocationService.revokeUser(userId);
+        }
+        log.info("User logout userId={} tokenIdProvided={}", userId, tokenId.isPresent());
     }
 
     private LoginResultVO buildLoginResult(SysUser user) {

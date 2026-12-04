@@ -16,6 +16,7 @@ import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.UserPageQuery;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
+import com.dayixia.user.impl.security.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 
 import lombok.RequiredArgsConstructor;
@@ -35,6 +36,7 @@ public class UserAdminService {
 
     private final UserMapper userMapper;
     private final UserConverter userConverter;
+    private final TokenRevocationService tokenRevocationService;
 
     /**
      * 分页查询用户列表（不含密码），按创建时间倒序。
@@ -73,6 +75,10 @@ public class UserAdminService {
         patch.setStatus(status);
         if (userMapper.updateById(patch) == 0) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND, userId);
+        }
+        if (status == SysUser.STATUS_DISABLED) {
+            // 禁用即失效该用户此前签发的全部凭证；重新启用不登记，新签发凭证不受历史撤销影响
+            tokenRevocationService.revokeUser(userId);
         }
         log.info("User status updated operatorId={} userId={} status={}", operatorId, userId, status);
     }

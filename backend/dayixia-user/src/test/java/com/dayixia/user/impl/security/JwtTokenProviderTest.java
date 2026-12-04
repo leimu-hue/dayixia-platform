@@ -13,6 +13,7 @@ import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.config.AuthProperties;
+import com.dayixia.user.impl.model.TokenDetail;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -27,14 +28,43 @@ class JwtTokenProviderTest {
     private final JwtTokenProvider tokenProvider = new JwtTokenProvider(new AuthProperties(SECRET, 7200L));
 
     @Test
-    void generateThenParse_roundTripKeepsClaims() {
+    void generateThenParse_roundTripKeepsClaimsAndTokenIdentity() {
         String token = tokenProvider.generate(new UserPrincipal(1L, "dayixia_001", Role.ADMIN));
 
-        UserPrincipal principal = tokenProvider.parse(token);
+        TokenDetail detail = tokenProvider.parse(token);
 
-        assertThat(principal.id()).isEqualTo(1L);
-        assertThat(principal.username()).isEqualTo("dayixia_001");
-        assertThat(principal.role()).isEqualTo(Role.ADMIN);
+        assertThat(detail.principal().id()).isEqualTo(1L);
+        assertThat(detail.principal().username()).isEqualTo("dayixia_001");
+        assertThat(detail.principal().role()).isEqualTo(Role.ADMIN);
+        assertThat(detail.tokenId()).isNotBlank();
+        assertThat(detail.issuedAt()).isNotNull();
+    }
+
+    @Test
+    void generate_eachTokenCarriesDistinctTokenId() {
+        UserPrincipal principal = new UserPrincipal(1L, "dayixia_001", Role.USER);
+
+        TokenDetail first = tokenProvider.parse(tokenProvider.generate(principal));
+        TokenDetail second = tokenProvider.parse(tokenProvider.generate(principal));
+
+        assertThat(first.tokenId()).isNotEqualTo(second.tokenId());
+    }
+
+    @Test
+    void parse_legacyTokenWithoutTokenId_compatible() {
+        String legacy = Jwts.builder()
+                .subject("1")
+                .claim("username", "dayixia_001")
+                .claim("role", "user")
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .compact();
+
+        TokenDetail detail = tokenProvider.parse(legacy);
+
+        assertThat(detail.principal().id()).isEqualTo(1L);
+        assertThat(detail.tokenId()).isNull();
+        assertThat(detail.issuedAt()).isNull();
     }
 
     @Test

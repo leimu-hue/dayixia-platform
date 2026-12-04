@@ -26,6 +26,8 @@ public enum ErrorCode {
     LOGIN_FAILED(40103, HttpStatus.UNAUTHORIZED),
     /** 账号已被禁用。 */
     ACCOUNT_DISABLED(40104, HttpStatus.UNAUTHORIZED),
+    /** 登录已失效（凭证已撤销）。 */
+    TOKEN_REVOKED(40105, HttpStatus.UNAUTHORIZED),
     /** 无权限。 */
     NO_PERMISSION(40301, HttpStatus.FORBIDDEN),
     /** 不能操作自己。 */

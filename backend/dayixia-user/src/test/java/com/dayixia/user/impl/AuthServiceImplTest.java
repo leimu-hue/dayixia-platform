@@ -3,10 +3,13 @@ package com.dayixia.user.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +37,7 @@ import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
 import com.dayixia.user.impl.security.JwtTokenProvider;
+import com.dayixia.user.impl.security.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 
 /**
@@ -55,6 +59,8 @@ class AuthServiceImplTest {
     private CurrentUserContext currentUserContext;
     @Mock
     private UserMapper userMapper;
+    @Mock
+    private TokenRevocationService tokenRevocationService;
 
     private final UserConverter userConverter = Mappers.getMapper(UserConverter.class);
 
@@ -63,7 +69,7 @@ class AuthServiceImplTest {
     @BeforeEach
     void setUp() {
         authService = new AuthServiceImpl(authenticationManager, passwordEncoder, tokenProvider,
-                currentUserContext, userMapper, userConverter);
+                currentUserContext, userMapper, userConverter, tokenRevocationService);
     }
 
     @Test
@@ -181,8 +187,32 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void logout_completesWithoutError() {
+    void logout_notLoggedIn_noRevocation() {
         authService.logout();
+
+        verifyNoInteractions(tokenRevocationService);
+    }
+
+    @Test
+    void logout_withTokenId_revokesCurrentTokenOnly() {
+        when(currentUserContext.find()).thenReturn(Optional.of(new UserPrincipal(1L, "dayixia_001", Role.USER)));
+        when(currentUserContext.currentTokenId()).thenReturn(Optional.of("jti-1"));
+
+        authService.logout();
+
+        verify(tokenRevocationService).revokeToken("jti-1");
+        verify(tokenRevocationService, never()).revokeUser(any());
+    }
+
+    @Test
+    void logout_legacyTokenWithoutId_revokesUserTokens() {
+        when(currentUserContext.find()).thenReturn(Optional.of(new UserPrincipal(1L, "dayixia_001", Role.USER)));
+        when(currentUserContext.currentTokenId()).thenReturn(Optional.empty());
+
+        authService.logout();
+
+        verify(tokenRevocationService).revokeUser(1L);
+        verify(tokenRevocationService, never()).revokeToken(any());
     }
 
     private SysUser existingUser() {

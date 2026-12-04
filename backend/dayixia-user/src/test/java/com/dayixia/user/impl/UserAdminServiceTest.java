@@ -3,6 +3,7 @@ package com.dayixia.user.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,6 +27,7 @@ import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.UserPageQuery;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
+import com.dayixia.user.impl.security.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 
 /**
@@ -36,6 +38,8 @@ class UserAdminServiceTest {
 
     @Mock
     private UserMapper userMapper;
+    @Mock
+    private TokenRevocationService tokenRevocationService;
 
     private final UserConverter userConverter = Mappers.getMapper(UserConverter.class);
 
@@ -43,7 +47,7 @@ class UserAdminServiceTest {
 
     @BeforeEach
     void setUp() {
-        userAdminService = new UserAdminService(userMapper, userConverter);
+        userAdminService = new UserAdminService(userMapper, userConverter, tokenRevocationService);
     }
 
     @Test
@@ -108,6 +112,17 @@ class UserAdminServiceTest {
         verify(userMapper).updateById(captor.capture());
         assertThat(captor.getValue().getId()).isEqualTo(2L);
         assertThat(captor.getValue().getStatus()).isEqualTo(SysUser.STATUS_DISABLED);
+        // 禁用后该用户此前签发的全部凭证失效
+        verify(tokenRevocationService).revokeUser(2L);
+    }
+
+    @Test
+    void updateUserStatus_enableAccount_doesNotRevokeTokens() {
+        when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
+
+        userAdminService.updateUserStatus(1L, 2L, SysUser.STATUS_NORMAL);
+
+        verify(tokenRevocationService, never()).revokeUser(any());
     }
 
     @Test
@@ -124,6 +139,7 @@ class UserAdminServiceTest {
         assertThatThrownBy(() -> userAdminService.updateUserStatus(1L, 99L, SysUser.STATUS_DISABLED))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.USER_NOT_FOUND));
+        verify(tokenRevocationService, never()).revokeUser(any());
     }
 
     @Test

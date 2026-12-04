@@ -27,9 +27,11 @@ import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.Result;
 import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.impl.model.TokenDetail;
 import com.dayixia.user.impl.security.DomainUserDetailsService;
 import com.dayixia.user.impl.security.JwtAuthenticationFilter;
 import com.dayixia.user.impl.security.JwtTokenProvider;
+import com.dayixia.user.impl.security.TokenRevocationService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -51,6 +53,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final JwtTokenProvider jwtTokenProvider;
+    private final TokenRevocationService tokenRevocationService;
     private final MessageSource messageSource;
     private final ObjectMapper objectMapper;
 
@@ -94,15 +97,18 @@ public class SecurityConfig {
     }
 
     /**
-     * 过滤链 401 响应区分“未登录”与“登录已过期”：重新解析一次令牌仅发生在错误路径上。
+     * 过滤链 401 响应区分“未登录 / 登录已过期 / 登录已失效”：重新解析与撤销判定仅发生在错误路径上。
      */
-    private ErrorCode resolveUnauthorizedCode(HttpServletRequest request) {
+    ErrorCode resolveUnauthorizedCode(HttpServletRequest request) {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header == null || !header.startsWith(JwtAuthenticationFilter.BEARER_PREFIX)) {
             return ErrorCode.NOT_LOGGED_IN;
         }
         try {
-            jwtTokenProvider.parse(header.substring(JwtAuthenticationFilter.BEARER_PREFIX.length()));
+            TokenDetail detail = jwtTokenProvider.parse(header.substring(JwtAuthenticationFilter.BEARER_PREFIX.length()));
+            if (tokenRevocationService.isRevoked(detail.principal().id(), detail.tokenId(), detail.issuedAt())) {
+                return ErrorCode.TOKEN_REVOKED;
+            }
         } catch (BusinessException e) {
             return e.getErrorCode();
         }

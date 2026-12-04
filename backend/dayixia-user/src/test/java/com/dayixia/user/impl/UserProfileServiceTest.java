@@ -23,6 +23,7 @@ import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserProfileVO;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
+import com.dayixia.user.impl.security.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 
 /**
@@ -39,6 +40,8 @@ class UserProfileServiceTest {
     private UserMapper userMapper;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Mock
+    private TokenRevocationService tokenRevocationService;
 
     private final UserConverter userConverter = Mappers.getMapper(UserConverter.class);
 
@@ -46,7 +49,7 @@ class UserProfileServiceTest {
 
     @BeforeEach
     void setUp() {
-        userProfileService = new UserProfileService(userMapper, userConverter, passwordEncoder);
+        userProfileService = new UserProfileService(userMapper, userConverter, passwordEncoder, tokenRevocationService);
     }
 
     @Test
@@ -106,6 +109,7 @@ class UserProfileServiceTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.OLD_PASSWORD_WRONG));
         verify(userMapper, never()).updateById(any(SysUser.class));
+        verify(tokenRevocationService, never()).revokeUser(any());
     }
 
     @Test
@@ -121,6 +125,8 @@ class UserProfileServiceTest {
         ArgumentCaptor<SysUser> captor = ArgumentCaptor.forClass(SysUser.class);
         verify(userMapper).updateById(captor.capture());
         assertThat(captor.getValue().getPassword()).isEqualTo("$2a$10$newhash");
+        // 改密码后该用户此前签发的全部凭证失效
+        verify(tokenRevocationService).revokeUser(1L);
     }
 
     @Test

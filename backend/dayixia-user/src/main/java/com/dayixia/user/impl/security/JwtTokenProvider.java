@@ -2,6 +2,7 @@ package com.dayixia.user.impl.security;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
@@ -12,6 +13,7 @@ import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.config.AuthProperties;
+import com.dayixia.user.impl.model.TokenDetail;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -22,7 +24,7 @@ import io.jsonwebtoken.security.Keys;
 /**
  * 登录凭证（JWT）签发与解析，认证体系中唯一的自研胶水层。
  *
- * <p>载荷：用户 ID、用户名、角色快照、签发时间、过期时间；HS256 对称签名。
+ * <p>载荷：用户 ID、用户名、角色快照、唯一标识、签发时间、过期时间；HS256 对称签名。
  */
 @Component
 public class JwtTokenProvider {
@@ -39,7 +41,7 @@ public class JwtTokenProvider {
     }
 
     /**
-     * 签发登录凭证。
+     * 签发登录凭证（含随机唯一标识，供凭证级撤销使用）。
      *
      * @param principal 登录态模型（用户 ID、用户名、角色）
      * @return 签名后的令牌字符串
@@ -50,6 +52,7 @@ public class JwtTokenProvider {
                 .subject(String.valueOf(principal.id()))
                 .claim(CLAIM_USERNAME, principal.username())
                 .claim(CLAIM_ROLE, principal.role().code())
+                .id(UUID.randomUUID().toString())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expireSeconds * 1000))
                 .signWith(secretKey, Jwts.SIG.HS256)
@@ -60,10 +63,10 @@ public class JwtTokenProvider {
      * 解析登录凭证。
      *
      * @param token 令牌字符串
-     * @return 登录态模型（不含任何凭证类字段）
+     * @return 凭证细节模型（登录态 + 唯一标识 + 签发时间；存量凭证后两字段为空）
      * @throws BusinessException 令牌无效（未登录）或令牌过期（登录已过期）
      */
-    public UserPrincipal parse(String token) {
+    public TokenDetail parse(String token) {
         Claims claims;
         try {
             claims = Jwts.parser().verifyWith(secretKey).build().parseSignedClaims(token).getPayload();
@@ -73,7 +76,7 @@ public class JwtTokenProvider {
             // 篡改、格式非法统一按未登录处理，不透出内部细节
             throw new BusinessException(ErrorCode.NOT_LOGGED_IN, e);
         }
-        return toPrincipal(claims);
+        return new TokenDetail(toPrincipal(claims), claims.getId(), claims.getIssuedAt());
     }
 
     /**
