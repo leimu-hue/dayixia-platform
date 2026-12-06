@@ -8,7 +8,7 @@ package com.dayixia.common;
 public record Result<T>(long code, String msg, T data) {
 
     public static <T> Result<T> ok(T data) {
-        return new Result<>(ErrorCode.SUCCESS.code(), "", data);
+        return new Result<>(ErrorCode.SUCCESS.getCode(), "", data);
     }
 
     public static Result<Void> ok() {
@@ -16,6 +16,6 @@ public record Result<T>(long code, String msg, T data) {
     }
 
     public static Result<Void> error(ErrorCode errorCode, String msg) {
-        return new Result<>(errorCode.code(), msg, null);
+        return new Result<>(errorCode.getCode(), msg, null);
     }
 }

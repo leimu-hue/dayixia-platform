@@ -1,5 +1,6 @@
 package com.dayixia.common;
 
+import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -8,6 +9,7 @@ import org.springframework.http.HttpStatus;
  * <p>枚举名即国际化消息键（messages*.properties 的 key 与枚举名一一对应），
  * 数字码与 HTTP 状态见各模块 docs/hld/*-后端/05-API文档.md 的全局响应码表。
  */
+@Getter
 public enum ErrorCode {
 
     /** 成功。 */
@@ -71,13 +73,5 @@ public enum ErrorCode {
     ErrorCode(int code, HttpStatus httpStatus) {
         this.code = code;
         this.httpStatus = httpStatus;
-    }
-
-    public int code() {
-        return code;
-    }
-
-    public HttpStatus httpStatus() {
-        return httpStatus;
     }
 }

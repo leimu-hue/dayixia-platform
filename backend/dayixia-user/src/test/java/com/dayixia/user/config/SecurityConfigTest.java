@@ -71,8 +71,8 @@ class SecurityConfigTest {
         ErrorCode code = securityConfig.resolveUnauthorizedCode(requestWithToken("revoked"));
 
         assertThat(code).isEqualTo(ErrorCode.TOKEN_REVOKED);
-        assertThat(code.code()).isEqualTo(40105);
-        assertThat(code.httpStatus().value()).isEqualTo(401);
+        assertThat(code.getCode()).isEqualTo(40105);
+        assertThat(code.getHttpStatus().value()).isEqualTo(401);
     }
 
     @Test

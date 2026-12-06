@@ -118,7 +118,7 @@ public class SecurityConfig {
     private void writeError(HttpServletResponse response, ErrorCode errorCode) throws IOException {
         String message = messageSource.getMessage(errorCode.name(), null, errorCode.name(),
                 LocaleContextHolder.getLocale());
-        response.setStatus(errorCode.httpStatus().value());
+        response.setStatus(errorCode.getHttpStatus().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write(objectMapper.writeValueAsString(Result.error(errorCode, message)));

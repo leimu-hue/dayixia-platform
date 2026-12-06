@@ -87,7 +87,7 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<Result<Void>> build(ErrorCode errorCode, Object[] args, Locale locale) {
         String message = messageSource.getMessage(errorCode.name(), args, errorCode.name(), locale);
-        return ResponseEntity.status(errorCode.httpStatus())
+        return ResponseEntity.status(errorCode.getHttpStatus())
                 .body(Result.error(errorCode, message));
     }
 
