@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搭一下 · 模型配置管理原型</title>
+<style>
+  /* ============ 设计令牌（与工作台原型一致：冷白底 + 墨蓝主色 + 钴蓝强调） ============ */
+  :root {
+    --paper: #f7f8fa;
+    --panel: #ffffff;
+    --ink: #1b2135;
+    --cobalt: #2e5bff;
+    --cobalt-soft: #edf1ff;
+    --mist: #e4e8f0;
+    --slate: #6b7280;
+    --muted: #a3a9b8;
+    --success: #1a7f4b;
+    --success-soft: #e8f7ef;
+    --danger: #c0392b;
+    --danger-soft: #fdecea;
+    --warn: #b26a00;
+    --warn-soft: #fff5e5;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans GB", "Noto Sans", "Microsoft YaHei", sans-serif;
+    --motion: .18s cubic-bezier(.645, .045, .355, 1);
+    --shadow-pop: 0 12px 36px rgba(27, 33, 53, .18);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    font: 14px/1.6 var(--font);
+    color: var(--ink);
+    background: #e8eaef;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :is(a, button, input, select):focus-visible {
+    outline: 2px solid var(--cobalt);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button { font: inherit; }
+  .shell {
+    display: flex;
+    margin: 24px auto;
+    max-width: 1440px;
+    min-height: 760px;
+    background: var(--paper);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 12px 40px rgba(27, 33, 53, .16);
+  }
+
+  /* ============ 侧栏 ============ */
+  .side {
+    width: 220px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px 14px;
+    background: var(--panel);
+    border-right: 1px solid var(--mist);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 9px;
+    background: var(--cobalt); color: #fff;
+    font-size: 17px; font-weight: 800;
+    display: grid; place-items: center; flex: none;
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+  .brand-name { font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
+  .brand-sub { font-size: 12px; color: var(--muted); }
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav-label { padding: 8px 8px 2px; font-size: 11px; color: var(--muted); letter-spacing: .08em; }
+  .nav-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 10px; border-radius: 8px;
+    color: var(--ink); text-decoration: none; font-size: 13.5px;
+    border: 0; background: transparent; cursor: pointer; text-align: left;
+    transition: background var(--motion), color var(--motion);
+  }
+  .nav-item:hover { background: rgba(27, 33, 53, .05); }
+  .nav-item[aria-current="page"] { background: var(--cobalt-soft); color: var(--cobalt); font-weight: 600; }
+  .nav-item svg { flex: none; opacity: .85; }
+  .side-foot { margin-top: auto; padding: 10px; border-top: 1px solid var(--mist); font-size: 12.5px; color: var(--slate); display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--cobalt-soft); color: var(--cobalt); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+
+  /* ============ 主区 ============ */
+  .main { flex: 1; min-width: 0; padding: 20px 20px 18px; }
+  .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+  .page-head h1 { margin: 0 0 2px; font-size: 21px; letter-spacing: -.01em; }
+  .page-head p { margin: 0; color: var(--slate); font-size: 13px; }
+  .workspace { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--mist); border-radius: var(--radius); }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--mist); }
+  .panel-head h2 { margin: 0; font-size: 14.5px; }
+  .panel-head .hint { font-size: 12px; color: var(--muted); }
+
+  /* ============ 通道列表 ============ */
+  .channel-list { padding: 8px; display: flex; flex-direction: column; gap: 4px; max-height: 560px; overflow: auto; }
+  .channel-item {
+    width: 100%; text-align: left; border: 1px solid transparent; background: transparent;
+    border-radius: 8px; padding: 10px; cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+    transition: background var(--motion), border-color var(--motion);
+  }
+  .channel-item:hover { background: var(--paper); }
+  .channel-item[aria-current="true"] { background: var(--cobalt-soft); border-color: rgba(46, 91, 255, .28); }
+  .channel-top { display: flex; align-items: center; gap: 6px; }
+  .channel-name { font-weight: 600; font-size: 13.5px; }
+  .channel-brand { font-size: 12px; color: var(--slate); }
+  .channel-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+
+  /* ============ 标签 ============ */
+  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; line-height: 18px; white-space: nowrap; }
+  .tag-ok { background: var(--success-soft); color: var(--success); }
+  .tag-off { background: #f1f2f5; color: var(--slate); }
+  .tag-default { background: var(--cobalt-soft); color: var(--cobalt); font-weight: 600; }
+  .tag-ext { background: #f5f7ff; color: #40518c; border: 1px dashed #ccd6f5; }
+  .tag-mod { background: #f3f5fa; color: #3f4a63; border: 1px solid #e6e9f2; }
+
+  /* ============ 按钮 ============ */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    height: 30px; padding: 0 12px; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--mist); background: var(--panel); color: var(--ink);
+    font-size: 13px; transition: background var(--motion), border-color var(--motion), color var(--motion);
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: #c9d0df; background: #fafbfd; }
+  .btn-primary { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+  .btn-primary:hover { background: #2449d8; border-color: #2449d8; }
+  .btn-ghost { border-color: transparent; background: transparent; color: var(--cobalt); padding: 0 8px; }
+  .btn-ghost:hover { background: var(--cobalt-soft); }
+  .btn-danger { color: var(--danger); }
+  .btn-danger:hover { border-color: #efc4bf; background: var(--danger-soft); }
+  .btn[disabled] { cursor: not-allowed; opacity: .45; background: var(--panel); }
+  .btn-sm { height: 26px; padding: 0 9px; font-size: 12.5px; }
+
+  /* ============ 通道概览 ============ */
+  .channel-summary { padding: 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--mist); }
+  .channel-summary h2 { margin: 0 0 4px; font-size: 17px; }
+  .channel-summary .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--slate); font-size: 12.5px; }
+  .kv { display: inline-flex; align-items: center; gap: 5px; }
+  .kv strong { font-weight: 500; color: var(--ink); }
+  .summary-actions { display: flex; gap: 8px; flex: none; }
+
+  /* ============ 工具条 ============ */
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--mist); flex-wrap: wrap; }
+  .toolbar .spacer { flex: 1; }
+  .input, .select {
+    height: 30px; border: 1px solid var(--mist); border-radius: 7px;
+    background: var(--panel); padding: 0 10px; font: inherit; font-size: 13px; color: var(--ink);
+    min-width: 0;
+  }
+  .input::placeholder { color: var(--muted); }
+  .input:focus, .select:focus { border-color: var(--cobalt); outline: none; box-shadow: 0 0 0 3px rgba(46, 91, 255, .12); }
+  .search { width: 210px; }
+
+  /* ============ 表格 ============ */
+  .table-wrap { overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eef0f5; vertical-align: middle; white-space: nowrap; }
+  th:nth-child(1), td:nth-child(1) { min-width: 156px; }
+  th { background: #fafbfd; color: var(--slate); font-weight: 500; font-size: 12.5px; white-space: nowrap; }
+  tbody tr:hover { background: #fafbff; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .model-name { display: flex; flex-direction: column; gap: 1px; }
+  .model-name strong { font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+  .model-name span { color: var(--muted); white-space: nowrap; }
+  .row-tags { display: flex; gap: 4px; margin-top: 4px; }
+  .mods { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; }
+  .arrow { color: var(--muted); font-size: 12px; }
+  .ops { display: flex; gap: 2px; flex-wrap: nowrap; align-items: center; }
+  .ops .btn { padding: 0 6px; }
+  .row-menu {
+    position: fixed; z-index: 50; min-width: 132px; padding: 5px;
+    background: var(--panel); border: 1px solid var(--mist); border-radius: 9px;
+    box-shadow: 0 8px 24px rgba(27, 33, 53, .16); display: flex; flex-direction: column; gap: 2px;
+  }
+  .row-menu button {
+    border: 0; background: transparent; text-align: left; padding: 7px 10px;
+    border-radius: 6px; font-size: 13px; color: var(--ink); cursor: pointer;
+  }
+  .row-menu button:hover { background: var(--paper); }
+  .row-menu button[disabled] { color: var(--muted); cursor: not-allowed; background: transparent; }
+  .row-menu button.danger { color: var(--danger); }
+  .row-menu button.danger[disabled] { color: var(--muted); }
+  .empty { padding: 44px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  /* ============ 弹窗 ============ */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(15, 19, 32, .42);
+    display: grid; place-items: center;
+    padding: 24px;
+  }
+  .modal {
+    width: min(560px, 100%); max-height: calc(100vh - 48px); overflow: auto;
+    background: var(--panel); border-radius: 12px; box-shadow: var(--shadow-pop);
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--mist); }
+  .modal-head h3 { margin: 0; font-size: 16px; }
+  .icon-btn { border: 0; background: transparent; color: var(--slate); font-size: 18px; line-height: 1; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+  .icon-btn:hover { background: var(--paper); color: var(--ink); }
+  .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--mist); position: sticky; bottom: 0; background: var(--panel); }
+  .form-row { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .form-row > label { padding-top: 6px; color: var(--slate); font-size: 13px; }
+  .form-row .control { display: flex; flex-direction: column; gap: 4px; }
+  .form-row .control input:not([type="checkbox"]), .form-row .control select { width: 100%; }
+  .form-hint { color: var(--muted); font-size: 12px; }
+  .code-input {
+    width: 100%; min-height: 92px; resize: vertical; padding: 8px 10px;
+    border: 1px solid var(--mist); border-radius: 7px; background: var(--panel);
+    font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink);
+  }
+  .code-input::placeholder { color: var(--muted); }
+  .code-input:focus { border-color: var(--cobalt); outline: none; box-shadow: 0 0 0 3px rgba(46, 91, 255, .12); }
+  .fieldset { border: 1px solid var(--mist); border-radius: 8px; padding: 10px 12px; }
+  .fieldset legend { padding: 0 4px; color: var(--slate); font-size: 12.5px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+  .check input { width: auto; flex: none; accent-color: var(--cobalt); }
+  .readonly-channel { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--paper); border-radius: 7px; font-size: 13px; color: var(--slate); }
+
+  /* ============ 测试结果 ============ */
+  .test-result { display: flex; flex-direction: column; gap: 12px; }
+  .test-headline { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .dot-ok { background: var(--success); }
+  .dot-fail { background: var(--danger); }
+  .test-grid { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; font-size: 13px; }
+  .test-grid dt { color: var(--slate); }
+  .test-grid dd { margin: 0; word-break: break-all; }
+  .test-detail { padding: 10px 12px; background: var(--paper); border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #3f4a63; word-break: break-all; }
+
+  /* ============ 提示 ============ */
+  .toast {
+    position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 12px);
+    background: rgba(27, 33, 53, .94); color: #fff; padding: 9px 16px; border-radius: 8px;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: opacity var(--motion), transform var(--motion);
+    z-index: 80; max-width: min(560px, calc(100vw - 48px));
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .prototype-note { margin: 14px 2px 0; color: var(--muted); font-size: 12px; }
+  .prototype-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  @media (max-width: 1180px) {
+    .workspace { grid-template-columns: 1fr; }
+    .channel-list { max-height: 260px; }
+  }
+  @media (max-width: 760px) {
+    .shell { margin: 0; border-radius: 0; min-height: 100vh; }
+    .side { display: none; }
+    .main { padding: 16px; }
+    .form-row { grid-template-columns: 1fr; gap: 6px; }
+    .form-row > label { padding-top: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- 管理台外壳：与全站 ProLayout 一致，菜单按角色生成 -->
+  <aside class="side">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">搭</span>
+      <span class="brand-text">
+        <span class="brand-name">搭一下</span>
+        <span class="brand-sub">管理台</span>
+      </span>
+    </div>
+
+    <nav class="nav" aria-label="管理台导航">
+      <div class="nav-label">平台管理</div>
+      <a class="nav-item" href="#users">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        用户管理
+      </a>
+      <a class="nav-item" href="#models" aria-current="page">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v18M5 7l7 5 7-5M5 17l7-5 7 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        模型管理
+      </a>
+    </nav>
+
+    <div class="side-foot">
+      <span class="avatar" aria-hidden="true">管</span>
+      <span>admin01 · 管理员</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="page-head">
+      <div>
+        <h1>模型管理</h1>
+        <p>维护接入通道与模型清单；密钥加密存储，列表只展示脱敏值。</p>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- 左：接入通道 -->
+      <section class="panel" aria-label="接入通道列表">
+        <div class="panel-head">
+          <h2>接入通道</h2>
+          <button class="btn btn-sm" id="btnCreateChannel" type="button">＋ 新增通道</button>
+        </div>
+        <div class="channel-list" id="channelList"></div>
+      </section>
+
+      <!-- 右：通道下的模型 -->
+      <section class="panel" aria-label="模型列表">
+        <div class="channel-summary">
+          <div>
+            <h2 id="channelName">—</h2>
+            <div class="meta">
+              <span class="kv">品牌 <strong id="channelBrand">—</strong></span>
+              <span class="kv">协议 <strong id="channelProtocol">—</strong></span>
+              <span class="kv">Base URL <strong class="mono" id="channelBaseUrl">—</strong></span>
+              <span class="kv">密钥 <strong class="mono" id="channelKey">—</strong></span>
+              <span class="kv">扩展参数 <strong id="channelExt">—</strong></span>
+            </div>
+          </div>
+          <div class="summary-actions">
+            <button class="btn btn-sm" id="btnEditChannel" type="button">编辑通道</button>
+            <button class="btn btn-sm" id="btnToggleChannel" type="button">停用通道</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input class="input search" id="keyword" type="search" placeholder="搜索模型标识或展示名" aria-label="搜索模型">
+          <select class="select" id="statusFilter" aria-label="按状态筛选">
+            <option value="">全部状态</option>
+            <option value="1">已启用</option>
+            <option value="0">已停用</option>
+          </select>
+          <span class="spacer"></span>
+          <button class="btn btn-primary btn-sm" id="btnCreateModel" type="button">＋ 新增模型</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>模型</th>
+                <th>模态（输入 → 输出）</th>
+                <th>温度 / 最大输出</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="modelRows"></tbody>
+          </table>
+          <div class="empty" id="emptyModels" hidden>该通道下还没有模型，点击「新增模型」开始配置。</div>
+        </div>
+      </section>
+    </div>
+
+    <p class="prototype-note">
+      原型说明：本页只界定页面结构与元素位置，视觉以 antd / ProComponents 的主题 token 为准。
+      文档见 <code>docs/hld/模型配置管理-后端/</code>，接口见该目录 <code>05-API文档.md</code>。
+    </p>
+  </main>
+</div>
+
+<!-- ============ 通道表单 ============ -->
+<div class="modal-mask" id="channelModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="channelModalTitle">
+    <div class="modal-head">
+      <h3 id="channelModalTitle">新增接入通道</h3>
+      <button class="icon-btn" type="button" data-close="channelModal" aria-label="关闭">×</button>
+    </div>
+    <form id="channelForm">
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="cBrand">品牌</label>
+          <div class="control">
+            <input class="input" id="cBrand" name="brand" maxlength="32" required placeholder="如：小米">
+            <span class="form-hint">仅用于列表分组展示，同品牌可以有多个通道。</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="cName">通道名称</label>
+          <div class="control">
+            <input class="input" id="cName" name="name" maxlength="64" required placeholder="如：小米 MiMo 主通道">
+            <span class="form-hint">全局唯一；已删除通道的名称不释放。</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="cProtocol">协议</label>
+          <div class="control">
+            <select class="select" id="cProtocol" name="protocol">
+              <option value="OPENAI_COMPATIBLE">OpenAI 兼容</option>
+            </select>
+            <span class="form-hint">本期只支持 OpenAI 兼容协议。</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="cBaseUrl">Base URL</label>
+          <div class="control">
+            <input class="input" id="cBaseUrl" name="baseUrl" maxlength="255" required placeholder="https://api.example.com/v1">
+            <span class="form-hint">含版本路径；末尾斜杠保存时自动去掉。</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="cApiKey">API Key</label>
+          <div class="control">
+            <input class="input" id="cApiKey" name="apiKey" maxlength="256" placeholder="sk-...">
+            <span class="form-hint" id="cApiKeyHint">加密存储，列表只显示末 4 位。</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="cExtParams">扩展参数</label>
+          <div class="control">
+            <textarea class="code-input" id="cExtParams" rows="3" placeholder='{ "apiVersion": "2024-06-01" }'></textarea>
+            <span class="form-hint">JSON 对象，可空；用于厂商私有的连接参数（自定义请求头、API 版本等），同一通道下的模型共享。</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="cSort">排序</label>
+          <div class="control">
+            <input class="input" id="cSort" name="sort" type="number" min="0" max="9999" value="0">
+            <span class="form-hint">数值越小越靠前。</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" data-close="channelModal">取消</button>
+        <button class="btn btn-primary" type="submit">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ 模型表单 ============ -->
+<div class="modal-mask" id="modelModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modelModalTitle">
+    <div class="modal-head">
+      <h3 id="modelModalTitle">新增模型</h3>
+      <button class="icon-btn" type="button" data-close="modelModal" aria-label="关闭">×</button>
+    </div>
+    <form id="modelForm">
+      <div class="modal-body">
+        <div class="form-row">
+          <label>所属通道</label>
+          <div class="control">
+            <div class="readonly-channel" id="mChannelText">—</div>
+            <span class="form-hint">所属通道创建后不可变更。</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="mKey">模型标识</label>
+          <div class="control">
+            <input class="input" id="mKey" name="modelKey" maxlength="64" required placeholder="如：MiMo-V2.5-Pro">
+            <span class="form-hint">厂商接口里的 model 名，同通道下唯一。</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="mName">展示名</label>
+          <div class="control">
+            <input class="input" id="mName" name="displayName" maxlength="64" required placeholder="如：MiMo V2.5 Pro">
+          </div>
+        </div>
+        <div class="form-row">
+          <label>输入模态</label>
+          <div class="control">
+            <fieldset class="fieldset">
+              <legend>可接受的内容类型</legend>
+              <div class="checks" id="mInputMods">
+                <label class="check"><input type="checkbox" name="inMod" value="TEXT" checked> 文本</label>
+                <label class="check"><input type="checkbox" name="inMod" value="IMAGE"> 图片</label>
+                <label class="check"><input type="checkbox" name="inMod" value="AUDIO"> 音频</label>
+                <label class="check"><input type="checkbox" name="inMod" value="VIDEO"> 视频</label>
+              </div>
+            </fieldset>
+          </div>
+        </div>
+        <div class="form-row">
+          <label>输出模态</label>
+          <div class="control">
+            <fieldset class="fieldset">
+              <legend>返回内容的类型</legend>
+              <div class="checks" id="mOutputMods">
+                <label class="check"><input type="checkbox" name="outMod" value="TEXT" checked> 文本</label>
+                <label class="check"><input type="checkbox" name="outMod" value="IMAGE"> 图片</label>
+                <label class="check"><input type="checkbox" name="outMod" value="AUDIO"> 音频</label>
+              </div>
+            </fieldset>
+            <span class="form-hint">输出含文本时才可配置温度与最大输出长度。</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="mTemperature">温度</label>
+          <div class="control">
+            <input class="input" id="mTemperature" name="temperature" type="number" min="0" max="2" step="0.01" value="1.00">
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="mMaxTokens">最大输出长度</label>
+          <div class="control">
+            <input class="input" id="mMaxTokens" name="maxTokens" type="number" min="0" max="131072" value="0">
+            <span class="form-hint">0 表示使用模型默认上限，请求不携带该参数。</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="mExtParams">扩展参数</label>
+          <div class="control">
+            <textarea class="code-input" id="mExtParams" rows="3" placeholder='{ "top_p": 0.9, "response_format": "json_object" }'></textarea>
+            <span class="form-hint">JSON 对象，可空；用于厂商私有的调用参数，随模型请求发送。</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="mSort">排序</label>
+          <div class="control">
+            <input class="input" id="mSort" name="sort" type="number" min="0" max="9999" value="0">
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" data-close="modelModal">取消</button>
+        <button class="btn btn-primary" type="submit">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ 测试结果 ============ -->
+<div class="modal-mask" id="testModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="testModalTitle">
+    <div class="modal-head">
+      <h3 id="testModalTitle">连通性测试</h3>
+      <button class="icon-btn" type="button" data-close="testModal" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="test-result" id="testResult"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close="testModal">关闭</button>
+      <button class="btn btn-primary" type="button" id="btnRetest">重新测试</button>
+    </div>
+  </div>
+</div>
+
+<div class="row-menu" id="rowMenu" role="menu" hidden>
+  <button type="button" role="menuitem" data-menu="default">设为默认</button>
+  <button type="button" role="menuitem" data-menu="toggle">停用模型</button>
+  <button type="button" role="menuitem" class="danger" data-menu="delete">删除模型</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  // ---------------- 演示数据（与文档口径一致） ----------------
+  var state = {
+    channelId: 1,
+    keyword: '',
+    status: '',
+    editingChannelId: null,
+    editingModelId: null,
+    testingModelId: null,
+    menuModelId: null,
+    channels: [
+      {
+        id: 1, brand: '小米', name: '小米 MiMo 主通道', protocol: 'OPENAI_COMPATIBLE',
+        baseUrl: 'https://api.xiaomimimo.com/v1', apiKeyMasked: '****3f9a', apiKeyConfigured: true,
+        extParams: { apiVersion: '2024-06-01', headers: { 'x-tenant': 'dayixia' } },
+        status: 1, sort: 0
+      },
+      {
+        id: 2, brand: 'OpenAI', name: 'OpenAI 官方通道', protocol: 'OPENAI_COMPATIBLE',
+        baseUrl: 'https://api.openai.com/v1', apiKeyMasked: '****7c21', apiKeyConfigured: true,
+        extParams: {},
+        status: 1, sort: 10
+      },
+      {
+        id: 3, brand: 'DeepSeek', name: 'DeepSeek 备用通道', protocol: 'OPENAI_COMPATIBLE',
+        baseUrl: 'https://api.deepseek.com/v1', apiKeyMasked: '', apiKeyConfigured: false,
+        extParams: {},
+        status: 0, sort: 20
+      }
+    ],
+    models: [
+      {
+        id: 10, channelId: 1, modelKey: 'MiMo-V2.5-Pro', displayName: 'MiMo V2.5 Pro',
+        inputModalities: ['TEXT', 'IMAGE'], outputModalities: ['TEXT'],
+        temperature: '1.00', maxTokens: 0,
+        extParams: { top_p: 0.9, response_format: 'json_object' },
+        isDefault: true, status: 1, sort: 0
+      },
+      {
+        id: 11, channelId: 1, modelKey: 'MiMo-V2.5', displayName: 'MiMo V2.5',
+        inputModalities: ['TEXT'], outputModalities: ['TEXT'],
+        temperature: '1.00', maxTokens: 4096,
+        extParams: {},
+        isDefault: false, status: 1, sort: 10
+      },
+      {
+        id: 12, channelId: 1, modelKey: 'MiMo-V2.5-Flash', displayName: 'MiMo V2.5 Flash',
+        inputModalities: ['TEXT'], outputModalities: ['TEXT'],
+        temperature: '0.70', maxTokens: 2048,
+        extParams: { top_p: 0.7 },
+        isDefault: false, status: 0, sort: 20
+      },
+      {
+        id: 20, channelId: 2, modelKey: 'gpt-4o-mini', displayName: 'GPT-4o mini',
+        inputModalities: ['TEXT'], outputModalities: ['TEXT'],
+        temperature: '1.00', maxTokens: 0,
+        extParams: {},
+        isDefault: false, status: 1, sort: 0
+      },
+      {
+        id: 21, channelId: 2, modelKey: 'dall-e-3', displayName: 'DALL·E 3',
+        inputModalities: ['TEXT'], outputModalities: ['IMAGE'],
+        temperature: '1.00', maxTokens: 0,
+        extParams: { quality: 'standard' },
+        isDefault: false, status: 1, sort: 10
+      }
+    ]
+  };
+
+  var MODALITY_LABEL = { TEXT: '文本', IMAGE: '图片', AUDIO: '音频', VIDEO: '视频' };
+  var PROTOCOL_LABEL = { OPENAI_COMPATIBLE: 'OpenAI 兼容' };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  var toastEl = $('toast');
+  var toastTimer;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
+  }
+
+  function currentChannel() {
+    return state.channels.filter(function (c) { return c.id === state.channelId; })[0] || null;
+  }
+
+  function channelModels() {
+    var keyword = state.keyword.trim().toLowerCase();
+    return state.models
+      .filter(function (m) {
+        if (m.channelId !== state.channelId) return false;
+        if (state.status !== '' && String(m.status) !== state.status) return false;
+        if (!keyword) return true;
+        return m.modelKey.toLowerCase().indexOf(keyword) === 0 ||
+          m.displayName.toLowerCase().indexOf(keyword) === 0;
+      })
+      .sort(function (a, b) { return a.sort - b.sort || a.id - b.id; });
+  }
+
+  // ---------------- 渲染：通道列表 ----------------
+  function renderChannels() {
+    var list = $('channelList');
+    list.innerHTML = state.channels
+      .slice()
+      .sort(function (a, b) {
+        return a.brand < b.brand ? -1 : a.brand > b.brand ? 1 : (a.sort - b.sort || a.id - b.id);
+      })
+      .map(function (c) {
+        var count = state.models.filter(function (m) { return m.channelId === c.id; }).length;
+        var tag = c.status === 1
+          ? '<span class="tag tag-ok">已启用</span>'
+          : '<span class="tag tag-off">已停用</span>';
+        var key = c.apiKeyConfigured ? c.apiKeyMasked : '未配置密钥';
+        return '' +
+          '<button class="channel-item" type="button" data-channel="' + c.id + '"' +
+          (c.id === state.channelId ? ' aria-current="true"' : '') + '>' +
+            '<span class="channel-top"><span class="channel-name">' + escapeHtml(c.name) + '</span>' + tag + '</span>' +
+            '<span class="channel-brand">' + escapeHtml(c.brand) + ' · ' + count + ' 个模型</span>' +
+            '<span class="channel-meta"><span class="mono">' + escapeHtml(key) + '</span></span>' +
+          '</button>';
+      })
+      .join('');
+
+    Array.prototype.forEach.call(list.querySelectorAll('[data-channel]'), function (btn) {
+      btn.addEventListener('click', function () {
+        state.channelId = Number(btn.getAttribute('data-channel'));
+        render();
+      });
+    });
+  }
+
+  // ---------------- 渲染：通道概览 + 模型表 ----------------
+  function renderSummary() {
+    var c = currentChannel();
+    if (!c) return;
+    $('channelName').textContent = c.name;
+    $('channelBrand').textContent = c.brand;
+    $('channelProtocol').textContent = PROTOCOL_LABEL[c.protocol] || c.protocol;
+    $('channelBaseUrl').textContent = c.baseUrl;
+    $('channelKey').textContent = c.apiKeyConfigured ? c.apiKeyMasked : '未配置';
+    var extCount = Object.keys(c.extParams || {}).length;
+    $('channelExt').textContent = extCount > 0 ? extCount + ' 项' : '无';
+    $('btnToggleChannel').textContent = c.status === 1 ? '停用通道' : '启用通道';
+  }
+
+  function renderModels() {
+    var rows = $('modelRows');
+    var models = channelModels();
+    $('emptyModels').hidden = models.length > 0;
+    rows.innerHTML = models.map(function (m) {
+      var isDefault = m.isDefault;
+      var statusTag = m.status === 1
+        ? '<span class="tag tag-ok">已启用</span>'
+        : '<span class="tag tag-off">已停用</span>';
+      var defaultTag = isDefault ? '<span class="tag tag-default">默认</span>' : '';
+      var extCount = Object.keys(m.extParams || {}).length;
+      var extTag = extCount > 0 ? '<span class="tag tag-ext">扩展 ' + extCount + '</span>' : '';
+      var inMods = m.inputModalities.map(function (x) {
+        return '<span class="tag tag-mod">' + escapeHtml(MODALITY_LABEL[x] || x) + '</span>';
+      }).join('');
+      var outMods = m.outputModalities.map(function (x) {
+        return '<span class="tag tag-mod">' + escapeHtml(MODALITY_LABEL[x] || x) + '</span>';
+      }).join('');
+      var textOutput = m.outputModalities.indexOf('TEXT') !== -1;
+      var testDisabled = textOutput ? '' : ' disabled title="仅文本输出模型可测试"';
+
+      return '' +
+        '<tr>' +
+          '<td><span class="model-name"><strong>' + escapeHtml(m.displayName) + '</strong>' +
+            '<span class="mono">' + escapeHtml(m.modelKey) + '</span></span>' +
+            '<div class="row-tags">' + defaultTag + statusTag + extTag + '</div></td>' +
+          '<td><div class="mods">' + inMods + '<span class="arrow">→</span>' + outMods + '</div></td>' +
+          '<td>' + (textOutput ? escapeHtml(m.temperature) + ' / ' + String(m.maxTokens) : '—') + '</td>' +
+          '<td><div class="ops">' +
+            '<button class="btn btn-ghost btn-sm" type="button" data-action="edit" data-id="' + m.id + '">编辑</button>' +
+            '<button class="btn btn-ghost btn-sm" type="button" data-action="test" data-id="' + m.id + '"' + testDisabled + '>测试</button>' +
+            '<button class="btn btn-ghost btn-sm" type="button" data-action="more" data-id="' + m.id + '" aria-haspopup="menu">更多 ⌄</button>' +
+          '</div></td>' +
+        '</tr>';
+    }).join('');
+
+    Array.prototype.forEach.call(rows.querySelectorAll('[data-action]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = Number(btn.getAttribute('data-id'));
+        var action = btn.getAttribute('data-action');
+        if (action === 'edit') openModelModal(id);
+        if (action === 'test') runTest(id);
+        if (action === 'more') openRowMenu(btn, id);
+      });
+    });
+  }
+
+  function render() {
+    renderChannels();
+    renderSummary();
+    renderModels();
+  }
+
+  // ---------------- 弹窗控制 ----------------
+  function openModal(id) {
+    $(id).hidden = false;
+  }
+  function closeModal(id) {
+    $(id).hidden = true;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (btn) {
+    btn.addEventListener('click', function () {
+      closeModal(btn.getAttribute('data-close'));
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.modal-mask'), function (mask) {
+    mask.addEventListener('click', function (event) {
+      if (event.target === mask) mask.hidden = true;
+    });
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      Array.prototype.forEach.call(document.querySelectorAll('.modal-mask'), function (mask) {
+        mask.hidden = true;
+      });
+    }
+  });
+
+  // ---------------- 扩展参数校验（与后端规则一致，仅覆盖演示所需） ----------------
+  var EXT_RESERVED = {
+    channel: ['baseurl', 'apikey', 'protocol', 'name'],
+    model: ['model', 'modelkey', 'temperature', 'maxtokens', 'messages', 'stream']
+  };
+  var EXT_SENSITIVE = ['key', 'token', 'secret', 'password'];
+
+  function jsonDepth(value) {
+    if (value === null || typeof value !== 'object') return 0;
+    var max = 0;
+    Object.keys(value).forEach(function (k) {
+      max = Math.max(max, jsonDepth(value[k]));
+    });
+    return 1 + max;
+  }
+
+  function readExtParams(id, scope) {
+    var text = $(id).value.trim();
+    if (!text) return { ok: true, value: {} };
+    var parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (e) {
+      return { ok: false, reason: '扩展参数不是合法 JSON' };
+    }
+    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+      return { ok: false, reason: '扩展参数必须是 JSON 对象' };
+    }
+    var keys = Object.keys(parsed);
+    if (keys.length > 32) return { ok: false, reason: '扩展参数最多 32 个键' };
+    if (jsonDepth(parsed) > 3) return { ok: false, reason: '扩展参数嵌套不能超过 3 层' };
+    if (JSON.stringify(parsed).length > 4096) return { ok: false, reason: '扩展参数不能超过 4096 字符' };
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      if (!/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(key)) {
+        return { ok: false, reason: '扩展参数键名不合法：' + key };
+      }
+      var lower = key.toLowerCase();
+      if (EXT_SENSITIVE.some(function (word) { return lower.indexOf(word) !== -1; })) {
+        return { ok: false, reason: '扩展参数不能包含凭证类字段：' + key };
+      }
+      if (EXT_RESERVED[scope].indexOf(lower) !== -1) {
+        return { ok: false, reason: '扩展参数不能使用保留键：' + key };
+      }
+      if (parsed[key] === null) {
+        return { ok: false, reason: '扩展参数的值不能为 null：' + key };
+      }
+    }
+    return { ok: true, value: parsed };
+  }
+
+  // ---------------- 通道表单 ----------------
+  function openChannelModal(id) {
+    var form = $('channelForm');
+    form.reset();
+    state.editingChannelId = id || null;
+    $('channelModalTitle').textContent = id ? '编辑接入通道' : '新增接入通道';
+    $('cApiKey').required = !id;
+    $('cApiKeyHint').textContent = id
+      ? '留空表示保持原密钥不变；填写则覆盖。'
+      : '新增通道必须配置密钥，加密存储，列表只显示末 4 位。';
+
+    if (id) {
+      var c = state.channels.filter(function (x) { return x.id === id; })[0];
+      $('cBrand').value = c.brand;
+      $('cName').value = c.name;
+      $('cProtocol').value = c.protocol;
+      $('cBaseUrl').value = c.baseUrl;
+      $('cSort').value = c.sort;
+      $('cApiKey').value = '';
+      $('cExtParams').value = Object.keys(c.extParams || {}).length
+        ? JSON.stringify(c.extParams, null, 2)
+        : '';
+    }
+    openModal('channelModal');
+  }
+
+  $('channelForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var name = $('cName').value.trim();
+    var id = state.editingChannelId;
+    var duplicated = state.channels.some(function (c) {
+      return c.name === name && c.id !== id;
+    });
+    if (duplicated) {
+      toast('通道名称已存在，请更换名称');
+      return;
+    }
+
+    var key = $('cApiKey').value.trim();
+    var baseUrl = $('cBaseUrl').value.trim().replace(/\/+$/, '');
+    var ext = readExtParams('cExtParams', 'channel');
+    if (!ext.ok) {
+      toast(ext.reason);
+      return;
+    }
+
+    if (id) {
+      var c = state.channels.filter(function (x) { return x.id === id; })[0];
+      c.brand = $('cBrand').value.trim();
+      c.name = name;
+      c.protocol = $('cProtocol').value;
+      c.baseUrl = baseUrl;
+      c.extParams = ext.value;
+      c.sort = Number($('cSort').value || 0);
+      if (key) {
+        c.apiKeyMasked = '****' + key.slice(-4);
+        c.apiKeyConfigured = true;
+      }
+      toast('通道已更新');
+    } else {
+      var newChannel = {
+        id: Date.now(),
+        brand: $('cBrand').value.trim(),
+        name: name,
+        protocol: $('cProtocol').value,
+        baseUrl: baseUrl,
+        apiKeyMasked: '****' + key.slice(-4),
+        apiKeyConfigured: true,
+        extParams: ext.value,
+        status: 1,
+        sort: Number($('cSort').value || 0)
+      };
+      state.channels.push(newChannel);
+      state.channelId = newChannel.id;
+      toast('通道已创建');
+    }
+    closeModal('channelModal');
+    render();
+  });
+
+  // ---------------- 模型表单 ----------------
+  function setChecked(groupId, values) {
+    Array.prototype.forEach.call($(groupId).querySelectorAll('input[type="checkbox"]'), function (box) {
+      box.checked = values.indexOf(box.value) !== -1;
+    });
+  }
+
+  function checkedValues(groupId) {
+    return Array.prototype.filter.call(
+      $(groupId).querySelectorAll('input[type="checkbox"]:checked'),
+      function (box) { return true; }
+    ).map(function (box) { return box.value; });
+  }
+
+  function syncParamState() {
+    var textOutput = checkedValues('mOutputMods').indexOf('TEXT') !== -1;
+    $('mTemperature').disabled = !textOutput;
+    $('mMaxTokens').disabled = !textOutput;
+  }
+
+  $('mOutputMods').addEventListener('change', syncParamState);
+
+  function openModelModal(id) {
+    var form = $('modelForm');
+    form.reset();
+    state.editingModelId = id || null;
+    $('modelModalTitle').textContent = id ? '编辑模型' : '新增模型';
+    var c = currentChannel();
+    $('mChannelText').textContent = c ? c.name + '（' + c.brand + '）' : '—';
+
+    if (id) {
+      var m = state.models.filter(function (x) { return x.id === id; })[0];
+      $('mKey').value = m.modelKey;
+      $('mName').value = m.displayName;
+      setChecked('mInputMods', m.inputModalities);
+      setChecked('mOutputMods', m.outputModalities);
+      $('mTemperature').value = m.temperature;
+      $('mMaxTokens').value = m.maxTokens;
+      $('mExtParams').value = Object.keys(m.extParams || {}).length
+        ? JSON.stringify(m.extParams, null, 2)
+        : '';
+      $('mSort').value = m.sort;
+    } else {
+      setChecked('mInputMods', ['TEXT']);
+      setChecked('mOutputMods', ['TEXT']);
+      $('mTemperature').value = '1.00';
+      $('mMaxTokens').value = 0;
+      $('mExtParams').value = '';
+      $('mSort').value = 0;
+    }
+    syncParamState();
+    openModal('modelModal');
+  }
+
+  $('modelForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var id = state.editingModelId;
+    var modelKey = $('mKey').value.trim();
+    var inputMods = checkedValues('mInputMods');
+    var outputMods = checkedValues('mOutputMods');
+
+    if (!inputMods.length || !outputMods.length) {
+      toast('输入模态与输出模态至少要各选一项');
+      return;
+    }
+    var duplicated = state.models.some(function (m) {
+      return m.channelId === state.channelId && m.modelKey === modelKey && m.id !== id;
+    });
+    if (duplicated) {
+      toast('该通道下模型标识已存在');
+      return;
+    }
+
+    var textOutput = outputMods.indexOf('TEXT') !== -1;
+    var ext = readExtParams('mExtParams', 'model');
+    if (!ext.ok) {
+      toast(ext.reason);
+      return;
+    }
+    var payload = {
+      modelKey: modelKey,
+      displayName: $('mName').value.trim(),
+      inputModalities: inputMods,
+      outputModalities: outputMods,
+      temperature: textOutput ? Number($('mTemperature').value || 1).toFixed(2) : '1.00',
+      maxTokens: textOutput ? Number($('mMaxTokens').value || 0) : 0,
+      extParams: ext.value,
+      sort: Number($('mSort').value || 0)
+    };
+
+    if (id) {
+      var m = state.models.filter(function (x) { return x.id === id; })[0];
+      if (m.isDefault && !textOutput) {
+        toast('默认模型必须支持文本输出，请先切换默认模型');
+        return;
+      }
+      Object.keys(payload).forEach(function (k) { m[k] = payload[k]; });
+      toast('模型已更新');
+    } else {
+      state.models.push({
+        id: Date.now(),
+        channelId: state.channelId,
+        isDefault: false,
+        status: 1,
+        temperature: payload.temperature,
+        maxTokens: payload.maxTokens,
+        extParams: payload.extParams,
+        sort: payload.sort,
+        modelKey: payload.modelKey,
+        displayName: payload.displayName,
+        inputModalities: payload.inputModalities,
+        outputModalities: payload.outputModalities
+      });
+      toast('模型已创建');
+    }
+    closeModal('modelModal');
+    render();
+  });
+
+  // ---------------- 行内「更多」菜单 ----------------
+  var rowMenu = $('rowMenu');
+
+  function openRowMenu(btn, id) {
+    var m = state.models.filter(function (x) { return x.id === id; })[0];
+    if (!m) return;
+    state.menuModelId = id;
+    var textOutput = m.outputModalities.indexOf('TEXT') !== -1;
+    var defaultBtn = rowMenu.querySelector('[data-menu="default"]');
+    var toggleBtn = rowMenu.querySelector('[data-menu="toggle"]');
+    var deleteBtn = rowMenu.querySelector('[data-menu="delete"]');
+    defaultBtn.disabled = m.isDefault || m.status !== 1 || !textOutput;
+    toggleBtn.disabled = m.isDefault && m.status === 1;
+    toggleBtn.textContent = m.status === 1 ? '停用模型' : '启用模型';
+    deleteBtn.disabled = m.isDefault;
+
+    var rect = btn.getBoundingClientRect();
+    rowMenu.hidden = false;
+    rowMenu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 152)) + 'px';
+    rowMenu.style.top = (rect.bottom + 4) + 'px';
+    var menuRect = rowMenu.getBoundingClientRect();
+    if (menuRect.bottom > window.innerHeight - 8) {
+      rowMenu.style.top = Math.max(8, rect.top - menuRect.height - 4) + 'px';
+    }
+  }
+
+  rowMenu.addEventListener('click', function (event) {
+    var btn = event.target.closest('button[data-menu]');
+    if (!btn || btn.disabled) return;
+    var action = btn.getAttribute('data-menu');
+    var id = state.menuModelId;
+    rowMenu.hidden = true;
+    if (action === 'default') setDefault(id);
+    if (action === 'toggle') toggleModel(id);
+    if (action === 'delete') deleteModel(id);
+  });
+
+  document.addEventListener('click', function (event) {
+    if (rowMenu.hidden) return;
+    if (rowMenu.contains(event.target)) return;
+    if (event.target.closest && event.target.closest('[data-action="more"]')) return;
+    rowMenu.hidden = true;
+  });
+
+  window.addEventListener('resize', function () { rowMenu.hidden = true; });
+  window.addEventListener('scroll', function () { rowMenu.hidden = true; }, true);
+
+  // ---------------- 默认模型 / 启停 / 删除 ----------------
+  function setDefault(id) {
+    var target = state.models.filter(function (m) { return m.id === id; })[0];
+    if (!target) return;
+    var channel = state.channels.filter(function (c) { return c.id === target.channelId; })[0];
+    if (target.status !== 1 || !channel || channel.status !== 1) {
+      toast('模型或所属通道未启用，无法设为默认');
+      return;
+    }
+    if (target.outputModalities.indexOf('TEXT') === -1) {
+      toast('默认模型必须支持文本输出');
+      return;
+    }
+    state.models.forEach(function (m) { m.isDefault = m.id === id; });
+    toast('已设为默认模型，旧默认已自动取消');
+    render();
+  }
+
+  function toggleModel(id) {
+    var m = state.models.filter(function (x) { return x.id === id; })[0];
+    if (!m) return;
+    if (m.isDefault && m.status === 1) {
+      toast('默认模型不能停用，请先切换默认模型');
+      return;
+    }
+    m.status = m.status === 1 ? 0 : 1;
+    toast(m.status === 1 ? '模型已启用' : '模型已停用');
+    render();
+  }
+
+  function deleteModel(id) {
+    var m = state.models.filter(function (x) { return x.id === id; })[0];
+    if (!m) return;
+    if (m.isDefault) {
+      toast('默认模型不能删除，请先切换默认模型');
+      return;
+    }
+    if (!window.confirm('确认删除模型「' + m.displayName + '」？删除后模型标识不再释放。')) return;
+    state.models = state.models.filter(function (x) { return x.id !== id; });
+    toast('模型已删除');
+    render();
+  }
+
+  // ---------------- 连通性测试 ----------------
+  function runTest(id) {
+    var m = state.models.filter(function (x) { return x.id === id; })[0];
+    if (!m) return;
+    if (m.outputModalities.indexOf('TEXT') === -1) {
+      toast('仅支持文本输出的模型可以连通性测试');
+      return;
+    }
+    state.testingModelId = id;
+    $('testModalTitle').textContent = '连通性测试 · ' + m.displayName;
+    var result = $('testResult');
+    result.innerHTML = '<div class="test-headline"><span class="dot dot-ok"></span>正在发起最小对话请求…</div>' +
+      '<p class="form-hint">连接超时 3 秒、读取超时 10 秒，不重试。</p>';
+    openModal('testModal');
+
+    setTimeout(function () {
+      // 演示用固定结果：OpenAI 通道的 gpt-4o-mini 模拟鉴权失败，其余成功
+      var failed = m.channelId === 2 && m.modelKey === 'gpt-4o-mini';
+      var latency = 600 + Math.floor(Math.random() * 600);
+      var category = failed ? '鉴权失败（AUTH_FAILED）' : '成功（SUCCESS）';
+      var detail = failed ? 'HTTP 401 Unauthorized' : 'HTTP 200';
+      result.innerHTML = '' +
+        '<div class="test-headline"><span class="dot ' + (failed ? 'dot-fail' : 'dot-ok') + '"></span>' +
+          (failed ? '测试失败' : '测试通过') + '</div>' +
+        '<dl class="test-grid">' +
+          '<dt>结果分类</dt><dd>' + escapeHtml(category) + '</dd>' +
+          '<dt>耗时</dt><dd>' + latency + ' ms</dd>' +
+          '<dt>请求</dt><dd class="mono">POST ' + escapeHtml(currentChannel().baseUrl) + '/chat/completions</dd>' +
+          '<dt>模型标识</dt><dd class="mono">' + escapeHtml(m.modelKey) + '</dd>' +
+        '</dl>' +
+        '<div class="test-detail">' + escapeHtml(detail) + '</div>' +
+        '<p class="form-hint">测试结果不落库，仅用于确认当前配置能否调通。</p>';
+    }, 700);
+  }
+
+  $('btnRetest').addEventListener('click', function () {
+    if (state.testingModelId) runTest(state.testingModelId);
+  });
+
+  // ---------------- 工具条与按钮 ----------------
+  $('btnCreateChannel').addEventListener('click', function () { openChannelModal(null); });
+  $('btnEditChannel').addEventListener('click', function () { openChannelModal(state.channelId); });
+  $('btnCreateModel').addEventListener('click', function () { openModelModal(null); });
+
+  $('btnToggleChannel').addEventListener('click', function () {
+    var c = currentChannel();
+    if (!c) return;
+    var hasDefault = state.models.some(function (m) { return m.channelId === c.id && m.isDefault; });
+    if (c.status === 1 && hasDefault) {
+      toast('通道下存在默认模型，请先切换默认模型');
+      return;
+    }
+    c.status = c.status === 1 ? 0 : 1;
+    toast(c.status === 1 ? '通道已启用' : '通道已停用，其下模型不可用');
+    render();
+  });
+
+  $('keyword').addEventListener('input', function (event) {
+    state.keyword = event.target.value;
+    renderModels();
+  });
+
+  $('statusFilter').addEventListener('change', function (event) {
+    state.status = event.target.value;
+    renderModels();
+  });
+
+  render();
+</script>
+</body>
+</html>
+
