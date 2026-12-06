@@ -6,7 +6,7 @@ import {
   register as postRegister,
 } from '../api/auth'
 import { clearToken, getToken, setToken } from '../api/client'
-import type { UserInfo } from '../api/types'
+import type { UserInfo } from '../api/types/user'
 
 /** 登录态：loading-启动恢复中，authenticated-已登录，anonymous-未登录 */
 type AuthStatus = 'loading' | 'authenticated' | 'anonymous'

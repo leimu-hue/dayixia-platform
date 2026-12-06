@@ -1,5 +1,5 @@
 import { request } from './client'
-import type { UserPageQuery, UserPageResult } from './types'
+import type { UserPageQuery, UserPageResult } from './types/admin'
 
 /** 管理端用户列表查询（2.7） */
 export function fetchUsers(params: UserPageQuery): Promise<UserPageResult> {

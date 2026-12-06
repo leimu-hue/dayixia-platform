@@ -1,5 +1,5 @@
 import { request } from './client'
-import type { UpdateProfilePayload, UploadAvatarResult, UserInfo } from './types'
+import type { UpdateProfilePayload, UploadAvatarResult, UserInfo } from './types/user'
 
 /** 修改个人资料（2.5）：昵称与头像，返回更新后的用户信息 */
 export function updateProfile(payload: UpdateProfilePayload): Promise<UserInfo> {

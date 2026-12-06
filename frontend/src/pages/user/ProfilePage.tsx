@@ -66,7 +66,18 @@ export default function ProfilePage() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    // 外壳内容区不留白，页面自己决定内边距
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 16,
+        width: '100%',
+        maxWidth: 768,
+        margin: '0 auto',
+        padding: '24px 24px 32px',
+      }}
+    >
       <Card title="基本资料" style={cardStyle}>
         <div style={{ marginBottom: 24 }}>
           <div style={{ marginBottom: 8 }}>头像</div>
@@ -84,7 +95,8 @@ export default function ProfilePage() {
           <ProFormText
             name="nickname"
             label="昵称"
-            placeholder="1–32 个字符"
+            placeholder="1–32 个字符"
+            fieldProps={{ autoComplete: 'nickname' }}
             rules={[
               { required: true, message: '请输入昵称' },
               { max: 32, message: '昵称不能超过 32 个字符' },
@@ -107,12 +119,14 @@ export default function ProfilePage() {
             name="oldPassword"
             label="原密码"
             placeholder="请输入原密码"
+                fieldProps={{ autoComplete: 'current-password' }}
             rules={[{ required: true, message: '请输入原密码' }]}
           />
           <ProFormText.Password
             name="newPassword"
             label="新密码"
             placeholder="8–64 位，需同时包含字母与数字"
+                fieldProps={{ autoComplete: 'new-password' }}
             rules={[
               { required: true, message: '请输入新密码' },
               {
@@ -125,6 +139,7 @@ export default function ProfilePage() {
             name="confirm"
             label="确认新密码"
             placeholder="请再次输入新密码"
+                fieldProps={{ autoComplete: 'new-password' }}
             rules={[
               { required: true, message: '请再次输入新密码' },
               {

@@ -1,5 +1,6 @@
 import { request } from './client'
-import type { LoginResult, UserInfo } from './types'
+import type { LoginResult } from './types/auth'
+import type { UserInfo } from './types/user'
 
 /** 注册（2.1）：成功即签发访问令牌，注册后自动登录 */
 export function register(username: string, email: string, password: string): Promise<LoginResult> {

@@ -67,7 +67,7 @@ export default function LoginPage() {
   return (
     <div
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         position: 'relative',
         display: 'flex',
         alignItems: 'center',
@@ -84,7 +84,7 @@ export default function LoginPage() {
           inset: 0,
           pointerEvents: 'none',
           background:
-            'radial-gradient(720px 380px at 18% -10%, rgba(76, 95, 213, 0.16), transparent 62%),' +
+            'radial-gradient(720px 380px at 18% -10%, rgba(46, 91, 255, 0.16), transparent 62%),' +
             'radial-gradient(560px 320px at 92% 112%, rgba(35, 196, 232, 0.14), transparent 62%)',
         }}
       />
@@ -109,7 +109,7 @@ export default function LoginPage() {
               height: 44,
               borderRadius: 12,
               flexShrink: 0,
-              background: 'linear-gradient(135deg, #4C5FD5 0%, #23C4E8 100%)',
+              background: 'linear-gradient(135deg, #2E5BFF 0%, #23C4E8 100%)',
               color: '#FFFFFF',
               fontSize: 22,
               fontWeight: 600,
@@ -149,12 +149,14 @@ export default function LoginPage() {
                 name="account"
                 label="用户名或邮箱"
                 placeholder="请输入用户名或邮箱"
+                fieldProps={{ autoComplete: 'username', spellCheck: false }}
                 rules={[{ required: true, message: '请输入用户名或邮箱' }]}
               />
               <ProFormText.Password
                 name="password"
                 label="密码"
                 placeholder="请输入密码"
+                fieldProps={{ autoComplete: 'current-password' }}
                 rules={[{ required: true, message: '请输入密码' }]}
               />
             </>
@@ -164,6 +166,7 @@ export default function LoginPage() {
                 name="username"
                 label="用户名"
                 placeholder="3–32 位字母、数字或下划线"
+                fieldProps={{ autoComplete: 'username', spellCheck: false }}
                 rules={[
                   { required: true, message: '请输入用户名' },
                   { pattern: /^[A-Za-z0-9_]{3,32}$/, message: '用户名为 3–32 位字母、数字或下划线' },
@@ -173,6 +176,7 @@ export default function LoginPage() {
                 name="email"
                 label="邮箱"
                 placeholder="请输入邮箱"
+                fieldProps={{ autoComplete: 'email', spellCheck: false }}
                 rules={[
                   { required: true, message: '请输入邮箱' },
                   { type: 'email', message: '邮箱格式不正确' },
@@ -183,6 +187,7 @@ export default function LoginPage() {
                 name="password"
                 label="密码"
                 placeholder="8–64 位，需同时包含字母与数字"
+                fieldProps={{ autoComplete: 'new-password' }}
                 rules={[
                   { required: true, message: '请输入密码' },
                   {
@@ -195,6 +200,7 @@ export default function LoginPage() {
                 name="confirm"
                 label="确认密码"
                 placeholder="请再次输入密码"
+                fieldProps={{ autoComplete: 'new-password' }}
                 rules={[
                   { required: true, message: '请再次输入密码' },
                   {

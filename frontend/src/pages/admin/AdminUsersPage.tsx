@@ -1,10 +1,11 @@
-import { ProTable, type ProColumns } from '@ant-design/pro-components'
+import { ProTable, type ProColumns, type ProFormInstance } from '@ant-design/pro-components'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Avatar, Button, message, Popconfirm, Tag } from 'antd'
-import { useState } from 'react'
+import { Alert, Avatar, Button, message, Popconfirm, Tag, theme } from 'antd'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { fetchUsers, updateUserStatus } from '../../api/admin'
 import { apiErrorMessage } from '../../api/client'
-import type { AdminUserItem, UserPageQuery } from '../../api/types'
+import type { AdminUserItem, UserPageQuery } from '../../api/types/admin'
 import { useAuth } from '../../context/AuthContext'
 
 /** 搜索表单字段（映射到接口查询参数） */
@@ -20,7 +21,40 @@ interface QueryState {
   status: 0 | 1 | undefined
 }
 
-const INITIAL_QUERY: QueryState = { page: 1, size: 10, keyword: '', status: undefined }
+const DEFAULT_PAGE_SIZE = 10
+const INITIAL_QUERY: QueryState = {
+  page: 1,
+  size: DEFAULT_PAGE_SIZE,
+  keyword: '',
+  status: undefined,
+}
+
+/** 解析 URL 上的正整数，非法值回落到默认值 */
+function parsePositive(raw: string | null, fallback: number): number {
+  const value = Number(raw)
+  return Number.isInteger(value) && value > 0 ? value : fallback
+}
+
+/** 从 URL 还原筛选与分页，刷新、分享、回退都能落到同一屏 */
+function readQuery(params: URLSearchParams): QueryState {
+  const status = params.get('status')
+  return {
+    page: parsePositive(params.get('page'), 1),
+    size: parsePositive(params.get('size'), DEFAULT_PAGE_SIZE),
+    keyword: params.get('keyword') ?? '',
+    status: status === '0' ? 0 : status === '1' ? 1 : undefined,
+  }
+}
+
+/** 只把非默认值写进 URL，地址栏保持干净 */
+function toSearchParams(query: QueryState): URLSearchParams {
+  const params = new URLSearchParams()
+  if (query.page !== 1) params.set('page', String(query.page))
+  if (query.size !== DEFAULT_PAGE_SIZE) params.set('size', String(query.size))
+  if (query.keyword) params.set('keyword', query.keyword)
+  if (query.status !== undefined) params.set('status', String(query.status))
+  return params
+}
 
 function toPageQuery(query: QueryState): UserPageQuery {
   const params: UserPageQuery = { page: query.page, size: query.size }
@@ -32,10 +66,20 @@ function toPageQuery(query: QueryState): UserPageQuery {
 /** 管理端用户管理：分页列表、筛选与账号启用 / 禁用 */
 export default function AdminUsersPage() {
   const { user } = useAuth()
-  const [query, setQuery] = useState<QueryState>(INITIAL_QUERY)
+  const { token } = theme.useToken()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [query, setQuery] = useState<QueryState>(() => readQuery(searchParams))
+  const searchFormRef = useRef<ProFormInstance | undefined>(undefined)
   const queryClient = useQueryClient()
 
-  const { data, isLoading } = useQuery({
+  // 筛选与分页同步回 URL；与当前地址一致时不重复导航
+  useEffect(() => {
+    const next = toSearchParams(query).toString()
+    if (next === window.location.search.slice(1)) return
+    setSearchParams(new URLSearchParams(next), { replace: true })
+  }, [query, setSearchParams])
+
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['admin-users', query],
     queryFn: () => fetchUsers(toPageQuery(query)),
     placeholderData: keepPreviousData,
@@ -60,6 +104,8 @@ export default function AdminUsersPage() {
       dataIndex: 'keyword',
       key: 'keyword',
       hideInTable: true,
+      // 从 URL 还原关键字，刷新后表单仍是同一条筛选
+      initialValue: query.keyword || undefined,
       fieldProps: { placeholder: '用户名或邮箱' },
     },
     {
@@ -69,6 +115,7 @@ export default function AdminUsersPage() {
       // 设了 key 就会注册成 key 名，onSubmit 里按 status 取不到值（表格列另用 statusTag 作 key 避免重名）
       hideInTable: true,
       valueType: 'select',
+      initialValue: query.status,
       // 用 options 显式传数字 value：valueEnum 的对象键在运行时是字符串，会与 0 | 1 类型不符
       fieldProps: {
         allowClear: true,
@@ -88,7 +135,7 @@ export default function AdminUsersPage() {
       render: (_, record) => (
         <Avatar
           src={record.avatar || undefined}
-          style={{ backgroundColor: '#EDEFFB', color: '#4C5FD5' }}
+          style={{ backgroundColor: token.colorPrimaryBg, color: token.colorPrimary }}
         >
           {(record.nickname || record.username).charAt(0)}
         </Avatar>
@@ -173,30 +220,52 @@ export default function AdminUsersPage() {
   ]
 
   return (
-    <ProTable<AdminUserItem, SearchParams>
-      rowKey="id"
-      headerTitle="用户管理"
-      columns={columns}
-      search={{ labelWidth: 'auto' }}
-      options={{ reload: false }}
-      loading={isLoading}
-      dataSource={data?.list ?? []}
-      pagination={{
-        current: query.page,
-        pageSize: query.size,
-        total: data?.total ?? 0,
-        showSizeChanger: true,
-        onChange: (page, size) => setQuery((prev) => ({ ...prev, page, size: size || prev.size })),
-      }}
-      onSubmit={(params) =>
-        setQuery((prev) => ({
-          ...prev,
-          page: 1,
-          keyword: params.keyword ?? '',
-          status: params.status,
-        }))
-      }
-      onReset={() => setQuery(INITIAL_QUERY)}
-    />
+    // 外壳内容区不留白，页面自己决定内边距
+    <div style={{ padding: 24 }}>
+      {error ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="用户列表加载失败"
+          description={apiErrorMessage(error)}
+          action={
+            <Button size="small" onClick={() => void refetch()}>
+              重试
+            </Button>
+          }
+        />
+      ) : null}
+      <ProTable<AdminUserItem, SearchParams>
+        rowKey="id"
+        formRef={searchFormRef}
+        headerTitle="用户管理"
+        columns={columns}
+        search={{ labelWidth: 'auto' }}
+        options={{ reload: false }}
+        loading={isLoading || isFetching}
+        dataSource={data?.list ?? []}
+        pagination={{
+          current: query.page,
+          pageSize: query.size,
+          total: data?.total ?? 0,
+          showSizeChanger: true,
+          onChange: (page, size) => setQuery((prev) => ({ ...prev, page, size: size || prev.size })),
+        }}
+        onSubmit={(params) =>
+          setQuery((prev) => ({
+            ...prev,
+            page: 1,
+            keyword: params.keyword ?? '',
+            status: params.status,
+          }))
+        }
+        onReset={() => {
+          setQuery(INITIAL_QUERY)
+          // resetFields 会先把 URL 还原出来的 initialValue 写回表单，这里再清一次才算真正重置
+          searchFormRef.current?.setFieldsValue({ keyword: '', status: undefined })
+        }}
+      />
+    </div>
   )
 }

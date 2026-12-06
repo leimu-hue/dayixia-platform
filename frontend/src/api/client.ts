@@ -1,4 +1,4 @@
-import type { ApiResponse } from './types'
+import type { ApiResponse } from './types/common'
 
 const TOKEN_STORAGE_KEY = 'dayixia_access_token'
 /** 登录态失效提示：跳转登录页前暂存，登录页一次性展示 */
@@ -51,6 +51,9 @@ function redirectToLogin(notice: string): void {
   window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`)
 }
 
+/** 请求超时：后端无响应时不让界面一直等下去 */
+const REQUEST_TIMEOUT_MS = 15_000
+
 /**
  * 统一请求出口：注入 Bearer 令牌、解析统一响应结构、拦截登录态失效。
  * 返回统一响应中的 data；失败抛 ApiError（message 为可展示文案）。
@@ -63,11 +66,18 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers.set('Content-Type', 'application/json')
   }
 
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   let response: Response
   try {
-    response = await fetch(`/api${path}`, { ...init, headers })
-  } catch {
+    response = await fetch(`/api${path}`, { ...init, headers, signal: controller.signal })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new ApiError(-1, '请求超时，请稍后重试')
+    }
     throw new ApiError(-1, '网络异常，请稍后重试')
+  } finally {
+    clearTimeout(timer)
   }
 
   let payload: ApiResponse<T>

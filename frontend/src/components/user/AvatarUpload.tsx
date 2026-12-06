@@ -1,4 +1,4 @@
-import { Avatar, message, Spin, Upload } from 'antd'
+import { Avatar, message, Spin, theme, Upload } from 'antd'
 import { useState } from 'react'
 import { apiErrorMessage } from '../../api/client'
 import { uploadAvatar } from '../../api/user'
@@ -16,6 +16,7 @@ interface AvatarUploadProps {
 
 /** 头像上传：前端先校验类型与大小，再上传并即时预览 */
 export default function AvatarUpload({ value, onChange }: AvatarUploadProps) {
+  const { token } = theme.useToken()
   const [uploading, setUploading] = useState(false)
 
   return (
@@ -57,7 +58,12 @@ export default function AvatarUpload({ value, onChange }: AvatarUploadProps) {
           <Avatar
             src={value || undefined}
             size={88}
-            style={{ backgroundColor: '#EDEFFB', color: '#4C5FD5', fontSize: 28, cursor: 'pointer' }}
+            style={{
+              backgroundColor: token.colorPrimaryBg,
+              color: token.colorPrimary,
+              fontSize: 28,
+              cursor: 'pointer',
+            }}
           >
             搭
           </Avatar>

@@ -1,0 +1,74 @@
+/*
+ * 外壳内的品牌与账号区样式。
+ * 颜色与 main.tsx 的 theme.token.colorPrimary(#2E5BFF) 保持一致，改主色时两处一起改。
+ */
+.brandMark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #2e5bff;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/*
+ * 账号行按菜单项的尺寸自绘：左右各留 8px、圆角 10px、hover 用同一层浅灰，
+ * 这样它和工作区菜单是同一套节奏；ProLayout 自带的 actions-avatar 容器不使用。
+ */
+.account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 16px);
+  margin-inline: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s cubic-bezier(0.645, 0.045, 0.355, 1);
+}
+
+.account:hover {
+  background: rgba(27, 33, 53, 0.05);
+}
+
+.account:focus-visible {
+  outline: 2px solid #2e5bff;
+  outline-offset: 2px;
+}
+
+.accountName {
+  overflow: hidden;
+  color: #1b2135;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account {
+    transition: none;
+  }
+}
+
+/* 收起态：侧栏只剩 80px，账号行只留头像并居中 */
+:global(.ant-pro-sider-collapsed) .account {
+  justify-content: center;
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+:global(.ant-pro-sider-collapsed) .accountName {
+  display: none;
+}
