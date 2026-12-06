@@ -132,9 +132,7 @@ npx antd info <Component>          # 查询组件属性/API
 | `DB_NAME` | `dayixia` | 数据库名 |
 | `DB_USERNAME` | `root` | 数据库账号 |
 | `DB_PASSWORD` | `root` | 数据库密码 |
-| `AI_API_KEY` | （空） | OpenAI 兼容接口的 API Key，调用 AI 前必须配置 |
-| `AI_BASE_URL` | `https://api.openai.com` | 可指向任意 OpenAI 兼容服务 |
-| `AI_MODEL` | `gpt-4o-mini` | 模型名称 |
+| `AI_CONFIG_SECRET` | （无） | 模型配置 API Key 的加密主密钥（Base64 编码的 32 字节），缺失或长度不符时启动失败 |
 | `JWT_SECRET` | （无） | 登录令牌签名密钥（不少于 32 字符），缺失时启动失败 |
 | `STORAGE_LOCAL_ROOT` | `./data/files` | 头像等文件的本地存储根目录 |
 

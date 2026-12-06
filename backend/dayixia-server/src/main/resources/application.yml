@@ -16,15 +16,7 @@ spring:
       connection-timeout: 30000
       idle-timeout: 600000
 
-  # OpenAI 兼容接口：base-url 可指向任意兼容服务（如 DeepSeek 等）
-  ai:
-    openai:
-      api-key: ${AI_API_KEY:}
-      base-url: ${AI_BASE_URL:https://api.openai.com}
-      chat:
-        model: ${AI_MODEL:gpt-4o-mini}
-
-# 用户模块：认证、缓存与文件存储
+# 用户模块 / AI 模型配置
 dayixia:
   auth:
     # 令牌签名密钥由环境变量提供，禁止硬编码；缺失时启动失败
@@ -41,3 +33,9 @@ dayixia:
         ttl-seconds: 7200
   storage:
     local-root: ${STORAGE_LOCAL_ROOT:./data/files}
+  ai:
+    # API Key 加密主密钥：Base64 编码的 32 字节，由环境变量提供；缺失或长度不符时启动失败
+    config-secret: ${AI_CONFIG_SECRET:}
+    connectivity:
+      # 单次连通性测试总超时
+      timeout: 10s
