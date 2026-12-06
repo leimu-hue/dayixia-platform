@@ -94,4 +94,22 @@ public class AiModel {
     @TableField("is_deleted")
     @TableLogic
     private Integer deleted;
+
+    /**
+     * 是否为平台默认模型。
+     *
+     * @return 默认标记为 1 时为 true
+     */
+    public boolean isDefaultModel() {
+        return Integer.valueOf(DEFAULT_YES).equals(isDefault);
+    }
+
+    /**
+     * 是否处于启用状态。
+     *
+     * @return 状态为启用时为 true
+     */
+    public boolean isEnabled() {
+        return Integer.valueOf(STATUS_ENABLED).equals(status);
+    }
 }

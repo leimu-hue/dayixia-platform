@@ -57,7 +57,7 @@ public class AiChannelService {
         for (AiChannel channel : channels) {
             String apiKeyMasked = maskApiKey(channel);
             int modelCount = modelCounts.getOrDefault(channel.getId(), 0);
-            result.add(channelConverter.toVO(channel, apiKeyMasked, isApiKeyConfigured(channel), modelCount));
+            result.add(channelConverter.toVO(channel, apiKeyMasked, channel.isApiKeyConfigured(), modelCount));
         }
         return result;
     }
@@ -91,7 +91,7 @@ public class AiChannelService {
             throw new BusinessException(ErrorCode.AI_CHANNEL_NAME_EXISTS, e);
         }
         log.info("AI channel created channelId={}", channel.getId());
-        return channelConverter.toVO(channel, maskApiKey(channel), true, 0);
+        return channelConverter.toVO(channel, maskApiKey(channel), channel.isApiKeyConfigured(), 0);
     }
 
     /**
@@ -140,7 +140,7 @@ public class AiChannelService {
             throw new BusinessException(ErrorCode.AI_CHANNEL_NOT_FOUND, id);
         }
         log.info("AI channel updated channelId={} apiKeyUpdated={}", id, apiKeyUpdated);
-        return channelConverter.toVO(latest, maskApiKey(latest), isApiKeyConfigured(latest),
+        return channelConverter.toVO(latest, maskApiKey(latest), latest.isApiKeyConfigured(),
                 modelMapper.countByChannelId(id));
     }
 
@@ -199,10 +199,6 @@ public class AiChannelService {
             log.error("Failed to mask api key channelId={}", channel.getId(), e);
             throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);
         }
-    }
-
-    private boolean isApiKeyConfigured(AiChannel channel) {
-        return channel.getApiKeyCipher() != null && !channel.getApiKeyCipher().isBlank();
     }
 
     private String normalizeBaseUrl(String baseUrl) {

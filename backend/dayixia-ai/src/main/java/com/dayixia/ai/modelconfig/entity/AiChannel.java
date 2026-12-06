@@ -77,4 +77,22 @@ public class AiChannel {
     @TableField("is_deleted")
     @TableLogic
     private Integer deleted;
+
+    /**
+     * 是否已配置 API Key：只看密文是否非空，不解密。
+     *
+     * @return 密文存在且非空白时为 true
+     */
+    public boolean isApiKeyConfigured() {
+        return apiKeyCipher != null && !apiKeyCipher.isBlank();
+    }
+
+    /**
+     * 是否处于启用状态。
+     *
+     * @return 状态为启用时为 true
+     */
+    public boolean isEnabled() {
+        return Integer.valueOf(STATUS_ENABLED).equals(status);
+    }
 }

@@ -23,8 +23,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class DomainUserDetailsService implements UserDetailsService {
 
-    private static final int STATUS_NORMAL = 1;
-
     private final UserMapper userMapper;
 
     @Override
@@ -36,7 +34,7 @@ public class DomainUserDetailsService implements UserDetailsService {
         return User.withUsername(account)
                 .password(user.getPassword())
                 .authorities("ROLE_" + Role.ofCode(user.getRole()).code())
-                .disabled(user.getStatus() == null || user.getStatus() != STATUS_NORMAL)
+                .disabled(!user.isNormal())
                 .build();
     }
 }

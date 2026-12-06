@@ -76,4 +76,13 @@ public class SysUser {
     @TableField("is_deleted")
     @TableLogic
     private Integer deleted;
+
+    /**
+     * 是否处于正常状态（未被禁用）。
+     *
+     * @return 状态为正常时为 true
+     */
+    public boolean isNormal() {
+        return Integer.valueOf(STATUS_NORMAL).equals(status);
+    }
 }

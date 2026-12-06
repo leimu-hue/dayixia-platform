@@ -28,6 +28,7 @@ import com.dayixia.ai.modelconfig.mapper.AiChannelMapper;
 import com.dayixia.ai.modelconfig.mapper.AiModelMapper;
 import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
+import com.dayixia.common.PageParams;
 import com.dayixia.common.PageResult;
 
 import lombok.RequiredArgsConstructor;
@@ -44,9 +45,6 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class AiModelService {
 
-    private static final int DEFAULT_PAGE = 1;
-    private static final int DEFAULT_SIZE = 10;
-    private static final int MAX_SIZE = 100;
     private static final int DEFAULT_SORT = 0;
     private static final int DEFAULT_MAX_TOKENS = 0;
     private static final BigDecimal DEFAULT_TEMPERATURE = new BigDecimal("1.00");
@@ -60,20 +58,19 @@ public class AiModelService {
     /**
      * 分页查询模型，支持通道、关键字与状态筛选；出参带所属通道名。
      *
-     * @param query 查询条件（页码小于 1 取 1，页大小截断到 1–100）
+     * @param query 查询条件（分页口径见 {@link PageParams#normalize(Integer, Integer)}）
      * @return 分页结果
      */
     @Transactional(readOnly = true)
     public PageResult<ModelVO> pageModels(ModelPageQuery query) {
-        int page = query.page() == null || query.page() < 1 ? DEFAULT_PAGE : query.page();
-        int size = query.size() == null ? DEFAULT_SIZE : Math.min(Math.max(query.size(), 1), MAX_SIZE);
-        IPage<AiModel> result = modelMapper.selectPageByCondition(new Page<>(page, size),
+        PageParams params = PageParams.normalize(query.page(), query.size());
+        IPage<AiModel> result = modelMapper.selectPageByCondition(new Page<>(params.page(), params.size()),
                 query.channelId(), query.keyword(), query.status());
         Map<Long, String> channelNames = loadChannelNames(result.getRecords());
         List<ModelVO> list = result.getRecords().stream()
                 .map(model -> modelConverter.toVO(model, channelNames.getOrDefault(model.getChannelId(), "")))
                 .toList();
-        return new PageResult<>(result.getTotal(), page, size, list);
+        return new PageResult<>(result.getTotal(), params.page(), params.size(), list);
     }
 
     /**
@@ -130,7 +127,7 @@ public class AiModelService {
             throw new BusinessException(ErrorCode.AI_MODEL_KEY_EXISTS);
         }
         String outputModalities = Modality.toStorage(request.outputModalities());
-        if (isDefault(existing) && !Modality.containsText(outputModalities)) {
+        if (existing.isDefaultModel() && !Modality.containsText(outputModalities)) {
             throw new BusinessException(ErrorCode.AI_MODEL_OUTPUT_TEXT_REQUIRED);
         }
         AiModel patch = new AiModel();
@@ -176,7 +173,7 @@ public class AiModelService {
         if (model == null) {
             throw new BusinessException(ErrorCode.AI_MODEL_NOT_FOUND, id);
         }
-        if (status == AiModel.STATUS_DISABLED && isDefault(model)) {
+        if (status == AiModel.STATUS_DISABLED && model.isDefaultModel()) {
             throw new BusinessException(ErrorCode.AI_DEFAULT_MODEL_PROTECTED);
         }
         AiModel patch = new AiModel();
@@ -204,13 +201,13 @@ public class AiModelService {
         if (channel == null) {
             throw new BusinessException(ErrorCode.AI_CHANNEL_NOT_FOUND, model.getChannelId());
         }
-        if (!isEnabled(model.getStatus()) || !isEnabled(channel.getStatus())) {
+        if (!model.isEnabled() || !channel.isEnabled()) {
             throw new BusinessException(ErrorCode.AI_MODEL_NOT_AVAILABLE);
         }
         if (!Modality.containsText(model.getOutputModalities())) {
             throw new BusinessException(ErrorCode.AI_MODEL_OUTPUT_TEXT_REQUIRED);
         }
-        if (isDefault(model)) {
+        if (model.isDefaultModel()) {
             return;
         }
         modelMapper.clearDefault(id);
@@ -235,7 +232,7 @@ public class AiModelService {
         if (model == null) {
             throw new BusinessException(ErrorCode.AI_MODEL_NOT_FOUND, id);
         }
-        if (isDefault(model)) {
+        if (model.isDefaultModel()) {
             throw new BusinessException(ErrorCode.AI_DEFAULT_MODEL_PROTECTED);
         }
         if (modelMapper.deleteById(id) == 0) {
@@ -300,13 +297,5 @@ public class AiModelService {
             return DEFAULT_MAX_TOKENS;
         }
         return requested;
-    }
-
-    private boolean isDefault(AiModel model) {
-        return Integer.valueOf(AiModel.DEFAULT_YES).equals(model.getIsDefault());
-    }
-
-    private boolean isEnabled(Integer status) {
-        return Integer.valueOf(AiModel.STATUS_ENABLED).equals(status);
     }
 }

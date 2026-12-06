@@ -11,6 +11,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dayixia.cache.CacheNames;
 import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
+import com.dayixia.common.PageParams;
 import com.dayixia.common.PageResult;
 import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.UserPageQuery;
@@ -30,10 +31,6 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class UserAdminService {
 
-    private static final int DEFAULT_PAGE = 1;
-    private static final int DEFAULT_SIZE = 10;
-    private static final int MAX_SIZE = 100;
-
     private final UserMapper userMapper;
     private final UserConverter userConverter;
     private final TokenRevocationService tokenRevocationService;
@@ -41,16 +38,16 @@ public class UserAdminService {
     /**
      * 分页查询用户列表（不含密码），按创建时间倒序。
      *
-     * @param query 查询条件（页码小于 1 取 1，页大小超过 100 截断为 100）
+     * @param query 查询条件（分页口径见 {@link PageParams#normalize(Integer, Integer)}）
      * @return 分页结构
      */
     @Transactional(readOnly = true)
     public PageResult<AdminUserVO> pageUsers(UserPageQuery query) {
-        int page = query.page() == null || query.page() < 1 ? DEFAULT_PAGE : query.page();
-        int size = query.size() == null ? DEFAULT_SIZE : Math.min(Math.max(query.size(), 1), MAX_SIZE);
-        IPage<SysUser> result = userMapper.selectPageUsers(new Page<>(page, size), query.keyword(), query.status());
+        PageParams params = PageParams.normalize(query.page(), query.size());
+        IPage<SysUser> result = userMapper.selectPageUsers(new Page<>(params.page(), params.size()),
+                query.keyword(), query.status());
         List<AdminUserVO> list = result.getRecords().stream().map(userConverter::toAdminUser).toList();
-        return new PageResult<>(result.getTotal(), page, size, list);
+        return new PageResult<>(result.getTotal(), params.page(), params.size(), list);
     }
 
     /**
