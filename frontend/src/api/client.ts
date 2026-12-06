@@ -1,4 +1,4 @@
-import type { ApiResponse } from './types/common'
+import type { ApiResponse } from '@/api/types/common'
 
 const TOKEN_STORAGE_KEY = 'dayixia_access_token'
 /** 登录态失效提示：跳转登录页前暂存，登录页一次性展示 */

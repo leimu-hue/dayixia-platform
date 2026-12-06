@@ -1,0 +1,84 @@
+/*
+ * 接入通道列表样式。
+ * 主色与选中底色沿用 main.tsx 的 theme.token.colorPrimary(#2E5BFF) / colorPrimaryBg(#EDF1FF)，
+ * 改主色时两处一起改。
+ */
+.channelList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 560px;
+  overflow: auto;
+}
+
+/* 通道卡片用按钮实现：整块可点、可聚焦，选中态由 aria-current 驱动视觉 */
+.channelItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s cubic-bezier(0.645, 0.045, 0.355, 1);
+}
+
+.channelItem:hover {
+  background: rgba(27, 33, 53, 0.05);
+}
+
+.channelItem:focus-visible {
+  outline: 2px solid #2e5bff;
+  outline-offset: 1px;
+}
+
+.channelItemActive {
+  background: #edf1ff;
+  border-color: rgba(46, 91, 255, 0.28);
+}
+
+.channelItemActive:hover {
+  background: #edf1ff;
+}
+
+.channelTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.channelName {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channelMeta {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.channelKey {
+  color: #a3a9b8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+@media (max-width: 1180px) {
+  .channelList {
+    max-height: 280px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .channelItem {
+    transition: none;
+  }
+}

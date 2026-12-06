@@ -1,0 +1,16 @@
+/*
+ * 通道概览样式：仅分隔线与次要文字用中性色，主色沿用 main.tsx 的主题 token。
+ */
+.summary {
+  padding: 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.summaryMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  color: #6b7280;
+  font-size: 12.5px;
+}

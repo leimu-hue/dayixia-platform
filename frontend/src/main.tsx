@@ -5,8 +5,8 @@ import type { ThemeConfig } from 'antd'
 import antdZhCN from 'antd/locale/zh_CN'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AuthProvider } from './context/AuthContext'
-import AppRouter from './router'
+import { AuthProvider } from '@/context/AuthContext'
+import AppRouter from '@/router'
 
 // 页面切换走本地路由与查询缓存，关闭自动重试与窗口聚焦重取，错误由页面直接展示
 const queryClient = new QueryClient({

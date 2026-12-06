@@ -1,0 +1,36 @@
+/*
+ * 模型配置页的版面样式：只负责页面骨架（留白、两栏与工具条）。
+ * 通道列表、通道概览的样式跟随各自组件放在 components/ai 下。
+ */
+.page {
+  box-sizing: border-box;
+  padding: 24px;
+}
+
+.pageHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.toolbar {
+  padding: 12px 16px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+@media (max-width: 1180px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

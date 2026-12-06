@@ -1,6 +1,6 @@
 import { message } from 'antd'
 import { useLocation, useNavigate } from 'react-router'
-import { useAuth } from './AuthContext'
+import { useAuth } from '@/context/AuthContext'
 
 /**
  * 受限操作的统一守卫：已登录直接执行，未登录先提示再跳登录页（登录后回到当前页）。

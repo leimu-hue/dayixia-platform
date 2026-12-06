@@ -72,3 +72,14 @@
 :global(.ant-pro-sider-collapsed) .accountName {
   display: none;
 }
+
+/* 未登录入口：手动收起侧栏时只留登录图标并居中，避免文字溢出 */
+:global(.ant-pro-sider-collapsed) .guestLogin {
+  width: 40px;
+  margin-inline: auto;
+  padding-inline: 0;
+}
+
+:global(.ant-pro-sider-collapsed) .guestLoginText {
+  display: none;
+}

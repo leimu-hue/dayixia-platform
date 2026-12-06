@@ -1,4 +1,4 @@
-import type { UserInfo } from './user'
+import type { UserInfo } from '@/api/types/user'
 
 /**
  * 认证模块出入参类型，字段严格对应 docs/hld/用户模块-后端/05-API文档.md。

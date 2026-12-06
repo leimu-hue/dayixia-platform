@@ -2,10 +2,10 @@ import { ProForm, ProFormText, type ProFormRef } from '@ant-design/pro-component
 import { Card, message, Modal } from 'antd'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { apiErrorMessage, ApiError } from '../../api/client'
-import AvatarUpload from '../../components/user/AvatarUpload'
-import { useAuth } from '../../context/AuthContext'
-import { changePassword, updateProfile } from '../../api/user'
+import { apiErrorMessage, ApiError } from '@/api/client'
+import AvatarUpload from '@/components/user/AvatarUpload'
+import { useAuth } from '@/context/AuthContext'
+import { changePassword, updateProfile } from '@/api/user'
 
 interface ProfileFormValues {
   nickname: string

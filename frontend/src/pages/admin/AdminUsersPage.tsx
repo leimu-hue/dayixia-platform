@@ -3,10 +3,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Alert, Avatar, Button, message, Popconfirm, Tag, theme } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { fetchUsers, updateUserStatus } from '../../api/admin'
-import { apiErrorMessage } from '../../api/client'
-import type { AdminUserItem, UserPageQuery } from '../../api/types/admin'
-import { useAuth } from '../../context/AuthContext'
+import { fetchUsers, updateUserStatus } from '@/api/admin'
+import { apiErrorMessage } from '@/api/client'
+import type { AdminUserItem, UserPageQuery } from '@/api/types/admin'
+import { useAuth } from '@/context/AuthContext'
 
 /** 搜索表单字段（映射到接口查询参数） */
 interface SearchParams {

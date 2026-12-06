@@ -1,15 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react'
 import { message, Spin } from 'antd'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
-import ErrorBoundary from '../components/common/ErrorBoundary'
-import { useAuth } from '../context/AuthContext'
+import ErrorBoundary from '@/components/common/ErrorBoundary'
+import { useAuth } from '@/context/AuthContext'
+import { routedItems, type NavItem } from '@/router/navigation'
 
-// 外壳与页面都懒加载：未登录的登录首屏不下载 ProLayout（bundle-dynamic-imports）
-const App = lazy(() => import('../App'))
-const LoginPage = lazy(() => import('../pages/auth/LoginPage'))
-const HomePage = lazy(() => import('../pages/home/HomePage'))
-const ProfilePage = lazy(() => import('../pages/user/ProfilePage'))
-const AdminUsersPage = lazy(() => import('../pages/admin/AdminUsersPage'))
+// 外壳与登录页懒加载：未登录的登录首屏不下载 ProLayout（页面组件在 navigation 里懒加载）
+const App = lazy(() => import('@/App'))
+const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
 
 function PageLoading() {
   return (
@@ -68,6 +66,29 @@ function HomeEntry({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+/** 去掉导航路径的前导斜杠，供路由表生成相对子路由 */
+const LEADING_SLASH = /^\//
+
+/** 按导航配置的 roles 推导守卫：含游客=公开，含普通用户=需登录，仅管理员=需管理员 */
+function guardedPage(item: NavItem): ReactNode {
+  const Page = item.component
+  if (!Page) return null
+  const roles = item.roles ?? ['guest', 'user', 'admin']
+  if (roles.includes('guest')) return <Page />
+  if (roles.includes('user')) {
+    return (
+      <RequireAuth>
+        <Page />
+      </RequireAuth>
+    )
+  }
+  return (
+    <RequireAdmin>
+      <Page />
+    </RequireAdmin>
+  )
+}
+
 export default function AppRouter() {
   return (
     <ErrorBoundary>
@@ -82,32 +103,23 @@ export default function AppRouter() {
                 </GuestOnly>
               }
             />
-            {/* 全站共用一套外壳：首页游客可访问，个人中心需登录，管理台需管理员 */}
+            {/* 全站共用一套外壳：菜单与路由都来自 router/navigation */}
             <Route path="/" element={<App />}>
-              <Route
-                index
-                element={
-                  <HomeEntry>
-                    <HomePage />
-                  </HomeEntry>
-                }
-              />
-              <Route
-                path="profile"
-                element={
-                  <RequireAuth>
-                    <ProfilePage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="admin/users"
-                element={
-                  <RequireAdmin>
-                    <AdminUsersPage />
-                  </RequireAdmin>
-                }
-              />
+              {routedItems().map((item) =>
+                item.path === '/' ? (
+                  <Route
+                    key={item.path}
+                    index
+                    element={<HomeEntry>{guardedPage(item)}</HomeEntry>}
+                  />
+                ) : (
+                  <Route
+                    key={item.path}
+                    path={item.path.replace(LEADING_SLASH, '')}
+                    element={guardedPage(item)}
+                  />
+                ),
+              )}
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

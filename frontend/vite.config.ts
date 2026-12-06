@@ -8,6 +8,10 @@ export default defineConfig({
       compiler: true,
     }),
   ],
+  resolve: {
+    // 全站统一用 @/ 引用 src 下的模块（tsconfig paths 保持同名映射）
+    alias: { '@': '/src' },
+  },
   server: {
     port: 5173,
     proxy: {

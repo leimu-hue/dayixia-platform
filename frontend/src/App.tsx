@@ -1,38 +1,67 @@
-import { AppstoreOutlined, HomeOutlined, TeamOutlined } from '@ant-design/icons'
+import { LoginOutlined } from '@ant-design/icons'
 import { ProLayout, type ProLayoutProps } from '@ant-design/pro-components'
-import { Avatar, Button, Dropdown, Tooltip, theme, type MenuProps } from 'antd'
+import { Avatar, Button, Dropdown, Spin, Tooltip, theme, type MenuProps } from 'antd'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
-import { useAuth } from './context/AuthContext'
-import styles from './App.module.css'
+import { useEffect, useState } from 'react'
+import { useAuth } from '@/context/AuthContext'
+import { menuItemsForRole } from '@/router/navigation'
+import styles from '@/App.module.css'
 
 /** ProLayout 路由项（对外未导出，经 ProLayoutProps 索引取用） */
 type MenuRoute = NonNullable<NonNullable<ProLayoutProps['route']>['routes']>[number]
 
-/** 尚未上线的入口：禁用并给出提示，避免点了没有去处 */
-const COMING_SOON_MENU: MenuRoute = {
-  path: '/projects',
-  name: '我的项目',
-  icon: <AppstoreOutlined />,
-  disabled: true,
-}
+/** 与 ProLayout 的移动端判定一致：窄于 768 时侧栏收进抽屉 */
+const MOBILE_QUERY = '(max-width: 767px)'
 
 /**
  * 全站唯一外壳：侧边导航 + 账号区，页面内容经 Outlet 渲染。
- * 菜单按角色生成：管理员只到管理台，普通用户与游客进工作台。
+ * 菜单来自 router/navigation 的导航配置（与路由同源），这里只负责按角色取菜单并补上展示属性。
  * 内容区不留内边距，由各页面自己决定留白。
  */
 export default function App() {
-  const { brandMark, account, accountName } = styles
-  const { user, logout } = useAuth()
+  const { brandMark, account, accountName, guestLogin, guestLoginText } = styles
+  const { user, status, logout } = useAuth()
   const { token } = theme.useToken()
   const location = useLocation()
   const navigate = useNavigate()
 
   const displayName = user ? user.nickname || user.username : ''
-  const menuRoutes: MenuRoute[] =
-    user?.role === 'admin'
-      ? [{ path: '/admin/users', name: '用户管理', icon: <TeamOutlined /> }]
-      : [{ path: '/', name: '首页', icon: <HomeOutlined /> }, COMING_SOON_MENU]
+  const menuRoutes: MenuRoute[] = menuItemsForRole(user?.role).map((item) => ({
+    path: item.path,
+    name: item.name,
+    ...(item.icon ? { icon: item.icon } : {}),
+    ...(item.disabled ? { disabled: true } : {}),
+  }))
+  // 折叠态自己控制：ProLayout 默认在 md（768–991）折成纯图标栏，
+  // 菜单看不出是什么、账号区也放不下；这里桌面端默认展开，移动端默认收起抽屉
+  const [collapsed, setCollapsed] = useState(() => window.matchMedia(MOBILE_QUERY).matches)
+
+  // 只在跨越移动端断点时同步折叠态：移动端收起抽屉、桌面端展开侧栏；
+  // 桌面端的折叠/展开仍由用户通过侧栏按钮控制
+  useEffect(() => {
+    const media = window.matchMedia(MOBILE_QUERY)
+    const sync = (event: MediaQueryListEvent) => setCollapsed(event.matches)
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
+
+  // ProLayout 的菜单只在挂载时按 route.routes 生成（后续变化不重算），
+  // 所以必须等登录态恢复、角色确定后再挂外壳，否则会残留访客菜单
+  if (status === 'loading') {
+    return (
+      <div
+        style={{
+          display: 'flex',
+          minHeight: '100vh',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: token.colorBgLayout,
+        }}
+      >
+        <Spin size="large" />
+      </div>
+    )
+  }
 
   const accountMenu: MenuProps = {
     items: [
@@ -62,6 +91,10 @@ export default function App() {
       layout="side"
       fixSiderbar
       siderWidth={240}
+      // 折叠态由自己的 state 控制：关掉 antd Sider 的断点自动折叠，避免两套逻辑打架
+      breakpoint={false}
+      collapsed={collapsed}
+      onCollapse={setCollapsed}
       location={{ pathname: location.pathname }}
       route={{ path: '/', routes: menuRoutes }}
       contentStyle={{ padding: 0 }}
@@ -110,8 +143,14 @@ export default function App() {
               </button>
             </Dropdown>
           ) : (
-            <Button block onClick={() => navigate('/login')}>
-              登录 / 注册
+            <Button
+              block
+              className={guestLogin ?? ''}
+              icon={<LoginOutlined />}
+              aria-label="登录 / 注册"
+              onClick={() => navigate('/login')}
+            >
+              <span className={guestLoginText}>登录 / 注册</span>
             </Button>
           ),
       }}

@@ -2,8 +2,8 @@ import { ProForm, ProFormText, type ProFormRef } from '@ant-design/pro-component
 import { Button, message } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { apiErrorMessage, ApiError, takeLoginNotice } from '../../api/client'
-import { useAuth } from '../../context/AuthContext'
+import { apiErrorMessage, ApiError, takeLoginNotice } from '@/api/client'
+import { useAuth } from '@/context/AuthContext'
 
 type Mode = 'login' | 'register'
 

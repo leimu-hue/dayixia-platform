@@ -1,9 +1,9 @@
 import { Sender } from '@ant-design/x'
 import { message, Segmented } from 'antd'
 import { useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
-import { useAuthAction } from '../../context/useAuthAction'
-import styles from './HomePage.module.css'
+import { useAuth } from '@/context/AuthContext'
+import { useAuthAction } from '@/context/useAuthAction'
+import styles from '@/pages/home/HomePage.module.css'
 
 /** 应用类型：当前仅作为入口偏好，生成能力上线后随提示词一起提交 */
 const APP_TYPES = ['网页', '小程序', '工具', '游戏']

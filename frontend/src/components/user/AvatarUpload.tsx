@@ -1,7 +1,7 @@
 import { Avatar, message, Spin, theme, Upload } from 'antd'
 import { useState } from 'react'
-import { apiErrorMessage } from '../../api/client'
-import { uploadAvatar } from '../../api/user'
+import { apiErrorMessage } from '@/api/client'
+import { uploadAvatar } from '@/api/user'
 
 /** 允许的头像图片类型（与后端 40002 校验口径一致） */
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']

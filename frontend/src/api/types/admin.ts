@@ -1,4 +1,4 @@
-import type { UserRole } from './user'
+import type { UserRole } from '@/api/types/user'
 
 /**
  * 管理端用户管理出入参类型，字段严格对应 docs/hld/用户模块-后端/05-API文档.md。
