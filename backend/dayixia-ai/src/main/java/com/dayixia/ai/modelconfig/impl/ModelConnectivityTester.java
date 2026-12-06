@@ -3,7 +3,6 @@ package com.dayixia.ai.modelconfig.impl;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.SocketException;
-import java.net.SocketTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.util.Locale;
 
@@ -81,7 +80,7 @@ public class ModelConnectivityTester {
         try {
             ChatResponse response = chatModel.call(new Prompt("ping"));
             long latencyMs = elapsedMillis(startNanos);
-            if (response == null || response.getResults().isEmpty()) {
+            if (response.getResults().isEmpty()) {
                 log.warn("Connectivity test failed modelId={} category={} reason=no-choices",
                         model.getId(), ConnectivityCategory.SERVER_ERROR);
                 return new ModelTestResultVO(false, ConnectivityCategory.SERVER_ERROR, latencyMs,
@@ -95,19 +94,11 @@ public class ModelConnectivityTester {
         } catch (OpenAIIoException e) {
             long latencyMs = elapsedMillis(startNanos);
             ConnectivityCategory category = classifyTransport(e, latencyMs);
-            log.warn("Connectivity test failed modelId={} category={} latencyMs={}",
-                    model.getId(), category, latencyMs);
+            logFailure(model, category, latencyMs);
             return new ModelTestResultVO(false, category, latencyMs, summarizeException(e, apiKey));
-        } catch (OpenAIInvalidDataException e) {
+        } catch (OpenAIInvalidDataException | OpenAIRetryableException e) {
             long latencyMs = elapsedMillis(startNanos);
-            log.warn("Connectivity test failed modelId={} category={} latencyMs={}",
-                    model.getId(), ConnectivityCategory.SERVER_ERROR, latencyMs);
-            return new ModelTestResultVO(false, ConnectivityCategory.SERVER_ERROR, latencyMs,
-                    summarizeException(e, apiKey));
-        } catch (OpenAIRetryableException e) {
-            long latencyMs = elapsedMillis(startNanos);
-            log.warn("Connectivity test failed modelId={} category={} latencyMs={}",
-                    model.getId(), ConnectivityCategory.SERVER_ERROR, latencyMs);
+            logFailure(model, ConnectivityCategory.SERVER_ERROR, latencyMs);
             return new ModelTestResultVO(false, ConnectivityCategory.SERVER_ERROR, latencyMs,
                     summarizeException(e, apiKey));
         } catch (OpenAIException e) {
@@ -119,10 +110,15 @@ public class ModelConnectivityTester {
         }
     }
 
+    private static void logFailure(AiModel model, ConnectivityCategory category, long latencyMs) {
+        log.warn("Connectivity test failed modelId={} category={} latencyMs={}",
+                model.getId(), category, latencyMs);
+    }
+
     private ModelTestResultVO handleServiceException(OpenAIServiceException e, String apiKey, long latencyMs,
                                                      Long modelId) {
         int status = e.statusCode();
-        String body = bodyOf(e);
+        String body = e.body() == null ? "" : String.valueOf(e.body());
         ConnectivityCategory category = classifyStatus(status, body);
         log.warn("Connectivity test failed modelId={} category={} status={} latencyMs={}",
                 modelId, category, status, latencyMs);
@@ -187,7 +183,7 @@ public class ModelConnectivityTester {
 
     private ConnectivityCategory classifyTransport(OpenAIIoException e, long latencyMs) {
         Throwable root = rootCause(e);
-        if (root instanceof SocketTimeoutException || root instanceof HttpTimeoutException
+        if (root instanceof HttpTimeoutException
                 || root instanceof InterruptedIOException) {
             return ConnectivityCategory.TIMEOUT;
         }
@@ -199,11 +195,6 @@ public class ModelConnectivityTester {
             return ConnectivityCategory.NETWORK;
         }
         return ConnectivityCategory.UNKNOWN;
-    }
-
-    private String bodyOf(OpenAIServiceException e) {
-        Object body = e.body();
-        return body == null ? "" : String.valueOf(body);
     }
 
     private String statusText(int status) {
