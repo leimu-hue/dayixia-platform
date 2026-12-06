@@ -19,7 +19,7 @@
 | `backend/dayixia-server` | 服务入口：启动类、配置、Web 接口 |
 | `frontend/src` | 页面与业务代码：`api/` 请求层与出入参类型、`context/` 登录态、`pages/` 与 `components/`（层内按业务领域分子目录）、`router/` 路由与守卫 |
 | `docs/hld` | 需求与概要设计文档 |
-| `docs/demo` | 前端 demo 界面（原型、示例页面） |
+| `docs/demo` | 前端 demo 界面（原型、示例页面）：只界定页面结构与元素位置，不作为样式验收标准 |
 | `sql/` | 数据库初始化脚本 |
 
 依赖方向：`dayixia-server → dayixia-ai / dayixia-user → dayixia-common`；缓存基础设施 `dayixia-cache` 由业务模块按需引入（当前 `dayixia-user → dayixia-cache`），禁止反向依赖。
@@ -69,7 +69,7 @@ npx antd info <Component>            # 写 antd / ProComponents 代码前必须�
 - 默认不写 `useMemo` / `useCallback` / `React.memo`：项目已启用 React Compiler（`vite.config.ts` 中 `react({ compiler: true })`）。仅在需要把稳定引用传给命令式第三方库或 Compiler 不支持的模式时手动 memo，并注释原因。
 - 写 antd / ProComponents 代码前先用 `npx antd info <Component>` 核对属性与用法，不凭记忆猜 API。
 - 保持 Vite 轻量工程，不要引入 Umi、Ant Design Pro 官方整套脚手架或 Tailwind，除非用户明确要求。
-- 布局优先 `ProLayout`，表单/表格优先 `ProForm` / `ProTable`。
+- 布局优先 `ProLayout`，表单/表格优先 `ProForm` / `ProTable`。全站共用这一套外壳，菜单按角色生成；不再为单个页面另写自绘外壳，避免两套导航与两套主题色。
 - 前端改动至少通过 `npm run lint` 与 `npm run build`。
 
 ### 4.3 通用
@@ -78,4 +78,5 @@ npx antd info <Component>            # 写 antd / ProComponents 代码前必须�
 - 不新增未被要求的依赖、抽象层或工具类；标准库或已有依赖能解决就不加新东西。
 - 提交信息使用 Conventional Commits（`feat` / `fix` / `chore` / `docs` / `refactor` / `test` + 作用域），一个提交只做一件事。
 - 需求与概要设计文档统一写入 `docs/hld/`；前端 demo 界面（原型、示例页面）统一写入 `docs/demo/`，不要散落到其他目录。
+- `docs/demo` 原型只用于确认页面布局方式与元素位置；视觉实现以 antd / ProComponents 的设计语言和主题 token 为准，不逐像素复刻原型 CSS。
 - 改动文档时保持与实现一致；README 是项目的正式介绍，沿用其口吻与准确性要求。
