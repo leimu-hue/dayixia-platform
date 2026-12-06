@@ -49,6 +49,7 @@
 | 后端 | MapStruct | 1.6.3 |
 | 前端 | React | 19 |
 | 前端 | Ant Design | 6 |
+| 前端 | Ant Design X（AI 交互组件） | 2.10.0 |
 | 前端 | ProComponents（Ant Design Pro 组件体系） | 3.1.16-beta |
 | 前端 | Vite | 8.4.1 |
 | 前端 | TypeScript | 7.0.2 |
