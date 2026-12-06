@@ -19,6 +19,18 @@
   grid-template-columns: 280px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
+  /* 切换通道后滚回工作区顶部时，留出与吸顶一致的呼吸空间 */
+  scroll-margin-top: 16px;
+}
+
+/*
+ * 左栏在视口内吸顶：模型清单再长，通道区（含当前选中项）也一直停在上方。
+ * 卡片高度由通道列表的 max-height 约束，保证整块始终装得下窗口。
+ * 用 .workspace > 提高优先级，压过 antd Card 自带的 position: relative。
+ */
+.workspace > .channelCard {
+  position: sticky;
+  top: 16px;
 }
 
 .toolbar {
@@ -32,5 +44,10 @@
 @media (max-width: 1180px) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 单列时两栏上下排列，吸顶会盖住下方模型清单，退回普通文档流 */
+  .workspace > .channelCard {
+    position: static;
   }
 }

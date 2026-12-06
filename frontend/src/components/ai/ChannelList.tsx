@@ -1,4 +1,5 @@
 import { Empty, Tag } from 'antd'
+import { useEffect, useRef } from 'react'
 import type { AiChannel } from '@/api/types/ai'
 import styles from '@/components/ai/ChannelList.module.css'
 
@@ -30,6 +31,14 @@ export default function ChannelList({ channels, selectedId, onSelect }: ChannelL
     channelKey,
   } = styles
 
+  const activeRef = useRef<HTMLButtonElement | null>(null)
+
+  // 程序化切换通道（如新增通道后自动选中）时，把选中项滚进列表可视区
+  useEffect(() => {
+    if (selectedId === undefined) return
+    activeRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [selectedId])
+
   if (channels.length === 0) return EMPTY_CHANNELS
 
   return (
@@ -39,6 +48,7 @@ export default function ChannelList({ channels, selectedId, onSelect }: ChannelL
         return (
           <button
             key={channel.id}
+            ref={active ? activeRef : undefined}
             type="button"
             aria-label={`选择通道：${channel.name}`}
             aria-current={active ? 'true' : undefined}

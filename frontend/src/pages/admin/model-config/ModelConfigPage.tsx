@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Card, Empty, Flex, Input, Modal, Select, Spin, Typography, message } from 'antd'
-import { useEffect, useState, lazy, Suspense } from 'react'
+import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import {
   deleteModel,
   fetchChannels,
@@ -73,7 +73,7 @@ function toPageQuery(channelId: number, query: ModelQueryState): ModelPageQuery 
 
 /** 模型配置管理：左侧接入通道，右侧通道下的模型清单与连通性测试 */
 export default function ModelConfigPage() {
-  const { page, pageHead, workspace, toolbar, spacer } = styles
+  const { page, pageHead, workspace, channelCard, toolbar, spacer } = styles
   const queryClient = useQueryClient()
   const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null)
   const [query, setQuery] = useState<ModelQueryState>(INITIAL_QUERY)
@@ -83,6 +83,8 @@ export default function ModelConfigPage() {
   const [modelFormState, setModelFormState] = useState<ModelFormState | null>(null)
   const [testTarget, setTestTarget] = useState<TestTarget | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AiModel | null>(null)
+  // 工作区顶部（左右两栏同一起点）：切换通道后用来把视图滚回模型区开头
+  const workspaceRef = useRef<HTMLDivElement>(null)
 
   const channelsQuery = useQuery({ queryKey: ['ai', 'channels'], queryFn: fetchChannels })
   const channels = channelsQuery.data ?? []
@@ -164,6 +166,16 @@ export default function ModelConfigPage() {
     }, 300)
     return () => clearTimeout(timer)
   }, [keywordInput])
+
+  // 切换通道后把视图带回模型区开头：否则会停在新通道表格的中段。
+  // 只在工作区顶部已滚出视口时执行，避免首次加载自动选中通道时把页头一起顶走。
+  useEffect(() => {
+    if (channelId === 0) return
+    const workspaceEl = workspaceRef.current
+    if (workspaceEl && workspaceEl.getBoundingClientRect().top < 0) {
+      workspaceEl.scrollIntoView({ block: 'start' })
+    }
+  }, [channelId])
 
   const selectChannel = (id: number) => {
     setSelectedChannelId(id)
@@ -327,8 +339,9 @@ export default function ModelConfigPage() {
         </Typography.Text>
       </div>
 
-      <div className={workspace}>
+      <div className={workspace} ref={workspaceRef}>
         <Card
+          className={channelCard ?? ''}
           size="small"
           title="接入通道"
           extra={
