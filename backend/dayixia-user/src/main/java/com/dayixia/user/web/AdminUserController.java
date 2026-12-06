@@ -11,9 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.Result;
 import com.dayixia.user.api.annotation.CurrentUser;
-import com.dayixia.user.api.annotation.RequireRole;
 import com.dayixia.user.api.model.AdminUserVO;
-import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.UserPageQuery;
 import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.api.model.UserStatusRequest;
@@ -36,7 +34,6 @@ public class AdminUserController {
      * 分页查询用户列表，支持用户名或邮箱关键字与状态筛选。
      */
     @GetMapping
-    @RequireRole(Role.ADMIN)
     public Result<PageResult<AdminUserVO>> pageUsers(@RequestParam(defaultValue = "1") int page,
                                                     @RequestParam(defaultValue = "10") int size,
                                                     @RequestParam(required = false) String keyword,
@@ -48,7 +45,6 @@ public class AdminUserController {
      * 启用 / 禁用账号。
      */
     @PutMapping("/{id}/status")
-    @RequireRole(Role.ADMIN)
     public Result<Void> updateUserStatus(@CurrentUser UserPrincipal principal,
                                          @PathVariable("id") Long id,
                                          @Valid @RequestBody UserStatusRequest request) {

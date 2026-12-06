@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.dayixia.common.Result;
 import com.dayixia.user.api.annotation.CurrentUser;
-import com.dayixia.user.api.annotation.RequireLogin;
 import com.dayixia.user.api.model.ChangePasswordRequest;
 import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserPrincipal;
@@ -32,7 +31,6 @@ public class UserController {
      * 查询当前登录用户信息。
      */
     @GetMapping("/me")
-    @RequireLogin
     public Result<UserProfileVO> me(@CurrentUser UserPrincipal principal) {
         return Result.ok(userProfileService.getProfile(principal.id()));
     }
@@ -41,7 +39,6 @@ public class UserController {
      * 修改昵称与头像。
      */
     @PutMapping("/me")
-    @RequireLogin
     public Result<UserProfileVO> updateMe(@CurrentUser UserPrincipal principal,
                                           @Valid @RequestBody UpdateProfileRequest request) {
         return Result.ok(userProfileService.updateProfile(principal.id(), request));
@@ -51,7 +48,6 @@ public class UserController {
      * 修改密码（校验原密码后设置新密码）。
      */
     @PutMapping("/password")
-    @RequireLogin
     public Result<Void> changePassword(@CurrentUser UserPrincipal principal,
                                        @Valid @RequestBody ChangePasswordRequest request) {
         userProfileService.changePassword(principal.id(), request);

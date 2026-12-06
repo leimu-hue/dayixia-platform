@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.dayixia.common.Result;
 import com.dayixia.user.api.AuthService;
-import com.dayixia.user.api.annotation.RequireLogin;
 import com.dayixia.user.api.model.LoginRequest;
 import com.dayixia.user.api.model.LoginResultVO;
 import com.dayixia.user.api.model.RegisterRequest;
@@ -45,7 +44,6 @@ public class AuthController {
      * 登出：服务端不维护会话，客户端丢弃凭证。
      */
     @PostMapping("/logout")
-    @RequireLogin
     public Result<Void> logout() {
         authService.logout();
         return Result.ok();

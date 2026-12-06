@@ -7,7 +7,7 @@ import com.dayixia.user.api.model.UserPrincipal;
 /**
  * 当前登录用户获取契约。
  *
- * <p>供鉴权切面、参数解析与业务层读取登录态；实现不得依赖具体登录实现细节。
+ * <p>供登录态参数解析与业务层读取登录态；实现不得依赖具体登录实现细节。
  */
 public interface CurrentUserContext {
 

@@ -43,7 +43,7 @@ import tools.jackson.databind.ObjectMapper;
  * 安全配置：过滤链、路径规则与 401 / 403 统一 JSON 输出。
  *
  * <p>无状态会话（JWT 令牌）+ 关闭 CSRF（无 Cookie 会话场景）；
- * 路径级拦截与方法级切面共用同一登录态契约，业务代码零侵入。
+ * 鉴权只在本处按访问路径统一裁决，业务代码零侵入。
  */
 @Slf4j
 @Configuration

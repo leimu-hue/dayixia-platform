@@ -31,11 +31,6 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
-        <!-- 方法级鉴权切面（Boot 4 起 AOP 能力由 aspectj starter 提供） -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aspectj</artifactId>
-        </dependency>
         <!-- 用户资料读查询缓存与凭证撤销缓存：缓存基础设施（自动装配） -->
         <dependency>
             <groupId>com.dayixia</groupId>

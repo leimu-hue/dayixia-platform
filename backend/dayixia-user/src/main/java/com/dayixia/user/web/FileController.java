@@ -17,7 +17,6 @@ import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.Result;
 import com.dayixia.user.api.FileStorage;
-import com.dayixia.user.api.annotation.RequireLogin;
 import com.dayixia.user.api.model.AvatarUploadVO;
 
 import jakarta.servlet.http.HttpServletResponse;
@@ -44,7 +43,6 @@ public class FileController {
      * 上传头像图片，返回访问 URL（URL 随修改个人资料写入头像字段后生效）。
      */
     @PostMapping("/api/user/avatar")
-    @RequireLogin
     public Result<AvatarUploadVO> uploadAvatar(@RequestParam("file") MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "file");
