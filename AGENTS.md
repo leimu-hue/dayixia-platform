@@ -55,6 +55,8 @@ npx antd info <Component>            # 写 antd / ProComponents 代码前必须�
 - 错误码集中声明在 `ErrorCode` 枚举；面向用户的消息走 i18n（`messages*.properties`），禁止在代码中硬编码中文提示。
 - 日志一律英文、参数化，异常对象放最后一个参数；不记录密码、Token、API Key 等敏感信息。
 - Controller 只做 HTTP 入参/出参，不写业务规则；事务边界在 Service；外部输入在边界处校验。
+- 实体（`entity` 包）只承载表数据与「本行数据自身的派生判断」：无副作用、无 I/O、不抛业务异常的方法可以进实体（如 `AiChannel#isApiKeyConfigured`、`AiModel#isDefaultModel`、`AiModel#isEnabled`、`SysUser#isNormal`）；依赖注入协作者、错误码、日志，或需要其他实体状态 / 配置策略的逻辑必须留在 Service。
+- 跨模块共用的全局常量放 `dayixia-common` 的 `Constants`（如分页口径），不各模块重复定义；只在单个模块内使用的常量留在使用处，不向 common 堆积。
 - 配置通过 `application.yml` + 环境变量或 `@ConfigurationProperties` 管理，禁止硬编码账号、密钥、URL。
 - 新增表：小写下划线命名，必含审计字段（`create_user_id`、`update_user_id`、`create_time`、`update_time`、`is_deleted`），业务删除走逻辑删除，SQL 必须参数化（MyBatis `#{}`）。
 - 行为变更必须同步补测试（JUnit 5 + Mockito + AssertJ），交付前实际运行并确认执行用例数 > 0，不能用「0 tests」冒充通过。
@@ -63,6 +65,7 @@ npx antd info <Component>            # 写 antd / ProComponents 代码前必须�
 ### 4.2 前端（TypeScript / React）
 
 - 目录分层固定为 `api/`（请求层与出入参类型）、`context/`（全局状态如登录态）、`router/`（路由与守卫）、`pages/` 与 `components/`；`pages/`、`components/` 层内按业务领域分子目录（如 `pages/user/`），新增业务模块在层内新增领域子目录，不新建顶层目录。
+- 模块引用统一用 `@/` 别名（`@/*` → `src/*`，由 tsconfig `paths` 与 vite `resolve.alias` 提供），不写 `../`、`./` 相对路径。
 
 - tsconfig 已开启全严格检查（`strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes` 等），不得为绕过编译错误而关闭。
 - 禁止显式 `any`（Biome `suspicious.noExplicitAny = error`）；不确定类型用 `unknown` 并收窄。
