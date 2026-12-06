@@ -16,13 +16,20 @@
 | `backend/dayixia-cache` | 缓存模块：缓存基础设施自动装配、规格配置、缓存名常量，业务模块引入即用 |
 | `backend/dayixia-ai` | AI 能力：Spring AI 模型接入、智能体与工作流封装 |
 | `backend/dayixia-user` | 用户模块：账号、认证鉴权、个人资料、头像上传与管理端用户管理 |
-| `backend/dayixia-server` | 服务入口：启动类、配置、Web 接口 |
+| `backend/dayixia-server` | 服务入口：启动类、全局配置、跨模块装配（唯一可执行 jar） |
 | `frontend/src` | 页面与业务代码：`api/` 请求层与出入参类型、`context/` 登录态、`pages/` 与 `components/`（层内按业务领域分子目录）、`router/` 路由与守卫 |
 | `docs/hld` | 需求与概要设计文档 |
 | `docs/demo` | 前端 demo 界面（原型、示例页面）：只界定页面结构与元素位置，不作为样式验收标准 |
 | `sql/` | 数据库初始化脚本 |
 
 依赖方向：`dayixia-server → dayixia-ai / dayixia-user → dayixia-common`；缓存基础设施 `dayixia-cache` 由业务模块按需引入（当前 `dayixia-user → dayixia-cache`），禁止反向依赖。
+
+### 2.1 模块边界口径
+
+- 业务接口（Controller）与出入参契约跟领域走，放在所属模块内；`dayixia-server` 不放业务接口，也不直接依赖任何模块的 `impl` 包，跨模块只依赖 `api` 契约。
+- 配置值放 `dayixia-server` 的 `application.yml`；`@ConfigurationProperties` 类跟模块走，模块不自带 yml 片段。
+- 需要同时依赖多个模块才能成立的装配，以及全局基础设施（如 MyBatis-Plus 分页拦截器），放 `dayixia-server`；模块内只保留本模块的 Mapper 扫描与领域配置。
+- 测试分层：模块内只写不启动 Spring 容器的测试（单元测试、`MockMvcBuilders.standaloneSetup` 切片测试）；`@SpringBootTest` 等整上下文测试只放 `dayixia-server`。`spring-boot-starter-test` 各模块以 `test` scope 自持——不进产物、不传递给下游。
 
 ## 3. 命令
 
