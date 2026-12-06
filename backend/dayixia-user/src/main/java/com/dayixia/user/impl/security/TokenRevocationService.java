@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
@@ -28,6 +29,7 @@ public class TokenRevocationService {
     private final Cache userRevokedAtCache;
     private final Clock clock;
 
+    @Autowired
     public TokenRevocationService(CacheManager cacheManager) {
         this(cacheManager, Clock.systemUTC());
     }
