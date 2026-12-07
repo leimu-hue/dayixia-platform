@@ -1,4 +1,4 @@
-package com.dayixia.user.impl.security;
+package com.dayixia.user.impl.security.context;
 
 import org.springframework.stereotype.Component;
 

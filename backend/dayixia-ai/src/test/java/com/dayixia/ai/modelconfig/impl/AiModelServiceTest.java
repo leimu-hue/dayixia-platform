@@ -26,6 +26,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dayixia.ai.modelconfig.api.enums.ConnectivityCategory;
 import com.dayixia.ai.modelconfig.api.enums.Modality;
+import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
 import com.dayixia.ai.modelconfig.api.model.ModelCreateRequest;
 import com.dayixia.ai.modelconfig.api.model.ModelPageQuery;
 import com.dayixia.ai.modelconfig.api.model.ModelTestResultVO;
@@ -38,6 +39,8 @@ import com.dayixia.ai.modelconfig.impl.support.ExtParamsCodec;
 import com.dayixia.ai.modelconfig.mapper.AiChannelMapper;
 import com.dayixia.ai.modelconfig.mapper.AiModelMapper;
 import com.dayixia.common.BusinessException;
+import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.enums.YesNo;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageResult;
 
@@ -72,7 +75,7 @@ class AiModelServiceTest {
         Page<AiModel> page = new Page<>(1, 100);
         page.setRecords(List.of(model(10L, 1L, "MiMo-V2.5-Pro", "TEXT")));
         page.setTotal(1);
-        when(modelMapper.selectPageByCondition(any(), eq(1L), eq("Mi"), eq(1))).thenReturn(page);
+        when(modelMapper.selectPageByCondition(any(), eq(1L), eq("Mi"), eq(EnabledStatus.ENABLED))).thenReturn(page);
         when(channelMapper.selectNamesByIds(Set.of(1L))).thenReturn(List.of(channel(1L, "MiMo主通道")));
         ModelVO vo = vo(10L, true);
         when(modelConverter.toVO(any(AiModel.class), eq("MiMo主通道"))).thenReturn(vo);
@@ -84,7 +87,7 @@ class AiModelServiceTest {
         assertThat(result.size()).isEqualTo(100);
         assertThat(result.list()).containsExactly(vo);
         ArgumentCaptor<IPage<AiModel>> pageCaptor = ArgumentCaptor.forClass(IPage.class);
-        verify(modelMapper).selectPageByCondition(pageCaptor.capture(), eq(1L), eq("Mi"), eq(1));
+        verify(modelMapper).selectPageByCondition(pageCaptor.capture(), eq(1L), eq("Mi"), eq(EnabledStatus.ENABLED));
         assertThat(pageCaptor.getValue().getCurrent()).isEqualTo(1);
         assertThat(pageCaptor.getValue().getSize()).isEqualTo(100);
     }
@@ -123,8 +126,8 @@ class AiModelServiceTest {
         assertThat(inserted.getOutputModalities()).isEqualTo("IMAGE");
         assertThat(inserted.getTemperature()).isEqualByComparingTo("1.00");
         assertThat(inserted.getMaxTokens()).isZero();
-        assertThat(inserted.getIsDefault()).isEqualTo(AiModel.DEFAULT_NO);
-        assertThat(inserted.getStatus()).isEqualTo(AiModel.STATUS_ENABLED);
+        assertThat(inserted.getIsDefault()).isEqualTo(YesNo.NO);
+        assertThat(inserted.getStatus()).isEqualTo(EnabledStatus.ENABLED);
         assertThat(inserted.getSort()).isZero();
     }
 
@@ -185,7 +188,7 @@ class AiModelServiceTest {
     @Test
     void updateModel_turnsDefaultModelIntoNonText_throws() {
         AiModel existing = model(10L, 1L, "MiMo-V2.5-Pro", "TEXT");
-        existing.setIsDefault(AiModel.DEFAULT_YES);
+        existing.setIsDefault(YesNo.YES);
         when(modelMapper.selectById(10L)).thenReturn(existing);
         ModelUpdateRequest request = new ModelUpdateRequest("MiMo-V2.5-Pro", "MiMo V2.5 Pro",
                 List.of(Modality.TEXT), List.of(Modality.IMAGE), new BigDecimal("1.00"), 0, null, 0);
@@ -273,10 +276,10 @@ class AiModelServiceTest {
     @Test
     void changeStatus_disableDefaultModel_throws() {
         AiModel existing = model(10L, 1L, "MiMo-V2.5-Pro", "TEXT");
-        existing.setIsDefault(AiModel.DEFAULT_YES);
+        existing.setIsDefault(YesNo.YES);
         when(modelMapper.selectById(10L)).thenReturn(existing);
 
-        assertThatThrownBy(() -> modelService.changeStatus(10L, AiModel.STATUS_DISABLED))
+        assertThatThrownBy(() -> modelService.changeStatus(10L, EnabledStatus.DISABLED.code()))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_DEFAULT_MODEL_PROTECTED));
     }
@@ -291,7 +294,7 @@ class AiModelServiceTest {
     @Test
     void setDefault_alreadyDefault_isIdempotent() {
         AiModel existing = model(10L, 1L, "MiMo-V2.5-Pro", "TEXT");
-        existing.setIsDefault(AiModel.DEFAULT_YES);
+        existing.setIsDefault(YesNo.YES);
         when(modelMapper.selectById(10L)).thenReturn(existing);
         when(channelMapper.selectById(1L)).thenReturn(channel(1L, "MiMo主通道"));
 
@@ -314,13 +317,13 @@ class AiModelServiceTest {
         verify(modelMapper).clearDefault(10L);
         ArgumentCaptor<AiModel> captor = ArgumentCaptor.forClass(AiModel.class);
         verify(modelMapper).updateById(captor.capture());
-        assertThat(captor.getValue().getIsDefault()).isEqualTo(AiModel.DEFAULT_YES);
+        assertThat(captor.getValue().getIsDefault()).isEqualTo(YesNo.YES);
     }
 
     @Test
     void setDefault_disabledModel_throws() {
         AiModel existing = model(10L, 1L, "MiMo-V2.5-Pro", "TEXT");
-        existing.setStatus(AiModel.STATUS_DISABLED);
+        existing.setStatus(EnabledStatus.DISABLED);
         when(modelMapper.selectById(10L)).thenReturn(existing);
         when(channelMapper.selectById(1L)).thenReturn(channel(1L, "MiMo主通道"));
 
@@ -333,7 +336,7 @@ class AiModelServiceTest {
     void setDefault_disabledChannel_throws() {
         AiModel existing = model(10L, 1L, "MiMo-V2.5-Pro", "TEXT");
         AiChannel disabledChannel = channel(1L, "MiMo主通道");
-        disabledChannel.setStatus(AiChannel.STATUS_DISABLED);
+        disabledChannel.setStatus(EnabledStatus.DISABLED);
         when(modelMapper.selectById(10L)).thenReturn(existing);
         when(channelMapper.selectById(1L)).thenReturn(disabledChannel);
 
@@ -365,7 +368,7 @@ class AiModelServiceTest {
     @Test
     void deleteModel_defaultModel_throws() {
         AiModel existing = model(10L, 1L, "MiMo-V2.5-Pro", "TEXT");
-        existing.setIsDefault(AiModel.DEFAULT_YES);
+        existing.setIsDefault(YesNo.YES);
         when(modelMapper.selectById(10L)).thenReturn(existing);
 
         assertThatThrownBy(() -> modelService.deleteModel(10L))
@@ -412,8 +415,8 @@ class AiModelServiceTest {
         model.setTemperature(new BigDecimal("1.00"));
         model.setMaxTokens(0);
         model.setExtParams("{}");
-        model.setIsDefault(AiModel.DEFAULT_NO);
-        model.setStatus(AiModel.STATUS_ENABLED);
+        model.setIsDefault(YesNo.NO);
+        model.setStatus(EnabledStatus.ENABLED);
         model.setSort(0);
         return model;
     }
@@ -423,11 +426,11 @@ class AiModelServiceTest {
         channel.setId(id);
         channel.setBrand("小米");
         channel.setName(name);
-        channel.setProtocol("OPENAI_COMPATIBLE");
+        channel.setProtocol(ModelProtocol.OPENAI_COMPATIBLE);
         channel.setBaseUrl("https://api.example.com/v1");
         channel.setApiKeyCipher("cipher");
         channel.setExtParams("{}");
-        channel.setStatus(AiChannel.STATUS_ENABLED);
+        channel.setStatus(EnabledStatus.ENABLED);
         channel.setSort(0);
         return channel;
     }
@@ -435,6 +438,6 @@ class AiModelServiceTest {
     private ModelVO vo(long id, boolean isDefault) {
         return new ModelVO(id, 1L, "MiMo主通道", "MiMo-V2.5-Pro", "MiMo V2.5 Pro",
                 List.of(Modality.TEXT), List.of(Modality.TEXT), new BigDecimal("1.00"), 0,
-                Map.of(), isDefault, AiModel.STATUS_ENABLED, 0, "", "");
+                Map.of(), isDefault, EnabledStatus.ENABLED.code(), 0, "", "");
     }
 }

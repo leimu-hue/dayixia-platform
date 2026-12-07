@@ -1,14 +1,9 @@
 package com.dayixia.user.config;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 
-import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -22,28 +17,30 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 
 import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
-import com.dayixia.common.Result;
 import com.dayixia.user.api.enums.Role;
-import com.dayixia.user.impl.model.TokenDetail;
-import com.dayixia.user.impl.security.DomainUserDetailsService;
-import com.dayixia.user.impl.security.JwtAuthenticationFilter;
-import com.dayixia.user.impl.security.JwtTokenProvider;
-import com.dayixia.user.impl.security.TokenRevocationService;
+import com.dayixia.user.impl.security.login.DomainUserDetailsService;
+import com.dayixia.user.impl.security.request.CsrfCookieFilter;
+import com.dayixia.user.impl.security.request.JwtAuthenticationFilter;
+import com.dayixia.user.impl.security.request.SecurityErrorWriter;
+import com.dayixia.user.impl.security.token.JwtTokenProvider;
+import com.dayixia.user.impl.security.token.TokenDetail;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import tools.jackson.databind.ObjectMapper;
 
 /**
- * 安全配置：过滤链、路径规则与 401 / 403 统一 JSON 输出。
+ * 安全配置：过滤链、路径规则、跨站校验与 401 / 403 统一 JSON 输出。
  *
- * <p>无状态会话（JWT 令牌）+ 关闭 CSRF（无 Cookie 会话场景）；
- * 鉴权只在本处按访问路径统一裁决，业务代码零侵入。
+ * <p>无状态会话（令牌存 HttpOnly Cookie），会话本身不建服务端状态；跨站请求伪造防护由
+ * {@link CsrfCookieFilter} 以双提交式校验承担（服务端下发校验 Cookie，写请求回传同名请求头，
+ * 缺失或不匹配即 403）。鉴权只在本处按访问路径统一裁决，业务代码零侵入。
  */
 @Slf4j
 @Configuration
@@ -52,10 +49,10 @@ import tools.jackson.databind.ObjectMapper;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final CsrfCookieFilter csrfCookieFilter;
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenRevocationService tokenRevocationService;
-    private final MessageSource messageSource;
-    private final ObjectMapper objectMapper;
+    private final SecurityErrorWriter securityErrorWriter;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -72,40 +69,48 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        // 跨站校验由 CsrfCookieFilter 统一处理：框架内置 CSRF 在无状态会话下会每次响应轮换校验值，
+        // 与「前端读 Cookie 再发请求」存在错配窗口，故关闭内置实现、由专用过滤器承担双提交式校验
         http.csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/api/files/**").permitAll()
+                        // 认证入口匿名放行，路径与跨站校验豁免共用同一份清单
+                        .requestMatchers(CsrfCookieFilter.CSRF_EXEMPT_PATHS.toArray(String[]::new)).permitAll()
+                        // 登出匿名可访问，但要求跨站校验头（前端已统一携带），避免被动登出
+                        .requestMatchers("/api/auth/logout").permitAll()
+                        // 头像图片标签无法携带凭据，只放行读取具体路径
+                        .requestMatchers("/api/files/avatars/*").permitAll()
                         .requestMatchers("/api/admin/**").hasRole(Role.ADMIN.code())
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(this::handleUnauthorized)
                         .accessDeniedHandler(this::handleForbidden))
+                .addFilterBefore(csrfCookieFilter, SecurityContextHolderFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
     private void handleUnauthorized(HttpServletRequest request, HttpServletResponse response,
                                     AuthenticationException e) throws IOException {
-        writeError(response, resolveUnauthorizedCode(request));
+        securityErrorWriter.write(response, resolveUnauthorizedCode(request));
     }
 
     private void handleForbidden(HttpServletRequest request, HttpServletResponse response,
                                  AccessDeniedException e) throws IOException {
         log.warn("Access denied path={} errorCode={}", request.getRequestURI(), ErrorCode.NO_PERMISSION);
-        writeError(response, ErrorCode.NO_PERMISSION);
+        securityErrorWriter.write(response, ErrorCode.NO_PERMISSION);
     }
 
     /**
      * 过滤链 401 响应区分“未登录 / 登录已过期 / 登录已失效”：重新解析与撤销判定仅发生在错误路径上。
      */
     ErrorCode resolveUnauthorizedCode(HttpServletRequest request) {
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (header == null || !header.startsWith(JwtAuthenticationFilter.BEARER_PREFIX)) {
+        String token = JwtAuthenticationFilter.resolveToken(request);
+        if (token == null) {
             return ErrorCode.NOT_LOGGED_IN;
         }
         try {
-            TokenDetail detail = jwtTokenProvider.parse(header.substring(JwtAuthenticationFilter.BEARER_PREFIX.length()));
+            TokenDetail detail = jwtTokenProvider.parse(token);
             if (tokenRevocationService.isRevoked(detail.principal().id(), detail.tokenId(), detail.issuedAt())) {
                 return ErrorCode.TOKEN_REVOKED;
             }
@@ -113,14 +118,5 @@ public class SecurityConfig {
             return e.getErrorCode();
         }
         return ErrorCode.NOT_LOGGED_IN;
-    }
-
-    private void writeError(HttpServletResponse response, ErrorCode errorCode) throws IOException {
-        String message = messageSource.getMessage(errorCode.name(), null, errorCode.name(),
-                LocaleContextHolder.getLocale());
-        response.setStatus(errorCode.getHttpStatus().value());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.getWriter().write(objectMapper.writeValueAsString(Result.error(errorCode, message)));
     }
 }

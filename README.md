@@ -97,6 +97,12 @@ dayixia-platform/
 mysql -uroot -p < sql/init.sql
 ```
 
+令牌治理新增的登录刷新令牌表由迁移脚本提供（数据库迁移能力接入前先手工执行一次）：
+
+```bash
+mysql -uroot -p dayixia < backend/dayixia-server/src/main/resources/db/migration/V3__create_sys_auth_token.sql
+```
+
 ### 2. 启动后端
 
 要求 JDK 17+、Maven 3.6+。

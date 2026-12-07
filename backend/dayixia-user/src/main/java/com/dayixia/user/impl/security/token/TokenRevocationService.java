@@ -1,4 +1,4 @@
-package com.dayixia.user.impl.security;
+package com.dayixia.user.impl.security.token;
 
 import java.time.Clock;
 import java.time.Instant;

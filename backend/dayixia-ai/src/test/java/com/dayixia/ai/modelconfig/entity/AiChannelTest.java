@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
+import com.dayixia.common.enums.EnabledStatus;
+
 /**
  * 通道实体派生判断测试：密钥配置只看密文是否非空，启用状态只看状态值。
  */
@@ -23,12 +25,12 @@ class AiChannelTest {
 
     @Test
     void isEnabled_statusEnabled_returnsTrue() {
-        assertThat(channelWithStatus(AiChannel.STATUS_ENABLED).isEnabled()).isTrue();
+        assertThat(channelWithStatus(EnabledStatus.ENABLED).isEnabled()).isTrue();
     }
 
     @Test
     void isEnabled_statusDisabledOrMissing_returnsFalse() {
-        assertThat(channelWithStatus(AiChannel.STATUS_DISABLED).isEnabled()).isFalse();
+        assertThat(channelWithStatus(EnabledStatus.DISABLED).isEnabled()).isFalse();
         assertThat(channelWithStatus(null).isEnabled()).isFalse();
     }
 
@@ -38,7 +40,7 @@ class AiChannelTest {
         return channel;
     }
 
-    private AiChannel channelWithStatus(Integer status) {
+    private AiChannel channelWithStatus(EnabledStatus status) {
         AiChannel channel = new AiChannel();
         channel.setStatus(status);
         return channel;

@@ -1,4 +1,4 @@
-package com.dayixia.user.impl.security;
+package com.dayixia.user.impl.security.request;
 
 import java.io.IOException;
 import java.util.List;
@@ -8,24 +8,30 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.WebUtils;
 
 import com.dayixia.common.BusinessException;
 import com.dayixia.user.api.model.UserPrincipal;
-import com.dayixia.user.impl.model.TokenDetail;
+import com.dayixia.user.impl.security.token.JwtTokenProvider;
+import com.dayixia.user.impl.security.token.TokenDetail;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 令牌解析过滤器：把请求头中的 Bearer 令牌解析为认证上下文。
+ * 令牌解析过滤器：把请求中的访问令牌解析为认证上下文。
  *
- * <p>令牌缺失或解析失败时只记录调试日志并放行过滤链，由路径规则判定是否 401；
- * 请求结束强制清理安全上下文，防线程复用串号。
+ * <p>令牌来源优先取 HttpOnly Cookie，缺失时回落到 {@code Authorization} 请求头
+ * （命令行、集成测试与后续第三方客户端）；令牌缺失或解析失败时只记录调试日志并放行过滤链，
+ * 由路径规则判定是否 401；请求结束强制清理安全上下文，防线程复用串号。
  */
 @Slf4j
 @Component
@@ -37,6 +43,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider tokenProvider;
     private final TokenRevocationService tokenRevocationService;
+
+    /**
+     * 解析请求携带的访问令牌：Cookie 优先，请求头兜底。
+     *
+     * @param request 请求对象
+     * @return 令牌明文；两处均未携带时返回 null
+     */
+    public static String resolveToken(HttpServletRequest request) {
+        Cookie cookie = WebUtils.getCookie(request, TokenCookieWriter.ACCESS_COOKIE_NAME);
+        if (cookie != null && StringUtils.hasText(cookie.getValue())) {
+            return cookie.getValue();
+        }
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header == null || !header.startsWith(BEARER_PREFIX)) {
+            return null;
+        }
+        return header.substring(BEARER_PREFIX.length());
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -50,12 +74,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private void resolveAuthentication(HttpServletRequest request) {
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (header == null || !header.startsWith(BEARER_PREFIX)) {
+        String token = resolveToken(request);
+        if (token == null) {
             return;
         }
         try {
-            TokenDetail detail = tokenProvider.parse(header.substring(BEARER_PREFIX.length()));
+            TokenDetail detail = tokenProvider.parse(token);
             UserPrincipal principal = detail.principal();
             if (tokenRevocationService.isRevoked(principal.id(), detail.tokenId(), detail.issuedAt())) {
                 // 被撤销凭证不建立登录态，效果等同未登录；仅记调试日志，不记录令牌内容

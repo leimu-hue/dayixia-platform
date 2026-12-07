@@ -17,13 +17,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.dayixia.common.BusinessException;
+import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.ErrorCode;
+import com.dayixia.user.api.enums.RevokeReason;
+import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.ChangePasswordRequest;
 import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserProfileVO;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.impl.security.TokenRevocationService;
+import com.dayixia.user.impl.security.token.RefreshTokenService;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 
 /**
@@ -42,6 +46,8 @@ class UserProfileServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private TokenRevocationService tokenRevocationService;
+    @Mock
+    private RefreshTokenService refreshTokenService;
 
     private final UserConverter userConverter = Mappers.getMapper(UserConverter.class);
 
@@ -49,7 +55,8 @@ class UserProfileServiceTest {
 
     @BeforeEach
     void setUp() {
-        userProfileService = new UserProfileService(userMapper, userConverter, passwordEncoder, tokenRevocationService);
+        userProfileService = new UserProfileService(userMapper, userConverter, passwordEncoder,
+                tokenRevocationService, refreshTokenService);
     }
 
     @Test
@@ -110,6 +117,7 @@ class UserProfileServiceTest {
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.OLD_PASSWORD_WRONG));
         verify(userMapper, never()).updateById(any(SysUser.class));
         verify(tokenRevocationService, never()).revokeUser(any());
+        verify(refreshTokenService, never()).revokeAllByUser(any(), any());
     }
 
     @Test
@@ -125,8 +133,9 @@ class UserProfileServiceTest {
         ArgumentCaptor<SysUser> captor = ArgumentCaptor.forClass(SysUser.class);
         verify(userMapper).updateById(captor.capture());
         assertThat(captor.getValue().getPassword()).isEqualTo("$2a$10$newhash");
-        // 改密码后该用户此前签发的全部凭证失效
+        // 改密码后该用户此前签发的全部凭证失效（访问令牌走撤销登记，刷新令牌按用户作废）
         verify(tokenRevocationService).revokeUser(1L);
+        verify(refreshTokenService).revokeAllByUser(1L, RevokeReason.PASSWORD_CHANGED);
     }
 
     @Test
@@ -146,8 +155,8 @@ class UserProfileServiceTest {
         user.setPassword(HASH);
         user.setNickname("小搭");
         user.setAvatar("");
-        user.setRole("user");
-        user.setStatus(SysUser.STATUS_NORMAL);
+        user.setRole(Role.USER);
+        user.setStatus(EnabledStatus.ENABLED);
         return user;
     }
 }

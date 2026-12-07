@@ -27,6 +27,8 @@ import com.dayixia.ai.modelconfig.impl.support.ExtParamsCodec;
 import com.dayixia.ai.modelconfig.mapper.AiChannelMapper;
 import com.dayixia.ai.modelconfig.mapper.AiModelMapper;
 import com.dayixia.common.BusinessException;
+import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.enums.YesNo;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageParams;
 import com.dayixia.common.PageResult;
@@ -65,7 +67,7 @@ public class AiModelService {
     public PageResult<ModelVO> pageModels(ModelPageQuery query) {
         PageParams params = PageParams.normalize(query.page(), query.size());
         IPage<AiModel> result = modelMapper.selectPageByCondition(new Page<>(params.page(), params.size()),
-                query.channelId(), query.keyword(), query.status());
+                query.channelId(), query.keyword(), statusOf(query.status()));
         Map<Long, String> channelNames = loadChannelNames(result.getRecords());
         List<ModelVO> list = result.getRecords().stream()
                 .map(model -> modelConverter.toVO(model, channelNames.getOrDefault(model.getChannelId(), "")))
@@ -96,8 +98,8 @@ public class AiModelService {
         model.setTemperature(resolveTemperature(outputModalities, request.temperature()));
         model.setMaxTokens(resolveMaxTokens(outputModalities, request.maxTokens()));
         model.setExtParams(extParamsCodec.normalizeForModel(request.extParams()));
-        model.setIsDefault(AiModel.DEFAULT_NO);
-        model.setStatus(AiModel.STATUS_ENABLED);
+        model.setIsDefault(YesNo.NO);
+        model.setStatus(EnabledStatus.ENABLED);
         model.setSort(request.sort() == null ? DEFAULT_SORT : request.sort());
         try {
             modelMapper.insert(model);
@@ -166,23 +168,24 @@ public class AiModelService {
      */
     @Transactional
     public void changeStatus(Long id, Integer status) {
-        if (status == null || (status != AiModel.STATUS_DISABLED && status != AiModel.STATUS_ENABLED)) {
+        EnabledStatus target = statusOf(status);
+        if (target == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
         }
         AiModel model = modelMapper.selectById(id);
         if (model == null) {
             throw new BusinessException(ErrorCode.AI_MODEL_NOT_FOUND, id);
         }
-        if (status == AiModel.STATUS_DISABLED && model.isDefaultModel()) {
+        if (!target.isEnabled() && model.isDefaultModel()) {
             throw new BusinessException(ErrorCode.AI_DEFAULT_MODEL_PROTECTED);
         }
         AiModel patch = new AiModel();
         patch.setId(id);
-        patch.setStatus(status);
+        patch.setStatus(target);
         if (modelMapper.updateById(patch) == 0) {
             throw new BusinessException(ErrorCode.AI_MODEL_NOT_FOUND, id);
         }
-        log.info("AI model status updated modelId={} status={}", id, status);
+        log.info("AI model status updated modelId={} status={}", id, target.code());
     }
 
     /**
@@ -213,7 +216,7 @@ public class AiModelService {
         modelMapper.clearDefault(id);
         AiModel patch = new AiModel();
         patch.setId(id);
-        patch.setIsDefault(AiModel.DEFAULT_YES);
+        patch.setIsDefault(YesNo.YES);
         if (modelMapper.updateById(patch) == 0) {
             throw new BusinessException(ErrorCode.AI_MODEL_NOT_FOUND, id);
         }
@@ -260,8 +263,25 @@ public class AiModelService {
         return connectivityTester.test(model, channel);
     }
 
-    private AiChannel requireChannel(Long channelId) {
-        AiChannel channel = channelMapper.selectById(channelId);
+    /**
+     * 库值转状态枚举。
+     *
+     * @param status 库值（0 / 1），可为 null
+     * @return 对应状态；入参为 null 返回 null
+     * @throws BusinessException 取值不在枚举范围
+     */
+    private static EnabledStatus statusOf(Integer status) {
+        if (status == null) {
+            return null;
+        }
+        EnabledStatus parsed = EnabledStatus.ofCode(status);
+        if (parsed == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
+        }
+        return parsed;
+    }
+
+    private AiChannel requireChannel(Long channelId) {        AiChannel channel = channelMapper.selectById(channelId);
         if (channel == null) {
             throw new BusinessException(ErrorCode.AI_CHANNEL_NOT_FOUND, channelId);
         }

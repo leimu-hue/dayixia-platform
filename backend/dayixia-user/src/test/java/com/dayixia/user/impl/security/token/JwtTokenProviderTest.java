@@ -1,4 +1,4 @@
-package com.dayixia.user.impl.security;
+package com.dayixia.user.impl.security.token;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -13,19 +13,23 @@ import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.config.AuthProperties;
-import com.dayixia.user.impl.model.TokenDetail;
+import com.dayixia.user.impl.security.token.TokenDetail;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 
 /**
- * 登录凭证签发与解析测试（对应测试计划 2.5）。
+ * 登录凭证签发与解析测试（对应测试计划 2.5，含令牌治理 T2 / T4 增量）。
  */
 class JwtTokenProviderTest {
 
     private static final String SECRET = "test-secret-key-with-at-least-32-characters!!";
 
-    private final JwtTokenProvider tokenProvider = new JwtTokenProvider(new AuthProperties(SECRET, 7200L));
+    private static final long ACCESS_EXPIRE_SECONDS = 900L;
+
+    private final JwtTokenProvider tokenProvider = new JwtTokenProvider(
+            new AuthProperties(SECRET, ACCESS_EXPIRE_SECONDS, 2_592_000L, 5, false));
 
     @Test
     void generateThenParse_roundTripKeepsClaimsAndTokenIdentity() {
@@ -38,6 +42,15 @@ class JwtTokenProviderTest {
         assertThat(detail.principal().role()).isEqualTo(Role.ADMIN);
         assertThat(detail.tokenId()).isNotBlank();
         assertThat(detail.issuedAt()).isNotNull();
+    }
+
+    @Test
+    void generate_declaresAccessTokenType() {
+        String token = tokenProvider.generate(new UserPrincipal(1L, "dayixia_001", Role.USER));
+
+        Claims claims = parseClaims(token);
+
+        assertThat(claims.get("typ", String.class)).isEqualTo("access");
     }
 
     @Test
@@ -68,6 +81,39 @@ class JwtTokenProviderTest {
     }
 
     @Test
+    void parse_tokenWithOtherType_treatedAsNotLoggedIn() {
+        String refreshLike = Jwts.builder()
+                .subject("1")
+                .claim("username", "dayixia_001")
+                .claim("role", "user")
+                .claim("typ", "refresh")
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .compact();
+
+        assertThatThrownBy(() -> tokenProvider.parse(refreshLike))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_LOGGED_IN));
+    }
+
+    @Test
+    void parse_expiredWithinClockSkew_accepted() {
+        String recentlyExpired = Jwts.builder()
+                .subject("1")
+                .claim("username", "dayixia_001")
+                .claim("role", "user")
+                .claim("typ", "access")
+                .issuedAt(new Date(System.currentTimeMillis() - 60_000))
+                .expiration(new Date(System.currentTimeMillis() - 30_000))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .compact();
+
+        TokenDetail detail = tokenProvider.parse(recentlyExpired);
+
+        assertThat(detail.principal().id()).isEqualTo(1L);
+    }
+
+    @Test
     void parse_tamperedToken_treatedAsNotLoggedIn() {
         String token = tokenProvider.generate(new UserPrincipal(1L, "dayixia_001", Role.USER));
         String otherSecret = "another-secret-key-with-at-least-32-chars!";
@@ -91,8 +137,8 @@ class JwtTokenProviderTest {
                 .subject("1")
                 .claim("username", "dayixia_001")
                 .claim("role", "user")
-                .issuedAt(new Date(System.currentTimeMillis() - 10_000))
-                .expiration(new Date(System.currentTimeMillis() - 5_000))
+                .issuedAt(new Date(System.currentTimeMillis() - 300_000))
+                .expiration(new Date(System.currentTimeMillis() - 120_000))
                 .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
                 .compact();
 
@@ -109,5 +155,13 @@ class JwtTokenProviderTest {
         assertThatThrownBy(() -> tokenProvider.parse(""))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_LOGGED_IN));
+    }
+
+    private static Claims parseClaims(String token) {
+        return Jwts.parser()
+                .verifyWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
     }
 }

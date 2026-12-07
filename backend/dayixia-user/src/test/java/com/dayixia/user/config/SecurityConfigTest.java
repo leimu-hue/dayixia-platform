@@ -12,10 +12,15 @@ import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.UserPrincipal;
-import com.dayixia.user.impl.model.TokenDetail;
-import com.dayixia.user.impl.security.JwtAuthenticationFilter;
-import com.dayixia.user.impl.security.JwtTokenProvider;
-import com.dayixia.user.impl.security.TokenRevocationService;
+import com.dayixia.user.impl.security.request.CsrfCookieFilter;
+import com.dayixia.user.impl.security.request.JwtAuthenticationFilter;
+import com.dayixia.user.impl.security.request.SecurityErrorWriter;
+import com.dayixia.user.impl.security.request.TokenCookieWriter;
+import com.dayixia.user.impl.security.token.JwtTokenProvider;
+import com.dayixia.user.impl.security.token.TokenDetail;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
+
+import jakarta.servlet.http.Cookie;
 
 /**
  * 过滤链 401 口径解析测试：未登录 / 登录已过期 / 登录已失效区分（对应测试计划 2.8）。
@@ -28,13 +33,20 @@ class SecurityConfigTest {
     private final JwtTokenProvider tokenProvider = mock(JwtTokenProvider.class);
     private final TokenRevocationService tokenRevocationService = mock(TokenRevocationService.class);
 
-    // 消息与序列化组件不参与 401 口径解析
-    private final SecurityConfig securityConfig =
-            new SecurityConfig(mock(JwtAuthenticationFilter.class), tokenProvider, tokenRevocationService, null, null);
+    // 过滤器与错误输出组件不参与 401 口径解析
+    private final SecurityConfig securityConfig = new SecurityConfig(
+            mock(JwtAuthenticationFilter.class), mock(CsrfCookieFilter.class), tokenProvider,
+            tokenRevocationService, mock(SecurityErrorWriter.class));
 
     private static MockHttpServletRequest requestWithToken(String token) {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(HttpHeaders.AUTHORIZATION, JwtAuthenticationFilter.BEARER_PREFIX + token);
+        return request;
+    }
+
+    private static MockHttpServletRequest requestWithCookieToken(String token) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie(TokenCookieWriter.ACCESS_COOKIE_NAME, token));
         return request;
     }
 
@@ -73,6 +85,15 @@ class SecurityConfigTest {
         assertThat(code).isEqualTo(ErrorCode.TOKEN_REVOKED);
         assertThat(code.getCode()).isEqualTo(40105);
         assertThat(code.getHttpStatus().value()).isEqualTo(401);
+    }
+
+    @Test
+    void resolveUnauthorizedCode_cookieToken_resolvedBeforeHeader() {
+        when(tokenProvider.parse("cookie-token")).thenThrow(new BusinessException(ErrorCode.LOGIN_EXPIRED));
+
+        ErrorCode code = securityConfig.resolveUnauthorizedCode(requestWithCookieToken("cookie-token"));
+
+        assertThat(code).isEqualTo(ErrorCode.LOGIN_EXPIRED);
     }
 
     @Test

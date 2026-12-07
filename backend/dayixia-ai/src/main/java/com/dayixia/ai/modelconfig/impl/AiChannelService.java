@@ -18,6 +18,7 @@ import com.dayixia.ai.modelconfig.impl.support.ExtParamsCodec;
 import com.dayixia.ai.modelconfig.mapper.AiChannelMapper;
 import com.dayixia.ai.modelconfig.mapper.AiModelMapper;
 import com.dayixia.common.BusinessException;
+import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
@@ -79,11 +80,11 @@ public class AiChannelService {
         AiChannel channel = new AiChannel();
         channel.setBrand(request.brand());
         channel.setName(request.name());
-        channel.setProtocol(request.protocol().name());
+        channel.setProtocol(request.protocol());
         channel.setBaseUrl(baseUrl);
         channel.setApiKeyCipher(apiKeyCipher.encrypt(request.apiKey()));
         channel.setExtParams(extParams);
-        channel.setStatus(AiChannel.STATUS_ENABLED);
+        channel.setStatus(EnabledStatus.ENABLED);
         channel.setSort(request.sort() == null ? DEFAULT_SORT : request.sort());
         try {
             channelMapper.insert(channel);
@@ -118,7 +119,7 @@ public class AiChannelService {
         patch.setId(id);
         patch.setBrand(request.brand());
         patch.setName(request.name());
-        patch.setProtocol(request.protocol().name());
+        patch.setProtocol(request.protocol());
         patch.setBaseUrl(normalizeBaseUrl(request.baseUrl()));
         patch.setSort(request.sort() == null ? DEFAULT_SORT : request.sort());
         boolean apiKeyUpdated = request.apiKey() != null && !request.apiKey().isBlank();
@@ -153,22 +154,23 @@ public class AiChannelService {
      */
     @Transactional
     public void changeStatus(Long id, Integer status) {
-        if (status == null || (status != AiChannel.STATUS_DISABLED && status != AiChannel.STATUS_ENABLED)) {
+        EnabledStatus target = statusOf(status);
+        if (target == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
         }
         if (channelMapper.selectById(id) == null) {
             throw new BusinessException(ErrorCode.AI_CHANNEL_NOT_FOUND, id);
         }
-        if (status == AiChannel.STATUS_DISABLED && modelMapper.countDefaultByChannelId(id) > 0) {
+        if (!target.isEnabled() && modelMapper.countDefaultByChannelId(id) > 0) {
             throw new BusinessException(ErrorCode.AI_CHANNEL_HAS_DEFAULT_MODEL);
         }
         AiChannel patch = new AiChannel();
         patch.setId(id);
-        patch.setStatus(status);
+        patch.setStatus(target);
         if (channelMapper.updateById(patch) == 0) {
             throw new BusinessException(ErrorCode.AI_CHANNEL_NOT_FOUND, id);
         }
-        log.info("AI channel status updated channelId={} status={}", id, status);
+        log.info("AI channel status updated channelId={} status={}", id, target.code());
     }
 
     /**
@@ -189,6 +191,24 @@ public class AiChannelService {
             throw new BusinessException(ErrorCode.AI_CHANNEL_NOT_FOUND, id);
         }
         log.info("AI channel deleted channelId={}", id);
+    }
+
+    /**
+     * 库值转状态枚举。
+     *
+     * @param status 库值（0 / 1），可为 null
+     * @return 对应状态；入参为 null 返回 null
+     * @throws BusinessException 取值不在枚举范围
+     */
+    private static EnabledStatus statusOf(Integer status) {
+        if (status == null) {
+            return null;
+        }
+        EnabledStatus parsed = EnabledStatus.ofCode(status);
+        if (parsed == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
+        }
+        return parsed;
     }
 
     private String maskApiKey(AiChannel channel) {

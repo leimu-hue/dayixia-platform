@@ -27,6 +27,7 @@ import com.dayixia.ai.modelconfig.crypto.ApiKeyCipher;
 import com.dayixia.ai.modelconfig.entity.AiChannel;
 import com.dayixia.ai.modelconfig.entity.AiModel;
 import com.dayixia.common.BusinessException;
+import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.ErrorCode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -296,10 +297,10 @@ class ModelConnectivityTesterTest {
     private AiChannel channel(String baseUrl) {
         AiChannel channel = new AiChannel();
         channel.setId(1L);
-        channel.setProtocol(ModelProtocol.OPENAI_COMPATIBLE.name());
+        channel.setProtocol(ModelProtocol.OPENAI_COMPATIBLE);
         channel.setBaseUrl(baseUrl);
         channel.setApiKeyCipher(cipher.encrypt(API_KEY));
-        channel.setStatus(AiChannel.STATUS_ENABLED);
+        channel.setStatus(EnabledStatus.ENABLED);
         return channel;
     }
 

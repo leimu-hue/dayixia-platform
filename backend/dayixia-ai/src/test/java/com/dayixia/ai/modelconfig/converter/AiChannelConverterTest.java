@@ -7,14 +7,16 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
 import com.dayixia.ai.modelconfig.api.model.ChannelVO;
 import com.dayixia.ai.modelconfig.entity.AiChannel;
 import com.dayixia.ai.modelconfig.impl.support.ExtParamsCodec;
+import com.dayixia.common.enums.EnabledStatus;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 通道实体转出参测试：时间格式、扩展参数解析与脏数据兜底。
+ * 通道实体转出参测试：时间格式、扩展参数解析与脏数据兜底；枚举按库值输出。
  */
 class AiChannelConverterTest {
 
@@ -36,7 +38,7 @@ class AiChannelConverterTest {
         assertThat(vo.apiKeyConfigured()).isTrue();
         assertThat(vo.extParams()).isEqualTo(Map.of("apiVersion", "2024-06-01",
                 "headers", Map.of("x-tenant", "dayixia")));
-        assertThat(vo.status()).isEqualTo(AiChannel.STATUS_ENABLED);
+        assertThat(vo.status()).isEqualTo(EnabledStatus.ENABLED.code());
         assertThat(vo.sort()).isZero();
         assertThat(vo.modelCount()).isEqualTo(3);
         assertThat(vo.createTime()).isEqualTo("2026-12-06 10:00:00");
@@ -65,11 +67,11 @@ class AiChannelConverterTest {
         channel.setId(1L);
         channel.setBrand("小米");
         channel.setName("小米 MiMo 主通道");
-        channel.setProtocol("OPENAI_COMPATIBLE");
+        channel.setProtocol(ModelProtocol.OPENAI_COMPATIBLE);
         channel.setBaseUrl("https://api.xiaomimimo.com/v1");
         channel.setApiKeyCipher("cipher");
         channel.setExtParams(extParams);
-        channel.setStatus(AiChannel.STATUS_ENABLED);
+        channel.setStatus(EnabledStatus.ENABLED);
         channel.setSort(0);
         channel.setCreateTime(LocalDateTime.of(2026, 12, 6, 10, 0, 0));
         channel.setUpdateTime(LocalDateTime.of(2026, 12, 6, 10, 5, 0));

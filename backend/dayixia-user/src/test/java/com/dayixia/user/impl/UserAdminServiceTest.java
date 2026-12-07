@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
@@ -21,13 +22,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dayixia.common.BusinessException;
+import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageResult;
+import com.dayixia.user.api.enums.RevokeReason;
+import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.UserPageQuery;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.impl.security.TokenRevocationService;
+import com.dayixia.user.impl.security.token.RefreshTokenService;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 
 /**
@@ -40,6 +45,8 @@ class UserAdminServiceTest {
     private UserMapper userMapper;
     @Mock
     private TokenRevocationService tokenRevocationService;
+    @Mock
+    private RefreshTokenService refreshTokenService;
 
     private final UserConverter userConverter = Mappers.getMapper(UserConverter.class);
 
@@ -47,7 +54,8 @@ class UserAdminServiceTest {
 
     @BeforeEach
     void setUp() {
-        userAdminService = new UserAdminService(userMapper, userConverter, tokenRevocationService);
+        userAdminService = new UserAdminService(userMapper, userConverter, tokenRevocationService,
+                refreshTokenService);
     }
 
     @Test
@@ -103,31 +111,52 @@ class UserAdminServiceTest {
     }
 
     @Test
+    void pageUsers_statusFilter_parsedToEnum() {
+        when(userMapper.selectPageUsers(any(), any(), any())).thenReturn(new Page<>(1, 10));
+
+        userAdminService.pageUsers(new UserPageQuery(1, 10, null, EnabledStatus.DISABLED.code()));
+
+        ArgumentCaptor<EnabledStatus> captor = ArgumentCaptor.forClass(EnabledStatus.class);
+        verify(userMapper).selectPageUsers(any(), any(), captor.capture());
+        assertThat(captor.getValue()).isEqualTo(EnabledStatus.DISABLED);
+    }
+
+    @Test
+    void pageUsers_illegalStatus_rejected() {
+        assertThatThrownBy(() -> userAdminService.pageUsers(new UserPageQuery(1, 10, null, 2)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+        verifyNoInteractions(userMapper);
+    }
+
+    @Test
     void updateUserStatus_disablesAccount() {
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
 
-        userAdminService.updateUserStatus(1L, 2L, SysUser.STATUS_DISABLED);
+        userAdminService.updateUserStatus(1L, 2L, EnabledStatus.DISABLED.code());
 
         ArgumentCaptor<SysUser> captor = ArgumentCaptor.forClass(SysUser.class);
         verify(userMapper).updateById(captor.capture());
         assertThat(captor.getValue().getId()).isEqualTo(2L);
-        assertThat(captor.getValue().getStatus()).isEqualTo(SysUser.STATUS_DISABLED);
-        // 禁用后该用户此前签发的全部凭证失效
+        assertThat(captor.getValue().getStatus()).isEqualTo(EnabledStatus.DISABLED);
+        // 禁用后该用户此前签发的全部凭证失效（访问令牌走撤销登记，刷新令牌按用户作废）
         verify(tokenRevocationService).revokeUser(2L);
+        verify(refreshTokenService).revokeAllByUser(2L, RevokeReason.DISABLED);
     }
 
     @Test
     void updateUserStatus_enableAccount_doesNotRevokeTokens() {
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
 
-        userAdminService.updateUserStatus(1L, 2L, SysUser.STATUS_NORMAL);
+        userAdminService.updateUserStatus(1L, 2L, EnabledStatus.ENABLED.code());
 
         verify(tokenRevocationService, never()).revokeUser(any());
+        verify(refreshTokenService, never()).revokeAllByUser(any(), any());
     }
 
     @Test
     void updateUserStatus_selfOperation_rejected() {
-        assertThatThrownBy(() -> userAdminService.updateUserStatus(1L, 1L, SysUser.STATUS_DISABLED))
+        assertThatThrownBy(() -> userAdminService.updateUserStatus(1L, 1L, EnabledStatus.DISABLED.code()))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CANNOT_OPERATE_SELF));
     }
@@ -136,7 +165,7 @@ class UserAdminServiceTest {
     void updateUserStatus_targetMissing_throws() {
         when(userMapper.updateById(any(SysUser.class))).thenReturn(0);
 
-        assertThatThrownBy(() -> userAdminService.updateUserStatus(1L, 99L, SysUser.STATUS_DISABLED))
+        assertThatThrownBy(() -> userAdminService.updateUserStatus(1L, 99L, EnabledStatus.DISABLED.code()))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.USER_NOT_FOUND));
         verify(tokenRevocationService, never()).revokeUser(any());
@@ -156,8 +185,8 @@ class UserAdminServiceTest {
         user.setEmail("dayixia@example.com");
         user.setNickname("小搭");
         user.setAvatar("");
-        user.setRole("user");
-        user.setStatus(SysUser.STATUS_NORMAL);
+        user.setRole(Role.USER);
+        user.setStatus(EnabledStatus.ENABLED);
         user.setLastLoginTime(LocalDateTime.of(2026, 12, 3, 10, 0, 0));
         user.setCreateTime(LocalDateTime.of(2026, 12, 3, 9, 0, 0));
         return user;

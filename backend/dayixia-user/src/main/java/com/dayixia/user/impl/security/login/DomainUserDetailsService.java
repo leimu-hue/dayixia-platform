@@ -1,4 +1,4 @@
-package com.dayixia.user.impl.security;
+package com.dayixia.user.impl.security.login;
 
 import org.jspecify.annotations.NonNull;
 import org.springframework.security.core.userdetails.User;
@@ -7,7 +7,6 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
 
-import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.entity.SysUser;
 import com.dayixia.user.mapper.UserMapper;
 
@@ -33,7 +32,7 @@ public class DomainUserDetailsService implements UserDetailsService {
         }
         return User.withUsername(account)
                 .password(user.getPassword())
-                .authorities("ROLE_" + Role.ofCode(user.getRole()).code())
+                .authorities("ROLE_" + user.getRole().code())
                 .disabled(!user.isNormal())
                 .build();
     }

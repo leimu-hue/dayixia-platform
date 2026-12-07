@@ -3,6 +3,8 @@ package com.dayixia.user.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -27,27 +29,34 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.dayixia.common.BusinessException;
+import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.CurrentUserContext;
-import com.dayixia.user.api.model.LoginRequest;
-import com.dayixia.user.api.model.LoginResultVO;
-import com.dayixia.user.api.model.RegisterRequest;
+import com.dayixia.user.api.enums.RevokeReason;
 import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.model.LoginRequest;
+import com.dayixia.user.api.model.LoginSession;
+import com.dayixia.user.api.model.RegisterRequest;
 import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.impl.security.JwtTokenProvider;
-import com.dayixia.user.impl.security.TokenRevocationService;
+import com.dayixia.user.impl.security.login.LoginAttemptLimiter;
+import com.dayixia.user.impl.security.token.JwtTokenProvider;
+import com.dayixia.user.impl.security.token.RefreshTokenService;
+import com.dayixia.user.impl.security.token.RotateResult;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 
 /**
- * 注册、登录与登出行为测试（对应测试计划 2.1 / 2.2）。
+ * 注册、登录、续期与登出行为测试（对应测试计划 2.1 / 2.2 与令牌治理 T2 / T3 / T7）。
  */
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
 
     private static final String RAW_PASSWORD = "abc12345";
     private static final String ENCODED_PASSWORD = "$2a$10$encodedhash";
+    private static final String CLIENT_IP = "127.0.0.1";
+    private static final String USER_AGENT = "JUnit";
 
     @Mock
     private AuthenticationManager authenticationManager;
@@ -61,6 +70,10 @@ class AuthServiceImplTest {
     private UserMapper userMapper;
     @Mock
     private TokenRevocationService tokenRevocationService;
+    @Mock
+    private RefreshTokenService refreshTokenService;
+    @Mock
+    private LoginAttemptLimiter loginAttemptLimiter;
 
     private final UserConverter userConverter = Mappers.getMapper(UserConverter.class);
 
@@ -69,11 +82,12 @@ class AuthServiceImplTest {
     @BeforeEach
     void setUp() {
         authService = new AuthServiceImpl(authenticationManager, passwordEncoder, tokenProvider,
-                currentUserContext, userMapper, userConverter, tokenRevocationService);
+                currentUserContext, userMapper, userConverter, tokenRevocationService,
+                refreshTokenService, loginAttemptLimiter);
     }
 
     @Test
-    void register_createsAccountAndAutoLogin() {
+    void register_createsAccountAndIssuesTokenPair() {
         RegisterRequest request = new RegisterRequest("dayixia_001", "dayixia@example.com", RAW_PASSWORD);
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(ENCODED_PASSWORD);
         when(userMapper.insert(any(SysUser.class))).thenAnswer(invocation -> {
@@ -81,25 +95,24 @@ class AuthServiceImplTest {
             inserted.setId(1L);
             return 1;
         });
-        when(tokenProvider.generate(any(UserPrincipal.class))).thenReturn("token-1");
-        when(tokenProvider.expireSeconds()).thenReturn(7200L);
+        when(tokenProvider.generate(any(UserPrincipal.class))).thenReturn("access-1");
+        when(refreshTokenService.issue(1L, CLIENT_IP, USER_AGENT)).thenReturn("refresh-1");
 
-        LoginResultVO result = authService.register(request);
+        LoginSession session = authService.register(request, CLIENT_IP, USER_AGENT);
 
-        assertThat(result.accessToken()).isEqualTo("token-1");
-        assertThat(result.tokenType()).isEqualTo(LoginResultVO.TOKEN_TYPE);
-        assertThat(result.expiresIn()).isEqualTo(7200L);
-        assertThat(result.user().username()).isEqualTo("dayixia_001");
-        assertThat(result.user().email()).isEqualTo("dayixia@example.com");
-        assertThat(result.user().role()).isEqualTo(Role.USER.code());
+        assertThat(session.accessToken()).isEqualTo("access-1");
+        assertThat(session.refreshToken()).isEqualTo("refresh-1");
+        assertThat(session.user().username()).isEqualTo("dayixia_001");
+        assertThat(session.user().email()).isEqualTo("dayixia@example.com");
+        assertThat(session.user().role()).isEqualTo(Role.USER.code());
 
         ArgumentCaptor<SysUser> captor = ArgumentCaptor.forClass(SysUser.class);
         verify(userMapper).insert(captor.capture());
         SysUser inserted = captor.getValue();
         assertThat(inserted.getPassword()).isEqualTo(ENCODED_PASSWORD);
         assertThat(inserted.getPassword()).isNotEqualTo(RAW_PASSWORD);
-        assertThat(inserted.getRole()).isEqualTo(Role.USER.code());
-        assertThat(inserted.getStatus()).isEqualTo(SysUser.STATUS_NORMAL);
+        assertThat(inserted.getRole()).isEqualTo(Role.USER);
+        assertThat(inserted.getStatus()).isEqualTo(EnabledStatus.ENABLED);
     }
 
     @Test
@@ -108,7 +121,7 @@ class AuthServiceImplTest {
         when(userMapper.insert(any(SysUser.class)))
                 .thenThrow(new DuplicateKeyException("Duplicate entry 'dayixia_001' for key 'sys_user.uk_username'"));
 
-        assertThatThrownBy(() -> authService.register(request))
+        assertThatThrownBy(() -> authService.register(request, CLIENT_IP, USER_AGENT))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.USERNAME_EXISTS));
     }
@@ -119,25 +132,28 @@ class AuthServiceImplTest {
         when(userMapper.insert(any(SysUser.class)))
                 .thenThrow(new DuplicateKeyException("Duplicate entry 'dayixia@example.com' for key 'sys_user.uk_email'"));
 
-        assertThatThrownBy(() -> authService.register(request))
+        assertThatThrownBy(() -> authService.register(request, CLIENT_IP, USER_AGENT))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.EMAIL_EXISTS));
     }
 
     @Test
-    void login_returnsTokenAndUpdatesLastLoginTime() {
+    void login_issuesTokenPairAndClearsFailureCounter() {
         SysUser user = existingUser();
         when(userMapper.selectFullByAccount("dayixia_001")).thenReturn(user);
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
-        when(tokenProvider.generate(any(UserPrincipal.class))).thenReturn("token-2");
-        when(tokenProvider.expireSeconds()).thenReturn(7200L);
+        when(tokenProvider.generate(any(UserPrincipal.class))).thenReturn("access-2");
+        when(refreshTokenService.issue(1L, CLIENT_IP, USER_AGENT)).thenReturn("refresh-2");
 
-        LoginResultVO result = authService.login(new LoginRequest("dayixia_001", RAW_PASSWORD));
+        LoginSession session = authService.login(new LoginRequest("dayixia_001", RAW_PASSWORD), CLIENT_IP, USER_AGENT);
 
+        verify(loginAttemptLimiter).assertAllowed("dayixia_001", CLIENT_IP);
         verify(authenticationManager).authenticate(any(UsernamePasswordAuthenticationToken.class));
-        assertThat(result.accessToken()).isEqualTo("token-2");
-        assertThat(result.user().id()).isEqualTo(1L);
-        assertThat(result.user().role()).isEqualTo(Role.USER.code());
+        assertThat(session.accessToken()).isEqualTo("access-2");
+        assertThat(session.refreshToken()).isEqualTo("refresh-2");
+        assertThat(session.user().id()).isEqualTo(1L);
+        verify(loginAttemptLimiter).clear("dayixia_001", CLIENT_IP);
+        verify(loginAttemptLimiter, never()).recordFailure(anyString(), anyString());
 
         ArgumentCaptor<SysUser> captor = ArgumentCaptor.forClass(SysUser.class);
         verify(userMapper).updateById(captor.capture());
@@ -149,70 +165,131 @@ class AuthServiceImplTest {
     void login_withEmail_succeeds() {
         when(userMapper.selectFullByAccount("dayixia@example.com")).thenReturn(existingUser());
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
-        when(tokenProvider.generate(any(UserPrincipal.class))).thenReturn("token-3");
-        when(tokenProvider.expireSeconds()).thenReturn(7200L);
+        when(tokenProvider.generate(any(UserPrincipal.class))).thenReturn("access-3");
+        when(refreshTokenService.issue(1L, CLIENT_IP, USER_AGENT)).thenReturn("refresh-3");
 
-        LoginResultVO result = authService.login(new LoginRequest("dayixia@example.com", RAW_PASSWORD));
+        LoginSession session = authService.login(
+                new LoginRequest("dayixia@example.com", RAW_PASSWORD), CLIENT_IP, USER_AGENT);
 
-        assertThat(result.user().username()).isEqualTo("dayixia_001");
+        assertThat(session.user().username()).isEqualTo("dayixia_001");
+    }
+
+    @Test
+    void login_overThreshold_rejectedBeforeAuthentication() {
+        doThrow(new BusinessException(ErrorCode.LOGIN_TOO_MANY_ATTEMPTS))
+                .when(loginAttemptLimiter).assertAllowed("dayixia_001", CLIENT_IP);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("dayixia_001", RAW_PASSWORD), CLIENT_IP, USER_AGENT))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.LOGIN_TOO_MANY_ATTEMPTS));
+        verifyNoInteractions(authenticationManager);
+        verify(loginAttemptLimiter, never()).recordFailure(anyString(), anyString());
+    }
+
+    @Test
+    void login_badCredentials_recordsFailure() {
+        when(authenticationManager.authenticate(any()))
+                .thenThrow(new BadCredentialsException("bad"));
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("nobody", RAW_PASSWORD), CLIENT_IP, USER_AGENT))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.LOGIN_FAILED));
+        verify(loginAttemptLimiter).recordFailure("nobody", CLIENT_IP);
+        verify(loginAttemptLimiter, never()).clear(anyString(), anyString());
+        verify(refreshTokenService, never()).issue(any(), anyString(), anyString());
     }
 
     @Test
     void login_unknownAccount_sharesSameCodeAsWrongPassword() {
         when(authenticationManager.authenticate(any()))
-                .thenThrow(new BadCredentialsException("bad"));
-
-        assertThatThrownBy(() -> authService.login(new LoginRequest("nobody", RAW_PASSWORD)))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.LOGIN_FAILED));
-    }
-
-    @Test
-    void login_wrongPassword_sharesSameCodeAsUnknownAccount() {
-        when(authenticationManager.authenticate(any()))
                 .thenThrow(new UsernameNotFoundException("not found"));
 
-        assertThatThrownBy(() -> authService.login(new LoginRequest("dayixia_001", "wrong1234")))
+        assertThatThrownBy(() -> authService.login(new LoginRequest("dayixia_001", "wrong1234"), CLIENT_IP, USER_AGENT))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.LOGIN_FAILED));
+        verify(loginAttemptLimiter).recordFailure("dayixia_001", CLIENT_IP);
     }
 
     @Test
-    void login_disabledAccount_mapsToAccountDisabled() {
+    void login_disabledAccount_notCounted() {
         when(authenticationManager.authenticate(any())).thenThrow(new DisabledException("disabled"));
 
-        assertThatThrownBy(() -> authService.login(new LoginRequest("dayixia_001", RAW_PASSWORD)))
+        assertThatThrownBy(() -> authService.login(new LoginRequest("dayixia_001", RAW_PASSWORD), CLIENT_IP, USER_AGENT))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ACCOUNT_DISABLED));
+        verify(loginAttemptLimiter, never()).recordFailure(anyString(), anyString());
     }
 
     @Test
-    void logout_notLoggedIn_noRevocation() {
-        authService.logout();
+    void refresh_rotatesAndIssuesNewAccessToken() {
+        UserPrincipal principal = new UserPrincipal(1L, "dayixia_001", Role.USER);
+        when(refreshTokenService.rotate("old-refresh", CLIENT_IP, USER_AGENT))
+                .thenReturn(new RotateResult(existingUser(), "new-refresh"));
+        when(tokenProvider.generate(principal)).thenReturn("access-4");
+
+        LoginSession session = authService.refresh("old-refresh", CLIENT_IP, USER_AGENT);
+
+        assertThat(session.accessToken()).isEqualTo("access-4");
+        assertThat(session.refreshToken()).isEqualTo("new-refresh");
+        assertThat(session.user().username()).isEqualTo("dayixia_001");
+    }
+
+    @Test
+    void refresh_invalidToken_propagatesError() {
+        when(refreshTokenService.rotate(any(), anyString(), anyString()))
+                .thenThrow(new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID));
+
+        assertThatThrownBy(() -> authService.refresh("bad", CLIENT_IP, USER_AGENT))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_INVALID));
+        verify(tokenProvider, never()).generate(any());
+    }
+
+    @Test
+    void logout_notLoggedIn_andNoRefreshToken_noSideEffect() {
+        when(refreshTokenService.revokeByRawToken(null, RevokeReason.LOGOUT)).thenReturn(false);
+
+        authService.logout(null);
 
         verifyNoInteractions(tokenRevocationService);
+        verify(refreshTokenService, never()).revokeAllByUser(any(), any());
     }
 
     @Test
-    void logout_withTokenId_revokesCurrentTokenOnly() {
+    void logout_withTokenId_revokesCurrentTokenAndFamily() {
         when(currentUserContext.find()).thenReturn(Optional.of(new UserPrincipal(1L, "dayixia_001", Role.USER)));
         when(currentUserContext.currentTokenId()).thenReturn(Optional.of("jti-1"));
+        when(refreshTokenService.revokeByRawToken("refresh-1", RevokeReason.LOGOUT)).thenReturn(true);
 
-        authService.logout();
+        authService.logout("refresh-1");
 
         verify(tokenRevocationService).revokeToken("jti-1");
         verify(tokenRevocationService, never()).revokeUser(any());
+        verify(refreshTokenService).revokeByRawToken("refresh-1", RevokeReason.LOGOUT);
+        verify(refreshTokenService, never()).revokeAllByUser(any(), any());
     }
 
     @Test
     void logout_legacyTokenWithoutId_revokesUserTokens() {
         when(currentUserContext.find()).thenReturn(Optional.of(new UserPrincipal(1L, "dayixia_001", Role.USER)));
         when(currentUserContext.currentTokenId()).thenReturn(Optional.empty());
+        when(refreshTokenService.revokeByRawToken("refresh-1", RevokeReason.LOGOUT)).thenReturn(true);
 
-        authService.logout();
+        authService.logout("refresh-1");
 
         verify(tokenRevocationService).revokeUser(1L);
         verify(tokenRevocationService, never()).revokeToken(any());
+    }
+
+    @Test
+    void logout_refreshTokenNotResolved_fallsBackToUserRevocation() {
+        when(currentUserContext.find()).thenReturn(Optional.of(new UserPrincipal(1L, "dayixia_001", Role.USER)));
+        when(currentUserContext.currentTokenId()).thenReturn(Optional.of("jti-1"));
+        when(refreshTokenService.revokeByRawToken("unknown", RevokeReason.LOGOUT)).thenReturn(false);
+
+        authService.logout("unknown");
+
+        verify(refreshTokenService).revokeAllByUser(1L, RevokeReason.LOGOUT);
     }
 
     private SysUser existingUser() {
@@ -223,8 +300,8 @@ class AuthServiceImplTest {
         user.setPassword(ENCODED_PASSWORD);
         user.setNickname("");
         user.setAvatar("");
-        user.setRole(Role.USER.code());
-        user.setStatus(SysUser.STATUS_NORMAL);
+        user.setRole(Role.USER);
+        user.setStatus(EnabledStatus.ENABLED);
         return user;
     }
 }

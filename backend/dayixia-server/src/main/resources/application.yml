@@ -19,18 +19,28 @@ spring:
 # 用户模块 / AI 模型配置
 dayixia:
   auth:
-    # 令牌签名密钥由环境变量提供，禁止硬编码；缺失时启动失败
-    jwt-secret: ${JWT_SECRET:RWJoM2zPe1LqRrQDYow9Fq8HdxMG2xD1nCSlieFo7DM=}
-    jwt-expire-seconds: 7200
+    # 令牌签名密钥只由部署环境注入，禁止内置默认值；缺失或不足 32 字符时启动失败
+    jwt-secret: ${JWT_SECRET}
+    # 访问令牌寿命（秒）：15 分钟；到期由前端静默续期
+    access-token-expire-seconds: 900
+    # 刷新令牌寿命（秒）：30 天
+    refresh-token-expire-seconds: 2592000
+    # 同一「账号 + 来源地址」连续登录失败达到该次数即拒绝，登录成功清零
+    login-attempt-threshold: 5
+    # Cookie 安全属性：生产 true；本地 http 调试关闭，否则浏览器直接丢弃 Cookie
+    cookie-secure: false
   cache:
     max-size: 1000
     ttl-seconds: 300
     specs:
-      # 凭证撤销缓存存活期覆盖凭证最长寿命（dayixia.auth.jwt-expire-seconds），过期即自然淘汰
+      # 凭证撤销缓存存活期覆盖访问令牌寿命与 60 秒时钟偏移，过期即自然淘汰
       auth-token-revoked:
         ttl-seconds: 7200
       user-revoked-at:
         ttl-seconds: 7200
+      # 登录失败计数窗口：写后 15 分钟过期即自动解锁
+      auth-login-attempt:
+        ttl-seconds: 900
   storage:
     local-root: ${STORAGE_LOCAL_ROOT:./data/files}
   ai:

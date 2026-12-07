@@ -1,11 +1,21 @@
 import type { ApiResponse } from '@/api/types/common'
 
-const TOKEN_STORAGE_KEY = 'dayixia_access_token'
 /** 登录态失效提示：跳转登录页前暂存，登录页一次性展示 */
 const LOGIN_NOTICE_KEY = 'dayixia_login_notice'
 
-/** 登录态失效响应码：40101-未登录或凭证无效，40102-登录已过期 */
-const AUTH_EXPIRED_CODES: readonly number[] = [40101, 40102]
+/** 登录态失效响应码：40101-未登录或凭证无效，40102-登录已过期，40105-登录已失效，40106-续期凭据无效 */
+const AUTH_INVALID_CODES: readonly number[] = [40101, 40102, 40105, 40106]
+
+/** 续期入口（相对 /api）：绕过统一出口，避免续期请求自身失效时递归续期 */
+const REFRESH_PATH = '/auth/refresh'
+
+/** 跨站校验：服务端下发校验 Cookie，写请求回传同名请求头 */
+const CSRF_COOKIE_NAME = 'XSRF-TOKEN'
+const CSRF_HEADER_NAME = 'X-XSRF-TOKEN'
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+/** 请求超时：后端无响应时不让界面一直等下去 */
+const REQUEST_TIMEOUT_MS = 15_000
 
 /** 接口错误：code 为业务响应码，message 为可直接展示的文案 */
 export class ApiError extends Error {
@@ -18,18 +28,11 @@ export class ApiError extends Error {
   }
 }
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_STORAGE_KEY)
-}
+/** 本页生命周期内是否确认过登录态：仅此时才在失效时提示，避免匿名访问被误提示 */
+let sessionConfirmed = false
 
-export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_STORAGE_KEY, token)
-}
-
-/** 清除本地令牌，幂等；登出与登录态失效拦截复用同一清理入口 */
-export function clearToken(): void {
-  localStorage.removeItem(TOKEN_STORAGE_KEY)
-}
+/** 进行中的续期：并发失效的请求共用同一次结果，避免放大写入与重放判定 */
+let renewing: Promise<boolean> | null = null
 
 /** 读取并清除登录页一次性提示（登录态失效原因） */
 export function takeLoginNotice(): string | null {
@@ -43,7 +46,7 @@ export function apiErrorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : '操作失败，请稍后重试'
 }
 
-/** 登录态失效：清令牌并跳转登录页，仅回跳站内路径 */
+/** 登录态失效：跳转登录页，仅回跳站内路径 */
 function redirectToLogin(notice: string): void {
   if (window.location.pathname === '/login') return
   if (notice) sessionStorage.setItem(LOGIN_NOTICE_KEY, notice)
@@ -51,17 +54,28 @@ function redirectToLogin(notice: string): void {
   window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`)
 }
 
-/** 请求超时：后端无响应时不让界面一直等下去 */
-const REQUEST_TIMEOUT_MS = 15_000
+/** 读取 Cookie 值：前端只读跨站校验值，两类令牌都是 HttpOnly 不可读 */
+function readCookie(name: string): string | null {
+  const prefix = `${name}=`
+  for (const entry of document.cookie.split(';')) {
+    const trimmed = entry.trim()
+    if (trimmed.startsWith(prefix)) return decodeURIComponent(trimmed.slice(prefix.length))
+  }
+  return null
+}
 
-/**
- * 统一请求出口：注入 Bearer 令牌、解析统一响应结构、拦截登录态失效。
- * 返回统一响应中的 data；失败抛 ApiError（message 为可展示文案）。
- */
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** 写请求附带跨站校验头：取值来自服务端下发的校验 Cookie */
+function applyCsrfHeader(headers: Headers, method: string): void {
+  if (!WRITE_METHODS.has(method)) return
+  const token = readCookie(CSRF_COOKIE_NAME)
+  if (token) headers.set(CSRF_HEADER_NAME, token)
+}
+
+/** 发出请求并解析统一响应结构；网络与解析异常转为可展示文案 */
+async function send<T>(path: string, init?: RequestInit): Promise<ApiResponse<T>> {
+  const method = (init?.method ?? 'GET').toUpperCase()
   const headers = new Headers(init?.headers)
-  const token = getToken()
-  if (token) headers.set('Authorization', `Bearer ${token}`)
+  applyCsrfHeader(headers, method)
   if (init?.body !== undefined && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
@@ -70,7 +84,14 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   let response: Response
   try {
-    response = await fetch(`/api${path}`, { ...init, headers, signal: controller.signal })
+    // 令牌都在 HttpOnly Cookie 中，凭据随同源请求自动携带，页面脚本不接触令牌
+    response = await fetch(`/api${path}`, {
+      ...init,
+      method,
+      headers,
+      credentials: 'include',
+      signal: controller.signal,
+    })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw new ApiError(-1, '请求超时，请稍后重试')
@@ -80,18 +101,59 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     clearTimeout(timer)
   }
 
-  let payload: ApiResponse<T>
   try {
-    payload = await response.json()
+    return (await response.json()) as ApiResponse<T>
   } catch {
     throw new ApiError(-1, '服务响应异常，请稍后重试')
   }
+}
 
-  if (AUTH_EXPIRED_CODES.includes(payload.code)) {
-    clearToken()
-    redirectToLogin(payload.msg)
-    throw new ApiError(payload.code, payload.msg)
+/** 静默续期：并发调用共用同一次结果，结束后允许下一轮续期 */
+function renewSession(): Promise<boolean> {
+  renewing ??= postRefresh().finally(() => {
+    renewing = null
+  })
+  return renewing
+}
+
+async function postRefresh(): Promise<boolean> {
+  try {
+    const payload = await send<unknown>(REFRESH_PATH, { method: 'POST' })
+    return payload.code === 0
+  } catch {
+    // 续期成功与否由调用方统一处理：失败不抛出，避免打断原请求的错误路径
+    return false
   }
+}
+
+/** 收尾：清理登录态提示并按需跳转登录页，最后抛出可展示异常 */
+function expireSession(code: number, notice: string): never {
+  const shouldNotify = sessionConfirmed
+  sessionConfirmed = false
+  redirectToLogin(shouldNotify ? notice : '')
+  throw new ApiError(code, notice)
+}
+
+function resolve<T>(payload: ApiResponse<T>): T {
   if (payload.code !== 0) throw new ApiError(payload.code, payload.msg)
+  sessionConfirmed = true
   return payload.data
+}
+
+/**
+ * 统一请求出口：携带同源凭据、注入跨站校验头、解析统一响应结构、拦截登录态失效。
+ *
+ * <p>访问令牌失效时先串行续期一次再重放原请求（并发请求共用同一次续期）；
+ * 续期失败即跳转登录页，禁止再次续期。返回统一响应中的 data，失败抛 ApiError。
+ */
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const payload = await send<T>(path, init)
+  if (!AUTH_INVALID_CODES.includes(payload.code)) return resolve(payload)
+
+  if (path !== REFRESH_PATH && (await renewSession())) {
+    const retried = await send<T>(path, init)
+    if (!AUTH_INVALID_CODES.includes(retried.code)) return resolve(retried)
+    expireSession(retried.code, retried.msg)
+  }
+  expireSession(payload.code, payload.msg)
 }

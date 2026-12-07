@@ -10,6 +10,8 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.dayixia.ai.modelconfig.entity.AiModel;
+import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.enums.YesNo;
 
 /**
  * 模型数据访问。
@@ -29,7 +31,7 @@ public interface AiModelMapper extends BaseMapper<AiModel> {
      * @return 分页结果
      */
     default IPage<AiModel> selectPageByCondition(IPage<AiModel> page, Long channelId, String keyword,
-                                                 Integer status) {
+                                                 EnabledStatus status) {
         LambdaQueryWrapper<AiModel> wrapper = selectColumns();
         if (channelId != null) {
             wrapper.eq(AiModel::getChannelId, channelId);
@@ -55,9 +57,9 @@ public interface AiModelMapper extends BaseMapper<AiModel> {
      */
     default int clearDefault(Long excludeId) {
         AiModel patch = new AiModel();
-        patch.setIsDefault(AiModel.DEFAULT_NO);
+        patch.setIsDefault(YesNo.NO);
         LambdaUpdateWrapper<AiModel> wrapper = new LambdaUpdateWrapper<AiModel>()
-                .eq(AiModel::getIsDefault, AiModel.DEFAULT_YES)
+                .eq(AiModel::getIsDefault, YesNo.YES)
                 .ne(AiModel::getId, excludeId);
         return update(patch, wrapper);
     }
@@ -107,7 +109,7 @@ public interface AiModelMapper extends BaseMapper<AiModel> {
     default long countDefaultByChannelId(Long channelId) {
         return selectCount(new LambdaQueryWrapper<AiModel>()
                 .eq(AiModel::getChannelId, channelId)
-                .eq(AiModel::getIsDefault, AiModel.DEFAULT_YES));
+                .eq(AiModel::getIsDefault, YesNo.YES));
     }
 
     /**

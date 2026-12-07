@@ -30,6 +30,8 @@ public enum ErrorCode {
     ACCOUNT_DISABLED(40104, HttpStatus.UNAUTHORIZED),
     /** 登录已失效（凭证已撤销）。 */
     TOKEN_REVOKED(40105, HttpStatus.UNAUTHORIZED),
+    /** 续期凭据无效（摘要不存在、已过期或已作废）。 */
+    REFRESH_TOKEN_INVALID(40106, HttpStatus.UNAUTHORIZED),
     /** 无权限。 */
     NO_PERMISSION(40301, HttpStatus.FORBIDDEN),
     /** 不能操作自己。 */
@@ -64,6 +66,8 @@ public enum ErrorCode {
     AI_MODEL_NOT_TESTABLE(42205, HttpStatus.UNPROCESSABLE_ENTITY),
     /** 模型或所属通道未启用。 */
     AI_MODEL_NOT_AVAILABLE(42206, HttpStatus.UNPROCESSABLE_ENTITY),
+    /** 登录尝试过于频繁。 */
+    LOGIN_TOO_MANY_ATTEMPTS(42901, HttpStatus.TOO_MANY_REQUESTS),
     /** 系统繁忙，请稍后重试。 */
     SYSTEM_BUSY(50000, HttpStatus.INTERNAL_SERVER_ERROR);
 

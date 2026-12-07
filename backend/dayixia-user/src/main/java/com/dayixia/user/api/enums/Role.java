@@ -1,9 +1,12 @@
 package com.dayixia.user.api.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
+
 /**
  * 平台角色。
  *
- * <p>code 与账号表 role 字段取值一致，用于登录凭证与出参对象。
+ * <p>code 与账号表 role 字段取值一致，用于登录凭证与出参对象；库中读写经 {@code @EnumValue}
+ * 映射到 code，业务代码不再出现 "user" / "admin" 字面量。
  */
 public enum Role {
 
@@ -12,6 +15,7 @@ public enum Role {
     /** 管理员。 */
     ADMIN("admin");
 
+    @EnumValue
     private final String code;
 
     Role(String code) {

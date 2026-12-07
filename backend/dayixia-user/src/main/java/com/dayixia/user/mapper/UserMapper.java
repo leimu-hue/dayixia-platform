@@ -3,6 +3,7 @@ package com.dayixia.user.mapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.user.entity.SysUser;
 
 /**
@@ -39,12 +40,12 @@ public interface UserMapper extends BaseMapper<SysUser> {
     /**
      * 管理端分页查询（不含密码列），按创建时间倒序。
      *
-     * @param page   分页参数
+     * @param page    分页参数
      * @param keyword 用户名或邮箱关键字（前缀匹配），可为空
-     * @param status 账号状态筛选，可为空
+     * @param status  账号状态筛选，可为空
      * @return 分页结果
      */
-    default IPage<SysUser> selectPageUsers(IPage<SysUser> page, String keyword, Integer status) {
+    default IPage<SysUser> selectPageUsers(IPage<SysUser> page, String keyword, EnabledStatus status) {
         LambdaQueryWrapper<SysUser> wrapper = profileWrapper().orderByDesc(SysUser::getCreateTime);
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(condition -> condition

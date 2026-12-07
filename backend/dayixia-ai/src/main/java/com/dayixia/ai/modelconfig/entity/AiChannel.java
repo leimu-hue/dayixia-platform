@@ -8,6 +8,8 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
+import com.dayixia.common.enums.EnabledStatus;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -16,18 +18,13 @@ import lombok.Setter;
  * 接入通道表实体（ai_channel）。
  *
  * <p>通道是「协议 + Base URL + 密钥」的组合，同一品牌可按不同 Key / 接入点建多条通道；
- * 密钥只以密文形态保存，实体不得进入任何出参或日志。
+ * 密钥只以密文形态保存，实体不得进入任何出参或日志。协议与状态以枚举承载，
+ * 库值由 {@code @EnumValue} 映射。
  */
 @Getter
 @Setter
 @TableName("ai_channel")
 public class AiChannel {
-
-    /** 状态：停用。 */
-    public static final int STATUS_DISABLED = 0;
-
-    /** 状态：启用。 */
-    public static final int STATUS_ENABLED = 1;
 
     /** 主键 ID。 */
     @TableId(type = IdType.AUTO)
@@ -40,7 +37,7 @@ public class AiChannel {
     private String name;
 
     /** 协议：OPENAI_COMPATIBLE。 */
-    private String protocol;
+    private ModelProtocol protocol;
 
     /** 接口基址，末尾不保留斜杠。 */
     private String baseUrl;
@@ -51,8 +48,8 @@ public class AiChannel {
     /** 连接 / 协议级扩展参数（JSON 文本），MySQL JSON 列经 JDBC 读取为字符串。 */
     private String extParams;
 
-    /** 状态：0-停用，1-启用。 */
-    private Integer status;
+    /** 状态：ENABLED-启用，DISABLED-停用。 */
+    private EnabledStatus status;
 
     /** 排序值，升序。 */
     private Integer sort;
@@ -93,6 +90,6 @@ public class AiChannel {
      * @return 状态为启用时为 true
      */
     public boolean isEnabled() {
-        return Integer.valueOf(STATUS_ENABLED).equals(status);
+        return status != null && status.isEnabled();
     }
 }

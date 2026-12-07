@@ -14,28 +14,33 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.dayixia.common.BusinessException;
+import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.AuthService;
 import com.dayixia.user.api.CurrentUserContext;
-import com.dayixia.user.api.model.LoginRequest;
-import com.dayixia.user.api.model.LoginResultVO;
-import com.dayixia.user.api.model.RegisterRequest;
+import com.dayixia.user.api.enums.RevokeReason;
 import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.model.LoginRequest;
+import com.dayixia.user.api.model.LoginSession;
+import com.dayixia.user.api.model.RegisterRequest;
 import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.impl.security.JwtTokenProvider;
-import com.dayixia.user.impl.security.TokenRevocationService;
+import com.dayixia.user.impl.security.login.LoginAttemptLimiter;
+import com.dayixia.user.impl.security.token.JwtTokenProvider;
+import com.dayixia.user.impl.security.token.RefreshTokenService;
+import com.dayixia.user.impl.security.token.RotateResult;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 注册、登录与登出实现。
+ * 注册、登录、续期与登出实现。
  *
- * <p>登录认证经认证管理器执行（用户名或邮箱统一识别 + 密码比对），
- * 认证链路直查数据库不走缓存；凭证签发复用登录链路。
+ * <p>登录认证经认证管理器执行（用户名或邮箱统一识别 + 密码比对），认证链路直查数据库不走缓存；
+ * 令牌对为「15 分钟访问令牌 + 30 天刷新令牌」，刷新令牌只以摘要入库、明文经 Cookie 下发。
  */
 @Slf4j
 @Service
@@ -52,33 +57,41 @@ public class AuthServiceImpl implements AuthService {
     private final UserMapper userMapper;
     private final UserConverter userConverter;
     private final TokenRevocationService tokenRevocationService;
+    private final RefreshTokenService refreshTokenService;
+    private final LoginAttemptLimiter loginAttemptLimiter;
 
     @Override
     @Transactional
-    public LoginResultVO register(RegisterRequest request) {
+    public LoginSession register(RegisterRequest request, String clientIp, String userAgent) {
         SysUser user = userConverter.toEntity(request);
         user.setPassword(passwordEncoder.encode(request.password()));
-        user.setRole(Role.USER.code());
-        user.setStatus(SysUser.STATUS_NORMAL);
+        user.setRole(Role.USER);
+        user.setStatus(EnabledStatus.ENABLED);
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException e) {
             throw duplicateKeyError(e);
         }
         log.info("User registered userId={} username={}", user.getId(), user.getUsername());
-        return buildLoginResult(user);
+        return issueSession(user, clientIp, userAgent);
     }
 
+    /**
+     * 登录。方法开事务会让限流计数随认证失败一起回滚（缓存写入延迟到事务提交后执行），
+     * 因此这里不开事务：写操作只有一次最近登录时间更新，无需事务包裹。
+     */
     @Override
-    @Transactional
-    public LoginResultVO login(LoginRequest request) {
+    public LoginSession login(LoginRequest request, String clientIp, String userAgent) {
+        loginAttemptLimiter.assertAllowed(request.account(), clientIp);
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(request.account(), request.password()));
         } catch (BadCredentialsException | UsernameNotFoundException e) {
             // 账号不存在与密码错误合并为同一提示，防账号枚举
+            loginAttemptLimiter.recordFailure(request.account(), clientIp);
             throw new BusinessException(ErrorCode.LOGIN_FAILED, e);
         } catch (DisabledException e) {
+            // 禁用账号不计数，避免管理员误锁
             throw new BusinessException(ErrorCode.ACCOUNT_DISABLED, e);
         }
         SysUser user = userMapper.selectFullByAccount(request.account());
@@ -89,36 +102,48 @@ public class AuthServiceImpl implements AuthService {
         loginPatch.setId(user.getId());
         loginPatch.setLastLoginTime(LocalDateTime.now());
         userMapper.updateById(loginPatch);
+        LoginSession session = issueSession(user, clientIp, userAgent);
+        loginAttemptLimiter.clear(request.account(), clientIp);
         log.info("User login userId={} username={}", user.getId(), user.getUsername());
-        return buildLoginResult(user);
+        return session;
     }
 
     @Override
-    public void logout() {
-        Optional<UserPrincipal> user = currentUserContext.find();
-        if (user.isEmpty()) {
-            // 免登录路径：未登录登出幂等返回
-            log.info("Logout ignored, not logged in");
-            return;
-        }
-        Long userId = user.get().id();
+    public LoginSession refresh(String refreshToken, String clientIp, String userAgent) {
+        RotateResult rotated = refreshTokenService.rotate(refreshToken, clientIp, userAgent);
+        SysUser user = rotated.user();
+        String accessToken = tokenProvider.generate(toPrincipal(user));
+        return new LoginSession(userConverter.toProfile(user), accessToken, rotated.newRefreshToken());
+    }
+
+    @Override
+    public void logout(String refreshToken) {
+        Optional<UserPrincipal> currentUser = currentUserContext.find();
         Optional<String> tokenId = currentUserContext.currentTokenId();
+        Long userId = currentUser.map(UserPrincipal::id).orElse(null);
         if (tokenId.isPresent()) {
             tokenRevocationService.revokeToken(tokenId.get());
-        } else {
+        } else if (userId != null) {
             // 存量凭证无唯一标识，按用户级撤销兜底（保守失效该用户全部凭证）
             tokenRevocationService.revokeUser(userId);
         }
-        log.info("User logout userId={} tokenIdProvided={}", userId, tokenId.isPresent());
+        // 刷新令牌按族作废：命中 Cookie 中的刷新令牌即整族失效，查不到再按用户兜底
+        boolean familyRevoked = refreshTokenService.revokeByRawToken(refreshToken, RevokeReason.LOGOUT);
+        if (!familyRevoked && userId != null) {
+            refreshTokenService.revokeAllByUser(userId, RevokeReason.LOGOUT);
+        }
+        log.info("User logout userId={} tokenIdProvided={} familyRevoked={}",
+                userId, tokenId.isPresent(), familyRevoked);
     }
 
-    private LoginResultVO buildLoginResult(SysUser user) {
-        UserPrincipal principal = new UserPrincipal(user.getId(), user.getUsername(), Role.ofCode(user.getRole()));
-        return new LoginResultVO(
-                tokenProvider.generate(principal),
-                LoginResultVO.TOKEN_TYPE,
-                tokenProvider.expireSeconds(),
-                userConverter.toProfile(user));
+    private LoginSession issueSession(SysUser user, String clientIp, String userAgent) {
+        String accessToken = tokenProvider.generate(toPrincipal(user));
+        String refreshToken = refreshTokenService.issue(user.getId(), clientIp, userAgent);
+        return new LoginSession(userConverter.toProfile(user), accessToken, refreshToken);
+    }
+
+    private UserPrincipal toPrincipal(SysUser user) {
+        return new UserPrincipal(user.getId(), user.getUsername(), user.getRole());
     }
 
     private BusinessException duplicateKeyError(DuplicateKeyException cause) {

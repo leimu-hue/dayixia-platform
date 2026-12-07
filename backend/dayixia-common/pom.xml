@@ -21,6 +21,13 @@
             <artifactId>spring-boot-starter-web</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- 跨模块共享枚举的库值标注（@EnumValue）：只用到注解，实现由各模块的 MyBatis-Plus 提供 -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-annotation</artifactId>
+            <version>${mybatis-plus.version}</version>
+            <optional>true</optional>
+        </dependency>
         <!-- 仅供公共能力（如分页口径）的单测使用，test 作用域不传递给下游模块 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

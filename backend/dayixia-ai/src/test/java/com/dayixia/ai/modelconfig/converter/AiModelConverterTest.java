@@ -13,11 +13,13 @@ import com.dayixia.ai.modelconfig.api.enums.Modality;
 import com.dayixia.ai.modelconfig.api.model.ModelVO;
 import com.dayixia.ai.modelconfig.entity.AiModel;
 import com.dayixia.ai.modelconfig.impl.support.ExtParamsCodec;
+import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.enums.YesNo;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 模型实体转出参测试：模态解析、默认标记、时间格式与扩展参数解析。
+ * 模型实体转出参测试：模态解析、默认标记、时间格式与扩展参数解析；枚举按库值输出。
  */
 class AiModelConverterTest {
 
@@ -26,7 +28,7 @@ class AiModelConverterTest {
 
     @Test
     void convertsEntityWithModalitiesAndDefaultFlag() {
-        AiModel model = model("TEXT,IMAGE", "TEXT", 1);
+        AiModel model = model("TEXT,IMAGE", "TEXT", YesNo.YES);
         model.setExtParams("{\"top_p\":0.9,\"reasoning\":{\"effort\":\"medium\"}}");
 
         ModelVO vo = converter.toVO(model, "小米 MiMo 主通道");
@@ -43,29 +45,29 @@ class AiModelConverterTest {
         assertThat(vo.extParams()).isEqualTo(Map.of("top_p", 0.9,
                 "reasoning", Map.of("effort", "medium")));
         assertThat(vo.defaultModel()).isTrue();
-        assertThat(vo.status()).isEqualTo(AiModel.STATUS_ENABLED);
+        assertThat(vo.status()).isEqualTo(EnabledStatus.ENABLED.code());
         assertThat(vo.createTime()).isEqualTo("2026-12-06 11:00:00");
         assertThat(vo.updateTime()).isEqualTo("2026-12-06 11:00:00");
     }
 
     @Test
     void nonDefaultFlagMapsToFalse() {
-        assertThat(converter.toVO(model("TEXT", "TEXT", 0), "").defaultModel()).isFalse();
+        assertThat(converter.toVO(model("TEXT", "TEXT", YesNo.NO), "").defaultModel()).isFalse();
     }
 
     @Test
     void unknownModalityInStorageIsSkipped() {
-        ModelVO vo = converter.toVO(model("TEXT,VIDEO_2,IMAGE", "TEXT", 0), "");
+        ModelVO vo = converter.toVO(model("TEXT,VIDEO_2,IMAGE", "TEXT", YesNo.NO), "");
 
         assertThat(vo.inputModalities()).containsExactly(Modality.TEXT, Modality.IMAGE);
     }
 
     @Test
     void nullExtParamsBecomesEmptyObject() {
-        assertThat(converter.toVO(model("TEXT", "TEXT", 0), "").extParams()).isEmpty();
+        assertThat(converter.toVO(model("TEXT", "TEXT", YesNo.NO), "").extParams()).isEmpty();
     }
 
-    private AiModel model(String inputModalities, String outputModalities, int isDefault) {
+    private AiModel model(String inputModalities, String outputModalities, YesNo isDefault) {
         AiModel model = new AiModel();
         model.setId(10L);
         model.setChannelId(1L);
@@ -76,7 +78,7 @@ class AiModelConverterTest {
         model.setTemperature(new BigDecimal("1.00"));
         model.setMaxTokens(0);
         model.setIsDefault(isDefault);
-        model.setStatus(AiModel.STATUS_ENABLED);
+        model.setStatus(EnabledStatus.ENABLED);
         model.setSort(0);
         model.setCreateTime(LocalDateTime.of(2026, 12, 6, 11, 0, 0));
         model.setUpdateTime(LocalDateTime.of(2026, 12, 6, 11, 0, 0));

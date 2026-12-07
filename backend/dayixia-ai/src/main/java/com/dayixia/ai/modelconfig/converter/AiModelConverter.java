@@ -14,11 +14,14 @@ import com.dayixia.ai.modelconfig.api.enums.Modality;
 import com.dayixia.ai.modelconfig.api.model.ModelVO;
 import com.dayixia.ai.modelconfig.entity.AiModel;
 import com.dayixia.ai.modelconfig.impl.support.ExtParamsCodec;
+import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.enums.YesNo;
 
 /**
  * 模型实体与出参转换（MapStruct）。
  *
- * <p>模态存储串经 {@link Modality#fromStorage(String)} 转为列表；所属通道名由服务层批量查询后传入。
+ * <p>模态存储串经 {@link Modality#fromStorage(String)} 转为列表；所属通道名由服务层批量查询后传入；
+ * 状态与默认标记在实体中是枚举，出参仍按 API 文档返回库值与布尔。
  */
 @Mapper(componentModel = "spring", uses = ExtParamsCodec.class,
         injectionStrategy = InjectionStrategy.CONSTRUCTOR, unmappedTargetPolicy = ReportingPolicy.IGNORE)
@@ -39,6 +42,7 @@ public interface AiModelConverter {
     @Mapping(target = "outputModalities", source = "model.outputModalities", qualifiedByName = "parseModalities")
     @Mapping(target = "extParams", source = "model.extParams")
     @Mapping(target = "defaultModel", source = "model.isDefault", qualifiedByName = "toBoolean")
+    @Mapping(target = "status", source = "model.status", qualifiedByName = "statusCode")
     @Mapping(target = "createTime", source = "model.createTime", qualifiedByName = "formatTime")
     @Mapping(target = "updateTime", source = "model.updateTime", qualifiedByName = "formatTime")
     ModelVO toVO(AiModel model, String channelName);
@@ -49,8 +53,13 @@ public interface AiModelConverter {
     }
 
     @Named("toBoolean")
-    default boolean toBoolean(Integer flag) {
-        return flag != null && flag == AiModel.DEFAULT_YES;
+    default boolean toBoolean(YesNo flag) {
+        return flag != null && flag.isYes();
+    }
+
+    @Named("statusCode")
+    default Integer statusCode(EnabledStatus status) {
+        return status == null ? null : status.code();
     }
 
     @Named("formatTime")

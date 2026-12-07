@@ -37,6 +37,7 @@ mvn -B test                          # 有行为变更时
 - Controller 只做 HTTP 入参/出参，不写业务规则；事务边界在 Service；外部输入在边界处校验。
 - 实体（`entity` 包）只承载表数据与「本行数据自身的派生判断」：无副作用、无 I/O、不抛业务异常的方法可以进实体（如 `AiChannel#isApiKeyConfigured`、`AiModel#isDefaultModel`、`AiModel#isEnabled`、`SysUser#isNormal`）；依赖注入协作者、错误码、日志，或需要其他实体状态 / 配置策略的逻辑必须留在 Service。
 - 跨模块共用的全局常量放 `dayixia-common` 的 `Constants`（如分页口径），不各模块重复定义；只在单个模块内使用的常量留在使用处，不向 common 堆积。
+- 实体的枚举列用枚举承载，禁止 `0/1`、`"user"` 这类字面量与 `STATUS_*` / `DEFAULT_*` 常量：库值字段用 `@EnumValue` 标注，库值变化只改枚举；跨模块共用的枚举（`EnabledStatus`、`YesNo`）放 `dayixia-common` 的 `enums` 包，模块专属的放本模块 `api/enums`。对外出入参仍用 API 文档的基本类型（`Integer` / `String`），在边界用 `code()` / `ofCode()` 转换。例外：`is_deleted`（由 `@TableLogic` 托管）与逗号分隔多值列（如模型模态）。
 - 配置通过 `application.yml` + 环境变量或 `@ConfigurationProperties` 管理，禁止硬编码账号、密钥、URL。
 - 新增表：小写下划线命名，必含审计字段（`create_user_id`、`update_user_id`、`create_time`、`update_time`、`is_deleted`），业务删除走逻辑删除，SQL 必须参数化（MyBatis `#{}`）。
 - 行为变更必须同步补测试（JUnit 5 + Mockito + AssertJ），交付前实际运行并确认执行用例数 > 0，不能用「0 tests」冒充通过。

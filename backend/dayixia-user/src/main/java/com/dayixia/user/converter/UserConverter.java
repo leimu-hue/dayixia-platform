@@ -8,6 +8,8 @@ import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 import org.mapstruct.ReportingPolicy;
 
+import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.RegisterRequest;
 import com.dayixia.user.api.model.UserProfileVO;
@@ -17,7 +19,8 @@ import com.dayixia.user.entity.SysUser;
  * 账号实体与出入参对象转换（MapStruct）。
  *
  * <p>出参对象不承载密码字段，映射不会输出密码；注册请求转实体时密码、角色与状态
- * 由服务层写入，审计字段由持久层填充器维护。
+ * 由服务层写入，审计字段由持久层填充器维护。角色与状态在实体中是枚举，出参仍按
+ * API 文档返回库值（{@code user}/{@code admin}、{@code 0/1}）。
  */
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface UserConverter {
@@ -31,6 +34,7 @@ public interface UserConverter {
      * @param user 账号实体
      * @return 资料对象；入参为 null 返回 null
      */
+    @Mapping(target = "role", source = "role", qualifiedByName = "roleCode")
     UserProfileVO toProfile(SysUser user);
 
     /**
@@ -39,6 +43,8 @@ public interface UserConverter {
      * @param user 账号实体
      * @return 概要对象；入参为 null 返回 null
      */
+    @Mapping(target = "role", source = "role", qualifiedByName = "roleCode")
+    @Mapping(target = "status", source = "status", qualifiedByName = "statusCode")
     @Mapping(target = "lastLoginTime", source = "lastLoginTime", qualifiedByName = "formatTime")
     @Mapping(target = "createTime", source = "createTime", qualifiedByName = "formatTime")
     AdminUserVO toAdminUser(SysUser user);
@@ -58,5 +64,15 @@ public interface UserConverter {
     @Named("formatTime")
     default String formatTime(LocalDateTime time) {
         return time == null ? "" : TIME_FORMATTER.format(time);
+    }
+
+    @Named("roleCode")
+    default String roleCode(Role role) {
+        return role == null ? null : role.code();
+    }
+
+    @Named("statusCode")
+    default Integer statusCode(EnabledStatus status) {
+        return status == null ? null : status.code();
     }
 }

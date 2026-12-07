@@ -1,4 +1,4 @@
-package com.dayixia.user.impl.security;
+package com.dayixia.user.impl.security.context;
 
 import java.util.Optional;
 
@@ -10,7 +10,7 @@ import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.CurrentUserContext;
 import com.dayixia.user.api.model.UserPrincipal;
-import com.dayixia.user.impl.model.TokenDetail;
+import com.dayixia.user.impl.security.token.TokenDetail;
 
 /**
  * 登录态契约的安全框架适配实现。

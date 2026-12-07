@@ -147,13 +147,13 @@ public class ModelConnectivityTester {
     }
 
     private ModelProtocol protocolOf(AiChannel channel) {
-        try {
-            return ModelProtocol.valueOf(channel.getProtocol());
-        } catch (IllegalArgumentException e) {
-            log.error("Unsupported AI protocol channelId={} protocol={}",
-                    channel.getId(), channel.getProtocol(), e);
-            throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);
+        ModelProtocol protocol = channel.getProtocol();
+        if (protocol == null) {
+            // 协议列非空约束下取到 null 说明数据异常，不猜测协议，按系统异常处理
+            log.error("AI channel protocol missing channelId={}", channel.getId());
+            throw new BusinessException(ErrorCode.SYSTEM_BUSY);
         }
+        return protocol;
     }
 
     private ConnectivityCategory classifyStatus(int status, String body) {

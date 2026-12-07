@@ -9,6 +9,8 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.enums.YesNo;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -17,24 +19,12 @@ import lombok.Setter;
  * 模型表实体（ai_model）。
  *
  * <p>模态以逗号分隔字符串存储，由服务层规范化；温度与最大输出长度只对输出含文本的模型生效；
- * 所属通道创建后不可变更。
+ * 所属通道创建后不可变更。状态与默认标记以枚举承载，库值由 {@code @EnumValue} 映射。
  */
 @Getter
 @Setter
 @TableName("ai_model")
 public class AiModel {
-
-    /** 状态：停用。 */
-    public static final int STATUS_DISABLED = 0;
-
-    /** 状态：启用。 */
-    public static final int STATUS_ENABLED = 1;
-
-    /** 默认标记：否。 */
-    public static final int DEFAULT_NO = 0;
-
-    /** 默认标记：是。 */
-    public static final int DEFAULT_YES = 1;
 
     /** 主键 ID。 */
     @TableId(type = IdType.AUTO)
@@ -64,12 +54,12 @@ public class AiModel {
     /** 调用级扩展参数（JSON 文本），MySQL JSON 列经 JDBC 读取为字符串。 */
     private String extParams;
 
-    /** 默认标记：0-否，1-是；全表至多一行为 1。 */
+    /** 默认标记：YES-是，NO-否；全表至多一行为 YES。 */
     @TableField("is_default")
-    private Integer isDefault;
+    private YesNo isDefault;
 
-    /** 状态：0-停用，1-启用。 */
-    private Integer status;
+    /** 状态：ENABLED-启用，DISABLED-停用。 */
+    private EnabledStatus status;
 
     /** 排序值，升序。 */
     private Integer sort;
@@ -98,10 +88,10 @@ public class AiModel {
     /**
      * 是否为平台默认模型。
      *
-     * @return 默认标记为 1 时为 true
+     * @return 默认标记为是时为 true
      */
     public boolean isDefaultModel() {
-        return Integer.valueOf(DEFAULT_YES).equals(isDefault);
+        return isDefault != null && isDefault.isYes();
     }
 
     /**
@@ -110,6 +100,6 @@ public class AiModel {
      * @return 状态为启用时为 true
      */
     public boolean isEnabled() {
-        return Integer.valueOf(STATUS_ENABLED).equals(status);
+        return status != null && status.isEnabled();
     }
 }

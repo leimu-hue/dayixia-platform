@@ -1,4 +1,4 @@
-package com.dayixia.user.impl.security;
+package com.dayixia.user.impl.security.token;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
@@ -13,7 +13,7 @@ import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.config.AuthProperties;
-import com.dayixia.user.impl.model.TokenDetail;
+import com.dayixia.user.impl.security.token.TokenDetail;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -24,24 +24,32 @@ import io.jsonwebtoken.security.Keys;
 /**
  * 登录凭证（JWT）签发与解析，认证体系中唯一的自研胶水层。
  *
- * <p>载荷：用户 ID、用户名、角色快照、唯一标识、签发时间、过期时间；HS256 对称签名。
+ * <p>载荷：用户 ID、用户名、角色快照、唯一标识、类型声明、签发时间、过期时间；HS256 对称签名。
+ * 解析允许 60 秒时钟漂移；类型声明缺失的存量凭证保持可解析（升级期不允许全量掉线）。
  */
 @Component
 public class JwtTokenProvider {
 
     private static final String CLAIM_USERNAME = "username";
     private static final String CLAIM_ROLE = "role";
+    private static final String CLAIM_TOKEN_TYPE = "typ";
+
+    /** 访问令牌类型声明值。 */
+    static final String TOKEN_TYPE_ACCESS = "access";
+
+    /** 令牌校验允许的时钟偏移（秒）。 */
+    static final long CLOCK_SKEW_SECONDS = 60L;
 
     private final SecretKey secretKey;
     private final long expireSeconds;
 
     public JwtTokenProvider(AuthProperties authProperties) {
         this.secretKey = Keys.hmacShaKeyFor(authProperties.jwtSecret().getBytes(StandardCharsets.UTF_8));
-        this.expireSeconds = authProperties.jwtExpireSeconds();
+        this.expireSeconds = authProperties.accessTokenExpireSeconds();
     }
 
     /**
-     * 签发登录凭证（含随机唯一标识，供凭证级撤销使用）。
+     * 签发访问令牌（含随机唯一标识，供凭证级撤销使用）。
      *
      * @param principal 登录态模型（用户 ID、用户名、角色）
      * @return 签名后的令牌字符串
@@ -52,6 +60,7 @@ public class JwtTokenProvider {
                 .subject(String.valueOf(principal.id()))
                 .claim(CLAIM_USERNAME, principal.username())
                 .claim(CLAIM_ROLE, principal.role().code())
+                .claim(CLAIM_TOKEN_TYPE, TOKEN_TYPE_ACCESS)
                 .id(UUID.randomUUID().toString())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expireSeconds * 1000))
@@ -60,7 +69,7 @@ public class JwtTokenProvider {
     }
 
     /**
-     * 解析登录凭证。
+     * 解析访问令牌。
      *
      * @param token 令牌字符串
      * @return 凭证细节模型（登录态 + 唯一标识 + 签发时间；存量凭证后两字段为空）
@@ -69,21 +78,24 @@ public class JwtTokenProvider {
     public TokenDetail parse(String token) {
         Claims claims;
         try {
-            claims = Jwts.parser().verifyWith(secretKey).build().parseSignedClaims(token).getPayload();
+            claims = Jwts.parser()
+                    .verifyWith(secretKey)
+                    .clockSkewSeconds(CLOCK_SKEW_SECONDS)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
         } catch (ExpiredJwtException e) {
             throw new BusinessException(ErrorCode.LOGIN_EXPIRED, e);
         } catch (JwtException | IllegalArgumentException e) {
             // 篡改、格式非法统一按未登录处理，不透出内部细节
             throw new BusinessException(ErrorCode.NOT_LOGGED_IN, e);
         }
+        String tokenType = claims.get(CLAIM_TOKEN_TYPE, String.class);
+        if (tokenType != null && !TOKEN_TYPE_ACCESS.equals(tokenType)) {
+            // 非访问令牌（如后续新增的其他令牌类型）不得建立登录态
+            throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
+        }
         return new TokenDetail(toPrincipal(claims), claims.getId(), claims.getIssuedAt());
-    }
-
-    /**
-     * 令牌有效期（秒）。
-     */
-    public long expireSeconds() {
-        return expireSeconds;
     }
 
     private UserPrincipal toPrincipal(Claims claims) {

@@ -5,7 +5,6 @@ import {
   logout as postLogout,
   register as postRegister,
 } from '@/api/auth'
-import { clearToken, getToken, setToken } from '@/api/client'
 import type { UserInfo } from '@/api/types/user'
 
 /** 登录态：loading-启动恢复中，authenticated-已登录，anonymous-未登录 */
@@ -14,7 +13,7 @@ type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
 interface AuthContextValue {
   user: UserInfo | null
   status: AuthStatus
-  /** 登录成功后写入令牌与用户信息 */
+  /** 登录成功后写入用户信息（令牌由服务端写入 HttpOnly Cookie） */
   login: (account: string, password: string) => Promise<void>
   /** 注册成功即自动登录 */
   register: (username: string, email: string, password: string) => Promise<void>
@@ -28,12 +27,11 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserInfo | null>(null)
-  // 无令牌直接判定未登录，避免在 effect 内同步 setState 触发级联渲染
-  const [status, setStatus] = useState<AuthStatus>(() => (getToken() ? 'loading' : 'anonymous'))
+  // 令牌只存在于 HttpOnly Cookie，无法从脚本判断是否登录，启动时以「查询当前用户」探测
+  const [status, setStatus] = useState<AuthStatus>('loading')
 
-  // 启动恢复：本地有令牌则查询当前用户信息，失败视为未登录并清理令牌
+  // 启动恢复：查询当前用户信息，失败视为未登录
   useEffect(() => {
-    if (!getToken()) return
     let cancelled = false
     fetchMe()
       .then((me) => {
@@ -43,7 +41,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => {
         if (cancelled) return
-        clearToken()
         setUser(null)
         setStatus('anonymous')
       })
@@ -54,14 +51,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (account: string, password: string) => {
     const result = await postLogin(account, password)
-    setToken(result.accessToken) // 先持久化，避免刷新后登录态丢失
     setUser(result.user)
     setStatus('authenticated')
   }
 
   const register = async (username: string, email: string, password: string) => {
     const result = await postRegister(username, email, password)
-    setToken(result.accessToken)
     setUser(result.user)
     setStatus('authenticated')
   }
@@ -73,7 +68,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 失败不阻断本地登出
       console.warn('logout request failed:', error)
     }
-    clearToken()
     setUser(null)
     setStatus('anonymous')
   }

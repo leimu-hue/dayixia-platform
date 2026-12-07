@@ -9,12 +9,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.dayixia.cache.CacheNames;
 import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
+import com.dayixia.user.api.enums.RevokeReason;
 import com.dayixia.user.api.model.ChangePasswordRequest;
 import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserProfileVO;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.impl.security.TokenRevocationService;
+import com.dayixia.user.impl.security.token.RefreshTokenService;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 
 import lombok.RequiredArgsConstructor;
@@ -35,6 +37,7 @@ public class UserProfileService {
     private final UserConverter userConverter;
     private final PasswordEncoder passwordEncoder;
     private final TokenRevocationService tokenRevocationService;
+    private final RefreshTokenService refreshTokenService;
 
     /**
      * 查询当前用户资料。
@@ -91,6 +94,7 @@ public class UserProfileService {
         userMapper.updateById(patch);
         // 改密码即失效该用户此前签发的全部凭证，需重新登录
         tokenRevocationService.revokeUser(userId);
+        refreshTokenService.revokeAllByUser(userId, RevokeReason.PASSWORD_CHANGED);
         // 只记录变更事实，不记录任何密码内容
         log.info("Password changed userId={}", userId);
     }

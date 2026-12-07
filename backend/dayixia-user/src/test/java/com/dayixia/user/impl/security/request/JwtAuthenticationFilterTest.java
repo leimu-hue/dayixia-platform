@@ -1,4 +1,4 @@
-package com.dayixia.user.impl.security;
+package com.dayixia.user.impl.security.request;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
@@ -24,12 +24,15 @@ import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.UserPrincipal;
-import com.dayixia.user.impl.model.TokenDetail;
+import com.dayixia.user.impl.security.token.JwtTokenProvider;
+import com.dayixia.user.impl.security.token.TokenDetail;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
 
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.Cookie;
 
 /**
- * 令牌解析过滤器行为测试：撤销拦截与登录态建立（对应测试计划 2.6）。
+ * 令牌解析过滤器行为测试：Cookie 优先、请求头兜底、撤销拦截与登录态建立（对应测试计划 2.6）。
  */
 @ExtendWith(MockitoExtension.class)
 class JwtAuthenticationFilterTest {
@@ -68,6 +71,12 @@ class JwtAuthenticationFilterTest {
         return request;
     }
 
+    private MockHttpServletRequest requestWithCookie(String token) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie(TokenCookieWriter.ACCESS_COOKIE_NAME, token));
+        return request;
+    }
+
     @Test
     void resolveAuthentication_validToken_establishesAuthenticationWithTokenDetail() throws Exception {
         when(tokenProvider.parse("good")).thenReturn(DETAIL);
@@ -78,6 +87,43 @@ class JwtAuthenticationFilterTest {
         assertThat(captured.get()).isNotNull();
         assertThat(captured.get().getPrincipal()).isSameAs(PRINCIPAL);
         assertThat(captured.get().getDetails()).isSameAs(DETAIL);
+    }
+
+    @Test
+    void resolveAuthentication_cookieToken_establishesAuthentication() throws Exception {
+        when(tokenProvider.parse("cookie-token")).thenReturn(DETAIL);
+        when(tokenRevocationService.isRevoked(1L, "jti-1", ISSUED_AT)).thenReturn(false);
+
+        filter.doFilter(requestWithCookie("cookie-token"), new MockHttpServletResponse(), capturingChain);
+
+        assertThat(captured.get()).isNotNull();
+        assertThat(captured.get().getPrincipal()).isSameAs(PRINCIPAL);
+    }
+
+    @Test
+    void resolveAuthentication_cookiePreferredOverHeader() throws Exception {
+        when(tokenProvider.parse("cookie-token")).thenReturn(DETAIL);
+        when(tokenRevocationService.isRevoked(1L, "jti-1", ISSUED_AT)).thenReturn(false);
+        MockHttpServletRequest request = requestWithToken("header-token");
+        request.setCookies(new Cookie(TokenCookieWriter.ACCESS_COOKIE_NAME, "cookie-token"));
+
+        filter.doFilter(request, new MockHttpServletResponse(), capturingChain);
+
+        assertThat(captured.get()).isNotNull();
+        verify(tokenProvider).parse("cookie-token");
+    }
+
+    @Test
+    void resolveAuthentication_emptyCookieFallsBackToHeader() throws Exception {
+        when(tokenProvider.parse("header-token")).thenReturn(DETAIL);
+        when(tokenRevocationService.isRevoked(1L, "jti-1", ISSUED_AT)).thenReturn(false);
+        MockHttpServletRequest request = requestWithToken("header-token");
+        request.setCookies(new Cookie(TokenCookieWriter.ACCESS_COOKIE_NAME, ""));
+
+        filter.doFilter(request, new MockHttpServletResponse(), capturingChain);
+
+        assertThat(captured.get()).isNotNull();
+        verify(tokenProvider).parse("header-token");
     }
 
     @Test
@@ -100,7 +146,7 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
-    void resolveAuthentication_missingHeader_skipsParsing() throws Exception {
+    void resolveAuthentication_missingCredential_skipsParsing() throws Exception {
         filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), capturingChain);
 
         assertThat(captured.get()).isNull();

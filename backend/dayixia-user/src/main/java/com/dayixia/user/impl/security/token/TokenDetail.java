@@ -1,4 +1,4 @@
-package com.dayixia.user.impl.model;
+package com.dayixia.user.impl.security.token;
 
 import java.util.Date;
 

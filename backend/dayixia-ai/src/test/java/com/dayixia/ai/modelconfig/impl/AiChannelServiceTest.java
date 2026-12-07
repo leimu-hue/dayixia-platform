@@ -33,6 +33,7 @@ import com.dayixia.ai.modelconfig.impl.support.ExtParamsCodec;
 import com.dayixia.ai.modelconfig.mapper.AiChannelMapper;
 import com.dayixia.ai.modelconfig.mapper.AiModelMapper;
 import com.dayixia.common.BusinessException;
+import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.ErrorCode;
 
 /**
@@ -111,11 +112,11 @@ class AiChannelServiceTest {
         AiChannel inserted = captor.getValue();
         assertThat(inserted.getBrand()).isEqualTo("小米");
         assertThat(inserted.getName()).isEqualTo("MiMo主通道");
-        assertThat(inserted.getProtocol()).isEqualTo("OPENAI_COMPATIBLE");
+        assertThat(inserted.getProtocol()).isEqualTo(ModelProtocol.OPENAI_COMPATIBLE);
         assertThat(inserted.getBaseUrl()).isEqualTo("https://api.example.com/v1");
         assertThat(inserted.getApiKeyCipher()).isEqualTo("cipher");
         assertThat(inserted.getExtParams()).isEqualTo("{\"apiVersion\":\"2024-06-01\"}");
-        assertThat(inserted.getStatus()).isEqualTo(AiChannel.STATUS_ENABLED);
+        assertThat(inserted.getStatus()).isEqualTo(EnabledStatus.ENABLED);
         assertThat(inserted.getSort()).isZero();
     }
 
@@ -229,7 +230,7 @@ class AiChannelServiceTest {
         when(channelMapper.selectById(1L)).thenReturn(channel(1L, "MiMo主通道", "cipher"));
         when(modelMapper.countDefaultByChannelId(1L)).thenReturn(1L);
 
-        assertThatThrownBy(() -> channelService.changeStatus(1L, AiChannel.STATUS_DISABLED))
+        assertThatThrownBy(() -> channelService.changeStatus(1L, EnabledStatus.DISABLED.code()))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_CHANNEL_HAS_DEFAULT_MODEL));
         verify(channelMapper, never()).updateById(any(AiChannel.class));
@@ -249,7 +250,7 @@ class AiChannelServiceTest {
     void changeStatus_notFound_throws() {
         when(channelMapper.selectById(99L)).thenReturn(null);
 
-        assertThatThrownBy(() -> channelService.changeStatus(99L, AiChannel.STATUS_ENABLED))
+        assertThatThrownBy(() -> channelService.changeStatus(99L, EnabledStatus.ENABLED.code()))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_CHANNEL_NOT_FOUND));
     }
@@ -295,17 +296,17 @@ class AiChannelServiceTest {
         channel.setId(id);
         channel.setBrand("小米");
         channel.setName(name);
-        channel.setProtocol("OPENAI_COMPATIBLE");
+        channel.setProtocol(ModelProtocol.OPENAI_COMPATIBLE);
         channel.setBaseUrl("https://api.example.com/v1");
         channel.setApiKeyCipher(cipher);
         channel.setExtParams("{}");
-        channel.setStatus(AiChannel.STATUS_ENABLED);
+        channel.setStatus(EnabledStatus.ENABLED);
         channel.setSort(0);
         return channel;
     }
 
     private ChannelVO vo(long id) {
         return new ChannelVO(id, "小米", "MiMo主通道", "OPENAI_COMPATIBLE", "https://api.example.com/v1",
-                "****lder", true, Map.of(), AiChannel.STATUS_ENABLED, 0, 0, "", "");
+                "****lder", true, Map.of(), EnabledStatus.ENABLED.code(), 0, 0, "", "");
     }
 }

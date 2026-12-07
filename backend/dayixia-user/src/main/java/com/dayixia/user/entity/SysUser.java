@@ -8,6 +8,8 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.user.api.enums.Role;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -15,18 +17,13 @@ import lombok.Setter;
 /**
  * 账号表实体（sys_user）。
  *
- * <p>密码字段仅承载哈希，任何出参对象与缓存对象都不得映射该字段。
+ * <p>密码字段仅承载哈希，任何出参对象与缓存对象都不得映射该字段；
+ * 角色与状态以枚举承载，库值由 {@code @EnumValue} 映射，不在业务代码中出现字面量。
  */
 @Getter
 @Setter
 @TableName("sys_user")
 public class SysUser {
-
-    /** 状态：禁用。 */
-    public static final int STATUS_DISABLED = 0;
-
-    /** 状态：正常。 */
-    public static final int STATUS_NORMAL = 1;
 
     /** 主键 ID。 */
     @TableId(type = IdType.AUTO)
@@ -48,10 +45,10 @@ public class SysUser {
     private String avatar;
 
     /** 角色：user-普通用户，admin-管理员。 */
-    private String role;
+    private Role role;
 
-    /** 状态：0-禁用，1-正常。 */
-    private Integer status;
+    /** 状态：ENABLED-正常，DISABLED-禁用。 */
+    private EnabledStatus status;
 
     /** 最近登录时间。 */
     private LocalDateTime lastLoginTime;
@@ -80,9 +77,9 @@ public class SysUser {
     /**
      * 是否处于正常状态（未被禁用）。
      *
-     * @return 状态为正常时为 true
+     * @return 状态为启用时为 true
      */
     public boolean isNormal() {
-        return Integer.valueOf(STATUS_NORMAL).equals(status);
+        return status != null && status.isEnabled();
     }
 }
