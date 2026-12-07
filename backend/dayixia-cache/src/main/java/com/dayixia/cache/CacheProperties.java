@@ -1,8 +1,9 @@
 package com.dayixia.cache;
 
-import java.util.Map;
-
+import com.dayixia.cache.model.CacheSpec;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.util.Map;
 
 /**
  * 缓存规格配置（dayixia.cache.*）：全局默认 + 按缓存名覆盖。
@@ -12,15 +13,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "dayixia.cache")
 public record CacheProperties(int maxSize, long ttlSeconds, Map<String, CacheSpec> specs) {
 
-    /** 缓存默认最大条数。 */
+    /**
+     * 缓存默认最大条数。
+     */
     public static final int DEFAULT_MAX_SIZE = 1000;
 
-    /** 缓存默认写后过期秒数（5 分钟，漏清场景自愈）。 */
+    /**
+     * 缓存默认写后过期秒数（5 分钟，漏清场景自愈）。
+     */
     public static final long DEFAULT_TTL_SECONDS = 300L;
-
-    /** 单个缓存名的覆盖规格，字段为空表示回落全局默认。 */
-    public record CacheSpec(Integer maxSize, Long ttlSeconds) {
-    }
 
     public CacheProperties {
         maxSize = maxSize <= 0 ? DEFAULT_MAX_SIZE : maxSize;

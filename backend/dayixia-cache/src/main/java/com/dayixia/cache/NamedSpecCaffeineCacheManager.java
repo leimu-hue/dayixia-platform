@@ -1,11 +1,12 @@
 package com.dayixia.cache;
 
-import java.util.concurrent.TimeUnit;
-
-import org.springframework.cache.caffeine.CaffeineCacheManager;
-
+import com.dayixia.cache.model.CacheSpec;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import org.jspecify.annotations.NonNull;
+import org.springframework.cache.caffeine.CaffeineCacheManager;
+
+import java.util.concurrent.TimeUnit;
 
 /**
  * 按缓存名套用规格的本地缓存管理器。
@@ -22,8 +23,8 @@ public class NamedSpecCaffeineCacheManager extends CaffeineCacheManager {
     }
 
     @Override
-    protected Cache<Object, Object> createNativeCaffeineCache(String name) {
-        CacheProperties.CacheSpec spec = properties.effectiveSpec(name);
+    protected Cache<Object, Object> createNativeCaffeineCache(@NonNull String name) {
+        CacheSpec spec = properties.effectiveSpec(name);
         return Caffeine.newBuilder()
                 .maximumSize(spec.maxSize())
                 .expireAfterWrite(spec.ttlSeconds(), TimeUnit.SECONDS)

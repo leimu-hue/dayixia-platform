@@ -1,21 +1,21 @@
 package com.dayixia.cache;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import com.dayixia.cache.model.CacheSpec;
+import com.github.benmanes.caffeine.cache.Cache;
+import org.junit.jupiter.api.Test;
+import org.springframework.cache.caffeine.CaffeineCache;
 
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.cache.caffeine.CaffeineCache;
-
-import com.github.benmanes.caffeine.cache.Cache;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 按名缓存管理器规格套用测试（对应测试计划 2.3）。
  */
 class NamedSpecCaffeineCacheManagerTest {
 
-    private static NamedSpecCaffeineCacheManager manager(int maxSize, long ttlSeconds, Map<String, CacheProperties.CacheSpec> specs) {
+    private static NamedSpecCaffeineCacheManager manager(int maxSize, long ttlSeconds, Map<String, CacheSpec> specs) {
         return new NamedSpecCaffeineCacheManager(new CacheProperties(maxSize, ttlSeconds, specs));
     }
 
@@ -34,7 +34,7 @@ class NamedSpecCaffeineCacheManagerTest {
     @Test
     void createCache_withNameOverride_appliesOverrideSpec() {
         NamedSpecCaffeineCacheManager manager = manager(0, 0,
-                Map.of("auth-token-revoked", new CacheProperties.CacheSpec(null, 7200L)));
+                Map.of("auth-token-revoked", new CacheSpec(null, 7200L)));
 
         Cache<Object, Object> cache = nativeCache(manager, "auth-token-revoked");
 
@@ -71,7 +71,7 @@ class NamedSpecCaffeineCacheManagerTest {
     @Test
     void getCache_multipleNames_coexistWithOwnSpecs() {
         NamedSpecCaffeineCacheManager manager = manager(500, 60,
-                Map.of("auth-token-revoked", new CacheProperties.CacheSpec(null, 7200L)));
+                Map.of("auth-token-revoked", new CacheSpec(null, 7200L)));
 
         Cache<Object, Object> revoked = nativeCache(manager, "auth-token-revoked");
         Cache<Object, Object> user = nativeCache(manager, "user");

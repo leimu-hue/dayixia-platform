@@ -1,7 +1,5 @@
 package com.dayixia.cache;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
@@ -13,6 +11,8 @@ import org.springframework.cache.transaction.TransactionAwareCacheManagerProxy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 /**
  * 缓存基础设施自动装配测试（对应测试计划 2.2）。
  */
@@ -20,6 +20,10 @@ class DayixiaCacheAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(DayixiaCacheAutoConfiguration.class));
+
+    private static void assertThatNoCacheManager(AssertableApplicationContext context) {
+        assertThat(context).doesNotHaveBean(CacheManager.class);
+    }
 
     @Test
     void cacheManager_registersTransactionAwareManager() {
@@ -72,10 +76,6 @@ class DayixiaCacheAutoConfigurationTest {
     @Test
     void cacheManager_withoutAutoConfiguration_absent() {
         new ApplicationContextRunner().run(context -> assertThatNoCacheManager(context));
-    }
-
-    private static void assertThatNoCacheManager(AssertableApplicationContext context) {
-        assertThat(context).doesNotHaveBean(CacheManager.class);
     }
 
     @Configuration(proxyBeanMethods = false)

@@ -1,16 +1,15 @@
 package com.dayixia.cache;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.Map;
-
+import com.dayixia.cache.model.CacheSpec;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.dayixia.cache.CacheProperties.CacheSpec;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 缓存规格绑定与合并测试（对应测试计划 2.1）。
