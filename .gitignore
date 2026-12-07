@@ -28,3 +28,5 @@ logs/
 Thumbs.db
 
 backend/data/
+
+.workbuddy/
