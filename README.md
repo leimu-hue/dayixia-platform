@@ -54,7 +54,9 @@
 | 前端 | ProComponents（Ant Design Pro 组件体系） | 3.1.16-beta |
 | 前端 | Vite | 8.4.1 |
 | 前端 | TypeScript | 7.0.2 |
-| 前端 | Biome（代码检查） | 2.6.9 |
+| 前端 | ESLint（代码检查） | 10.16.0 |
+| 前端 | typescript-eslint | 8.74.0 |
+| 前端 | eslint-plugin-react-hooks（含 React Compiler 诊断） | 7.1.1 |
 | 前端 | @ant-design/cli（组件 API 查询） | 6.6.0 |
 | 前端 | React Compiler（自动 memo 化） | 已启用 |
 
@@ -75,7 +77,7 @@ dayixia-platform/
 │   ├── src/App.tsx                   # ProLayout 外壳与页面入口
 │   ├── vite.config.ts                # 开发环境 /api 代理到 8080
 │   ├── tsconfig.json                 # TypeScript 严格检查
-│   ├── biome.json                    # 代码检查
+│   ├── eslint.config.js              # 代码检查
 │   └── package.json
 ├── docs/
 │   ├── hld/                          # 需求与概要设计文档
@@ -113,7 +115,7 @@ mvn -pl dayixia-server spring-boot:run
 cd frontend
 pnpm install
 pnpm dev                           # http://localhost:5173
-pnpm lint                          # Biome 检查（类型检查由 pnpm build 覆盖）
+pnpm lint                          # ESLint 检查（类型检查由 pnpm build 覆盖）
 ```
 
 组件 API 查询（避免凭记忆写错 antd 用法）：

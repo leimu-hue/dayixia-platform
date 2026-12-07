@@ -28,14 +28,12 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserInfo | null>(null)
-  const [status, setStatus] = useState<AuthStatus>('loading')
+  // 无令牌直接判定未登录，避免在 effect 内同步 setState 触发级联渲染
+  const [status, setStatus] = useState<AuthStatus>(() => (getToken() ? 'loading' : 'anonymous'))
 
   // 启动恢复：本地有令牌则查询当前用户信息，失败视为未登录并清理令牌
   useEffect(() => {
-    if (!getToken()) {
-      setStatus('anonymous')
-      return
-    }
+    if (!getToken()) return
     let cancelled = false
     fetchMe()
       .then((me) => {
