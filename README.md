@@ -1,6 +1,6 @@
 # 搭一下 · 企业级 AI 代码生成平台
 
-基于 Spring Boot 3、Spring AI 与 React 构建的企业级 AI 应用生成平台。用户以自然语言描述需求，平台自动完成需求解析、生成策略选择与代码生成，并以流式输出实时呈现执行过程，最终产出可直接预览、编辑与部署的完整应用。
+基于 Spring Boot 4、Spring AI 与 React 构建的企业级 AI 应用生成平台。用户以自然语言描述需求，平台自动完成需求解析、生成策略选择与代码生成，并以流式输出实时呈现执行过程，最终产出可直接预览、编辑与部署的完整应用。
 
 ## 项目简介
 
@@ -31,6 +31,7 @@
 | 模块 | 职责 |
 | --- | --- |
 | `dayixia-common` | 公共能力：统一响应规范、错误码体系、全局异常处理、国际化消息 |
+| `dayixia-cache` | 缓存模块：缓存基础设施自动装配、Caffeine 规格配置与缓存名常量，业务模块引入即用 |
 | `dayixia-ai` | AI 能力：模型接入、智能体编排与 AI 工作流节点（基于 Spring AI） |
 | `dayixia-user` | 用户模块：账号、认证鉴权（JWT）、个人资料、头像上传与管理端用户管理 |
 | `dayixia-server` | 服务入口：启动类、全局配置、跨模块装配（唯一可执行 jar） |
@@ -62,12 +63,15 @@
 ```
 dayixia-platform/
 ├── backend/                          # 后端（Maven 多模块）
+│   ├── AGENTS.md                     # 后端 AI Agent 约定
 │   ├── pom.xml                       # 父 POM：版本统一管理
 │   ├── dayixia-common/               # 公共能力：统一响应、错误码、全局异常处理
+│   ├── dayixia-cache/                # 缓存模块：缓存基础设施自动装配、规格配置与缓存名常量
 │   ├── dayixia-ai/                   # AI 能力：Spring AI 模型接入与封装
 │   ├── dayixia-user/                 # 用户模块：账号、认证鉴权与用户管理
 │   └── dayixia-server/               # 服务入口：启动类、全局配置与跨模块装配
 ├── frontend/                         # 前端（Vite + React + TS + Ant Design 6）
+│   ├── AGENTS.md                     # 前端 AI Agent 约定
 │   ├── src/App.tsx                   # ProLayout 外壳与页面入口
 │   ├── vite.config.ts                # 开发环境 /api 代理到 8080
 │   ├── tsconfig.json                 # TypeScript 严格检查
@@ -77,7 +81,7 @@ dayixia-platform/
 │   ├── hld/                          # 需求与概要设计文档
 │   └── demo/                         # 前端 demo 界面（原型、示例页面）
 ├── sql/init.sql                      # 数据库初始化脚本
-├── AGENTS.md                         # AI Agent 协作约定
+├── AGENTS.md                         # 仓库级 AI Agent 约定（通用规则）
 └── README.md
 ```
 
@@ -109,7 +113,7 @@ mvn -pl dayixia-server spring-boot:run
 cd frontend
 npm install
 npm run dev                        # http://localhost:5173
-npm run lint                       # Biome + tsc 检查
+npm run lint                       # Biome 检查（类型检查由 npm run build 覆盖）
 ```
 
 组件 API 查询（避免凭记忆写错 antd 用法）：
@@ -118,10 +122,12 @@ npm run lint                       # Biome + tsc 检查
 npx antd info <Component>          # 查询组件属性/API
 ```
 
-## 前端开发约定
+## 开发约定
 
-- **默认不写 `useMemo` / `useCallback` / `React.memo`**：项目已启用 React Compiler（`vite.config.ts` 中 `react({ compiler: true })`），组件内的值计算与回调会自动做细粒度缓存。
-- 仅在 Compiler 无法覆盖的场景手动 memo，例如：需要把稳定引用传给命令式第三方库、或实现 Compiler 不支持的副作用模式，并在注释中说明原因。
+- 前端（目录分层、React Compiler、antd API 查询等）→ `frontend/AGENTS.md`
+- 后端（模块边界、分层与测试规则）→ `backend/AGENTS.md`
+
+改动对应端代码前先读上述文件，不在 README 重复维护细则。
 
 ## 环境变量
 
@@ -138,7 +144,7 @@ npx antd info <Component>          # 查询组件属性/API
 
 ## 项目状态与演进
 
-当前处于项目初始化阶段，已完成 monorepo 工程骨架、后端多模块拆分、基础配置与前后端构建链路，核心能力将按章节逐步落地：
+已完成 monorepo 工程骨架、后端多模块拆分、前后端构建链路，以及用户模块（账号、JWT 认证鉴权、个人资料、头像上传、管理端用户管理）与缓存模块（Caffeine 多规格缓存、令牌治理）。核心 AI 能力将按章节逐步落地：
 
 1. AI 对话与工具调用
 2. 代码生成与运行沙箱

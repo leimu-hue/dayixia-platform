@@ -1,0 +1,34 @@
+# AGENTS.md（frontend）
+
+## 1. 目录职责
+
+| 路径 | 职责 |
+| --- | --- |
+| `frontend/src/api` | 请求层与出入参类型 |
+| `frontend/src/context` | 全局状态（如登录态） |
+| `frontend/src/router` | 路由与守卫 |
+| `frontend/src/pages` | 页面，层内按业务领域分子目录 |
+| `frontend/src/components` | 组件，层内按业务领域分子目录 |
+
+## 2. 命令
+
+```bash
+cd frontend
+npm install
+npm run dev                          # http://localhost:5173，/api 代理到 8080
+npm run lint                         # biome lint（类型检查由 npm run build 覆盖）
+npm run build
+npx antd info <Component>            # 写 antd / ProComponents 代码前必须先查 API
+```
+
+## 3. 硬性规则
+
+- 目录分层固定为 `api/`（请求层与出入参类型）、`context/`（全局状态如登录态）、`router/`（路由与守卫）、`pages/` 与 `components/`；`pages/`、`components/` 层内按业务领域分子目录（如 `pages/user/`），新增业务模块在层内新增领域子目录，不新建顶层目录。
+- 模块引用统一用 `@/` 别名（`@/*` → `src/*`，由 tsconfig `paths` 与 vite `resolve.alias` 提供），不写 `../`、`./` 相对路径。
+- tsconfig 已开启全严格检查（`strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes` 等），不得为绕过编译错误而关闭。
+- 禁止显式 `any`（Biome `suspicious.noExplicitAny = error`）；不确定类型用 `unknown` 并收窄。
+- 默认不写 `useMemo` / `useCallback` / `React.memo`：项目已启用 React Compiler（`vite.config.ts` 中 `react({ compiler: true })`）。仅在需要把稳定引用传给命令式第三方库或 Compiler 不支持的模式时手动 memo，并注释原因。
+- 写 antd / ProComponents 代码前先用 `npx antd info <Component>` 核对属性与用法，不凭记忆猜 API。
+- 保持 Vite 轻量工程，不要引入 Umi、Ant Design Pro 官方整套脚手架或 Tailwind，除非用户明确要求。
+- 布局优先 `ProLayout`，表单/表格优先 `ProForm` / `ProTable`。全站共用这一套外壳，菜单按角色生成；不再为单个页面另写自绘外壳，避免两套导航与两套主题色。
+- 前端改动至少通过 `npm run lint` 与 `npm run build`。

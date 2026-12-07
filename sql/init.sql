@@ -5,7 +5,7 @@ CREATE DATABASE IF NOT EXISTS dayixia
     DEFAULT CHARSET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 
--- 后续章节的建表语句（统一包含 create_time / update_time / is_deleted 等审计字段）在此追加
+-- 后续章节的建表语句（统一包含 create_user_id / update_user_id / create_time / update_time / is_deleted 审计字段）在此追加
 
 -- 用户模块：用户账号表（详见 docs/hld/用户模块-后端/04-数据库设计.md）
 CREATE TABLE IF NOT EXISTS `sys_user`
