@@ -9,6 +9,7 @@
 | `frontend/src/router` | 路由与守卫 |
 | `frontend/src/pages` | 页面，层内按业务领域分子目录 |
 | `frontend/src/components` | 组件，层内按业务领域分子目录 |
+| `frontend/test` | 测试，目录结构与 `src/` 镜像（如 `test/components/ai/`）；`test/setup.ts` 为公共初始化 |
 
 ## 2. 命令
 
@@ -17,6 +18,7 @@ cd frontend
 pnpm install
 pnpm dev                             # http://localhost:5173，/api 代理到 8080
 pnpm lint                            # ESLint 检查（含 React Compiler 诊断）
+pnpm test                            # Vitest 单次运行（pnpm test:watch 进入监听模式）
 pnpm build
 pnpm exec antd info <Component>      # 写 antd / ProComponents 代码前必须先查 API
 ```
@@ -33,5 +35,6 @@ pnpm exec antd info <Component>      # 写 antd / ProComponents 代码前必须�
 - 包管理器固定 pnpm：只用 `pnpm add` / `pnpm remove` 变更依赖，提交 `pnpm-lock.yaml`，不提交 `package-lock.json`、`yarn.lock`。
 - 写 antd / ProComponents 代码前先用 `pnpm exec antd info <Component>` 核对属性与用法，不凭记忆猜 API。
 - 保持 Vite 轻量工程，不要引入 Umi、Ant Design Pro 官方整套脚手架或 Tailwind，除非用户明确要求。
+- 测试用 Vitest（配置在 `vite.config.ts` 的 `test` 段，`test/setup.ts` 为公共初始化）：测试统一放 `frontend/test/`，目录结构与 `src/` 镜像（`src/components/ai/x.ts` → `test/components/ai/x.test.ts`），命名为 `*.test.ts` / `*.test.tsx`；不复用 `@/` 别名以外的相对路径，`src/` 内不出现测试文件。
 - 布局优先 `ProLayout`，表单/表格优先 `ProForm` / `ProTable`。全站共用这一套外壳，菜单按角色生成；不再为单个页面另写自绘外壳，避免两套导航与两套主题色。
 - 前端改动至少通过 `pnpm lint` 与 `pnpm build`。

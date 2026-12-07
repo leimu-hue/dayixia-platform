@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -21,5 +22,14 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
+  },
+  test: {
+    // 组件测试需要 DOM 环境；纯函数测试同样跑在 jsdom 下，避免同一个仓库两套环境
+    environment: 'jsdom',
+    // 测试集中放在 test/ 下，目录结构与 src/ 镜像；src/ 只留业务代码
+    include: ['test/**/*.{test,spec}.{ts,tsx}'],
+    setupFiles: ['./test/setup.ts'],
+    // 每个用例前恢复被 spy 的原实现，避免用例之间相互污染
+    restoreMocks: true,
   },
 })
