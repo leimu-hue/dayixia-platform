@@ -1,0 +1,43 @@
+# AGENTS.md（backend）
+
+## 1. 模块职责
+
+| 路径 | 职责 |
+| --- | --- |
+| `backend/dayixia-common` | 公共能力：统一响应、错误码、全局异常、国际化消息 |
+| `backend/dayixia-cache` | 缓存模块：缓存基础设施自动装配、规格配置、缓存名常量，业务模块引入即用 |
+| `backend/dayixia-ai` | AI 能力：Spring AI 模型接入、智能体与工作流封装 |
+| `backend/dayixia-user` | 用户模块：账号、认证鉴权、个人资料、头像上传与管理端用户管理 |
+| `backend/dayixia-server` | 服务入口：启动类、全局配置、跨模块装配（唯一可执行 jar） |
+
+依赖方向：`dayixia-server → dayixia-ai / dayixia-user → dayixia-common`；缓存基础设施 `dayixia-cache` 由业务模块按需引入（当前 `dayixia-user → dayixia-cache`），禁止反向依赖。
+
+## 2. 模块边界口径
+
+- 业务接口（Controller）与出入参契约跟领域走，放在所属模块内；`dayixia-server` 不放业务接口，也不直接依赖任何模块的 `impl` 包，跨模块只依赖 `api` 契约。
+- 配置值放 `dayixia-server` 的 `application.yml`；`@ConfigurationProperties` 类跟模块走，模块不自带 yml 片段。
+- 需要同时依赖多个模块才能成立的装配，以及全局基础设施（如 MyBatis-Plus 分页拦截器），放 `dayixia-server`；模块内只保留本模块的 Mapper 扫描与领域配置。
+- 测试分层：模块内只写不启动 Spring 容器的测试（单元测试、`MockMvcBuilders.standaloneSetup` 切片测试）；`@SpringBootTest` 等整上下文测试只放 `dayixia-server`。`spring-boot-starter-test` 各模块以 `test` scope 自持——不进产物、不传递给下游。
+
+## 3. 命令
+
+```bash
+cd backend
+mvn -DskipTests install              # 首次或改动 common/ai 后：安装各模块到本地仓库
+mvn -pl dayixia-server spring-boot:run
+mvn -B -DskipTests package           # 提交前构建
+mvn -B test                          # 有行为变更时
+```
+
+## 4. 硬性规则
+
+- 遵循守卫式写法：先拒绝非法输入，正常流程保持平直；不写空 `catch`、`printStackTrace`，不吞异常。
+- 错误码集中声明在 `ErrorCode` 枚举；面向用户的消息走 i18n（`messages*.properties`），禁止在代码中硬编码中文提示。
+- 日志一律英文、参数化，异常对象放最后一个参数；不记录密码、Token、API Key 等敏感信息。
+- Controller 只做 HTTP 入参/出参，不写业务规则；事务边界在 Service；外部输入在边界处校验。
+- 实体（`entity` 包）只承载表数据与「本行数据自身的派生判断」：无副作用、无 I/O、不抛业务异常的方法可以进实体（如 `AiChannel#isApiKeyConfigured`、`AiModel#isDefaultModel`、`AiModel#isEnabled`、`SysUser#isNormal`）；依赖注入协作者、错误码、日志，或需要其他实体状态 / 配置策略的逻辑必须留在 Service。
+- 跨模块共用的全局常量放 `dayixia-common` 的 `Constants`（如分页口径），不各模块重复定义；只在单个模块内使用的常量留在使用处，不向 common 堆积。
+- 配置通过 `application.yml` + 环境变量或 `@ConfigurationProperties` 管理，禁止硬编码账号、密钥、URL。
+- 新增表：小写下划线命名，必含审计字段（`create_user_id`、`update_user_id`、`create_time`、`update_time`、`is_deleted`），业务删除走逻辑删除，SQL 必须参数化（MyBatis `#{}`）。
+- 行为变更必须同步补测试（JUnit 5 + Mockito + AssertJ），交付前实际运行并确认执行用例数 > 0，不能用「0 tests」冒充通过。
+- 不要删除或改动父 POM 中的注解处理配置（`<proc>full</proc>`、`lombok` / `mapstruct-processor` / `lombok-mapstruct-binding` 三条 processor path）：JDK 23+ 默认关闭注解处理，删了 Lombok 与 MapStruct 都会失效。
