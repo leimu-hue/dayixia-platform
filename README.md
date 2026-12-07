@@ -36,7 +36,7 @@
 | `dayixia-user` | 用户模块：账号、认证鉴权（JWT）、个人资料、头像上传与管理端用户管理 |
 | `dayixia-server` | 服务入口：启动类、全局配置、跨模块装配（唯一可执行 jar） |
 
-前端基于 Vite + React 19 + Ant Design 6，并使用 Ant Design Pro 组件体系（ProComponents 3，ProLayout / ProForm / ProTable 等）搭建中后台界面；组件 API 可通过 `npx antd info <Component>` 查询。开发环境通过代理与后端联调；数据层使用 MySQL + MyBatis-Plus；AI 侧通过 OpenAI 兼容协议接入，可平滑切换 DeepSeek、OpenAI 等模型服务。
+前端基于 Vite + React 19 + Ant Design 6，并使用 Ant Design Pro 组件体系（ProComponents 3，ProLayout / ProForm / ProTable 等）搭建中后台界面；组件 API 可通过 `pnpm exec antd info <Component>` 查询。开发环境通过代理与后端联调；数据层使用 MySQL + MyBatis-Plus；AI 侧通过 OpenAI 兼容协议接入，可平滑切换 DeepSeek、OpenAI 等模型服务。
 
 ## 技术栈
 
@@ -111,15 +111,15 @@ mvn -pl dayixia-server spring-boot:run
 
 ```bash
 cd frontend
-npm install
-npm run dev                        # http://localhost:5173
-npm run lint                       # Biome 检查（类型检查由 npm run build 覆盖）
+pnpm install
+pnpm dev                           # http://localhost:5173
+pnpm lint                          # Biome 检查（类型检查由 pnpm build 覆盖）
 ```
 
 组件 API 查询（避免凭记忆写错 antd 用法）：
 
 ```bash
-npx antd info <Component>          # 查询组件属性/API
+pnpm exec antd info <Component>    # 查询组件属性/API
 ```
 
 ## 开发约定
