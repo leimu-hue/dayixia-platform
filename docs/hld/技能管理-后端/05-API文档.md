@@ -5,12 +5,15 @@
 | 版本 | 日期 | 作者 | 变更内容 |
 |------|------|------|----------|
 | 1.26.1206.35 | 2026-12-06 | leimu-hue | 初始版本 |
+| 1.26.1208.36 | 2026-12-08 | leimu-hue | 评审修订：鉴权补 Cookie 与 X-XSRF-TOKEN、候选清单字段、42208/42211 语义、{*path} |
 
 ## 一、接口清单
 
 **统一鉴权方式**：
 
-- 所有接口挂在 `/api/admin/ai/skills` 下，需携带 `Authorization: Bearer <accessToken>`，且登录用户角色必须为管理员（`admin`）；普通用户访问返回 40301。
+- 所有接口挂在 `/api/admin/ai/skills` 下，登录态由访问令牌承载：服务端按「先 HttpOnly Cookie（`dx_access`）、后请求头」解析，请求头 `Authorization: Bearer <accessToken>` 作为命令行与集成测试的兼容载体。
+- 所有写请求（POST / PUT / DELETE）必须回传请求头 `X-XSRF-TOKEN`，取值来自服务端下发的 `XSRF-TOKEN` Cookie；缺失或不匹配返回 HTTP 403（40301）。与 `令牌治理-后端/05-API文档.md` 的跨站校验口径一致。
+- 登录用户角色必须为管理员（`admin`）；普通用户访问返回 40301。
 - 本期不暴露面向普通用户的技能目录 / 加载 HTTP 接口；运行期由智能体/对话模块通过内部服务读取，是否可见由智能体挂载关系决定。
 
 **统一返回结构**：成功统一 HTTP 200；错误按语义返回对应 HTTP 状态码，body 仍为统一结构。
@@ -58,10 +61,10 @@
 | 42205 | 422 | 仅支持文本输出的模型可以连通性测试 | 更换模型 |
 | 42206 | 422 | 模型或所属通道未启用 | 先启用模型与通道 |
 | 42207 | 422 | 技能包不合法 | 按提示修正 frontmatter / 文件结构 |
-| 42208 | 422 | 技能包内存在多个技能 | 按候选路径指定 `path` |
+| 42208 | 422 | 指定的 path 无法定位唯一技能 | 按候选清单重新指定 `path` |
 | 42209 | 422 | 不支持的技能来源 | 使用 GitHub / HTTPS 的 zip 或 md |
 | 42210 | 422 | 技能来源不允许访问 | 换公开地址或调整允许列表 |
-| 42211 | 422 | 技能未启用或已删除 | 先启用技能 |
+| 42211 | 422 | 技能未启用 | 先启用技能 |
 | 42212 | 422 | 上传来源不支持重新同步 | 只有 GitHub / 远程地址来源支持同步 |
 | 42213 | 422 | 同步内容与当前技能名不一致 | 保持名称或重新导入为新技能 |
 | 50000 | 500 | 系统繁忙，请稍后重试 | 稍后重试 |
@@ -81,7 +84,7 @@
 | 管理 | PUT | /api/admin/ai/skills/{id}/status | HTTPS | 需管理员 | 启用 / 停用技能 |
 | 管理 | DELETE | /api/admin/ai/skills/{id} | HTTPS | 需管理员 | 逻辑删除技能 |
 | 管理 | POST | /api/admin/ai/skills/{id}/resync | HTTPS | 需管理员 | 从原来源重新同步远程技能 |
-| 管理 | GET | /api/admin/ai/skills/{id}/files/{path} | HTTPS | 需管理员 | 预览技能文本资源 |
+| 管理 | GET | /api/admin/ai/skills/{id}/files/{*path} | HTTPS | 需管理员 | 预览技能文本资源 |
 
 ## 二、接口定义
 
@@ -285,16 +288,20 @@ Authorization: Bearer <accessToken>
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | file | file | 是 | `.zip` / `.md` / `.markdown`，≤10 MB |
-| path | string | 否 | 包内技能子路径；多技能包必须指定 |
+| path | string | 否 | 包内技能子路径；包内有多个技能时必填，未填则返回候选清单且不写入 |
 | overwrite | boolean | 否 | 是否覆盖同名技能，默认 false |
 
 **返回参数**：
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| data.skill | object | 导入后的技能摘要，字段同 2.1 |
+| data.skill | object | 导入后的技能摘要，字段同 2.1；需要指定 `path` 时为 null |
 | data.created | boolean | 是否新建 |
 | data.changed | boolean | 内容是否发生变化；摘要相同且覆盖时为 false |
+| data.needPath | boolean | 包内存在多个技能且未指定 `path` 时为 true，此时不写入任何数据 |
+| data.candidates | array | 候选技能清单；无候选时为空数组 |
+| data.candidates[].path | string | 候选技能根路径，可直接作为下次请求的 `path` |
+| data.candidates[].name | string | 候选技能的 frontmatter `name` |
 | data.warnings | array | 导入警告 |
 | data.warnings[].code | string | 警告码：SKIPPED_FILE / IGNORED_SYSTEM_FILE / NAME_DIR_MISMATCH / RESOURCE_OUTSIDE_BUNDLE |
 | data.warnings[].path | string | 相关路径，无则为空串 |
@@ -309,8 +316,10 @@ Authorization: Bearer <accessToken>
 | 40003 | 文件超过 10 MB | 压缩后重试 |
 | 40906 | 技能名称已存在 | 换名称或开启覆盖 |
 | 42207 | 技能包不合法 | 检查 SKILL.md 与资源路径 |
-| 42208 | 包内多个技能 | 指定 path |
+| 42208 | 指定的 path 无法定位唯一技能 | 按候选清单重新指定 path |
 | 50001 | 技能文件写入失败 | 检查存储根目录权限与磁盘空间 |
+
+**多技能包处理**：包内存在多个 `SKILL.md` 且请求未带 `path` 时返回成功（HTTP 200），`data.needPath = true`、`data.created = false`、`data.skill = null`、`data.candidates` 列出候选路径（最多 5 个），不写入数据库与文件存储。管理员带 `path` 重新提交即可；此时前端复用已选中的本地文件，无需重新选择。
 
 **调用示例**：
 
@@ -359,7 +368,7 @@ overwrite=false
 
 **接口名称**：从 GitHub / HTTPS 地址导入技能
 
-**描述**：服务端下载远程技能包后走同一套解析流程。只支持公开地址；主机必须在允许列表内。
+**描述**：服务端下载远程技能包后走同一套解析流程。只支持公开地址；主机必须在允许列表内。`overwrite` 与上传导入语义一致：同名技能已存在时默认拒绝，`true` 时覆盖。
 
 **URI**：/api/admin/ai/skills/import/remote
 
@@ -377,7 +386,7 @@ overwrite=false
 |------|------|------|------|
 | url | string | 是 | GitHub 仓库 / tree / blob / raw 地址，或 HTTPS 的 `.zip` / `.md` 直链，≤512 |
 | ref | string | 否 | 分支 / 标签 / 提交，≤128；优先于 URL 中的 ref |
-| path | string | 否 | 仓库内技能子路径，≤255；优先于 URL 中的 path |
+| path | string | 否 | 仓库内技能子路径，≤255；优先于 URL 中的 path；包内多个技能时必填，未填则返回候选清单且不写入 |
 | overwrite | boolean | 否 | 是否覆盖同名技能，默认 false |
 
 **返回参数**：同 2.3。
@@ -390,7 +399,7 @@ overwrite=false
 | 40001 | URL / ref / path 格式错误 | 修正参数 |
 | 40906 | 技能名称已存在 | 换名称或开启覆盖 |
 | 42207 | 技能包不合法 | 检查仓库内容 |
-| 42208 | 包内多个技能 | 指定 path |
+| 42208 | 指定的 path 无法定位唯一技能 | 按候选清单重新指定 path |
 | 42209 | 不支持的来源 | 换 GitHub / HTTPS 地址 |
 | 42210 | 来源主机不允许 / 私网地址 | 换公开地址 |
 | 50201 | 下载失败 / 上游错误 | 检查地址与网络 |
@@ -539,7 +548,7 @@ Authorization: Bearer <accessToken>
 
 **描述**：按技能资源索引中的路径读取文本内容；路径必须属于该技能，单文件不超过 1 MB。内容从技能文件存储读取并校验摘要，仅管理员可用。
 
-**URI**：/api/admin/ai/skills/{id}/files/{path}
+**URI**：/api/admin/ai/skills/{id}/files/{*path}
 
 **协议**：HTTPS
 
@@ -679,10 +688,10 @@ Authorization: Bearer <accessToken>
 | SKILL_NOT_FOUND | 技能不存在：{0} |
 | SKILL_NAME_EXISTS | 技能名称已存在 |
 | SKILL_PACKAGE_INVALID | 技能包不合法：{0} |
-| SKILL_PACKAGE_AMBIGUOUS | 技能包内存在多个技能，请指定 path：{0} |
+| SKILL_PACKAGE_AMBIGUOUS | 技能包内存在多个技能，请指定 path |
 | SKILL_SOURCE_UNSUPPORTED | 不支持的技能来源 |
 | SKILL_SOURCE_FORBIDDEN | 技能来源不允许访问 |
-| SKILL_NOT_AVAILABLE | 技能未启用或已删除 |
+| SKILL_NOT_AVAILABLE | 技能未启用 |
 | SKILL_SOURCE_NOT_SYNCABLE | 该技能来源不支持重新同步 |
 | SKILL_RESYNC_NAME_MISMATCH | 同步内容与当前技能名不一致 |
 | SKILL_STORAGE_ERROR | 技能文件存储异常 |
@@ -702,9 +711,9 @@ Authorization: Bearer <accessToken>
 |------|-------------|------|
 | 管理台列表 | GET /api/admin/ai/skills | 摘要，不含正文 |
 | 管理台详情 | GET /api/admin/ai/skills/{id} | 含正文与资源清单 |
-| 管理台导入 | POST /import、/import/remote | 返回 `created` / `changed` / `warnings` |
+| 管理台导入 | POST /import、/import/remote | 返回 `created` / `changed` / `warnings`；多技能包返回 `needPath` 与 `candidates`，不写入 |
 | 管理台同步 | POST /api/admin/ai/skills/{id}/resync | 按原来源重新拉取；上传来源返回 42212 |
-| 管理台资源预览 | GET /api/admin/ai/skills/{id}/files/{path} | 返回文本 |
+| 管理台资源预览 | GET /api/admin/ai/skills/{id}/files/{*path} | 返回文本 |
 | 智能体目录 | `SkillCatalogService.renderCatalog(mountedNames)` | 内部方法，按挂载集合过滤 |
 | 智能体加载 | `SkillCatalogService.loadEnabled(name, mountedNames)` / `SkillTools.skill(name)` | 返回 `<skill_content>` |
 | 智能体读资源 | `SkillCatalogService.readResource(name, path, mountedNames)` / `SkillTools.skillResource(name, path)` | 返回文本或 `Error:` 文本 |
