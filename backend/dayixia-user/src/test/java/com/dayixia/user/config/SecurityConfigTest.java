@@ -33,10 +33,10 @@ class SecurityConfigTest {
     private final JwtTokenProvider tokenProvider = mock(JwtTokenProvider.class);
     private final TokenRevocationService tokenRevocationService = mock(TokenRevocationService.class);
 
-    // 过滤器与错误输出组件不参与 401 口径解析
+    // 过滤器与错误输出组件不参与 401 口径解析；跨源白名单取默认空值（同源部署）
     private final SecurityConfig securityConfig = new SecurityConfig(
             mock(JwtAuthenticationFilter.class), mock(CsrfCookieFilter.class), tokenProvider,
-            tokenRevocationService, mock(SecurityErrorWriter.class));
+            tokenRevocationService, mock(SecurityErrorWriter.class), new CorsProperties(null));
 
     private static MockHttpServletRequest requestWithToken(String token) {
         MockHttpServletRequest request = new MockHttpServletRequest();

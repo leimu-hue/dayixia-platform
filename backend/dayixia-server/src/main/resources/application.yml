@@ -38,7 +38,27 @@ spring:
       mode: never
 
 # 用户模块 / AI 模型配置
+# 运维端点：只对外暴露健康与信息两个端点；健康检查启用就绪 / 存活分组，
+# 明细一律不返回，避免匿名调用方据此推断内部依赖。
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+logging:
+  level:
+    com.dayixia: INFO
+
 dayixia:
+  cors:
+    # 跨源白名单：默认空表示前后端同源部署（生产形态）；非同源时逐条列出来源，不使用通配
+    allowed-origins: []
   auth:
     # 令牌签名密钥只由部署环境注入，禁止内置默认值；缺失或不足 32 字符时启动失败
     jwt-secret: ${JWT_SECRET}

@@ -39,6 +39,11 @@
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
         </dependency>
+        <!-- 健康检查：就绪 / 存活探针供编排层与负载均衡判定是否接流量 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
         <!-- MyBatis-Plus 分页插件（3.5.9+ 起从 extension 拆分为独立模块） -->
         <dependency>
             <groupId>com.baomidou</groupId>

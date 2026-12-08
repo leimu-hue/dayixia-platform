@@ -1,6 +1,7 @@
 package com.dayixia.user.config;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,6 +19,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
@@ -41,6 +45,8 @@ import lombok.extern.slf4j.Slf4j;
  * <p>无状态会话（令牌存 HttpOnly Cookie），会话本身不建服务端状态；跨站请求伪造防护由
  * {@link CsrfCookieFilter} 以双提交式校验承担（服务端下发校验 Cookie，写请求回传同名请求头，
  * 缺失或不匹配即 403）。鉴权只在本处按访问路径统一裁决，业务代码零侵入。
+ *
+ * <p>跨源访问默认不开放（生产同源部署）；仅当 {@code dayixia.cors.allowed-origins} 非空时按白名单放行。
  */
 @Slf4j
 @Configuration
@@ -53,6 +59,7 @@ public class SecurityConfig {
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenRevocationService tokenRevocationService;
     private final SecurityErrorWriter securityErrorWriter;
+    private final CorsProperties corsProperties;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -69,6 +76,10 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        // 同源部署不注册跨源策略；白名单非空时才按可信来源逐条放行，并允许携带凭据（Cookie）
+        if (!corsProperties.isSameOrigin()) {
+            http.cors(cors -> cors.configurationSource(corsConfigurationSource()));
+        }
         // 跨站校验由 CsrfCookieFilter 统一处理：框架内置 CSRF 在无状态会话下会每次响应轮换校验值，
         // 与「前端读 Cookie 再发请求」存在错配窗口，故关闭内置实现、由专用过滤器承担双提交式校验
         http.csrf(AbstractHttpConfigurer::disable)
@@ -80,6 +91,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/logout").permitAll()
                         // 头像图片标签无法携带凭据，只放行读取具体路径
                         .requestMatchers("/api/files/avatars/*").permitAll()
+                        // 探活端点由编排层与负载均衡匿名调用；只暴露健康与信息，明细不返回
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole(Role.ADMIN.code())
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling
@@ -88,6 +101,21 @@ public class SecurityConfig {
                 .addFilterBefore(csrfCookieFilter, SecurityContextHolderFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
+    }
+
+    /**
+     * 跨源白名单非空时的策略：只放行列出的来源，允许携带凭据（Cookie），预检结果缓存一小时。
+     */
+    private CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(corsProperties.allowedOrigins());
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowCredentials(true);
+        configuration.setMaxAge(3600L);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
     }
 
     private void handleUnauthorized(HttpServletRequest request, HttpServletResponse response,
