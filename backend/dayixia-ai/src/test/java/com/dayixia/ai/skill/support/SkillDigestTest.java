@@ -24,7 +24,7 @@ class SkillDigestTest {
     }
 
     private static SkillFileContent file(String path, String content) {
-        return SkillFileContent.of(path, content.getBytes(UTF_8));
+        return SkillFileContent.of(path, content);
     }
 
     @Test

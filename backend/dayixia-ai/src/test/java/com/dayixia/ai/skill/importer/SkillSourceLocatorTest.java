@@ -4,33 +4,17 @@ import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.domain.SkillSourceLocation;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
 
 /**
  * 远程地址解析测试（对应测试计划 2.10）：GitHub 页面形态与直链形态。
  */
-@ExtendWith(MockitoExtension.class)
 class SkillSourceLocatorTest {
 
-    @Mock
-    private RemoteUrlGuard guard;
-
-    private SkillSourceLocator locator;
-
-    @BeforeEach
-    void setUp() {
-        doNothing().when(guard).validate(any());
-        locator = new SkillSourceLocator(guard);
-    }
+    private final SkillSourceLocator locator = new SkillSourceLocator();
 
     @Test
     void locate_repositoryRootKeepsRefEmptyForDefaultBranch() {

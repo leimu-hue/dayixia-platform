@@ -17,6 +17,9 @@ const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 /** 请求超时：后端无响应时不让界面一直等下去 */
 const REQUEST_TIMEOUT_MS = 15_000
 
+/** 导入请求超时：远程下载 + 解压解析可能超过一分钟，单独放宽 */
+export const IMPORT_TIMEOUT_MS = 180_000
+
 /** 接口错误：code 为业务响应码，message 为可直接展示的文案 */
 export class ApiError extends Error {
   readonly code: number
@@ -72,7 +75,7 @@ function applyCsrfHeader(headers: Headers, method: string): void {
 }
 
 /** 发出请求并解析统一响应结构；网络与解析异常转为可展示文案 */
-async function send<T>(path: string, init?: RequestInit): Promise<ApiResponse<T>> {
+async function send<T>(path: string, init?: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS): Promise<ApiResponse<T>> {
   const method = (init?.method ?? 'GET').toUpperCase()
   const headers = new Headers(init?.headers)
   applyCsrfHeader(headers, method)
@@ -81,7 +84,7 @@ async function send<T>(path: string, init?: RequestInit): Promise<ApiResponse<T>
   }
 
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   let response: Response
   try {
     // 令牌都在 HttpOnly Cookie 中，凭据随同源请求自动携带，页面脚本不接触令牌
@@ -145,13 +148,14 @@ function resolve<T>(payload: ApiResponse<T>): T {
  *
  * <p>访问令牌失效时先串行续期一次再重放原请求（并发请求共用同一次续期）；
  * 续期失败即跳转登录页，禁止再次续期。返回统一响应中的 data，失败抛 ApiError。
+ * 耗时较长的请求可传入 timeoutMs 覆盖 15 秒默认值。
  */
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const payload = await send<T>(path, init)
+export async function request<T>(path: string, init?: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
+  const payload = await send<T>(path, init, timeoutMs)
   if (!AUTH_INVALID_CODES.includes(payload.code)) return resolve(payload)
 
   if (path !== REFRESH_PATH && (await renewSession())) {
-    const retried = await send<T>(path, init)
+    const retried = await send<T>(path, init, timeoutMs)
     if (!AUTH_INVALID_CODES.includes(retried.code)) return resolve(retried)
     expireSession(retried.code, retried.msg)
   }

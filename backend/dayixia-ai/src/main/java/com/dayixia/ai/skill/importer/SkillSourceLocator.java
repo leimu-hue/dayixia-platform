@@ -4,7 +4,6 @@ import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.domain.SkillSourceLocation;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -17,11 +16,11 @@ import java.util.regex.Pattern;
 /**
  * 远程地址解析：把 GitHub 仓库 / 目录 / 文件地址与通用 HTTPS 直链拆成可下载的定位信息。
  *
- * <p>只接受 https、无 userinfo、端口 443；主机必须命中允许列表。
+ * <p>本类只做地址解析，不做访问校验：scheme / 主机 / 端口 / 地址段的校验统一放在真正建连处，
+ * 即 {@link GuardedGitHubConnector} 与 {@link RemoteSkillFetcher} 的直链下载循环，避免重复校验。
  * {@code blob} 指向 {@code .md} 时取父目录，保证资源随包一起导入。
  */
 @Component
-@RequiredArgsConstructor
 public class SkillSourceLocator {
 
     /**
@@ -48,8 +47,6 @@ public class SkillSourceLocator {
      * 直链允许的扩展名。
      */
     private static final List<String> DIRECT_EXTENSIONS = List.of(".zip", ".md");
-
-    private final RemoteUrlGuard guard;
 
     /**
      * 判断 GitHub 地址是否是仓库 / tree / blob 形态；直接以 zip / md 结尾的地址按直链处理。
@@ -115,11 +112,10 @@ public class SkillSourceLocator {
      * @param refOverride  请求参数中的 ref，优先于地址中的值
      * @param pathOverride 请求参数中的 path，优先于地址中的值
      * @return 来源定位信息
-     * @throws BusinessException 地址不合法、来源不支持或不允许访问
+     * @throws BusinessException 地址不合法或来源不支持
      */
     public SkillSourceLocation locate(String url, String refOverride, String pathOverride) {
         URI uri = parse(url);
-        guard.validate(uri);
         String host = uri.getHost().toLowerCase(Locale.ROOT);
         if (GITHUB_HOST.equals(host) && isGithubPage(uri.getPath())) {
             return locateGithub(uri, refOverride, pathOverride);

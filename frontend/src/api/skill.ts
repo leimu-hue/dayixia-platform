@@ -1,4 +1,4 @@
-import { request } from '@/api/client'
+import { IMPORT_TIMEOUT_MS, request } from '@/api/client'
 import type {
   Skill,
   SkillDetail,
@@ -45,15 +45,23 @@ export function importSkillPackage(payload: SkillUploadPayload): Promise<SkillIm
   form.append('file', payload.file)
   if (payload.path) form.append('path', payload.path)
   form.append('overwrite', String(payload.overwrite))
-  return request<SkillImportResult>('/admin/ai/skills/import', { method: 'POST', body: form })
+  return request<SkillImportResult>(
+    '/admin/ai/skills/import',
+    { method: 'POST', body: form },
+    IMPORT_TIMEOUT_MS,
+  )
 }
 
 /** 从 GitHub / HTTPS 地址导入技能（2.4） */
 export function importSkillRemote(payload: SkillRemoteImportPayload): Promise<SkillImportResult> {
-  return request<SkillImportResult>('/admin/ai/skills/import/remote', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
+  return request<SkillImportResult>(
+    '/admin/ai/skills/import/remote',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    IMPORT_TIMEOUT_MS,
+  )
 }
 
 /** 编辑描述、使用提示与排序（2.5）：名称、正文、资源与来源不可改 */

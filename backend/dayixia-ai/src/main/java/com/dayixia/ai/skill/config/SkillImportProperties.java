@@ -33,7 +33,8 @@ public record SkillImportProperties(
         Boolean allowLocalAddress,
         String githubApiBaseUrl,
         String githubToken,
-        String userAgent) {
+        String userAgent,
+        List<String> textExtensions) {
 
     /**
      * 上传包 / 远程下载总大小上限。
@@ -64,9 +65,9 @@ public record SkillImportProperties(
      */
     private static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(5);
     /**
-     * 读取超时。
+     * 读取超时：GitHub zipball 下载加解压解析可能超过一分钟。
      */
-    private static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(180);
     /**
      * 最大重定向次数。
      */
@@ -88,6 +89,11 @@ public record SkillImportProperties(
      * 默认 User-Agent，GitHub 匿名接口要求携带。
      */
     private static final String DEFAULT_USER_AGENT = "dayixia-skill-importer/1.0";
+    /**
+     * 默认保留的文本资源后缀，与历史硬编码白名单一致。
+     */
+    private static final List<String> DEFAULT_TEXT_EXTENSIONS = List.of(
+            "md", "markdown", "txt", "json", "yaml", "yml", "csv", "tsv", "xml");
 
     public SkillImportProperties {
         maxPackageSize = positive(maxPackageSize, DEFAULT_MAX_PACKAGE_SIZE);
@@ -104,6 +110,7 @@ public record SkillImportProperties(
         githubApiBaseUrl = githubApiBaseUrl(githubApiBaseUrl);
         githubToken = blank(githubToken) ? "" : githubToken.trim();
         userAgent = blank(userAgent) ? DEFAULT_USER_AGENT : userAgent.trim();
+        textExtensions = extensions(textExtensions);
     }
 
     /**
@@ -145,6 +152,29 @@ public record SkillImportProperties(
             }
         }
         return normalized.isEmpty() ? DEFAULT_ALLOWED_HOSTS : List.copyOf(normalized);
+    }
+
+    /**
+     * 后缀白名单：去点、去空白、统一小写、去重；空配置回落到默认值。
+     */
+    private static List<String> extensions(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return DEFAULT_TEXT_EXTENSIONS;
+        }
+        List<String> normalized = new ArrayList<>();
+        for (String value : values) {
+            if (value == null) {
+                continue;
+            }
+            String extension = value.trim().toLowerCase(Locale.ROOT);
+            if (extension.startsWith(".")) {
+                extension = extension.substring(1);
+            }
+            if (!extension.isBlank() && !normalized.contains(extension)) {
+                normalized.add(extension);
+            }
+        }
+        return normalized.isEmpty() ? DEFAULT_TEXT_EXTENSIONS : List.copyOf(normalized);
     }
 
     private static String githubApiBaseUrl(String value) {

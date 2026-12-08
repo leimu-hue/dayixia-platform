@@ -20,7 +20,7 @@ class RemoteUrlGuardTest {
 
     private static SkillImportProperties properties(List<String> allowedHosts, boolean allowLocalAddress) {
         return new SkillImportProperties(null, null, null, null, null, null, null, null, null, allowedHosts,
-                allowLocalAddress, null, null, null);
+                allowLocalAddress, null, null, null, null);
     }
 
     @Test

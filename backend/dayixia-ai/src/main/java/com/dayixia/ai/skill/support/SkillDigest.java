@@ -51,6 +51,16 @@ public final class SkillDigest {
     }
 
     /**
+     * 计算文本内容摘要（按 UTF-8 编码后取摘要）。
+     *
+     * @param content 文本内容
+     * @return 64 位小写十六进制
+     */
+    public static String sha256(String content) {
+        return sha256(content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
      * 计算内容摘要。
      *
      * @param content 字节内容

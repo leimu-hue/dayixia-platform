@@ -30,7 +30,7 @@ class SkillPropertiesBindingTest {
                         "dayixia.ai.skill.import.max-files=200",
                         "dayixia.ai.skill.import.max-path-depth=5",
                         "dayixia.ai.skill.import.connect-timeout=5s",
-                        "dayixia.ai.skill.import.read-timeout=30s",
+                        "dayixia.ai.skill.import.read-timeout=180s",
                         "dayixia.ai.skill.import.max-redirects=3",
                         "dayixia.ai.skill.import.allowed-hosts[0]=github.com",
                         "dayixia.ai.skill.import.allowed-hosts[1]=api.github.com",
@@ -38,6 +38,8 @@ class SkillPropertiesBindingTest {
                         "dayixia.ai.skill.import.github-token=ghp_binding",
                         "dayixia.ai.skill.import.allow-local-address=true",
                         "dayixia.ai.skill.import.user-agent=dayixia-skill-importer/1.0",
+                        "dayixia.ai.skill.import.text-extensions[0]=md",
+                        "dayixia.ai.skill.import.text-extensions[1]=yaml",
                         "dayixia.ai.skill.catalog.description-max-length=500",
                         "dayixia.ai.skill.storage.root=./data/skills")
                 .run(context -> {
@@ -49,6 +51,7 @@ class SkillPropertiesBindingTest {
                     assertThat(properties.allowedHosts()).containsExactly("github.com", "api.github.com");
                     assertThat(properties.githubToken()).isEqualTo("ghp_binding");
                     assertThat(properties.allowLocalAddress()).isTrue();
+                    assertThat(properties.textExtensions()).containsExactly("md", "yaml");
                     assertThat(context.getBean(SkillCatalogProperties.class).descriptionMaxLength()).isEqualTo(500);
                     assertThat(context.getBean(SkillStorageProperties.class).root()).isEqualTo("./data/skills");
                 });
@@ -60,7 +63,7 @@ class SkillPropertiesBindingTest {
             assertThat(context).hasNotFailed();
             SkillImportProperties properties = context.getBean(SkillImportProperties.class);
             assertThat(properties.maxFiles()).isEqualTo(200);
-            assertThat(properties.readTimeout()).isEqualTo(Duration.ofSeconds(30));
+            assertThat(properties.readTimeout()).isEqualTo(Duration.ofSeconds(180));
             assertThat(context.getBean(SkillCatalogProperties.class).descriptionMaxLength()).isEqualTo(500);
             assertThat(context.getBean(SkillStorageProperties.class).root())
                     .isEqualTo(SkillStorageProperties.DEFAULT_ROOT);

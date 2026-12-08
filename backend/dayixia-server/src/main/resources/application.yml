@@ -110,8 +110,20 @@ dayixia:
         max-files: 200
         # 资源路径层级上限
         max-path-depth: 5
+        # 保留的文本资源后缀（小写、不带点）；SKILL.md 作为入口始终保留
+        text-extensions:
+          - md
+          - markdown
+          - txt
+          - json
+          - yaml
+          - yml
+          - csv
+          - tsv
+          - xml
         connect-timeout: 5s
-        read-timeout: 30s
+        # 读取超时：GitHub zipball 下载加解压解析可能超过一分钟
+        read-timeout: 180s
         max-redirects: 3
         # 远程导入允许的主机；空白回落到下列默认值
         allowed-hosts:

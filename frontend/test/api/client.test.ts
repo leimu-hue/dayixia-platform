@@ -127,4 +127,26 @@ describe('request', () => {
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it('支持按请求覆盖超时时间', async () => {
+    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    const fetchMock = vi.fn(async () => jsonResponse({ code: 0, msg: '', data: {} }))
+    vi.stubGlobal('fetch', fetchMock)
+    const { request } = await loadClient()
+
+    await request('/admin/ai/skills/import/remote', { method: 'POST' }, 180_000)
+
+    expect(timeoutSpy).toHaveBeenCalledWith(expect.any(Function), 180_000)
+  })
+
+  it('未指定超时时使用默认值', async () => {
+    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    const fetchMock = vi.fn(async () => jsonResponse({ code: 0, msg: '', data: {} }))
+    vi.stubGlobal('fetch', fetchMock)
+    const { request } = await loadClient()
+
+    await request('/user/me')
+
+    expect(timeoutSpy).toHaveBeenCalledWith(expect.any(Function), 15_000)
+  })
 })

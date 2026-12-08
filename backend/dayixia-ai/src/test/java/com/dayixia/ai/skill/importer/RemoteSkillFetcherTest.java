@@ -67,7 +67,7 @@ class RemoteSkillFetcherTest {
 
     private SkillImportProperties properties(DataSize maxPackageSize) {
         return new SkillImportProperties(maxPackageSize, null, null, null, null, null, null, null, null, null,
-                null, null, null, null);
+                null, null, null, null, null);
     }
 
     /**

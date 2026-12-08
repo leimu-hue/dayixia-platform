@@ -44,11 +44,6 @@ public class SkillPackageReader {
      */
     private static final byte[] ZIP_MAGIC = {0x50, 0x4B, 0x03, 0x04};
     /**
-     * 允许的文本资源扩展名。
-     */
-    private static final Set<String> TEXT_EXTENSIONS = Set.of(
-            "md", "markdown", "txt", "json", "yaml", "yml", "csv", "tsv", "xml");
-    /**
      * 系统生成文件，直接忽略。
      */
     private static final Set<String> SYSTEM_FILES = Set.of(".DS_Store", "Thumbs.db");
@@ -74,8 +69,10 @@ public class SkillPackageReader {
                 || SYSTEM_FILES.contains(SkillPaths.fileNameOf(path));
     }
 
-    private static boolean hasTextExtension(String path) {
-        return TEXT_EXTENSIONS.contains(extensionOf(path));
+    private boolean hasTextExtension(String path) {
+        // SKILL.md 是技能入口，白名单移除 md 时也必须保留，否则整包无法定位技能。
+        return ENTRY_FILE.equalsIgnoreCase(SkillPaths.fileNameOf(path))
+                || properties.textExtensions().contains(extensionOf(path));
     }
 
     private static String extensionOf(String path) {
@@ -180,7 +177,7 @@ public class SkillPackageReader {
     }
 
     private SkillPackage readZip(byte[] bytes, String requestedPath) {
-        Map<String, byte[]> retained = new LinkedHashMap<>();
+        Map<String, String> retained = new LinkedHashMap<>();
         List<SkillImportWarningVO> warnings = new ArrayList<>();
         long totalSize = 0;
         int entryCount = 0;
@@ -204,8 +201,10 @@ public class SkillPackageReader {
                     warnings.add(warning("SKIPPED_FILE", path, "unsupported file type"));
                     continue;
                 }
-                byte[] raw = readEntry(zip, path);
+                byte[] raw = readEntry(zip);
                 totalSize += raw.length;
+                // 解压总量是 zip 炸弹的硬上限；单文件大小留到确定为技能资源后再校验，
+                // 避免整仓包里与技能无关的大 fixture 把整个包打死。
                 if (totalSize > properties.maxExtractedSize().toBytes()) {
                     throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
                 }
@@ -226,7 +225,8 @@ public class SkillPackageReader {
                     warnings.add(warning("SKIPPED_FILE", path, "binary content"));
                     continue;
                 }
-                retained.put(path, text.getBytes(StandardCharsets.UTF_8));
+                // 已按严格 UTF-8 解码为 String，保留文本形态，避免下游再解码回来。
+                retained.put(path, text);
             }
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.SKILL_PACKAGE_INVALID, e, "package");
@@ -234,11 +234,11 @@ public class SkillPackageReader {
         if (ignoredCount > 0) {
             warnings.add(warning("IGNORED_SYSTEM_FILE", "", ignoredCount + " system files ignored"));
         }
-        Map<String, byte[]> files = stripWrapperDirectory(retained);
+        Map<String, String> files = stripWrapperDirectory(retained);
         return locate(files, requestedPath, warnings);
     }
 
-    private SkillPackage locate(Map<String, byte[]> files, String requestedPath, List<SkillImportWarningVO> warnings) {
+    private SkillPackage locate(Map<String, String> files, String requestedPath, List<SkillImportWarningVO> warnings) {
         if (!requestedPath.isEmpty()) {
             return locateRequested(files, requestedPath, warnings);
         }
@@ -260,7 +260,7 @@ public class SkillPackageReader {
         throw invalid("package");
     }
 
-    private SkillPackage locateRequested(Map<String, byte[]> files, String requestedPath,
+    private SkillPackage locateRequested(Map<String, String> files, String requestedPath,
                                          List<SkillImportWarningVO> warnings) {
         if ("md".equalsIgnoreCase(extensionOf(requestedPath))) {
             if (!files.containsKey(requestedPath)) {
@@ -275,9 +275,8 @@ public class SkillPackageReader {
         return directoryPackage(files, requestedPath, warnings);
     }
 
-    private SkillPackage singleFilePackage(Map<String, byte[]> files, String path) {
-        byte[] bytes = files.get(path);
-        SkillDocument document = frontmatterParser.parse(new String(bytes, StandardCharsets.UTF_8));
+    private SkillPackage singleFilePackage(Map<String, String> files, String path) {
+        SkillDocument document = frontmatterParser.parse(files.get(path));
         String fileName = SkillPaths.fileNameOf(path);
         String baseName = baseNameOf(fileName);
         if (!ENTRY_FILE.equalsIgnoreCase(fileName) && !baseName.equals(document.frontmatter().name())) {
@@ -286,16 +285,16 @@ public class SkillPackageReader {
         return new SkillPackage(document.frontmatter(), document.content(), List.of(), List.of());
     }
 
-    private SkillPackage directoryPackage(Map<String, byte[]> files, String root, List<SkillImportWarningVO> warnings) {
+    private SkillPackage directoryPackage(Map<String, String> files, String root, List<SkillImportWarningVO> warnings) {
         String entryKey = SkillPaths.resolve(root, ENTRY_FILE);
-        byte[] entryBytes = files.get(entryKey);
-        if (entryBytes == null) {
+        String entryText = files.get(entryKey);
+        if (entryText == null) {
             throw new BusinessException(ErrorCode.SKILL_PACKAGE_AMBIGUOUS);
         }
-        SkillDocument document = frontmatterParser.parse(new String(entryBytes, StandardCharsets.UTF_8));
+        SkillDocument document = frontmatterParser.parse(entryText);
         String prefix = root.isEmpty() ? "" : root + "/";
         List<SkillFileContent> resources = new ArrayList<>();
-        for (Map.Entry<String, byte[]> entry : files.entrySet()) {
+        for (Map.Entry<String, String> entry : files.entrySet()) {
             String path = entry.getKey();
             if (path.equals(entryKey)) {
                 continue;
@@ -304,7 +303,13 @@ public class SkillPackageReader {
                 warnings.add(warning("RESOURCE_OUTSIDE_BUNDLE", path, "file is outside the skill directory"));
                 continue;
             }
-            resources.add(SkillFileContent.of(path.substring(prefix.length()), entry.getValue()));
+            String relative = path.substring(prefix.length());
+            validateResourceDepth(relative);
+            SkillFileContent file = SkillFileContent.of(relative, entry.getValue());
+            if (file.size() > properties.maxFileSize().toBytes()) {
+                throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
+            }
+            resources.add(file);
         }
         if (resources.size() > properties.maxFiles()) {
             throw invalid("files");
@@ -318,7 +323,7 @@ public class SkillPackageReader {
                 List.copyOf(warnings));
     }
 
-    private List<SkillImportCandidateVO> candidatesOf(Map<String, byte[]> files, List<String> entries) {
+    private List<SkillImportCandidateVO> candidatesOf(Map<String, String> files, List<String> entries) {
         List<SkillImportCandidateVO> candidates = new ArrayList<>();
         for (String entry : entries) {
             if (candidates.size() >= MAX_CANDIDATES) {
@@ -330,15 +335,15 @@ public class SkillPackageReader {
         return candidates;
     }
 
-    private String candidateName(byte[] entryBytes) {
+    private String candidateName(String text) {
         try {
-            return frontmatterParser.parse(new String(entryBytes, StandardCharsets.UTF_8)).frontmatter().name();
+            return frontmatterParser.parse(text).frontmatter().name();
         } catch (BusinessException e) {
             return "";
         }
     }
 
-    private Map<String, byte[]> stripWrapperDirectory(Map<String, byte[]> files) {
+    private Map<String, String> stripWrapperDirectory(Map<String, String> files) {
         if (files.isEmpty()) {
             return files;
         }
@@ -358,28 +363,29 @@ public class SkillPackageReader {
         if (files.containsKey(SkillPaths.resolve(prefix, ENTRY_FILE))) {
             return files;
         }
-        Map<String, byte[]> stripped = new LinkedHashMap<>();
-        for (Map.Entry<String, byte[]> entry : files.entrySet()) {
+        Map<String, String> stripped = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : files.entrySet()) {
             stripped.put(entry.getKey().substring(prefix.length() + 1), entry.getValue());
         }
         return stripped;
     }
 
-    private byte[] readEntry(ZipInputStream zip, String path) throws IOException {
+    private byte[] readEntry(ZipInputStream zip) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
-        long fileSize = 0;
         int read;
         while ((read = zip.read(buffer)) > 0) {
-            fileSize += read;
-            if (fileSize > properties.maxFileSize().toBytes()) {
-                throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
-            }
             out.write(buffer, 0, read);
         }
         return out.toByteArray();
     }
 
+    /**
+     * 条目路径安全校验：只检查穿越、反斜杠、盘符、绝对路径与长度。
+     *
+     * <p>层级不在这里判断：GitHub zipball 自带一层仓库目录，整仓包内还可能含有与技能无关的
+     * 深层测试资源，前置校验会让整包被拒。层级只约束最终保留的技能资源。
+     */
     private String validateEntryPath(String rawName) {
         if (rawName == null || rawName.isBlank()) {
             throw invalid("path");
@@ -391,15 +397,20 @@ public class SkillPackageReader {
         if (path.length() > SkillPaths.MAX_PATH_LENGTH) {
             throw invalid("path: " + path);
         }
-        String[] segments = path.split("/", -1);
-        if (segments.length > properties.maxPathDepth()) {
-            throw invalid("path depth: " + path);
-        }
-        for (String segment : segments) {
+        for (String segment : path.split("/", -1)) {
             if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
                 throw invalid("path: " + path);
             }
         }
         return path;
+    }
+
+    /**
+     * 技能资源层级校验：只作用于最终保留、相对技能根目录的资源路径。
+     */
+    private void validateResourceDepth(String path) {
+        if (path.split("/", -1).length > properties.maxPathDepth()) {
+            throw invalid("path depth: " + path);
+        }
     }
 }

@@ -7,6 +7,7 @@ import com.dayixia.common.exception.BusinessException;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.Comparator;
 import java.util.Map;
@@ -86,7 +87,7 @@ public class LocalSkillStorage implements SkillStorage {
     }
 
     @Override
-    public StoredPackage store(String skillName, int revision, Map<String, byte[]> files) {
+    public StoredPackage store(String skillName, int revision, Map<String, String> files) {
         if (files == null || files.isEmpty() || !files.containsKey(ENTRY_FILE)) {
             throw new BusinessException(ErrorCode.SKILL_STORAGE_ERROR, ENTRY_FILE);
         }
@@ -97,15 +98,15 @@ public class LocalSkillStorage implements SkillStorage {
             Files.createDirectories(staging);
             int resourceCount = 0;
             int totalSize = 0;
-            for (Map.Entry<String, byte[]> entry : files.entrySet()) {
+            for (Map.Entry<String, String> entry : files.entrySet()) {
                 requireRelative(entry.getKey());
                 Path target = staging.resolve(entry.getKey()).normalize();
                 if (!target.startsWith(staging)) {
                     throw new BusinessException(ErrorCode.SKILL_STORAGE_ERROR, entry.getKey());
                 }
                 Files.createDirectories(target.getParent());
-                Files.write(target, entry.getValue());
-                totalSize += entry.getValue().length;
+                Files.writeString(target, entry.getValue(), StandardCharsets.UTF_8);
+                totalSize += entry.getValue().getBytes(StandardCharsets.UTF_8).length;
                 if (!ENTRY_FILE.equals(entry.getKey())) {
                     resourceCount++;
                 }

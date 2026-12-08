@@ -52,7 +52,7 @@ class SkillImportConfigTest {
 
     private static SkillImportProperties properties(String token) {
         return new SkillImportProperties(null, null, null, null, null, null, null, null, null, null, null, null,
-                token, null);
+                token, null, null);
     }
 
     private void write(HttpExchange exchange, byte[] body) throws IOException {

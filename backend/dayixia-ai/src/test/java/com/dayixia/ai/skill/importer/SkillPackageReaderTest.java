@@ -8,10 +8,12 @@ import com.dayixia.ai.skill.support.SkillMetadataCodec;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import org.junit.jupiter.api.Test;
+import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -25,11 +27,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SkillPackageReaderTest {
 
     private static final SkillImportProperties PROPERTIES = new SkillImportProperties(
-            null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
     private final SkillPackageReader reader = new SkillPackageReader(PROPERTIES,
             new SkillFrontmatterParser(PROPERTIES,
                     new SkillMetadataCodec(new ExtParamsCodec(new ObjectMapper()))));
+
+    /** 单文件上限调小，避免测试构造 1 MB 正文。 */
+    private static SkillPackageReader readerWithSmallFileLimit(DataSize maxFileSize) {
+        SkillImportProperties properties = new SkillImportProperties(
+                null, null, maxFileSize, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new SkillPackageReader(properties,
+                new SkillFrontmatterParser(properties,
+                        new SkillMetadataCodec(new ExtParamsCodec(new ObjectMapper()))));
+    }
 
     private static String skillMd(String name) {
         return "---\nname: " + name + "\ndescription: 生成后台管理页面\n---\n\n# 指令\n\n内容\n";
@@ -57,6 +68,20 @@ class SkillPackageReaderTest {
         assertThat(pkg.frontmatter().name()).isEqualTo("admin-page-builder");
         assertThat(pkg.content()).startsWith("# 指令");
         assertThat(pkg.files()).extracting("path").containsExactly("references/table.md");
+        assertThat(pkg.warnings()).isEmpty();
+    }
+
+    @Test
+    void read_utf8CsvResourceIsKeptAsText() throws IOException {
+        String csv = "名称,数量\n中文,3\n";
+        byte[] zip = zip("admin-page-builder/SKILL.md", skillMd("admin-page-builder"),
+                "admin-page-builder/data/table.csv", csv);
+
+        SkillPackage pkg = reader.read(zip, "admin-page-builder.zip", "");
+
+        assertThat(pkg.files()).extracting("path").containsExactly("data/table.csv");
+        assertThat(pkg.files().get(0).content()).isEqualTo(csv);
+        assertThat(pkg.files().get(0).size()).isEqualTo(csv.getBytes(UTF_8).length);
         assertThat(pkg.warnings()).isEmpty();
     }
 
@@ -162,5 +187,112 @@ class SkillPackageReaderTest {
         SkillPackage pkg = reader.read(zip, "repo.zip", "");
 
         assertThat(pkg.warnings()).extracting("code").contains("NAME_DIR_MISMATCH");
+    }
+
+    @Test
+    void read_githubZipballWithDeepUnrelatedFilesReturnsCandidates() throws IOException {
+        byte[] zip = zip(
+                "vercel-labs-agent-skills-5a37a63/skills/vercel-optimize/SKILL.md",
+                skillMd("vercel-optimize"),
+                "vercel-labs-agent-skills-5a37a63/skills/web-design-guidelines/SKILL.md",
+                skillMd("web-design-guidelines"),
+                "vercel-labs-agent-skills-5a37a63/packages/vercel-optimize-tests/test/fixtures/"
+                        + "real-cli-output/README.md",
+                "# fixture\n");
+
+        assertThatThrownBy(() -> reader.read(zip, "repo.zip", ""))
+                .isInstanceOf(SkillPathRequiredException.class)
+                .satisfies(thrown -> {
+                    SkillPathRequiredException required = (SkillPathRequiredException) thrown;
+                    assertThat(required.candidates()).extracting("path")
+                            .containsExactly("skills/vercel-optimize", "skills/web-design-guidelines");
+                });
+    }
+
+    @Test
+    void read_githubZipballDeepUnrelatedFilesAreWarnedNotRejected() throws IOException {
+        byte[] zip = zip(
+                "vercel-labs-agent-skills-5a37a63/skills/vercel-optimize/SKILL.md",
+                skillMd("vercel-optimize"),
+                "vercel-labs-agent-skills-5a37a63/skills/vercel-optimize/references/api.md", "# API\n",
+                "vercel-labs-agent-skills-5a37a63/packages/vercel-optimize-tests/test/fixtures/"
+                        + "real-cli-output/README.md",
+                "# fixture\n");
+
+        SkillPackage pkg = reader.read(zip, "repo.zip", "skills/vercel-optimize");
+
+        assertThat(pkg.frontmatter().name()).isEqualTo("vercel-optimize");
+        assertThat(pkg.files()).extracting("path").containsExactly("references/api.md");
+        assertThat(pkg.warnings()).extracting("code").contains("RESOURCE_OUTSIDE_BUNDLE");
+    }
+
+    @Test
+    void read_ignoresDeepDirectoryEntries() throws IOException {
+        byte[] zip = zip(
+                "repo-sha/skills/foo/SKILL.md", skillMd("foo"),
+                "repo-sha/packages/a/b/c/d/e/f/", "");
+
+        SkillPackage pkg = reader.read(zip, "repo.zip", "skills/foo");
+
+        assertThat(pkg.frontmatter().name()).isEqualTo("foo");
+        assertThat(pkg.files()).isEmpty();
+    }
+
+    @Test
+    void read_rejectsSkillResourceExceedingConfiguredDepth() throws IOException {
+        byte[] zip = zip(
+                "repo-sha/skills/foo/SKILL.md", skillMd("foo"),
+                "repo-sha/skills/foo/a/b/c/d/e/f.md", "# deep\n");
+
+        assertThatThrownBy(() -> reader.read(zip, "repo.zip", "skills/foo"))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(thrown -> assertThat(((BusinessException) thrown).getArgs()[0].toString())
+                        .contains("path depth"));
+    }
+
+    @Test
+    void read_unrelatedOversizedFileIsWarnedNotRejected() throws IOException {
+        byte[] zip = zip(
+                "repo-sha/skills/foo/SKILL.md", skillMd("foo"),
+                "repo-sha/packages/fixtures/metrics.json", "x".repeat(200));
+
+        SkillPackage pkg = readerWithSmallFileLimit(DataSize.ofBytes(100))
+                .read(zip, "repo.zip", "skills/foo");
+
+        assertThat(pkg.frontmatter().name()).isEqualTo("foo");
+        assertThat(pkg.warnings()).extracting("code").contains("RESOURCE_OUTSIDE_BUNDLE");
+    }
+
+    @Test
+    void read_rejectsOversizedSkillResource() throws IOException {
+        byte[] zip = zip(
+                "repo-sha/skills/foo/SKILL.md", skillMd("foo"),
+                "repo-sha/skills/foo/references/metrics.json", "x".repeat(200));
+
+        assertThatThrownBy(() -> readerWithSmallFileLimit(DataSize.ofBytes(100))
+                .read(zip, "repo.zip", "skills/foo"))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
+                        .isEqualTo(ErrorCode.FILE_SIZE_EXCEEDED));
+    }
+
+    @Test
+    void read_customTextExtensionsTakeEffect() throws IOException {
+        byte[] zip = zip(
+                "repo-sha/skills/foo/SKILL.md", skillMd("foo"),
+                "repo-sha/skills/foo/data.bin", "text\n",
+                "repo-sha/skills/foo/notes.json", "{}\n");
+
+        SkillImportProperties properties = new SkillImportProperties(null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, List.of("bin"));
+        SkillPackageReader custom = new SkillPackageReader(properties,
+                new SkillFrontmatterParser(properties,
+                        new SkillMetadataCodec(new ExtParamsCodec(new ObjectMapper()))));
+
+        SkillPackage pkg = custom.read(zip, "repo.zip", "skills/foo");
+
+        assertThat(pkg.frontmatter().name()).isEqualTo("foo");
+        assertThat(pkg.files()).extracting("path").containsExactly("data.bin");
+        assertThat(pkg.warnings()).extracting("code").contains("SKIPPED_FILE");
     }
 }

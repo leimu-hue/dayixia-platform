@@ -49,15 +49,15 @@ public class SkillPackageWriter {
     private final SkillStorageCleaner storageCleaner;
     private final SkillConverter converter;
 
-    private static void applyPackageFields(AiSkill skill, SkillPackage pkg, String digest, byte[] entryBytes,
+    private static void applyPackageFields(AiSkill skill, SkillPackage pkg, String digest, String entryText,
                                            StoredPackage stored, int revision) {
         skill.setDescription(pkg.frontmatter().description());
         skill.setWhenToUse(pkg.frontmatter().whenToUse());
         skill.setMetadata(pkg.frontmatter().metadataJson());
         skill.setPackageDigest(digest);
         skill.setStorageKey(stored.storageKey());
-        skill.setEntrySize(entryBytes.length);
-        skill.setEntrySha256(SkillDigest.sha256(entryBytes));
+        skill.setEntrySize(entryText.getBytes(StandardCharsets.UTF_8).length);
+        skill.setEntrySha256(SkillDigest.sha256(entryText));
         skill.setFileCount(stored.fileCount());
         skill.setTotalSize(stored.totalSize());
         skill.setRevision(revision);
@@ -70,9 +70,9 @@ public class SkillPackageWriter {
         skill.setSourcePath(source.sourcePath() == null ? "" : source.sourcePath());
     }
 
-    private static Map<String, byte[]> toFiles(byte[] entryBytes, List<SkillFileContent> files) {
-        Map<String, byte[]> map = new LinkedHashMap<>();
-        map.put(ENTRY_FILE, entryBytes);
+    private static Map<String, String> toFiles(String entryText, List<SkillFileContent> files) {
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put(ENTRY_FILE, entryText);
         List<SkillFileContent> sorted = new ArrayList<>(files);
         sorted.sort(Comparator.comparing(SkillFileContent::path));
         for (SkillFileContent file : sorted) {
@@ -103,14 +103,14 @@ public class SkillPackageWriter {
             return syncEditableFields(existing, pkg);
         }
         int revision = existing == null ? 1 : existing.getRevision() + 1;
-        byte[] entryBytes = pkg.content().getBytes(StandardCharsets.UTF_8);
-        StoredPackage stored = storage.store(name, revision, toFiles(entryBytes, pkg.files()));
+        String entryText = pkg.content();
+        StoredPackage stored = storage.store(name, revision, toFiles(entryText, pkg.files()));
         try {
             Long skillId;
             if (existing == null) {
-                skillId = insertSkill(pkg, source, digest, entryBytes, stored, revision);
+                skillId = insertSkill(pkg, source, digest, entryText, stored, revision);
             } else {
-                skillId = replaceSkill(existing, pkg, source, digest, entryBytes, stored, revision);
+                skillId = replaceSkill(existing, pkg, source, digest, entryText, stored, revision);
             }
             replaceFiles(skillId, pkg.files());
             if (existing != null) {
@@ -139,11 +139,11 @@ public class SkillPackageWriter {
         return new SkillImportResultVO(converter.toVO(latest), false, false, false, List.of(), pkg.warnings());
     }
 
-    private Long insertSkill(SkillPackage pkg, SkillSourcePayload source, String digest, byte[] entryBytes,
+    private Long insertSkill(SkillPackage pkg, SkillSourcePayload source, String digest, String entryText,
                              StoredPackage stored, int revision) {
         AiSkill skill = new AiSkill();
         skill.setName(pkg.frontmatter().name());
-        applyPackageFields(skill, pkg, digest, entryBytes, stored, revision);
+        applyPackageFields(skill, pkg, digest, entryText, stored, revision);
         applySourceFields(skill, source);
         skill.setStatus(EnabledStatus.ENABLED);
         skill.setSort(DEFAULT_SORT);
@@ -156,10 +156,10 @@ public class SkillPackageWriter {
     }
 
     private Long replaceSkill(AiSkill existing, SkillPackage pkg, SkillSourcePayload source, String digest,
-                              byte[] entryBytes, StoredPackage stored, int revision) {
+                              String entryText, StoredPackage stored, int revision) {
         AiSkill patch = new AiSkill();
         patch.setId(existing.getId());
-        applyPackageFields(patch, pkg, digest, entryBytes, stored, revision);
+        applyPackageFields(patch, pkg, digest, entryText, stored, revision);
         applySourceFields(patch, source);
         try {
             if (skillMapper.updateById(patch) == 0) {

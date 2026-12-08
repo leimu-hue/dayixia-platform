@@ -25,15 +25,11 @@ class LocalSkillStorageTest {
     @TempDir
     Path root;
 
-    private static Map<String, byte[]> files() {
-        Map<String, byte[]> files = new LinkedHashMap<>();
-        files.put("SKILL.md", bytes("body"));
-        files.put("references/a.md", bytes("detail"));
+    private static Map<String, String> files() {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("SKILL.md", "body");
+        files.put("references/a.md", "detail");
         return files;
-    }
-
-    private static byte[] bytes(String value) {
-        return value.getBytes(UTF_8);
     }
 
     @Test
@@ -76,7 +72,7 @@ class LocalSkillStorageTest {
     void store_requiresEntryFile() {
         LocalSkillStorage storage = new LocalSkillStorage(new SkillStorageProperties(root.toString()));
 
-        assertThatThrownBy(() -> storage.store("admin-page-builder", 1, Map.of("references/a.md", bytes("x"))))
+        assertThatThrownBy(() -> storage.store("admin-page-builder", 1, Map.of("references/a.md", "x")))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
                         .isEqualTo(ErrorCode.SKILL_STORAGE_ERROR));

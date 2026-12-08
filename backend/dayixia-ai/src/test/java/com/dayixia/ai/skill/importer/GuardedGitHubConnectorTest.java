@@ -74,7 +74,7 @@ class GuardedGitHubConnectorTest {
 
     private SkillImportProperties properties() {
         return new SkillImportProperties(null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null);
+                null, null, null);
     }
 
     private void serveJson(String path, String json) {

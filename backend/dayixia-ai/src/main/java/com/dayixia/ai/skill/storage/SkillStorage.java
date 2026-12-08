@@ -17,10 +17,10 @@ public interface SkillStorage {
      *
      * @param skillName 技能名称（kebab-case，已校验）
      * @param revision  目标版本号
-     * @param files     相对路径到 UTF-8 字节的映射，必须包含 {@code SKILL.md}
+     * @param files     相对路径到文本内容（写入时按 UTF-8 编码）的映射，必须包含 {@code SKILL.md}
      * @return 写入结果
      */
-    StoredPackage store(String skillName, int revision, Map<String, byte[]> files);
+    StoredPackage store(String skillName, int revision, Map<String, String> files);
 
     /**
      * 按 storageKey + 相对路径读取文件。
