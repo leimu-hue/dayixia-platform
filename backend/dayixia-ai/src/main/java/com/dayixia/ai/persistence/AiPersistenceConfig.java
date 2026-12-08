@@ -1,4 +1,4 @@
-package com.dayixia.ai.config;
+package com.dayixia.ai.persistence;
 
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.context.annotation.Configuration;
@@ -10,6 +10,6 @@ import org.springframework.context.annotation.Configuration;
  * MyBatis-Plus 分页拦截器与审计填充器由全局配置统一注册，这里不重复声明，避免 Bean 冲突。
  */
 @Configuration
-@MapperScan("com.dayixia.ai.modelconfig.mapper")
+@MapperScan({"com.dayixia.ai.modelconfig.mapper", "com.dayixia.ai.skill.mapper"})
 public class AiPersistenceConfig {
 }

@@ -16,6 +16,10 @@ dayixia:
     connectivity:
       # 缩短连通性超时，让超时用例在秒级完成
       timeout: 1s
+    skill:
+      storage:
+        # 指向模块构建目录，避免技能文件污染工作目录
+        root: target/it-skill-storage
   storage:
     # 指向模块构建目录，避免污染工作目录
     local-root: target/it-storage

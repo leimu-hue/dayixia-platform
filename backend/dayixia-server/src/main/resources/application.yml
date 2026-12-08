@@ -37,6 +37,12 @@ spring:
     init:
       mode: never
 
+  # 技能包上传上限：必须 ≥ dayixia.ai.skill.import.max-package-size，请求体再留 2MB 表单余量
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+
 # 用户模块 / AI 模型配置
 # 运维端点：只对外暴露健康与信息两个端点；健康检查启用就绪 / 存活分组，
 # 明细一律不返回，避免匿名调用方据此推断内部依赖。
@@ -58,7 +64,7 @@ logging:
 dayixia:
   cors:
     # 跨源白名单：默认空表示前后端同源部署（生产形态）；非同源时逐条列出来源，不使用通配
-    allowed-origins: []
+    allowed-origins: [ ]
   auth:
     # 令牌签名密钥只由部署环境注入，禁止内置默认值；缺失或不足 32 字符时启动失败
     jwt-secret: ${JWT_SECRET}
@@ -90,3 +96,34 @@ dayixia:
     connectivity:
       # 单次连通性测试总超时
       timeout: 10s
+    skill:
+      import:
+        # 上传包 / 远程下载总大小上限
+        max-package-size: 10MB
+        # 解压后总大小上限
+        max-extracted-size: 10MB
+        # 单个资源文件上限
+        max-file-size: 1MB
+        # 指令正文上限
+        max-content-size: 256KB
+        # 保留的资源文件数上限
+        max-files: 200
+        # 资源路径层级上限
+        max-path-depth: 5
+        connect-timeout: 5s
+        read-timeout: 30s
+        max-redirects: 3
+        # 远程导入允许的主机；空白回落到下列默认值
+        allowed-hosts:
+          - github.com
+          - api.github.com
+          - codeload.github.com
+          - raw.githubusercontent.com
+        github-api-base-url: https://api.github.com
+        user-agent: dayixia-skill-importer/1.0
+      catalog:
+        # 技能目录描述最大长度（3–1000）
+        description-max-length: 500
+      storage:
+        # 技能文件根目录：SKILL.md 与资源文件；数据库只存索引，容器部署挂独立数据卷
+        root: ${SKILL_STORAGE_ROOT:./data/skills}

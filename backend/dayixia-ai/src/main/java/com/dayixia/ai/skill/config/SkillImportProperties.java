@@ -1,0 +1,147 @@
+package com.dayixia.ai.skill.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.unit.DataSize;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * 技能导入限制配置（dayixia.ai.skill.import.*）。
+ *
+ * <p>所有项都有默认值，缺失或越界一律回落到默认值，不改变启动条件；
+ * 远程允许列表为空时回落到默认 GitHub 域名，且统一小写去空白后比较。
+ */
+@ConfigurationProperties(prefix = "dayixia.ai.skill.import")
+public record SkillImportProperties(
+        DataSize maxPackageSize,
+        DataSize maxExtractedSize,
+        DataSize maxFileSize,
+        DataSize maxContentSize,
+        Integer maxFiles,
+        Integer maxPathDepth,
+        Duration connectTimeout,
+        Duration readTimeout,
+        Integer maxRedirects,
+        List<String> allowedHosts,
+        String githubApiBaseUrl,
+        String userAgent) {
+
+    /**
+     * 上传包 / 远程下载总大小上限。
+     */
+    private static final DataSize DEFAULT_MAX_PACKAGE_SIZE = DataSize.ofMegabytes(10);
+    /**
+     * 解压后总大小上限。
+     */
+    private static final DataSize DEFAULT_MAX_EXTRACTED_SIZE = DataSize.ofMegabytes(10);
+    /**
+     * 单个资源文件上限。
+     */
+    private static final DataSize DEFAULT_MAX_FILE_SIZE = DataSize.ofMegabytes(1);
+    /**
+     * 指令正文上限。
+     */
+    private static final DataSize DEFAULT_MAX_CONTENT_SIZE = DataSize.ofKilobytes(256);
+    /**
+     * 保留的资源文件数上限。
+     */
+    private static final int DEFAULT_MAX_FILES = 200;
+    /**
+     * 资源路径层级上限。
+     */
+    private static final int DEFAULT_MAX_PATH_DEPTH = 5;
+    /**
+     * 连接超时。
+     */
+    private static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    /**
+     * 读取超时。
+     */
+    private static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(30);
+    /**
+     * 最大重定向次数。
+     */
+    private static final int DEFAULT_MAX_REDIRECTS = 3;
+    /**
+     * 重定向次数硬上限，防止配置把逐跳校验拖成无限循环。
+     */
+    private static final int MAX_REDIRECTS_LIMIT = 10;
+    /**
+     * 默认允许的远程主机。
+     */
+    private static final List<String> DEFAULT_ALLOWED_HOSTS = List.of(
+            "github.com", "api.github.com", "codeload.github.com", "raw.githubusercontent.com");
+    /**
+     * 默认 GitHub API 地址。
+     */
+    private static final String DEFAULT_GITHUB_API_BASE_URL = "https://api.github.com";
+    /**
+     * 默认 User-Agent，GitHub 匿名接口要求携带。
+     */
+    private static final String DEFAULT_USER_AGENT = "dayixia-skill-importer/1.0";
+
+    public SkillImportProperties {
+        maxPackageSize = positive(maxPackageSize, DEFAULT_MAX_PACKAGE_SIZE);
+        maxExtractedSize = positive(maxExtractedSize, DEFAULT_MAX_EXTRACTED_SIZE);
+        maxFileSize = positive(maxFileSize, DEFAULT_MAX_FILE_SIZE);
+        maxContentSize = positive(maxContentSize, DEFAULT_MAX_CONTENT_SIZE);
+        maxFiles = positive(maxFiles, DEFAULT_MAX_FILES);
+        maxPathDepth = positive(maxPathDepth, DEFAULT_MAX_PATH_DEPTH);
+        connectTimeout = positive(connectTimeout, DEFAULT_CONNECT_TIMEOUT);
+        readTimeout = positive(readTimeout, DEFAULT_READ_TIMEOUT);
+        maxRedirects = redirects(maxRedirects);
+        allowedHosts = hosts(allowedHosts);
+        githubApiBaseUrl = githubApiBaseUrl(githubApiBaseUrl);
+        userAgent = blank(userAgent) ? DEFAULT_USER_AGENT : userAgent.trim();
+    }
+
+    private static DataSize positive(DataSize value, DataSize fallback) {
+        return value == null || value.toBytes() <= 0 ? fallback : value;
+    }
+
+    private static int positive(Integer value, int fallback) {
+        return value == null || value <= 0 ? fallback : value;
+    }
+
+    private static Duration positive(Duration value, Duration fallback) {
+        return value == null || value.isZero() || value.isNegative() ? fallback : value;
+    }
+
+    private static int redirects(Integer value) {
+        if (value == null || value < 0) {
+            return DEFAULT_MAX_REDIRECTS;
+        }
+        return Math.min(value, MAX_REDIRECTS_LIMIT);
+    }
+
+    private static List<String> hosts(List<String> hosts) {
+        if (hosts == null || hosts.isEmpty()) {
+            return DEFAULT_ALLOWED_HOSTS;
+        }
+        List<String> normalized = new ArrayList<>();
+        for (String host : hosts) {
+            if (host != null && !host.isBlank()) {
+                normalized.add(host.trim().toLowerCase(Locale.ROOT));
+            }
+        }
+        return normalized.isEmpty() ? DEFAULT_ALLOWED_HOSTS : List.copyOf(normalized);
+    }
+
+    private static String githubApiBaseUrl(String value) {
+        if (blank(value)) {
+            return DEFAULT_GITHUB_API_BASE_URL;
+        }
+        String trimmed = value.trim();
+        if (!trimmed.startsWith("https://")) {
+            throw new IllegalStateException("dayixia.ai.skill.import.github-api-base-url must use https");
+        }
+        return trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
+    }
+}
