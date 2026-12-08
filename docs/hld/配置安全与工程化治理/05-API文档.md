@@ -5,6 +5,7 @@
 | 版本 | 日期 | 作者 | 变更内容 |
 |------|------|------|----------|
 | 1.26.1207.41 | 2026-12-07 | leimu-hue | 初始版本：新增健康检查与接口描述端点、统一请求标识响应头、文件读取路径鉴权收敛 |
+| 1.26.1208.1 | 2026-12-08 | leimu-hue | 移除接口描述端点（不引入运行时描述组件），接口契约改为本文手工维护 |
 
 ## 一、接口清单
 
@@ -18,7 +19,6 @@
 | 资源匿名接口 | `/api/files/avatars/{filename}` | 无需鉴权（收敛后的唯一匿名资源路径） |
 | 运维端点 | `/actuator/health`、`/actuator/health/liveness`、`/actuator/health/readiness` | 无需鉴权 |
 | 运维端点 | `/actuator/info` | 需登录 |
-| 接口描述 | `/v3/api-docs`、`/swagger-ui/**` | 需登录；生产环境整体关闭 |
 | 其余业务接口 | `/api/user/**`、`/api/admin/**` 及其他 `/api/**` | 需登录 |
 
 鉴权载体沿用令牌治理篇结论：Cookie `dx_access` 优先，`Authorization: Bearer` 请求头兜底。
@@ -36,7 +36,6 @@
 |----------|----------|
 | 业务接口 | 统一结构 `{code, msg, data}`，与用户模块一致 |
 | 运维端点（`/actuator/**`） | 由健康检查组件自有结构返回，**不走** `{code, msg, data}` |
-| 接口描述（`/v3/api-docs`） | OpenAPI 3.0 JSON 文档，**不走**统一结构 |
 
 运维端点结构差异必须在客户端区分处理，不能按业务响应解析。
 
@@ -58,8 +57,6 @@
 | 运维 | GET | /actuator/health/readiness | HTTP | 无需鉴权 | 新增 | 就绪探针，编排层据此决定是否接入流量 |
 | 运维 | GET | /actuator/health/liveness | HTTP | 无需鉴权 | 新增 | 存活探针，判定进程是否需要重启 |
 | 运维 | GET | /actuator/info | HTTP | 需登录 | 新增 | 查询应用信息，供发布核对 |
-| 接口描述 | GET | /v3/api-docs | HTTP | 需登录 | 新增 | 开发环境取 OpenAPI 文档，联调核对契约 |
-| 接口描述 | GET | /swagger-ui/index.html | HTTP | 需登录 | 新增 | 开发环境浏览接口文档界面 |
 | 文件 | GET | /api/files/{path} | HTTP | 需登录（除 avatars 下文件） | 鉴权口径调整 | 匿名范围由整段收敛为头像目录 |
 
 ## 二、接口定义
@@ -252,116 +249,7 @@ Cookie: dx_access=eyJhbGciOi...
 {}
 ```
 
-### 2.5 接口描述文档
-
-**接口名称**：OpenAPI 文档
-
-**描述**：返回全部业务接口的 OpenAPI 3.0 JSON 描述，供联调核对与人工生成前端类型。仅在开发环境开启，生产环境关闭后本路径返回 404。
-
-**URI**：/v3/api-docs
-
-**协议**：HTTP
-
-**请求方法**：GET
-
-**鉴权**：需登录（生产关闭后不存在该端点）
-
-**请求参数（Query String）**：
-
-| 参数名 | 类型 | 必填 | 说明 | 示例 |
-|--------|------|------|------|------|
-| group | string | 否 | 分组名，未配置分组时省略 | default |
-
-**请求体（Body）**：无
-
-**请求体字段说明**：无。
-
-**返回参数**：OpenAPI 3.0 文档对象，非统一结构。
-
-| 属性 | 类型 | 说明 |
-|------|------|------|
-| openapi | string | 规范版本，固定 `3.0.x` |
-| info.title、info.version | string | 文档标题与应用版本 |
-| paths | object | 接口路径与操作定义 |
-| components.schemas | object | 请求与响应模型定义 |
-
-**响应码说明**：
-
-| HTTP 状态 | 响应体 | 说明 | 处理建议 |
-|-----------|--------|------|----------|
-| 200 | OpenAPI JSON | 成功 | 按需生成类型或核对契约 |
-| 401 | 统一结构 `code=40101` | 未登录 | 携带令牌后重试 |
-| 404 | 标准错误体 | 当前环境已关闭接口描述 | 属预期行为，不在生产排查 |
-
-**调用示例**：
-
-```text
-GET /v3/api-docs
-Cookie: dx_access=eyJhbGciOi...
-```
-
-**返回示例**：
-
-```json
-{
-  "openapi": "3.0.1",
-  "info": { "title": "dayixia-platform", "version": "1.0.0" },
-  "paths": { "/api/auth/login": { "post": {} } },
-  "components": { "schemas": {} }
-}
-```
-
-### 2.6 接口描述界面
-
-**接口名称**：接口文档界面
-
-**描述**：浏览器可读的接口文档页面，与 2.5 同源同开关。生产环境关闭后返回 404。
-
-**URI**：/swagger-ui/index.html
-
-**协议**：HTTP
-
-**请求方法**：GET
-
-**鉴权**：需登录
-
-**请求参数（Query String）**：无
-
-**请求体（Body）**：无
-
-**请求体字段说明**：无。
-
-**返回参数**：HTML 页面，非统一结构。
-
-| 属性 | 类型 | 说明 |
-|------|------|------|
-| （页面） | text/html | 文档界面；静态资源位于 `/swagger-ui/**` |
-
-**响应码说明**：
-
-| HTTP 状态 | 响应体 | 说明 | 处理建议 |
-|-----------|--------|------|----------|
-| 200 | HTML | 成功 | 浏览器查看 |
-| 401 | 统一结构 `code=40101` | 未登录 | 先登录再访问 |
-| 404 | 标准错误体 | 当前环境已关闭接口描述 | 属预期行为 |
-
-**调用示例**：
-
-```text
-GET /swagger-ui/index.html
-Cookie: dx_access=eyJhbGciOi...
-```
-
-**返回示例**：
-
-```text
-HTTP/1.1 200 OK
-Content-Type: text/html;charset=UTF-8
-
-<!DOCTYPE html>...
-```
-
-### 2.7 文件资源读取
+### 2.5 文件资源读取
 
 **接口名称**：读取上传文件（匿名范围收敛）
 

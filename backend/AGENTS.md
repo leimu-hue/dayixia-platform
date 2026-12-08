@@ -23,7 +23,7 @@
 
 ```bash
 cd backend
-mvn -DskipTests install              # 首次或改动 common/ai 后：安装各模块到本地仓库
+mvn -DskipTests -DskipITs install    # 首次或改动 common/ai 后：安装各模块到本地仓库（集成用例需容器）
 mvn -pl dayixia-server spring-boot:run
 mvn -B -DskipTests package           # 提交前构建
 mvn -B test                          # 有行为变更时（单元 + 切片测试，不启动容器）

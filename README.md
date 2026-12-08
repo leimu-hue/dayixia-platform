@@ -24,6 +24,8 @@
 
 提供用户管理、应用管理、系统监控、业务指标监控等后台功能：管理员可设置精选应用，监控 AI 调用情况（请求量、错误率、耗时分布、Token 消耗速率）与系统性能（实例负载、接口耗时、调用拓扑与链路分析），支撑平台的日常运营与容量治理。
 
+以上为核心能力的目标形态；已落地的模块边界见「系统架构」，落地进度见「项目状态与演进」。
+
 ## 系统架构
 
 后端采用 Maven 多模块架构，按职责拆分、统一版本管理：
@@ -32,7 +34,7 @@
 | --- | --- |
 | `dayixia-common` | 公共能力：统一响应规范、错误码体系、全局异常处理、国际化消息 |
 | `dayixia-cache` | 缓存模块：缓存基础设施自动装配、Caffeine 规格配置与缓存名常量，业务模块引入即用 |
-| `dayixia-ai` | AI 能力：模型接入、智能体编排与 AI 工作流节点（基于 Spring AI） |
+| `dayixia-ai` | AI 能力：模型渠道与模型配置管理、密钥加密存储与连通性测试（基于 Spring AI）；智能体编排与工作流随主链路落地 |
 | `dayixia-user` | 用户模块：账号、认证鉴权（JWT）、个人资料、头像上传与管理端用户管理 |
 | `dayixia-server` | 服务入口：启动类、全局配置、跨模块装配（唯一可执行 jar） |
 
@@ -48,6 +50,7 @@
 | 后端 | MySQL | 8.x |
 | 后端 | Lombok | 1.18.48 |
 | 后端 | MapStruct | 1.6.3 |
+| 后端 | Spring Boot Actuator | 随 Boot 版本 |
 | 前端 | React | 19 |
 | 前端 | Ant Design | 6 |
 | 前端 | Ant Design X（AI 交互组件） | 2.10.0 |
@@ -66,6 +69,7 @@
 dayixia-platform/
 ├── backend/                          # 后端（Maven 多模块）
 │   ├── AGENTS.md                     # 后端 AI Agent 约定
+│   ├── Dockerfile                    # 多阶段构建镜像：编译层与 JRE 运行层分离，非 root 运行
 │   ├── pom.xml                       # 父 POM：版本统一管理
 │   ├── dayixia-common/               # 公共能力：统一响应、错误码、全局异常处理
 │   ├── dayixia-cache/                # 缓存模块：缓存基础设施自动装配、规格配置与缓存名常量
@@ -79,10 +83,14 @@ dayixia-platform/
 │   ├── .env.example                  # 前端环境变量清单（复制为 .env.local）
 │   ├── tsconfig.json                 # TypeScript 严格检查
 │   ├── eslint.config.js              # 代码检查
+│   ├── nginx.conf                    # 生产静态资源服务与 /api 反向代理
 │   └── package.json
 ├── docs/
-│   ├── hld/                          # 需求与概要设计文档
+│   ├── hld/                          # 需求、设计与接口文档（每专题 01 需求 / 02 概要 / 03 详细 / 05 接口）
 │   └── demo/                         # 前端 demo 界面（原型、示例页面）
+├── .github/workflows/ci.yml           # 持续集成：后端验证、前端检查与构建，失败阻断合并
+├── docker-compose.yml                # 一键拉起数据库、后端与前端
+├── .env.example                      # 环境变量样板（复制为 .env 后填写，不入库）
 ├── sql/init.sql                      # 只建库；建表与种子数据由迁移脚本负责
 ├── AGENTS.md                         # 仓库级 AI Agent 约定（通用规则）
 └── README.md
@@ -102,13 +110,23 @@ mysql -uroot -p < sql/init.sql
 
 初始管理员账号由种子脚本写入，用户名 `admin01`、口令 `admin123456`，生产环境用 `SEED_ADMIN_ENABLED=false` 关闭该账号写入，或用 `SEED_ADMIN_PASSWORD_HASH` 注入自定义口令哈希。
 
-### 2. 启动后端
+### 2. 准备环境变量
+
+复制根目录样板并填写必填项（数据库口令与两个密钥）：
+
+```bash
+cp .env.example .env
+```
+
+本地直接 `spring-boot:run` 时也可 `export` 同名变量；默认值口径只在 `application.yml` 定义一处，本文不复述取值。完整变量清单见 `.env.example`，说明见 `docs/项目配置说明.md`。
+
+### 3. 启动后端
 
 要求 JDK 17+、Maven 3.6+。
 
 ```bash
 cd backend
-mvn -DskipTests install            # 首次：安装各模块到本地仓库
+mvn -DskipTests -DskipITs install   # 首次：安装各模块到本地仓库（集成用例需容器，跳过）
 mvn -pl dayixia-server spring-boot:run
 ```
 
@@ -119,7 +137,7 @@ cd backend
 mvn -B verify                      # 单元测试 + 集成测试；无容器时集成用例直接失败并提示
 ```
 
-### 3. 启动前端
+### 4. 启动前端
 
 要求 Node 20+。开发服务默认端口 `5173`，`/api` 请求代理到后端 `8080`。后端不在 `8080` 时改 `.env.local` 里的 `VITE_API_TARGET`（变量清单见 `frontend/.env.example`）。
 
@@ -128,7 +146,8 @@ cd frontend
 pnpm install
 cp .env.example .env.local         # 本地环境变量（.env.local 不入库）
 pnpm dev                           # http://localhost:5173
-pnpm lint                          # ESLint 检查（类型检查由 pnpm build 覆盖）
+pnpm lint                          # ESLint 检查
+pnpm typecheck                      # 独立类型检查（tsc --noEmit，不产出文件）
 ```
 
 组件 API 查询（避免凭记忆写错 antd 用法）：
@@ -136,6 +155,20 @@ pnpm lint                          # ESLint 检查（类型检查由 pnpm build 
 ```bash
 pnpm exec antd info <Component>    # 查询组件属性/API
 ```
+
+## 容器化部署
+
+一条命令拉起数据库、后端与前端；前端 Nginx 同时提供静态资源与 `/api` 反向代理，生产为同源部署。
+
+```bash
+cp .env.example .env                 # 填写 DB_PASSWORD、JWT_SECRET、AI_CONFIG_SECRET
+docker compose up -d --build
+curl http://localhost:8080/actuator/health/readiness   # 就绪后访问 http://localhost
+```
+
+启动顺序由编排声明：数据库健康 → 后端完成迁移与装配 → 就绪探针通过 → 前端接流量。日志写入 `app-logs` 卷，上传文件写入 `app-files` 卷；容器内画像为 `prod`。
+
+不带容器时仍可按「快速开始」的本地流程运行，容器化不强制替换现有部署。
 
 ## 开发约定
 
@@ -146,22 +179,26 @@ pnpm exec antd info <Component>    # 查询组件属性/API
 
 ## 环境变量
 
+完整清单与填写说明见根目录 `.env.example`。默认值以配置文件为唯一来源，本表不复述取值。
+
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `DB_HOST` | `localhost` | 数据库地址 |
 | `DB_PORT` | `3306` | 数据库端口 |
 | `DB_NAME` | `dayixia` | 数据库名 |
 | `DB_USERNAME` | `root` | 数据库账号 |
-| `DB_PASSWORD` | `root` | 数据库密码 |
+| `DB_PASSWORD` | 见 `application.yml` | 数据库口令；默认值只在配置文件定义一处，部署环境必须显式注入 |
 | `AI_CONFIG_SECRET` | （无） | 模型配置 API Key 的加密主密钥（Base64 编码的 32 字节），缺失或长度不符时启动失败 |
 | `JWT_SECRET` | （无） | 登录令牌签名密钥（不少于 32 字符），缺失时启动失败 |
 | `STORAGE_LOCAL_ROOT` | `./data/files` | 头像等文件的本地存储根目录 |
+| `LOG_PATH` | `logs` | 日志根目录；滚动文件按天与 50MB 双条件滚动，保留 7 天、总量 1GB |
+| `SPRING_PROFILES_ACTIVE` | 空 | 本地留空；容器内为 `prod`（生产画像，差异配置集中在此） |
 | `SEED_ADMIN_ENABLED` | `true` | 是否写入种子管理员账号；生产置 `false`，不落默认口令账号 |
 | `SEED_ADMIN_PASSWORD_HASH` | 开发口令哈希 | 种子管理员口令的 BCrypt 哈希；部署环境注入自定义口令时替换 |
 
 ## 项目状态与演进
 
-已完成 monorepo 工程骨架、后端多模块拆分、前后端构建链路，以及用户模块（账号、JWT 认证鉴权、个人资料、头像上传、管理端用户管理）与缓存模块（Caffeine 多规格缓存、令牌治理）、数据库迁移（Flyway 版本脚本、启动期校验与基线接入）与集成测试基座（真实 MySQL 容器）。核心 AI 能力将按章节逐步落地：
+已完成 monorepo 工程骨架、后端多模块拆分、前后端构建链路，以及用户模块（账号、JWT 认证鉴权、个人资料、头像上传、管理端用户管理）、缓存模块（Caffeine 多规格缓存、令牌治理）、数据库迁移（Flyway 版本脚本、启动期校验与基线接入）、集成测试基座（真实 MySQL 容器）与工程化治理（健康检查、日志与请求标识、持续集成、容器化）。核心 AI 能力将按章节逐步落地，每项启动前先在 `docs/hld/` 产出需求规格与概要设计：
 
 1. AI 对话与工具调用
 2. 代码生成与运行沙箱
