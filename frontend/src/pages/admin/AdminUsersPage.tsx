@@ -1,24 +1,26 @@
 import { ProTable, type ProColumns, type ProFormInstance } from '@ant-design/pro-components'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Avatar, Button, message, Popconfirm, Tag, theme } from 'antd'
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import { fetchUsers, updateUserStatus } from '@/api/admin'
 import { apiErrorMessage } from '@/api/client'
 import type { AdminUserItem, UserPageQuery } from '@/api/types/admin'
+import { EnabledStatus } from '@/api/types/common'
+import { UserRole } from '@/api/types/user'
 import { useAuth } from '@/context/AuthContext'
 
 /** 搜索表单字段（映射到接口查询参数） */
 interface SearchParams {
   keyword?: string
-  status?: 0 | 1
+  status?: EnabledStatus
 }
 
 interface QueryState {
   page: number
   size: number
   keyword: string
-  status: 0 | 1 | undefined
+  status: EnabledStatus | undefined
 }
 
 const DEFAULT_PAGE_SIZE = 10
@@ -29,6 +31,31 @@ const INITIAL_QUERY: QueryState = {
   status: undefined,
 }
 
+/** 账号状态文案：取值来自公共枚举，漏 key 编译报错 */
+const STATUS_LABELS: Record<EnabledStatus, string> = {
+  [EnabledStatus.Enabled]: '正常',
+  [EnabledStatus.Disabled]: '禁用',
+}
+
+/** 状态筛选项：与接口取值同源，不另手写数字 */
+const STATUS_OPTIONS = Object.values(EnabledStatus).map((value) => ({
+  value,
+  label: STATUS_LABELS[value],
+}))
+
+/** 角色文案：与后端 Role 取值一一对应 */
+const ROLE_LABELS: Record<UserRole, string> = {
+  [UserRole.User]: '普通用户',
+  [UserRole.Admin]: '管理员',
+}
+
+/** 解析 URL 上的状态取值，非法值按「全部」处理 */
+function parseStatus(raw: string | null): EnabledStatus | undefined {
+  if (raw === String(EnabledStatus.Enabled)) return EnabledStatus.Enabled
+  if (raw === String(EnabledStatus.Disabled)) return EnabledStatus.Disabled
+  return undefined
+}
+
 /** 解析 URL 上的正整数，非法值回落到默认值 */
 function parsePositive(raw: string | null, fallback: number): number {
   const value = Number(raw)
@@ -37,12 +64,11 @@ function parsePositive(raw: string | null, fallback: number): number {
 
 /** 从 URL 还原筛选与分页，刷新、分享、回退都能落到同一屏 */
 function readQuery(params: URLSearchParams): QueryState {
-  const status = params.get('status')
   return {
     page: parsePositive(params.get('page'), 1),
     size: parsePositive(params.get('size'), DEFAULT_PAGE_SIZE),
     keyword: params.get('keyword') ?? '',
-    status: status === '0' ? 0 : status === '1' ? 1 : undefined,
+    status: parseStatus(params.get('status')),
   }
 }
 
@@ -68,16 +94,15 @@ export default function AdminUsersPage() {
   const { user } = useAuth()
   const { token } = theme.useToken()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [query, setQuery] = useState<QueryState>(() => readQuery(searchParams))
+  // URL 是筛选与分页的唯一事实来源：刷新、分享、回退都落到同一屏，不必再用 state 镜像一份
+  const query = readQuery(searchParams)
   const searchFormRef = useRef<ProFormInstance | undefined>(undefined)
   const queryClient = useQueryClient()
 
-  // 筛选与分页同步回 URL；与当前地址一致时不重复导航
-  useEffect(() => {
-    const next = toSearchParams(query).toString()
-    if (next === window.location.search.slice(1)) return
-    setSearchParams(new URLSearchParams(next), { replace: true })
-  }, [query, setSearchParams])
+  /** 写回 URL：调用方只关心新的查询条件，序列化交给 toSearchParams */
+  const applyQuery = (next: QueryState) => {
+    setSearchParams(toSearchParams(next), { replace: true })
+  }
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['admin-users', query],
@@ -86,9 +111,10 @@ export default function AdminUsersPage() {
   })
 
   const statusMutation = useMutation({
-    mutationFn: (vars: { id: number; status: 0 | 1 }) => updateUserStatus(vars.id, vars.status),
+    mutationFn: (vars: { id: number; status: EnabledStatus }) =>
+      updateUserStatus(vars.id, vars.status),
     onSuccess: (_data, vars) => {
-      message.success(vars.status === 1 ? '账号已启用' : '账号已禁用')
+      message.success(vars.status === EnabledStatus.Enabled ? '账号已启用' : '账号已禁用')
       void queryClient.invalidateQueries({ queryKey: ['admin-users'] })
     },
     onError: (error) => {
@@ -116,14 +142,11 @@ export default function AdminUsersPage() {
       hideInTable: true,
       valueType: 'select',
       initialValue: query.status,
-      // 用 options 显式传数字 value：valueEnum 的对象键在运行时是字符串，会与 0 | 1 类型不符
+      // 用 options 显式传数值 value：valueEnum 的对象键在运行时是字符串，与状态枚举的数值不符
       fieldProps: {
         allowClear: true,
         placeholder: '全部',
-        options: [
-          { label: '正常', value: 1 },
-          { label: '禁用', value: 0 },
-        ],
+        options: STATUS_OPTIONS,
       },
     },
     {
@@ -156,8 +179,8 @@ export default function AdminUsersPage() {
       key: 'role',
       search: false,
       render: (_, record) => (
-        <Tag color={record.role === 'admin' ? 'blue' : 'default'}>
-          {record.role === 'admin' ? '管理员' : '普通用户'}
+        <Tag color={record.role === UserRole.Admin ? 'blue' : 'default'}>
+          {ROLE_LABELS[record.role]}
         </Tag>
       ),
     },
@@ -167,8 +190,8 @@ export default function AdminUsersPage() {
       key: 'statusTag',
       search: false,
       render: (_, record) => (
-        <Tag color={record.status === 1 ? 'success' : 'default'}>
-          {record.status === 1 ? '正常' : '禁用'}
+        <Tag color={record.status === EnabledStatus.Enabled ? 'success' : 'default'}>
+          {STATUS_LABELS[record.status]}
         </Tag>
       ),
     },
@@ -195,23 +218,28 @@ export default function AdminUsersPage() {
       render: (_, record) => {
         // 不能操作自己：当前登录用户所在行不提供操作入口
         if (record.id === user?.id) return null
-        const nextStatus: 0 | 1 = record.status === 1 ? 0 : 1
+        const nextStatus: EnabledStatus =
+          record.status === EnabledStatus.Enabled ? EnabledStatus.Disabled : EnabledStatus.Enabled
         const pending = statusMutation.isPending && statusMutation.variables?.id === record.id
         return (
           <Popconfirm
-            title={nextStatus === 0 ? '确认禁用该账号？' : '确认启用该账号？'}
-            description={nextStatus === 0 ? '禁用后该账号将无法登录。' : '启用后该账号可以正常登录。'}
+            title={nextStatus === EnabledStatus.Disabled ? '确认禁用该账号？' : '确认启用该账号？'}
+            description={
+              nextStatus === EnabledStatus.Disabled
+                ? '禁用后该账号将无法登录。'
+                : '启用后该账号可以正常登录。'
+            }
             okText="确认"
             cancelText="取消"
             onConfirm={() => statusMutation.mutate({ id: record.id, status: nextStatus })}
           >
             <Button
               size="small"
-              danger={nextStatus === 0}
+              danger={nextStatus === EnabledStatus.Disabled}
               loading={pending}
               disabled={statusMutation.isPending && !pending}
             >
-              {nextStatus === 0 ? '禁用' : '启用'}
+              {nextStatus === EnabledStatus.Disabled ? '禁用' : '启用'}
             </Button>
           </Popconfirm>
         )
@@ -250,18 +278,18 @@ export default function AdminUsersPage() {
           pageSize: query.size,
           total: data?.total ?? 0,
           showSizeChanger: true,
-          onChange: (page, size) => setQuery((prev) => ({ ...prev, page, size: size || prev.size })),
+          onChange: (page, size) => applyQuery({ ...query, page, size: size || query.size }),
         }}
         onSubmit={(params) =>
-          setQuery((prev) => ({
-            ...prev,
+          applyQuery({
+            ...query,
             page: 1,
             keyword: params.keyword ?? '',
             status: params.status,
-          }))
+          })
         }
         onReset={() => {
-          setQuery(INITIAL_QUERY)
+          applyQuery(INITIAL_QUERY)
           // resetFields 会先把 URL 还原出来的 initialValue 写回表单，这里再清一次才算真正重置
           searchFormRef.current?.setFieldsValue({ keyword: '', status: undefined })
         }}

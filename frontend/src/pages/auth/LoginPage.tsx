@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { apiErrorMessage, ApiError, takeLoginNotice } from '@/api/client'
 import { useAuth } from '@/context/AuthContext'
+import styles from '@/pages/auth/LoginPage.module.css'
 
 type Mode = 'login' | 'register'
 
@@ -21,10 +22,8 @@ function safeRedirect(raw: string | null): string {
   return '/'
 }
 
-const inkColor = '#1F2330'
-const mutedColor = '#5A6072'
-
 export default function LoginPage() {
+  const { page, glow, panel, brand, brandMark, brandName, title, switchLine, switchButton } = styles
   const [mode, setMode] = useState<Mode>('login')
   const formRef = useRef<ProFormRef<AuthFormValues> | undefined>(undefined)
   const { login, register } = useAuth()
@@ -65,69 +64,18 @@ export default function LoginPage() {
   }
 
   return (
-    <div
-      style={{
-        minHeight: '100dvh',
-        position: 'relative',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 24,
-        background: '#F4F6FB',
-      }}
-    >
+    <div className={page}>
       {/* 背后一层极淡的渐变光晕，呼应品牌渐变 */}
-      <div
-        aria-hidden
-        style={{
-          position: 'absolute',
-          inset: 0,
-          pointerEvents: 'none',
-          background:
-            'radial-gradient(720px 380px at 18% -10%, rgba(46, 91, 255, 0.16), transparent 62%),' +
-            'radial-gradient(560px 320px at 92% 112%, rgba(35, 196, 232, 0.14), transparent 62%)',
-        }}
-      />
-      <div
-        style={{
-          position: 'relative',
-          width: 400,
-          maxWidth: '100%',
-          minWidth: 0,
-          boxSizing: 'border-box',
-          background: '#FFFFFF',
-          borderRadius: 20,
-          boxShadow: '0 16px 48px rgba(31, 35, 48, 0.08), 0 2px 8px rgba(31, 35, 48, 0.04)',
-          padding: '40px 40px 28px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div
-            aria-hidden
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              flexShrink: 0,
-              background: 'linear-gradient(135deg, #2E5BFF 0%, #23C4E8 100%)',
-              color: '#FFFFFF',
-              fontSize: 22,
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
+      <div className={glow} aria-hidden />
+      <div className={panel}>
+        <div className={brand}>
+          <div className={brandMark} aria-hidden>
             搭
           </div>
-          <div style={{ fontSize: 26, fontWeight: 640, letterSpacing: '-0.5px', color: inkColor }}>
-            搭一下
-          </div>
+          <div className={brandName}>搭一下</div>
         </div>
 
-        <h1 style={{ margin: '28px 0 20px', fontSize: 20, fontWeight: 600, color: inkColor }}>
-          {mode === 'login' ? '登录' : '创建账号'}
-        </h1>
+        <h1 className={title}>{mode === 'login' ? '登录' : '创建账号'}</h1>
 
         <ProForm<AuthFormValues>
           key={mode}
@@ -217,11 +165,11 @@ export default function LoginPage() {
           )}
         </ProForm>
 
-        <div style={{ marginTop: 20, textAlign: 'center', fontSize: 14, color: mutedColor }}>
+        <div className={switchLine}>
           {mode === 'login' ? '还没有账号？' : '已有账号？'}
           <Button
             type="link"
-            style={{ padding: '0 4px' }}
+            className={switchButton ?? ''}
             onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
           >
             {mode === 'login' ? '立即注册' : '返回登录'}

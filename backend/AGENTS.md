@@ -26,6 +26,7 @@
 ## 3. 数据
 
 - 表小写下划线命名，必含审计字段（`create_user_id`、`update_user_id`、`create_time`、`update_time`、`is_deleted`）；删除走逻辑删除；SQL 参数化（`#{}`）。
+- LIKE 关键字直接绑定用户原始输入（`like` / `likeRight` / `likeLeft`），转义由 `server` 的 `LikeEscapeInterceptor` 在参数绑定时统一处理：禁止在 Mapper 里手拼 `%`、手写 `replace` 转义或自加 `ESCAPE`（依赖 MySQL 默认的 `\` 转义字符）。
 - 索引命名 `uk_{表}_{列}` / `idx_{表}_{列}`，多列按建索引顺序下划线连接；代码不解析唯一索引名区分冲突字段，唯一冲突统一兜底通用冲突码。
 - 结构唯一来源是 `db/migration` 的 Flyway 脚本（MySQL 方言）：只新增版本，不改已执行脚本；破坏性变更拆「加列（带默认值）→ 回填 → 删列」；种子数据与结构变更分离。
 - `spring.sql.init.mode=never` 是硬约定：不要再加 `schema.sql` / `data.sql` 之类的应用侧初始化脚本，否则与迁移形成双来源漂移；本地建库只跑仓库根 `sql/init.sql`（仅建库）。

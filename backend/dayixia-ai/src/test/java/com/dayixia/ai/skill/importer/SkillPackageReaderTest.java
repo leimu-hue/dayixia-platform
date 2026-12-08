@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SkillPackageReaderTest {
 
     private static final SkillImportProperties PROPERTIES = new SkillImportProperties(
-            null, null, null, null, null, null, null, null, null, null, null, null);
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
     private final SkillPackageReader reader = new SkillPackageReader(PROPERTIES,
             new SkillFrontmatterParser(PROPERTIES,

@@ -2,8 +2,13 @@
  * 用户模块出入参类型，字段严格对应 docs/hld/用户模块-后端/05-API文档.md。
  */
 
-/** 角色：user-普通用户，admin-管理员 */
-export type UserRole = 'user' | 'admin'
+/** 平台角色，对齐后端 user.api.enums.Role */
+export const UserRole = {
+  User: 'user',
+  Admin: 'admin',
+} as const
+
+export type UserRole = (typeof UserRole)[keyof typeof UserRole]
 
 /** 当前用户信息（API 文档 2.4） */
 export interface UserInfo {

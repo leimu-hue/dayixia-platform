@@ -1,0 +1,161 @@
+/* 源码态：与改造前的 <pre> 完全一致，是「切回源码」的回归基线 */
+.source {
+  margin: 0;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.02);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 8px;
+  max-height: 54vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+/* 渲染态外框：内容可能很长，滚动交给这个固定高度的容器 */
+.pane {
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 8px;
+  max-height: 54vh;
+  overflow: auto;
+}
+
+.markdownPane {
+  padding: 16px 18px;
+}
+
+.codePane {
+  padding: 0;
+  background: rgba(0, 0, 0, 0.02);
+}
+
+/* ---------------- Markdown 正文排版 ---------------- */
+
+.markdown {
+  font-size: 14px;
+  line-height: 1.75;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+/* scroll-margin 让锚点跳转后的标题不贴住容器上沿 */
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  margin: 24px 0 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgba(0, 0, 0, 0.88);
+  scroll-margin-top: 8px;
+}
+
+.markdown h1 {
+  font-size: 22px;
+}
+
+.markdown h2 {
+  font-size: 19px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.markdown h3 {
+  font-size: 16px;
+}
+
+.markdown h4 {
+  font-size: 14.5px;
+}
+
+.markdown h5,
+.markdown h6 {
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown a {
+  color: #2e5bff;
+  text-decoration: none;
+}
+
+.markdown a:hover {
+  text-decoration: underline;
+}
+
+.markdown blockquote {
+  margin: 12px 0;
+  padding: 4px 12px;
+  border-left: 3px solid rgba(0, 0, 0, 0.12);
+  background: rgba(0, 0, 0, 0.02);
+  color: rgba(0, 0, 0, 0.65);
+}
+
+/* 默认样式被关掉后表格只剩内边距，补上单元格边框才看得清行列 */
+.markdown table th,
+.markdown table td {
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.markdown table th {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+/* ---------------- 代码 ---------------- */
+
+.inlineCode {
+  padding: 1px 5px;
+  margin: 0 2px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.05);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 无语言标注的围栏：高亮器会把它当行内代码，这里自己按代码块排版 */
+.codeBlock {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.03);
+  overflow: auto;
+  white-space: pre;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+/* CodeHighlighter 自带内边距与圆角，这里只补上下间距，避免和正文贴在一起 */
+.codeHighlight {
+  margin: 12px 0;
+}
+
+/* 整个文件都是代码时，外壳已经提供底色和边框，高亮器自己那层不要再叠边距 */
+.codeFile {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.imagePlaceholder {
+  display: inline-flex;
+  padding: 2px 8px;
+  border: 1px dashed rgba(0, 0, 0, 0.15);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.02);
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12.5px;
+}

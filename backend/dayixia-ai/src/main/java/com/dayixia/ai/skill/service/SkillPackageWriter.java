@@ -21,10 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * 技能包写入：文件先落盘，索引在事务内写入，提交后清理旧目录。
@@ -77,7 +74,7 @@ public class SkillPackageWriter {
         Map<String, byte[]> map = new LinkedHashMap<>();
         map.put(ENTRY_FILE, entryBytes);
         List<SkillFileContent> sorted = new ArrayList<>(files);
-        sorted.sort((left, right) -> left.path().compareTo(right.path()));
+        sorted.sort(Comparator.comparing(SkillFileContent::path));
         for (SkillFileContent file : sorted) {
             map.put(file.path(), file.content());
         }

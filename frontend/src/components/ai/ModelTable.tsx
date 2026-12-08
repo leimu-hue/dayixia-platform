@@ -12,7 +12,8 @@ import {
   type MenuProps,
   type TableProps,
 } from 'antd'
-import type { AiModel, EnabledStatus, Modality } from '@/api/types/ai'
+import type { AiModel, Modality } from '@/api/types/ai'
+import { EnabledStatus } from '@/api/types/common'
 import { MODALITY_LABELS, MONO_FONT_FAMILY } from '@/components/ai/constants'
 import { countExtParams } from '@/components/ai/extParams'
 import { formatMaxTokens, hasTextOutput } from '@/components/ai/modelRules'
@@ -29,16 +30,17 @@ const showTotal = (total: number) => `共 ${total} 条`
 /** 行内菜单：与后端的默认模型保护口径一致，不可执行的动作直接置灰 */
 function rowMenuItems(model: AiModel, channelStatus: EnabledStatus): NonNullable<MenuProps['items']> {
   const textOutput = hasTextOutput(model.outputModalities)
+  const enabled = model.status === EnabledStatus.Enabled
   return [
     {
       key: 'default',
       label: '设为默认',
-      disabled: model.isDefault || model.status !== 1 || channelStatus !== 1 || !textOutput,
+      disabled: model.isDefault || !enabled || channelStatus !== EnabledStatus.Enabled || !textOutput,
     },
     {
       key: 'toggle',
-      label: model.status === 1 ? '停用模型' : '启用模型',
-      disabled: model.status === 1 && model.isDefault,
+      label: enabled ? '停用模型' : '启用模型',
+      disabled: enabled && model.isDefault,
     },
     { type: 'divider' },
     {
@@ -94,8 +96,8 @@ export default function ModelTable({
             </Typography.Text>
             <Flex gap={4} wrap style={{ marginTop: 4 }}>
               {record.isDefault ? <Tag color="processing">默认</Tag> : null}
-              <Tag color={record.status === 1 ? 'success' : 'default'}>
-                {record.status === 1 ? '已启用' : '已停用'}
+              <Tag color={record.status === EnabledStatus.Enabled ? 'success' : 'default'}>
+                {record.status === EnabledStatus.Enabled ? '已启用' : '已停用'}
               </Tag>
               {extCount > 0 ? <Tag>扩展 {extCount}</Tag> : null}
             </Flex>

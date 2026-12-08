@@ -1,5 +1,6 @@
 import { request } from '@/api/client'
 import type { UserPageQuery, UserPageResult } from '@/api/types/admin'
+import type { EnabledStatus } from '@/api/types/common'
 
 /** 管理端用户列表查询（2.7） */
 export function fetchUsers(params: UserPageQuery): Promise<UserPageResult> {
@@ -12,7 +13,7 @@ export function fetchUsers(params: UserPageQuery): Promise<UserPageResult> {
 }
 
 /** 管理端启用 / 禁用账号（2.8） */
-export function updateUserStatus(id: number, status: 0 | 1): Promise<null> {
+export function updateUserStatus(id: number, status: EnabledStatus): Promise<null> {
   return request<null>(`/admin/users/${id}/status`, {
     method: 'PUT',
     body: JSON.stringify({ status }),

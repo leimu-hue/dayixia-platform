@@ -1,4 +1,4 @@
-import type { Modality } from '@/api/types/ai'
+import { Modality } from '@/api/types/ai'
 
 /**
  * 模型的派生判断与展示口径：多处调用点共用，避免同一条业务规则各写一遍。
@@ -11,7 +11,7 @@ import type { Modality } from '@/api/types/ai'
  * 后端口径见 docs/hld/模型配置管理-后端/05-API文档.md（42204 / 42205）。
  */
 export function hasTextOutput(modalities: readonly Modality[] | undefined): boolean {
-  return modalities?.includes('TEXT') ?? false
+  return modalities?.includes(Modality.Text) ?? false
 }
 
 /** 最大输出展示：0 表示不指定上限，展示为「默认」而不是字面上的 0 */

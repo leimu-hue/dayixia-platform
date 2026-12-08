@@ -15,10 +15,10 @@ import { apiErrorMessage } from '@/api/client'
 import type {
   AiChannel,
   AiModel,
-  EnabledStatus,
   ModelPageQuery,
   ModelTestResult,
 } from '@/api/types/ai'
+import { EnabledStatus } from '@/api/types/common'
 import ChannelList from '@/components/ai/ChannelList'
 import ChannelSummary from '@/components/ai/ChannelSummary'
 import ConnectivityTestModal from '@/components/ai/ConnectivityTestModal'
@@ -60,8 +60,8 @@ const INITIAL_QUERY: ModelQueryState = {
 }
 const STATUS_OPTIONS: { label: string; value: StatusFilterValue }[] = [
   { label: '全部状态', value: 'all' },
-  { label: '已启用', value: 1 },
-  { label: '已停用', value: 0 },
+  { label: '已启用', value: EnabledStatus.Enabled },
+  { label: '已停用', value: EnabledStatus.Disabled },
 ]
 
 function toPageQuery(channelId: number, query: ModelQueryState): ModelPageQuery {
@@ -107,7 +107,9 @@ export default function ModelConfigPage() {
     mutationFn: (vars: { id: number; status: EnabledStatus }) =>
       updateChannelStatus(vars.id, vars.status),
     onSuccess: (_data, vars) => {
-      message.success(vars.status === 1 ? '通道已启用' : '通道已停用，其下模型不可用')
+      message.success(
+        vars.status === EnabledStatus.Enabled ? '通道已启用' : '通道已停用，其下模型不可用',
+      )
       refreshChannels()
     },
     onError: (error) => {
@@ -120,7 +122,7 @@ export default function ModelConfigPage() {
     mutationFn: (vars: { id: number; status: EnabledStatus }) =>
       updateModelStatus(vars.id, vars.status),
     onSuccess: (_data, vars) => {
-      message.success(vars.status === 1 ? '模型已启用' : '模型已停用')
+      message.success(vars.status === EnabledStatus.Enabled ? '模型已启用' : '模型已停用')
       refreshModels()
     },
     onError: (error) => {
@@ -205,7 +207,11 @@ export default function ModelConfigPage() {
       return
     }
     if (action === 'toggle') {
-      modelStatusMutation.mutate({ id: model.id, status: model.status === 1 ? 0 : 1 })
+      modelStatusMutation.mutate({
+        id: model.id,
+        status:
+          model.status === EnabledStatus.Enabled ? EnabledStatus.Disabled : EnabledStatus.Enabled,
+      })
       return
     }
     setDeleteTarget(model)

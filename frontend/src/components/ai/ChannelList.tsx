@@ -1,6 +1,7 @@
 import { Empty, Tag } from 'antd'
 import { useEffect, useRef } from 'react'
 import type { AiChannel } from '@/api/types/ai'
+import { EnabledStatus } from '@/api/types/common'
 import styles from '@/components/ai/ChannelList.module.css'
 
 /** 静态空态 JSX 提到模块级，避免每次渲染重建（rendering-hoist-jsx） */
@@ -57,8 +58,8 @@ export default function ChannelList({ channels, selectedId, onSelect }: ChannelL
           >
             <span className={channelTop}>
               <span className={channelName}>{channel.name}</span>
-              <Tag color={channel.status === 1 ? 'success' : 'default'}>
-                {channel.status === 1 ? '已启用' : '已停用'}
+              <Tag color={channel.status === EnabledStatus.Enabled ? 'success' : 'default'}>
+                {channel.status === EnabledStatus.Enabled ? '已启用' : '已停用'}
               </Tag>
             </span>
             <span className={channelMeta}>

@@ -72,6 +72,12 @@ describe('SkillTable', () => {
     expect(screen.queryByRole('button', { name: '同步' })).not.toBeInTheDocument()
   })
 
+  it('上传来源没有来源地址时只显示类型标签，不渲染空占位', () => {
+    renderTable([uploadSkill])
+    expect(screen.getByText('本地上传')).toBeInTheDocument()
+    expect(screen.queryByText('—')).not.toBeInTheDocument()
+  })
+
   it('列表为空时给出下一步动作', () => {
     renderTable([])
     expect(

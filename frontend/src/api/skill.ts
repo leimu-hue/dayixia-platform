@@ -7,10 +7,10 @@ import type {
   SkillPageResult,
   SkillRemoteImportPayload,
   SkillResource,
-  SkillStatus,
   SkillUpdatePayload,
   SkillUploadPayload,
 } from '@/api/types/skill'
+import type { EnabledStatus } from '@/api/types/common'
 
 /**
  * 资源路径逐段编码：后端用 `{*path}` 接收带 `/` 的相对路径，
@@ -65,7 +65,7 @@ export function updateSkill(id: number, payload: SkillUpdatePayload): Promise<Sk
 }
 
 /** 启用 / 停用技能（2.6） */
-export function updateSkillStatus(id: number, status: SkillStatus): Promise<null> {
+export function updateSkillStatus(id: number, status: EnabledStatus): Promise<null> {
   return request<null>(`/admin/ai/skills/${id}/status`, {
     method: 'PUT',
     body: JSON.stringify({ status }),

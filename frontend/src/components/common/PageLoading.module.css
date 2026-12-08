@@ -1,0 +1,9 @@
+/*
+ * 路由与页面的统一加载态：占住内容区高度，避免 chunk 下载期间布局塌陷。
+ */
+.loading {
+  display: flex;
+  min-height: 60vh;
+  align-items: center;
+  justify-content: center;
+}

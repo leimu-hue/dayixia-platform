@@ -120,6 +120,10 @@ dayixia:
           - codeload.github.com
           - raw.githubusercontent.com
         github-api-base-url: https://api.github.com
+        # GitHub token：只从环境变量注入，用于提升配额（匿名 60 次/小时 → 5000 次/小时）
+        github-token: ${GITHUB_TOKEN:}
+        # 回环 / 内网段校验开关：生产保持 false；本地用系统代理访问 GitHub 时由 application-dev.yml 打开
+        allow-local-address: false
         user-agent: dayixia-skill-importer/1.0
       catalog:
         # 技能目录描述最大长度（3–1000）

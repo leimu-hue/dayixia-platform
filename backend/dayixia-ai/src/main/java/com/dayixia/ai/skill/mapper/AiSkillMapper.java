@@ -27,16 +27,6 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
     }
 
     /**
-     * LIKE 通配符转义。
-     *
-     * <p>转义字符取 {@code !} 而非反斜杠：反斜杠在不同数据库里的字面量含义不一致
-     * （MySQL 解释为单字符、SQLite 原样两字符），{@code ESCAPE} 要求单字符时只有前者成立。
-     */
-    private static String escapeLike(String value) {
-        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
-    }
-
-    /**
      * 按关键字、状态、来源分页查询，按排序值、名称升序。
      *
      * @param page       分页参数
@@ -55,8 +45,10 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
             wrapper.eq(AiSkill::getSourceType, sourceType);
         }
         if (keyword != null && !keyword.isBlank()) {
-            String pattern = "%" + escapeLike(keyword.trim()) + "%";
-            wrapper.apply("(`name` LIKE {0} ESCAPE '!' OR `description` LIKE {0} ESCAPE '!')", pattern);
+            wrapper.and(condition -> condition
+                    .like(AiSkill::getName, keyword)
+                    .or()
+                    .like(AiSkill::getDescription, keyword));
         }
         wrapper.orderByAsc(AiSkill::getSort).orderByAsc(AiSkill::getName);
         return selectPage(page, wrapper);

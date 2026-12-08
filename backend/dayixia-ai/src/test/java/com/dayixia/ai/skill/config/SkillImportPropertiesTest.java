@@ -17,7 +17,7 @@ class SkillImportPropertiesTest {
     @Test
     void defaultsApplyWhenAllValuesMissing() {
         SkillImportProperties properties = new SkillImportProperties(
-                null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
         assertThat(properties.maxPackageSize()).isEqualTo(DataSize.ofMegabytes(10));
         assertThat(properties.maxExtractedSize()).isEqualTo(DataSize.ofMegabytes(10));
@@ -31,6 +31,8 @@ class SkillImportPropertiesTest {
         assertThat(properties.allowedHosts()).containsExactly("github.com", "api.github.com",
                 "codeload.github.com", "raw.githubusercontent.com");
         assertThat(properties.githubApiBaseUrl()).isEqualTo("https://api.github.com");
+        assertThat(properties.allowLocalAddress()).isFalse();
+        assertThat(properties.githubToken()).isEmpty();
         assertThat(properties.userAgent()).isEqualTo("dayixia-skill-importer/1.0");
     }
 
@@ -38,7 +40,7 @@ class SkillImportPropertiesTest {
     void nonPositiveValuesFallBackAndHostsAreNormalized() {
         SkillImportProperties properties = new SkillImportProperties(
                 DataSize.ofBytes(0), null, null, null, 0, -1, Duration.ZERO, Duration.ofSeconds(-1), 99,
-                List.of(" Gitee.com ", "  "), "https://api.github.com/", " agent/2.0 ");
+                List.of(" Gitee.com ", "  "), true, "https://api.github.com/", " ghp_token ", " agent/2.0 ");
 
         assertThat(properties.maxPackageSize()).isEqualTo(DataSize.ofMegabytes(10));
         assertThat(properties.maxFiles()).isEqualTo(200);
@@ -47,14 +49,24 @@ class SkillImportPropertiesTest {
         assertThat(properties.readTimeout()).isEqualTo(Duration.ofSeconds(30));
         assertThat(properties.maxRedirects()).isEqualTo(10);
         assertThat(properties.allowedHosts()).containsExactly("gitee.com");
+        assertThat(properties.allowLocalAddress()).isTrue();
         assertThat(properties.githubApiBaseUrl()).isEqualTo("https://api.github.com");
+        assertThat(properties.githubToken()).isEqualTo("ghp_token");
         assertThat(properties.userAgent()).isEqualTo("agent/2.0");
+    }
+
+    @Test
+    void githubTokenNeverAppearsInToString() {
+        SkillImportProperties properties = new SkillImportProperties(null, null, null, null, null, null, null,
+                null, null, null, null, null, "ghp_secret", null);
+
+        assertThat(properties.toString()).contains("githubToken=***").doesNotContain("ghp_secret");
     }
 
     @Test
     void nonHttpsGithubApiBaseUrlFailsFast() {
         assertThatThrownBy(() -> new SkillImportProperties(null, null, null, null, null, null, null, null, null,
-                null, "http://api.github.com", null))
+                null, null, "http://api.github.com", null, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("https");
     }

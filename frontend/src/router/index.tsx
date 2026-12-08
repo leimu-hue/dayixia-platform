@@ -1,21 +1,15 @@
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react'
-import { message, Spin } from 'antd'
+import { message } from 'antd'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import { UserRole } from '@/api/types/user'
 import ErrorBoundary from '@/components/common/ErrorBoundary'
+import PageLoading from '@/components/common/PageLoading'
 import { useAuth } from '@/context/AuthContext'
-import { routedItems, type NavItem } from '@/router/navigation'
+import { NavRole, routedItems, type NavItem } from '@/router/navigation'
 
 // 外壳与登录页懒加载：未登录的登录首屏不下载 ProLayout（页面组件在 navigation 里懒加载）
 const App = lazy(() => import('@/App'))
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
-
-function PageLoading() {
-  return (
-    <div style={{ display: 'flex', minHeight: '60vh', alignItems: 'center', justifyContent: 'center' }}>
-      <Spin size="large" />
-    </div>
-  )
-}
 
 /** 跳转并提示：用于无权限等需要带说明的重定向 */
 function RedirectWithNotice({ to, notice }: { to: string; notice: string }) {
@@ -44,7 +38,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 /** 需管理员守卫：非管理员跳回首页并提示无权限 */
 function RequireAdmin({ children }: { children: ReactNode }) {
   const { user } = useAuth()
-  if (user?.role !== 'admin') {
+  if (user?.role !== UserRole.Admin) {
     return <RedirectWithNotice to="/" notice="无权限访问该页面" />
   }
   return <>{children}</>
@@ -62,7 +56,7 @@ function GuestOnly({ children }: { children: ReactNode }) {
 function HomeEntry({ children }: { children: ReactNode }) {
   const { user, status } = useAuth()
   if (status === 'loading') return <PageLoading />
-  if (user?.role === 'admin') return <Navigate to="/admin/users" replace />
+  if (user?.role === UserRole.Admin) return <Navigate to="/admin/users" replace />
   return <>{children}</>
 }
 
@@ -73,9 +67,9 @@ const LEADING_SLASH = /^\//
 function guardedPage(item: NavItem): ReactNode {
   const Page = item.component
   if (!Page) return null
-  const roles = item.roles ?? ['guest', 'user', 'admin']
-  if (roles.includes('guest')) return <Page />
-  if (roles.includes('user')) {
+  const roles = item.roles ?? [NavRole.Guest, NavRole.User, NavRole.Admin]
+  if (roles.includes(NavRole.Guest)) return <Page />
+  if (roles.includes(NavRole.User)) {
     return (
       <RequireAuth>
         <Page />

@@ -2,14 +2,24 @@
  * 模型配置管理出入参类型，字段严格对应 docs/hld/模型配置管理-后端/05-API文档.md。
  */
 
-/** 内容模态：文本 / 图片 / 音频 / 视频 */
-export type Modality = 'TEXT' | 'IMAGE' | 'AUDIO' | 'VIDEO'
+import type { EnabledStatus } from '@/api/types/common'
 
-/** 接入协议：本期仅支持 OpenAI 兼容 */
-export type ModelProtocol = 'OPENAI_COMPATIBLE'
+/** 内容模态，对齐后端 ai.modelconfig.api.enums.Modality */
+export const Modality = {
+  Text: 'TEXT',
+  Image: 'IMAGE',
+  Audio: 'AUDIO',
+  Video: 'VIDEO',
+} as const
 
-/** 启停状态：0-停用，1-启用 */
-export type EnabledStatus = 0 | 1
+export type Modality = (typeof Modality)[keyof typeof Modality]
+
+/** 接入协议，对齐后端 ai.modelconfig.api.enums.ModelProtocol：本期仅支持 OpenAI 兼容 */
+export const ModelProtocol = {
+  OpenAiCompatible: 'OPENAI_COMPATIBLE',
+} as const
+
+export type ModelProtocol = (typeof ModelProtocol)[keyof typeof ModelProtocol]
 
 /** 扩展参数：JSON 对象，值允许字符串/数字/布尔/对象/数组 */
 export type ExtParams = Record<string, unknown>
@@ -122,15 +132,18 @@ export interface ModelUpdatePayload {
   sort: number
 }
 
-/** 连通性测试结果分类（API 文档 2.12） */
-export type ConnectivityCategory =
-  | 'SUCCESS'
-  | 'AUTH_FAILED'
-  | 'MODEL_NOT_FOUND'
-  | 'TIMEOUT'
-  | 'NETWORK'
-  | 'SERVER_ERROR'
-  | 'UNKNOWN'
+/** 连通性测试结果分类，对齐后端 ai.modelconfig.api.enums.ConnectivityCategory */
+export const ConnectivityCategory = {
+  Success: 'SUCCESS',
+  AuthFailed: 'AUTH_FAILED',
+  ModelNotFound: 'MODEL_NOT_FOUND',
+  Timeout: 'TIMEOUT',
+  Network: 'NETWORK',
+  ServerError: 'SERVER_ERROR',
+  Unknown: 'UNKNOWN',
+} as const
+
+export type ConnectivityCategory = (typeof ConnectivityCategory)[keyof typeof ConnectivityCategory]
 
 /** 连通性测试结果（API 文档 2.12），不落库 */
 export interface ModelTestResult {

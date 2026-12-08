@@ -35,6 +35,8 @@ class SkillPropertiesBindingTest {
                         "dayixia.ai.skill.import.allowed-hosts[0]=github.com",
                         "dayixia.ai.skill.import.allowed-hosts[1]=api.github.com",
                         "dayixia.ai.skill.import.github-api-base-url=https://api.github.com",
+                        "dayixia.ai.skill.import.github-token=ghp_binding",
+                        "dayixia.ai.skill.import.allow-local-address=true",
                         "dayixia.ai.skill.import.user-agent=dayixia-skill-importer/1.0",
                         "dayixia.ai.skill.catalog.description-max-length=500",
                         "dayixia.ai.skill.storage.root=./data/skills")
@@ -45,6 +47,8 @@ class SkillPropertiesBindingTest {
                     assertThat(properties.maxContentSize()).isEqualTo(DataSize.ofKilobytes(256));
                     assertThat(properties.connectTimeout()).isEqualTo(Duration.ofSeconds(5));
                     assertThat(properties.allowedHosts()).containsExactly("github.com", "api.github.com");
+                    assertThat(properties.githubToken()).isEqualTo("ghp_binding");
+                    assertThat(properties.allowLocalAddress()).isTrue();
                     assertThat(context.getBean(SkillCatalogProperties.class).descriptionMaxLength()).isEqualTo(500);
                     assertThat(context.getBean(SkillStorageProperties.class).root()).isEqualTo("./data/skills");
                 });

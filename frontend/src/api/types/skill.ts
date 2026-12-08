@@ -2,11 +2,16 @@
  * 技能管理出入参类型，字段严格对应 docs/hld/技能管理-后端/05-API文档.md。
  */
 
-/** 技能来源：本地上传 / GitHub 仓库 / 远程 HTTPS 地址 */
-export type SkillSourceType = 'UPLOAD' | 'GITHUB' | 'URL'
+import type { EnabledStatus } from '@/api/types/common'
 
-/** 启停状态：0-停用，1-启用 */
-export type SkillStatus = 0 | 1
+/** 技能来源，对齐后端 ai.skill.api.enums.SkillSourceType */
+export const SkillSourceType = {
+  Upload: 'UPLOAD',
+  Github: 'GITHUB',
+  Url: 'URL',
+} as const
+
+export type SkillSourceType = (typeof SkillSourceType)[keyof typeof SkillSourceType]
 
 /** 技能摘要（API 文档 2.1）：不含正文与资源内容 */
 export interface Skill {
@@ -14,7 +19,7 @@ export interface Skill {
   name: string
   description: string
   whenToUse: string
-  status: SkillStatus
+  status: EnabledStatus
   sort: number
   sourceType: SkillSourceType
   /** 本地上传为空串 */
@@ -57,7 +62,7 @@ export interface SkillPageQuery {
   size: number
   /** 名称或描述关键字，最长 64 */
   keyword?: string
-  status?: SkillStatus
+  status?: EnabledStatus
   /** 省略表示全部来源 */
   sourceType?: SkillSourceType
 }

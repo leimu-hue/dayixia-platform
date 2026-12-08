@@ -10,7 +10,7 @@ import { Form, message, Typography, theme } from 'antd'
 import { useRef, useState } from 'react'
 import { createModel, updateModel } from '@/api/ai'
 import { ApiError, apiErrorMessage } from '@/api/client'
-import type { AiChannel, AiModel, Modality, ModelUpdatePayload } from '@/api/types/ai'
+import { Modality, type AiChannel, type AiModel, type ModelUpdatePayload } from '@/api/types/ai'
 import { trimText } from '@/components/common/formValues'
 import { MODALITY_OPTIONS } from '@/components/ai/constants'
 import ExtParamsField from '@/components/ai/ExtParamsField'
@@ -60,8 +60,8 @@ export default function ModelFormModal({ channel, model, onClose, onSaved }: Mod
     : {
         modelKey: '',
         displayName: '',
-        inputModalities: ['TEXT'],
-        outputModalities: ['TEXT'],
+        inputModalities: [Modality.Text],
+        outputModalities: [Modality.Text],
         temperature: 1,
         maxTokens: 0,
         extParamsText: '',

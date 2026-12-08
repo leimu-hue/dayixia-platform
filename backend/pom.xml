@@ -39,6 +39,8 @@
         <mybatis-plus.version>3.5.19</mybatis-plus.version>
         <!-- JWT 登录凭证签发解析 -->
         <jjwt.version>0.12.6</jjwt.version>
+        <!-- GitHub 仓库读取（技能导入取源）；1.330 起改用 PropertyNamingStrategies，兼容 Boot 4 管理的 Jackson 2.21 -->
+        <github-api.version>1.330</github-api.version>
     </properties>
 
     <dependencyManagement>
@@ -59,6 +61,11 @@
                 <groupId>org.mapstruct</groupId>
                 <artifactId>mapstruct</artifactId>
                 <version>${mapstruct.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.kohsuke</groupId>
+                <artifactId>github-api</artifactId>
+                <version>${github-api.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.dayixia</groupId>

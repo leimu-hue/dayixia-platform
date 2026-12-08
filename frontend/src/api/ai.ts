@@ -4,13 +4,13 @@ import type {
   AiModel,
   ChannelCreatePayload,
   ChannelUpdatePayload,
-  EnabledStatus,
   ModelCreatePayload,
   ModelPageQuery,
   ModelPageResult,
   ModelTestResult,
   ModelUpdatePayload,
 } from '@/api/types/ai'
+import type { EnabledStatus } from '@/api/types/common'
 
 /** 查询全部接入通道（2.1）：含模型数与脱敏密钥 */
 export function fetchChannels(): Promise<AiChannel[]> {

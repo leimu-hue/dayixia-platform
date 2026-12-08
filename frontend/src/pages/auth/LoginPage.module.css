@@ -1,0 +1,84 @@
+/*
+ * 登录 / 注册页样式：卡片、品牌标识与背景光晕。
+ * 品牌色沿用 main.tsx 的 theme.token.colorPrimary(#2E5BFF)，工作台底色沿用 colorBgLayout(#F4F6FB)，
+ * 改主题时两处一起改。
+ */
+.page {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: 24px;
+  background: #f4f6fb;
+}
+
+/* 背后一层极淡的渐变光晕，呼应品牌渐变 */
+.glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(720px 380px at 18% -10%, rgba(46, 91, 255, 0.16), transparent 62%),
+    radial-gradient(560px 320px at 92% 112%, rgba(35, 196, 232, 0.14), transparent 62%);
+}
+
+.panel {
+  position: relative;
+  box-sizing: border-box;
+  width: 400px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 40px 40px 28px;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow:
+    0 16px 48px rgba(31, 35, 48, 0.08),
+    0 2px 8px rgba(31, 35, 48, 0.04);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brandMark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2e5bff 0%, #23c4e8 100%);
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.brandName {
+  color: #1f2330;
+  font-size: 26px;
+  font-weight: 640;
+  letter-spacing: -0.5px;
+}
+
+.title {
+  margin: 28px 0 20px;
+  color: #1f2330;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.switchLine {
+  margin-top: 20px;
+  color: #5a6072;
+  font-size: 14px;
+  text-align: center;
+}
+
+.switchButton {
+  padding: 0 4px;
+}

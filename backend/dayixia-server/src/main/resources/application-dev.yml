@@ -1,0 +1,10 @@
+# 开发画像：只放开本地调试需要的能力，生产（prod）保持 application.yml 的严格默认值。
+# 激活方式：SPRING_PROFILES_ACTIVE=dev，或 IDE 的 Active profiles 填 dev；不激活则与应用默认行为一致。
+dayixia:
+  ai:
+    skill:
+      import:
+        # 本机 GitHub 加速代理（Watt Toolkit / Steam++ 等）会把 github.com、api.github.com 写进 hosts
+        # 指向 127.0.0.1，默认的回环 / 内网段校验会把这类地址判成内网探测并返回 42210。
+        # 开发画像放开地址段校验，仅保留 https + 主机允许列表两关；生产必须为 false。
+        allow-local-address: true

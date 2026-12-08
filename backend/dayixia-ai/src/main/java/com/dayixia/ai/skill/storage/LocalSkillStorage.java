@@ -138,8 +138,6 @@ public class LocalSkillStorage implements SkillStorage {
                 throw new BusinessException(ErrorCode.SKILL_STORAGE_ERROR, relativePath);
             }
             return Files.readAllBytes(real);
-        } catch (NoSuchFileException e) {
-            throw new BusinessException(ErrorCode.SKILL_STORAGE_ERROR, e, relativePath);
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.SKILL_STORAGE_ERROR, e, relativePath);
         }

@@ -1,4 +1,4 @@
-import type { SkillSourceType } from '@/api/types/skill'
+import { SkillSourceType } from '@/api/types/skill'
 
 /**
  * 技能展示层的纯函数：字节数、来源地址与元数据的格式化。
@@ -16,7 +16,7 @@ export function formatSkillSize(bytes: number): string {
 
 /** 远程来源（GitHub / 远程地址）才支持重新同步；上传来源没有来源地址 */
 export function isRemoteSkill(sourceType: SkillSourceType): boolean {
-  return sourceType !== 'UPLOAD'
+  return sourceType !== SkillSourceType.Upload
 }
 
 /** 来源地址去掉协议前缀展示：表格列宽有限，`https://` 只是噪音 */

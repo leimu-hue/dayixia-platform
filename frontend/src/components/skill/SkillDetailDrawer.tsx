@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   Alert,
   Button,
@@ -13,8 +13,10 @@ import {
 import { useState } from 'react'
 import { apiErrorMessage } from '@/api/client'
 import { fetchSkill, fetchSkillResource } from '@/api/skill'
-import type { SkillDetail } from '@/api/types/skill'
-import { MONO_FONT_FAMILY, SOURCE_TYPE_LABELS } from '@/components/skill/constants'
+import { EnabledStatus } from '@/api/types/common'
+import { SkillSourceType, type SkillDetail } from '@/api/types/skill'
+import FilePreview from '@/components/common/FilePreview'
+import { MONO_FONT_FAMILY, SKILL_ENTRY_FILE, SOURCE_TYPE_LABELS } from '@/components/skill/constants'
 import {
   formatMetadataValue,
   formatSkillSize,
@@ -24,22 +26,6 @@ import {
 } from '@/components/skill/format'
 
 type DetailTab = 'content' | 'files' | 'metadata'
-
-/** 正文与资源预览共用的等宽块样式：内容可能很长，滚动交给外层的固定高度容器 */
-const preStyle = {
-  margin: 0,
-  padding: 12,
-  background: 'rgba(0, 0, 0, 0.02)',
-  border: '1px solid rgba(0, 0, 0, 0.06)',
-  borderRadius: 8,
-  maxHeight: '54vh',
-  overflow: 'auto',
-  whiteSpace: 'pre-wrap' as const,
-  wordBreak: 'break-word' as const,
-  fontFamily: MONO_FONT_FAMILY,
-  fontSize: 12.5,
-  lineHeight: 1.7,
-}
 
 interface SkillDetailDrawerProps {
   skillId: number
@@ -77,14 +63,19 @@ export default function SkillDetailDrawer({
     queryKey: ['ai', 'skill', skillId, 'resource', activePath],
     queryFn: () => fetchSkillResource(skillId, activePath ?? ''),
     enabled: activePath !== null,
+    // 换文件时先沿用上一个文件的内容再替换：否则内容区会先塌成一个小 loading 再撑开，看着像闪一下
+    placeholderData: keepPreviousData,
   })
+  // 只在「首次打开」与「换文件等待中」显示加载态；后台静默刷新不打扰阅读
+  const resourceLoading = resourceQuery.isLoading || resourceQuery.isPlaceholderData
 
   const renderContent = () => {
     if (!detail) return null
     if (!detail.content) {
       return <Typography.Text type="secondary">该技能没有指令正文。</Typography.Text>
     }
-    return <pre style={preStyle}>{detail.content}</pre>
+    // 正文恒为 Markdown，路径只用于让预览器判定渲染方式
+    return <FilePreview path={SKILL_ENTRY_FILE} content={detail.content} />
   }
 
   const renderFiles = () => {
@@ -146,12 +137,7 @@ export default function SkillDetailDrawer({
           })}
         </div>
 
-        <div>
-          {resourceQuery.isLoading ? (
-            <Flex justify="center" style={{ padding: 24 }}>
-              <Spin />
-            </Flex>
-          ) : null}
+        <div style={{ position: 'relative' }}>
           {resourceQuery.error ? (
             <Alert
               type="error"
@@ -165,7 +151,47 @@ export default function SkillDetailDrawer({
               }
             />
           ) : null}
-          {resourceQuery.data ? <pre style={preStyle}>{resourceQuery.data.content}</pre> : null}
+          {resourceQuery.data ? (
+            <>
+              {/* 等待新文件时把旧内容压暗，切换完成再恢复，避免整块内容区消失 */}
+              <div
+                style={{
+                  opacity: resourceQuery.isPlaceholderData ? 0.35 : 1,
+                  transition: 'opacity 120ms',
+                }}
+              >
+                <FilePreview path={resourceQuery.data.path} content={resourceQuery.data.content} />
+              </div>
+              {resourceLoading ? (
+                <Flex
+                  align="center"
+                  justify="center"
+                  style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+                >
+                  {/* 白底小胶囊：压暗后的正文上仍能看清加载指示，不必整块替换内容 */}
+                  <Flex
+                    align="center"
+                    gap={8}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      background: 'rgba(255, 255, 255, 0.92)',
+                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
+                    }}
+                  >
+                    <Spin size="small" />
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      读取中
+                    </Typography.Text>
+                  </Flex>
+                </Flex>
+              ) : null}
+            </>
+          ) : resourceLoading ? (
+            <Flex justify="center" style={{ padding: 24 }}>
+              <Spin />
+            </Flex>
+          ) : null}
         </div>
       </div>
     )
@@ -195,22 +221,44 @@ export default function SkillDetailDrawer({
 
   const renderSummary = () => {
     if (!detail) return null
-    const sourceContent = detail.sourceUrl ? (
-      detail.sourceType === 'UPLOAD' ? (
-        <span style={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12.5 }}>{detail.sourceUrl}</span>
-      ) : (
-        <a
-          href={detail.sourceUrl}
-          target="_blank"
-          rel="noreferrer"
-          style={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12.5 }}
-        >
-          {detail.sourceUrl}
-        </a>
-      )
-    ) : (
-      '—'
-    )
+    // 本地上传没有来源地址、也没有分支 / 路径：标题区的类型标签已说明来源，这两行整行不出
+    const sourceItems = detail.sourceUrl
+      ? [
+          {
+            key: 'source',
+            label: '来源',
+            children:
+              detail.sourceType === SkillSourceType.Upload ? (
+                <span style={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12.5 }}>
+                  {detail.sourceUrl}
+                </span>
+              ) : (
+                <a
+                  href={detail.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12.5 }}
+                >
+                  {detail.sourceUrl}
+                </a>
+              ),
+          },
+        ]
+      : []
+    const locationItems =
+      detail.sourceRef || detail.sourcePath
+        ? [
+            {
+              key: 'sourceLocation',
+              label: '分支 / 路径',
+              children: (
+                <span style={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12.5 }}>
+                  {[detail.sourceRef, detail.sourcePath].filter(Boolean).join(' · ')}
+                </span>
+              ),
+            },
+          ]
+        : []
     return (
       <Descriptions
         size="small"
@@ -219,16 +267,8 @@ export default function SkillDetailDrawer({
         items={[
           { key: 'description', label: '描述', children: detail.description || '—' },
           { key: 'whenToUse', label: '使用提示', children: detail.whenToUse || '—' },
-          { key: 'source', label: '来源', children: sourceContent },
-          {
-            key: 'sourceLocation',
-            label: '分支 / 路径',
-            children: (
-              <span style={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12.5 }}>
-                {detail.sourceRef || '—'} · {detail.sourcePath || '—'}
-              </span>
-            ),
-          },
+          ...sourceItems,
+          ...locationItems,
           {
             key: 'ownership',
             label: '调用归属',
@@ -299,8 +339,8 @@ export default function SkillDetailDrawer({
               {detail.name}
             </Typography.Title>
             <Flex gap={4} wrap style={{ marginTop: 4 }}>
-              <Tag color={detail.status === 1 ? 'success' : 'default'}>
-                {detail.status === 1 ? '已启用' : '已停用'}
+              <Tag color={detail.status === EnabledStatus.Enabled ? 'success' : 'default'}>
+                {detail.status === EnabledStatus.Enabled ? '已启用' : '已停用'}
               </Tag>
               <Tag color={isRemoteSkill(detail.sourceType) ? 'processing' : 'default'}>
                 {SOURCE_TYPE_LABELS[detail.sourceType]}
@@ -324,7 +364,7 @@ export default function SkillDetailDrawer({
               删除
             </Button>
             <Button disabled={actionPending} onClick={() => onToggle(detail)}>
-              {detail.status === 1 ? '停用' : '启用'}
+              {detail.status === EnabledStatus.Enabled ? '停用' : '启用'}
             </Button>
             <Button type="primary" disabled={actionPending} onClick={() => onEdit(detail)}>
               编辑

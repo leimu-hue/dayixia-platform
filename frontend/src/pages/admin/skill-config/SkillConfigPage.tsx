@@ -4,12 +4,8 @@ import { Alert, Button, Card, Flex, Input, Modal, Select, Typography, message } 
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { apiErrorMessage } from '@/api/client'
 import { deleteSkill, fetchSkills, resyncSkill, updateSkillStatus } from '@/api/skill'
-import type {
-  Skill,
-  SkillPageQuery,
-  SkillSourceType,
-  SkillStatus,
-} from '@/api/types/skill'
+import { EnabledStatus } from '@/api/types/common'
+import type { Skill, SkillPageQuery, SkillSourceType } from '@/api/types/skill'
 import {
   SOURCE_TYPE_OPTIONS,
   STATUS_OPTIONS,
@@ -28,7 +24,7 @@ interface SkillQueryState {
   page: number
   size: number
   keyword: string
-  status: SkillStatus | undefined
+  status: EnabledStatus | undefined
   sourceType: SkillSourceType | undefined
 }
 
@@ -108,10 +104,10 @@ export default function SkillConfigPage() {
   const refreshDetail = () => void queryClient.invalidateQueries({ queryKey: ['ai', 'skill'] })
 
   const statusMutation = useMutation({
-    mutationFn: (vars: { id: number; status: SkillStatus }) =>
+    mutationFn: (vars: { id: number; status: EnabledStatus }) =>
       updateSkillStatus(vars.id, vars.status),
     onSuccess: (_data, vars) => {
-      message.success(vars.status === 1 ? '技能已启用' : '技能已停用')
+      message.success(vars.status === EnabledStatus.Enabled ? '技能已启用' : '技能已停用')
       refreshList()
       refreshDetail()
     },
@@ -162,11 +158,11 @@ export default function SkillConfigPage() {
   }, [keywordInput])
 
   const handleToggle = (skill: Skill) => {
-    if (skill.status === 1) {
+    if (skill.status === EnabledStatus.Enabled) {
       setConfirmState({ kind: 'disable', skill })
       return
     }
-    statusMutation.mutate({ id: skill.id, status: 1 })
+    statusMutation.mutate({ id: skill.id, status: EnabledStatus.Enabled })
   }
 
   const handleConfirmOk = async () => {
@@ -187,7 +183,7 @@ export default function SkillConfigPage() {
       if (!synced) return
     } else {
       const updated = await statusMutation
-        .mutateAsync({ id: skill.id, status: 0 })
+        .mutateAsync({ id: skill.id, status: EnabledStatus.Disabled })
         .then(
           () => true,
           () => false,

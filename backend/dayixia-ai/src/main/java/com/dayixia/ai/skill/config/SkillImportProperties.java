@@ -13,6 +13,10 @@ import java.util.Locale;
  *
  * <p>所有项都有默认值，缺失或越界一律回落到默认值，不改变启动条件；
  * 远程允许列表为空时回落到默认 GitHub 域名，且统一小写去空白后比较。
+ * {@code githubToken} 为空表示匿名访问（每小时 60 次），配置后按该 token 的配额走；
+ * 该值应从环境变量注入，不进仓库。
+ * {@code allowLocalAddress} 只供开发画像使用：本机加速代理会把 GitHub 域名指到 127.0.0.1，
+ * 生产必须保持 {@code false}（默认值），否则导入接口会退化成内网探测入口。
  */
 @ConfigurationProperties(prefix = "dayixia.ai.skill.import")
 public record SkillImportProperties(
@@ -26,7 +30,9 @@ public record SkillImportProperties(
         Duration readTimeout,
         Integer maxRedirects,
         List<String> allowedHosts,
+        Boolean allowLocalAddress,
         String githubApiBaseUrl,
+        String githubToken,
         String userAgent) {
 
     /**
@@ -94,8 +100,19 @@ public record SkillImportProperties(
         readTimeout = positive(readTimeout, DEFAULT_READ_TIMEOUT);
         maxRedirects = redirects(maxRedirects);
         allowedHosts = hosts(allowedHosts);
+        allowLocalAddress = allowLocalAddress != null && allowLocalAddress;
         githubApiBaseUrl = githubApiBaseUrl(githubApiBaseUrl);
+        githubToken = blank(githubToken) ? "" : githubToken.trim();
         userAgent = blank(userAgent) ? DEFAULT_USER_AGENT : userAgent.trim();
+    }
+
+    /**
+     * 只列出排查需要的字段，并把 token 打码：record 默认实现会把敏感明文带进日志。
+     */
+    @Override
+    public String toString() {
+        return "SkillImportProperties[githubApiBaseUrl=" + githubApiBaseUrl + ", githubToken="
+                + (githubToken.isEmpty() ? "<empty>" : "***") + ", userAgent=" + userAgent + "]";
     }
 
     private static DataSize positive(DataSize value, DataSize fallback) {

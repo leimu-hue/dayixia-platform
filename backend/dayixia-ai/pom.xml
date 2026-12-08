@@ -37,6 +37,11 @@
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
         </dependency>
+        <!-- GitHub 仓库读取：默认分支与 zipball 下载交给库，避免手写接口调用与 JSON 解析 -->
+        <dependency>
+            <groupId>org.kohsuke</groupId>
+            <artifactId>github-api</artifactId>
+        </dependency>
         <!-- MyBatis-Plus 分页插件（3.5.9+ 起从 extension 拆分为独立模块） -->
         <dependency>
             <groupId>com.baomidou</groupId>

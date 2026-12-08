@@ -1,4 +1,5 @@
 import { Button, Empty, Flex, Space, Switch, Table, Tag, Tooltip, Typography, type TableProps } from 'antd'
+import { EnabledStatus } from '@/api/types/common'
 import type { Skill } from '@/api/types/skill'
 import { MONO_FONT_FAMILY, SOURCE_TYPE_LABELS } from '@/components/skill/constants'
 import { formatSkillSize, isRemoteSkill, shortenSourceUrl } from '@/components/skill/format'
@@ -42,11 +43,11 @@ export default function SkillTable({
   onResync,
   onDelete,
 }: SkillTableProps) {
+  // 名称与描述不限宽，由固定布局把剩余空间给它；其余列定宽，避免内容把它们挤成竖排文字
   const columns: TableProps<Skill>['columns'] = [
     {
       title: '技能',
       key: 'skill',
-      width: 320,
       render: (_, record) => (
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 13.5, fontWeight: 600 }}>{record.name}</div>
@@ -75,35 +76,38 @@ export default function SkillTable({
     {
       title: '来源',
       key: 'source',
-      width: 240,
+      width: 180,
       render: (_, record) => (
         <div style={{ minWidth: 0 }}>
           <Tag color={isRemoteSkill(record.sourceType) ? 'processing' : 'default'}>
             {SOURCE_TYPE_LABELS[record.sourceType]}
           </Tag>
-          <Tooltip title={record.sourceUrl}>
-            <div
-              style={{
-                color: 'rgba(0, 0, 0, 0.45)',
-                fontFamily: MONO_FONT_FAMILY,
-                fontSize: 12,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {shortenSourceUrl(record.sourceUrl)}
-            </div>
-          </Tooltip>
+          {/* 本地上传没有来源地址：只留类型标签，不占一行空占位 */}
+          {record.sourceUrl ? (
+            <Tooltip title={record.sourceUrl}>
+              <div
+                style={{
+                  color: 'rgba(0, 0, 0, 0.45)',
+                  fontFamily: MONO_FONT_FAMILY,
+                  fontSize: 12,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {shortenSourceUrl(record.sourceUrl)}
+              </div>
+            </Tooltip>
+          ) : null}
         </div>
       ),
     },
     {
       title: '资源',
       key: 'resource',
-      width: 130,
+      width: 125,
       render: (_, record) => (
-        <span style={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12 }}>
+        <span style={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12, whiteSpace: 'nowrap' }}>
           {record.fileCount} 个 · {formatSkillSize(record.totalSize)}
         </span>
       ),
@@ -111,18 +115,18 @@ export default function SkillTable({
     {
       title: '状态',
       key: 'status',
-      width: 120,
+      width: 110,
       render: (_, record) => (
         <Flex align="center" gap={6}>
           <Switch
             size="small"
-            checked={record.status === 1}
+            checked={record.status === EnabledStatus.Enabled}
             loading={statusPendingId === record.id}
             onChange={() => onToggle(record)}
             aria-label={`切换技能「${record.name}」状态`}
           />
           <span style={{ color: 'rgba(0, 0, 0, 0.45)', fontSize: 12 }}>
-            {record.status === 1 ? '启用' : '停用'}
+            {record.status === EnabledStatus.Enabled ? '启用' : '停用'}
           </span>
         </Flex>
       ),
@@ -130,15 +134,17 @@ export default function SkillTable({
     {
       title: '更新时间',
       key: 'updateTime',
-      width: 170,
+      width: 175,
       render: (_, record) => (
-        <span style={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12 }}>{record.updateTime}</span>
+        <span style={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12, whiteSpace: 'nowrap' }}>
+          {record.updateTime}
+        </span>
       ),
     },
     {
       title: '操作',
       key: 'action',
-      width: 220,
+      width: 195,
       render: (_, record) => (
         <Space size={0}>
           {isRemoteSkill(record.sourceType) ? (
@@ -167,7 +173,9 @@ export default function SkillTable({
       dataSource={skills}
       loading={loading}
       locale={{ emptyText: EMPTY_SKILLS }}
-      scroll={{ x: 1200 }}
+      // 固定布局：列宽按 columns 的 width 生效，长描述只在自己的列里省略，不会把相邻列压成竖排
+      tableLayout="fixed"
+      scroll={{ x: 1020 }}
       pagination={{
         current: page,
         pageSize: size,

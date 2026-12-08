@@ -1,3 +1,4 @@
+import type { EnabledStatus } from '@/api/types/common'
 import type { UserRole } from '@/api/types/user'
 
 /**
@@ -10,7 +11,7 @@ export interface UserPageQuery {
   size: number
   keyword?: string
   /** 账号状态：0-禁用，1-正常；不传查全部 */
-  status?: 0 | 1
+  status?: EnabledStatus
 }
 
 /** 用户列表行（API 文档 2.7） */
@@ -22,7 +23,7 @@ export interface AdminUserItem {
   avatar: string
   role: UserRole
   /** 账号状态：0-禁用，1-正常 */
-  status: 0 | 1
+  status: EnabledStatus
   /** 最近登录时间，yyyy-MM-dd HH:mm:ss */
   lastLoginTime: string
   /** 创建时间，yyyy-MM-dd HH:mm:ss */

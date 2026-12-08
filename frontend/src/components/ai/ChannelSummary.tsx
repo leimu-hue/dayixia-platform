@@ -1,5 +1,6 @@
 import { Button, Flex, Popconfirm, Space, Typography } from 'antd'
-import type { AiChannel, EnabledStatus } from '@/api/types/ai'
+import type { AiChannel } from '@/api/types/ai'
+import { EnabledStatus } from '@/api/types/common'
 import { PROTOCOL_LABELS } from '@/components/ai/constants'
 import { countExtParams } from '@/components/ai/extParams'
 import styles from '@/components/ai/ChannelSummary.module.css'
@@ -20,7 +21,7 @@ export default function ChannelSummary({
   onToggle,
 }: ChannelSummaryProps) {
   const { summary, summaryMeta } = styles
-  const enabled = channel.status === 1
+  const enabled = channel.status === EnabledStatus.Enabled
   const extCount = countExtParams(channel.extParams)
 
   return (
@@ -59,7 +60,9 @@ export default function ChannelSummary({
           description={enabled ? '停用后其下模型不可用。' : '启用后其下模型恢复可用。'}
           okText="确认"
           cancelText="取消"
-          onConfirm={() => onToggle(enabled ? 0 : 1)}
+          onConfirm={() =>
+            onToggle(enabled ? EnabledStatus.Disabled : EnabledStatus.Enabled)
+          }
         >
           <Button size="small" danger={enabled} loading={pending}>
             {enabled ? '停用通道' : '启用通道'}

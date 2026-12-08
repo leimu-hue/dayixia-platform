@@ -2,9 +2,10 @@ import { LoginOutlined } from '@ant-design/icons'
 import { ProLayout, type ProLayoutProps } from '@ant-design/pro-components'
 import { Avatar, Button, Dropdown, Spin, Tooltip, theme, type MenuProps } from 'antd'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
+import PageLoading from '@/components/common/PageLoading'
 import { useAuth } from '@/context/AuthContext'
-import { menuItemsForRole } from '@/router/navigation'
+import { menuItemsForRole, preloadPage } from '@/router/navigation'
 import styles from '@/App.module.css'
 
 /** ProLayout 路由项（对外未导出，经 ProLayoutProps 索引取用） */
@@ -154,17 +155,34 @@ export default function App() {
             </Button>
           ),
       }}
-      menuItemRender={(item, dom) =>
-        item.disabled ? (
-          <Tooltip title="即将上线">
-            <span>{dom}</span>
-          </Tooltip>
-        ) : (
-          <Link to={item.path ?? '/'}>{dom}</Link>
+      menuItemRender={(item, dom) => {
+        if (item.disabled) {
+          return (
+            <Tooltip title="即将上线">
+              <span>{dom}</span>
+            </Tooltip>
+          )
+        }
+        const path = item.path ?? '/'
+        return (
+          <Link
+            to={path}
+            // 悬停 / 聚焦即预热页面 chunk：点开时不用先等整块加载态
+            onMouseEnter={() => preloadPage(path)}
+            onFocus={() => preloadPage(path)}
+          >
+            {dom}
+          </Link>
         )
-      }
+      }}
     >
-      <Outlet />
+      {/*
+        页面 chunk 的加载态只占内容区：外壳（菜单、账号区、折叠态）保持挂载，
+        不随每次路由切换整体卸载重建。
+      */}
+      <Suspense fallback={<PageLoading />}>
+        <Outlet />
+      </Suspense>
     </ProLayout>
   )
 }

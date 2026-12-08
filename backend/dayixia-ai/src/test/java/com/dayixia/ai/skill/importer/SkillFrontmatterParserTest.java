@@ -18,7 +18,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SkillFrontmatterParserTest {
 
     private final SkillFrontmatterParser parser = new SkillFrontmatterParser(
-            new SkillImportProperties(null, null, null, null, null, null, null, null, null, null, null, null),
+            new SkillImportProperties(null, null, null, null, null, null, null, null, null, null, null, null, null,
+                    null),
             new SkillMetadataCodec(new ExtParamsCodec(new ObjectMapper())));
 
     @Test

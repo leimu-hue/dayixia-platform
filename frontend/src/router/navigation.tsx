@@ -6,13 +6,28 @@ import {
   ThunderboltOutlined,
 } from '@ant-design/icons'
 import { lazy, type ComponentType, type ReactNode } from 'react'
-import type { UserRole } from '@/api/types/user'
+import { UserRole } from '@/api/types/user'
 
-const HomePage = lazy(() => import('@/pages/home/HomePage'))
-const ProfilePage = lazy(() => import('@/pages/user/ProfilePage'))
-const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
-const ModelConfigPage = lazy(() => import('@/pages/admin/model-config/ModelConfigPage'))
-const SkillConfigPage = lazy(() => import('@/pages/admin/skill-config/SkillConfigPage'))
+/** 页面模块：与 React.lazy 加载器的返回值一致 */
+type PageModule = { default: ComponentType }
+
+/**
+ * 懒加载页面：组件与 chunk 加载器绑在一起，菜单悬停 / 聚焦时可提前拉取（bundle-preload），
+ * 首次点开时不用先等一整块加载态。
+ */
+function lazyPage(loader: () => Promise<PageModule>) {
+  return {
+    component: lazy(loader),
+    /** 只预热模块，不改页面状态；失败由真正渲染时的 lazy 再处理 */
+    preload: () => loader().then(() => undefined),
+  }
+}
+
+const homePage = lazyPage(() => import('@/pages/home/HomePage'))
+const profilePage = lazyPage(() => import('@/pages/user/ProfilePage'))
+const adminUsersPage = lazyPage(() => import('@/pages/admin/AdminUsersPage'))
+const modelConfigPage = lazyPage(() => import('@/pages/admin/model-config/ModelConfigPage'))
+const skillConfigPage = lazyPage(() => import('@/pages/admin/skill-config/SkillConfigPage'))
 
 /**
  * 导航配置：菜单与路由的唯一事实来源。
@@ -24,8 +39,10 @@ const SkillConfigPage = lazy(() => import('@/pages/admin/skill-config/SkillConfi
  * 菜单与路由的派生逻辑都不用改。
  */
 
-/** 访问口径：guest-未登录也可访问，user-需登录，admin-需管理员 */
-export type NavRole = 'guest' | UserRole
+/** 访问口径：guest-未登录也可访问，其余沿用后端角色取值 */
+export const NavRole = { ...UserRole, Guest: 'guest' } as const
+
+export type NavRole = (typeof NavRole)[keyof typeof NavRole]
 
 export interface NavItem {
   /** 站内路径 */
@@ -35,6 +52,8 @@ export interface NavItem {
   icon?: ReactNode
   /** 页面组件；缺省表示只有菜单入口、暂无页面（即将上线） */
   component?: ComponentType
+  /** 提前加载页面 chunk 的加载器；有 component 时由 lazyPage 一并给出 */
+  preload?: () => Promise<void>
   /** 菜单可见与路由可访问的角色；缺省表示全部角色 */
   roles?: NavRole[]
   /** 有页面但不进菜单（如个人中心） */
@@ -44,47 +63,47 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { path: '/', name: '首页', icon: <HomeOutlined />, component: HomePage, roles: ['guest', 'user'] },
+  { path: '/', name: '首页', icon: <HomeOutlined />, ...homePage, roles: [NavRole.Guest, NavRole.User] },
   {
     path: '/profile',
     name: '个人中心',
-    component: ProfilePage,
-    roles: ['user', 'admin'],
+    ...profilePage,
+    roles: [NavRole.User, NavRole.Admin],
     hidden: true,
   },
   {
     path: '/admin/users',
     name: '用户管理',
     icon: <TeamOutlined />,
-    component: AdminUsersPage,
-    roles: ['admin'],
+    ...adminUsersPage,
+    roles: [NavRole.Admin],
   },
   {
     path: '/admin/models',
     name: '模型管理',
     icon: <DeploymentUnitOutlined />,
-    component: ModelConfigPage,
-    roles: ['admin'],
+    ...modelConfigPage,
+    roles: [NavRole.Admin],
   },
   {
     path: '/admin/skills',
     name: '技能管理',
     icon: <ThunderboltOutlined />,
-    component: SkillConfigPage,
-    roles: ['admin'],
+    ...skillConfigPage,
+    roles: [NavRole.Admin],
   },
   {
     path: '/projects',
     name: '我的项目',
     icon: <AppstoreOutlined />,
-    roles: ['guest', 'user'],
+    roles: [NavRole.Guest, NavRole.User],
     disabled: true,
   },
 ]
 
 /** 当前角色能否看到并进入该导航 */
 export function canAccess(item: NavItem, role: UserRole | undefined): boolean {
-  return item.roles === undefined || item.roles.includes(role ?? 'guest')
+  return item.roles === undefined || item.roles.includes(role ?? NavRole.Guest)
 }
 
 /** 侧边菜单：按角色过滤，隐藏项不出现 */
@@ -95,4 +114,13 @@ export function menuItemsForRole(role: UserRole | undefined): NavItem[] {
 /** 路由表：只有带页面组件的导航才生成路由 */
 export function routedItems(): NavItem[] {
   return NAV_ITEMS.filter((item) => item.component !== undefined)
+}
+
+/**
+ * 预热页面 chunk：菜单悬停 / 聚焦时调用，与页面组件共用同一份加载器（bundle-preload）。
+ * 失败不提示，真正进入页面时 lazy 会重新加载并展示加载态。
+ */
+export function preloadPage(path: string): void {
+  const item = NAV_ITEMS.find((entry) => entry.path === path)
+  void item?.preload?.().catch(() => undefined)
 }
