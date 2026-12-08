@@ -76,6 +76,7 @@ dayixia-platform/
 │   ├── AGENTS.md                     # 前端 AI Agent 约定
 │   ├── src/App.tsx                   # ProLayout 外壳与页面入口
 │   ├── vite.config.ts                # 开发环境 /api 代理到 8080
+│   ├── .env.example                  # 前端环境变量清单（复制为 .env.local）
 │   ├── tsconfig.json                 # TypeScript 严格检查
 │   ├── eslint.config.js              # 代码检查
 │   └── package.json
@@ -115,11 +116,12 @@ mvn -pl dayixia-server spring-boot:run
 
 ### 3. 启动前端
 
-要求 Node 20+。开发服务默认端口 `5173`，`/api` 请求代理到后端 `8080`。
+要求 Node 20+。开发服务默认端口 `5173`，`/api` 请求代理到后端 `8080`。后端不在 `8080` 时改 `.env.local` 里的 `VITE_API_TARGET`（变量清单见 `frontend/.env.example`）。
 
 ```bash
 cd frontend
 pnpm install
+cp .env.example .env.local         # 本地环境变量（.env.local 不入库）
 pnpm dev                           # http://localhost:5173
 pnpm lint                          # ESLint 检查（类型检查由 pnpm build 覆盖）
 ```

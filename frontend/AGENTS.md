@@ -16,12 +16,14 @@
 ```bash
 cd frontend
 pnpm install
-pnpm dev                             # http://localhost:5173，/api 代理到 8080
+pnpm dev                             # http://localhost:5173，/api 代理到 8080（VITE_API_TARGET 可覆盖）
 pnpm lint                            # ESLint 检查（含 React Compiler 诊断）
 pnpm test                            # Vitest 单次运行（pnpm test:watch 进入监听模式）
 pnpm build
 pnpm exec antd info <Component>      # 写 antd / ProComponents 代码前必须先查 API
 ```
+
+环境变量：可用变量清单与默认值见 `.env.example`（入库），本地覆盖复制为 `.env.local`（不入库）；`vite.config.ts` 用 `loadEnv` 读取，shell `export` 的同名变量优先。
 
 ## 3. 硬性规则
 
