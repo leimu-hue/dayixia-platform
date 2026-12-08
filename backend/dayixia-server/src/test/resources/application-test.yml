@@ -1,0 +1,26 @@
+# 集成测试画像：仅测试期生效，不进入产物
+# 数据源由 Testcontainers 的 @ServiceConnection 在上下文启动时替换为临时 MySQL 容器
+spring:
+  flyway:
+    # 容器库为空库：上下文启动时按版本脚本从 V1 执行到最新，测试验证的就是迁移产物
+    enabled: true
+
+dayixia:
+  auth:
+    # 固定测试密钥，长度 ≥ 32；不对应任何真实环境的签名密钥
+    jwt-secret: dayixia-integration-test-signing-key-0123456789
+    cookie-secure: false
+  ai:
+    # 固定测试主密钥：Base64 编码的 32 字节，仅用于验证密文落库与可解密回原文
+    config-secret: ZGF5aXhpYS1pdC1jb25maWctc2VjcmV0LTMyYnl0ZXM=
+    connectivity:
+      # 缩短连通性超时，让超时用例在秒级完成
+      timeout: 1s
+  storage:
+    # 指向模块构建目录，避免污染工作目录
+    local-root: target/it-storage
+
+logging:
+  level:
+    root: warn
+    com.dayixia: info

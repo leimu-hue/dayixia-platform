@@ -26,7 +26,8 @@ cd backend
 mvn -DskipTests install              # 首次或改动 common/ai 后：安装各模块到本地仓库
 mvn -pl dayixia-server spring-boot:run
 mvn -B -DskipTests package           # 提交前构建
-mvn -B test                          # 有行为变更时
+mvn -B test                          # 有行为变更时（单元 + 切片测试，不启动容器）
+mvn -B verify                        # 需要集成验证时（需容器运行时，跑 *IT）
 ```
 
 ## 4. 硬性规则
@@ -40,5 +41,7 @@ mvn -B test                          # 有行为变更时
 - 实体的枚举列用枚举承载，禁止 `0/1`、`"user"` 这类字面量与 `STATUS_*` / `DEFAULT_*` 常量：库值字段用 `@EnumValue` 标注，库值变化只改枚举；跨模块共用的枚举（`EnabledStatus`、`YesNo`）放 `dayixia-common` 的 `enums` 包，模块专属的放本模块 `api/enums`。对外出入参仍用 API 文档的基本类型（`Integer` / `String`），在边界用 `code()` / `ofCode()` 转换。例外：`is_deleted`（由 `@TableLogic` 托管）与逗号分隔多值列（如模型模态）。
 - 配置通过 `application.yml` + 环境变量或 `@ConfigurationProperties` 管理，禁止硬编码账号、密钥、URL。
 - 新增表：小写下划线命名，必含审计字段（`create_user_id`、`update_user_id`、`create_time`、`update_time`、`is_deleted`），业务删除走逻辑删除，SQL 必须参数化（MyBatis `#{}`）。
-- 行为变更必须同步补测试（JUnit 5 + Mockito + AssertJ），交付前实际运行并确认执行用例数 > 0，不能用「0 tests」冒充通过。
+- 表结构唯一来源是 `dayixia-server/src/main/resources/db/migration/` 的迁移脚本；应用侧不再自动建表（`spring.sql.init.mode=never`）。新增表或改列一律新增 `V{递增序号}__{snake_case_描述}.sql`，已执行脚本只读（校验和校验会拦截修改）；破坏性变更拆为「加列（带默认值）→ 回填 → 删列」各自独立版本；种子数据与结构变更分离、可重复执行。
+- 新增表必须同步在 `dayixia-server/src/test/resources/sql/cleanup.sql` 追加清理语句，否则集成用例间数据污染。
+- 行为变更必须同步补测试（JUnit 5 + Mockito + AssertJ），交付前实际运行并确认执行用例数 > 0，不能用「0 tests」冒充通过。整上下文验证写 `*IT`（继承 `support/IntegrationTestBase`），只在 `mvn -B verify` 阶段经真实 MySQL 容器执行；缺少容器运行时即失败，不静默跳过。
 - 不要删除或改动父 POM 中的注解处理配置（`<proc>full</proc>`、`lombok` / `mapstruct-processor` / `lombok-mapstruct-binding` 三条 processor path）：JDK 23+ 默认关闭注解处理，删了 Lombok 与 MapStruct 都会失效。

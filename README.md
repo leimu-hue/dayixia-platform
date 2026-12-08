@@ -83,7 +83,7 @@ dayixia-platform/
 ├── docs/
 │   ├── hld/                          # 需求与概要设计文档
 │   └── demo/                         # 前端 demo 界面（原型、示例页面）
-├── sql/init.sql                      # 数据库初始化脚本
+├── sql/init.sql                      # 只建库；建表与种子数据由迁移脚本负责
 ├── AGENTS.md                         # 仓库级 AI Agent 约定（通用规则）
 └── README.md
 ```
@@ -92,17 +92,15 @@ dayixia-platform/
 
 ### 1. 准备数据库
 
-要求 MySQL 8。创建数据库并执行初始化脚本：
+要求 MySQL 8。只需创建数据库，建表与种子数据由迁移脚本在应用启动时自动执行：
 
 ```bash
 mysql -uroot -p < sql/init.sql
 ```
 
-令牌治理新增的登录刷新令牌表由迁移脚本提供（数据库迁移能力接入前先手工执行一次）：
+后端启动时按 `backend/dayixia-server/src/main/resources/db/migration/` 下的版本脚本校验并迁移；已执行的脚本不可修改（校验和校验会拦截），结构变更一律新增版本。
 
-```bash
-mysql -uroot -p dayixia < backend/dayixia-server/src/main/resources/db/migration/V3__create_sys_auth_token.sql
-```
+初始管理员账号由种子脚本写入，用户名 `admin01`、口令 `admin123456`，生产环境用 `SEED_ADMIN_ENABLED=false` 关闭该账号写入，或用 `SEED_ADMIN_PASSWORD_HASH` 注入自定义口令哈希。
 
 ### 2. 启动后端
 
@@ -112,6 +110,13 @@ mysql -uroot -p dayixia < backend/dayixia-server/src/main/resources/db/migration
 cd backend
 mvn -DskipTests install            # 首次：安装各模块到本地仓库
 mvn -pl dayixia-server spring-boot:run
+```
+
+集成验证需要容器运行时（Docker 或兼容实现），启动临时 MySQL 容器并跑完整链路：
+
+```bash
+cd backend
+mvn -B verify                      # 单元测试 + 集成测试；无容器时集成用例直接失败并提示
 ```
 
 ### 3. 启动前端
@@ -151,10 +156,12 @@ pnpm exec antd info <Component>    # 查询组件属性/API
 | `AI_CONFIG_SECRET` | （无） | 模型配置 API Key 的加密主密钥（Base64 编码的 32 字节），缺失或长度不符时启动失败 |
 | `JWT_SECRET` | （无） | 登录令牌签名密钥（不少于 32 字符），缺失时启动失败 |
 | `STORAGE_LOCAL_ROOT` | `./data/files` | 头像等文件的本地存储根目录 |
+| `SEED_ADMIN_ENABLED` | `true` | 是否写入种子管理员账号；生产置 `false`，不落默认口令账号 |
+| `SEED_ADMIN_PASSWORD_HASH` | 开发口令哈希 | 种子管理员口令的 BCrypt 哈希；部署环境注入自定义口令时替换 |
 
 ## 项目状态与演进
 
-已完成 monorepo 工程骨架、后端多模块拆分、前后端构建链路，以及用户模块（账号、JWT 认证鉴权、个人资料、头像上传、管理端用户管理）与缓存模块（Caffeine 多规格缓存、令牌治理）。核心 AI 能力将按章节逐步落地：
+已完成 monorepo 工程骨架、后端多模块拆分、前后端构建链路，以及用户模块（账号、JWT 认证鉴权、个人资料、头像上传、管理端用户管理）与缓存模块（Caffeine 多规格缓存、令牌治理）、数据库迁移（Flyway 版本脚本、启动期校验与基线接入）与集成测试基座（真实 MySQL 容器）。核心 AI 能力将按章节逐步落地：
 
 1. AI 对话与工具调用
 2. 代码生成与运行沙箱

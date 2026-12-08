@@ -16,6 +16,27 @@ spring:
       connection-timeout: 30000
       idle-timeout: 600000
 
+  # 库结构唯一来源：版本化脚本随产物打包，启动期校验并执行
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # 存量库无历史表时按基线标记接入，不重建、不清库
+    baseline-on-migrate: true
+    baseline-version: 0
+    # 已执行脚本被改动即拒绝启动
+    validate-on-migrate: true
+    clean-disabled: true
+    placeholders:
+      # 种子账号开关：生产置 false，不写入默认口令账号
+      seedAdminEnabled: ${SEED_ADMIN_ENABLED:true}
+      # 种子口令哈希（BCrypt）：部署环境可注入替换，缺省为开发口令 admin123456
+      seedAdminPasswordHash: ${SEED_ADMIN_PASSWORD_HASH:$2a$10$RRj69/OmNj8FRe/t6CibWeXq.E7JLaB.iyDcV/dpqqjz/wVhD0d.W}
+
+  # 关闭应用侧初始化脚本：结构只由迁移脚本产生，避免双来源漂移
+  sql:
+    init:
+      mode: never
+
 # 用户模块 / AI 模型配置
 dayixia:
   auth:
