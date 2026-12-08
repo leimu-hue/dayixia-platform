@@ -21,9 +21,9 @@ CREATE TABLE IF NOT EXISTS `sys_user`
     `update_user_id`  bigint unsigned NOT NULL DEFAULT 0 COMMENT '更新人ID',
     `is_deleted`      tinyint      NOT NULL DEFAULT 0 COMMENT '软删除标记：0-未删除，1-已删除',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_username` (`username`),
-    UNIQUE KEY `uk_email` (`email`),
-    KEY `idx_status_create_time` (`status`, `create_time`)
+    UNIQUE KEY `uk_sys_user_username` (`username`),
+    UNIQUE KEY `uk_sys_user_email` (`email`),
+    KEY `idx_sys_user_status_create_time` (`status`, `create_time`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci COMMENT ='用户账号表';
@@ -46,8 +46,8 @@ CREATE TABLE IF NOT EXISTS `ai_channel`
     `update_user_id` bigint unsigned NOT NULL DEFAULT 0 COMMENT '更新人ID',
     `is_deleted`     tinyint      NOT NULL DEFAULT 0 COMMENT '软删除标记：0-未删除，1-已删除',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_name` (`name`),
-    KEY `idx_brand_sort` (`brand`, `sort`)
+    UNIQUE KEY `uk_ai_channel_name` (`name`),
+    KEY `idx_ai_channel_brand_sort` (`brand`, `sort`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci COMMENT ='AI 接入通道表';
@@ -73,9 +73,9 @@ CREATE TABLE IF NOT EXISTS `ai_model`
     `update_user_id`    bigint unsigned NOT NULL DEFAULT 0 COMMENT '更新人ID',
     `is_deleted`        tinyint      NOT NULL DEFAULT 0 COMMENT '软删除标记：0-未删除，1-已删除',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_channel_model` (`channel_id`, `model_key`),
-    KEY `idx_channel_status_sort` (`channel_id`, `status`, `sort`),
-    KEY `idx_default` (`is_default`)
+    UNIQUE KEY `uk_ai_model_channel_model` (`channel_id`, `model_key`),
+    KEY `idx_ai_model_channel_status_sort` (`channel_id`, `status`, `sort`),
+    KEY `idx_ai_model_default` (`is_default`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci COMMENT ='AI 模型表';

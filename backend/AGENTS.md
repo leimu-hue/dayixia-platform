@@ -41,6 +41,7 @@ mvn -B verify                        # 需要集成验证时（需容器运行�
 - 实体的枚举列用枚举承载，禁止 `0/1`、`"user"` 这类字面量与 `STATUS_*` / `DEFAULT_*` 常量：库值字段用 `@EnumValue` 标注，库值变化只改枚举；跨模块共用的枚举（`EnabledStatus`、`YesNo`）放 `dayixia-common` 的 `enums` 包，模块专属的放本模块 `api/enums`。对外出入参仍用 API 文档的基本类型（`Integer` / `String`），在边界用 `code()` / `ofCode()` 转换。例外：`is_deleted`（由 `@TableLogic` 托管）与逗号分隔多值列（如模型模态）。
 - 配置通过 `application.yml` + 环境变量或 `@ConfigurationProperties` 管理，禁止硬编码账号、密钥、URL。
 - 新增表：小写下划线命名，必含审计字段（`create_user_id`、`update_user_id`、`create_time`、`update_time`、`is_deleted`），业务删除走逻辑删除，SQL 必须参数化（MyBatis `#{}`）。
+- 索引命名固定为 `uk_{表名}_{列名}` / `idx_{表名}_{列名}`，多列按建索引顺序以下划线连接（如 `uk_sys_user_username`、`idx_ai_model_channel_status_sort`）：索引名全局可读、跨表不重名。业务代码不解析唯一索引名来区分冲突字段，唯一约束冲突统一兜底为通用冲突码。
 - 表结构唯一来源是 `dayixia-server/src/main/resources/db/migration/` 的迁移脚本；应用侧不再自动建表（`spring.sql.init.mode=never`）。新增表或改列一律新增 `V{递增序号}__{snake_case_描述}.sql`，已执行脚本只读（校验和校验会拦截修改）；破坏性变更拆为「加列（带默认值）→ 回填 → 删列」各自独立版本；种子数据与结构变更分离、可重复执行。
 - 新增表必须同步在 `dayixia-server/src/test/resources/sql/cleanup.sql` 追加清理语句，否则集成用例间数据污染。
 - 行为变更必须同步补测试（JUnit 5 + Mockito + AssertJ），交付前实际运行并确认执行用例数 > 0，不能用「0 tests」冒充通过。整上下文验证写 `*IT`（继承 `support/IntegrationTestBase`），只在 `mvn -B verify` 阶段经真实 MySQL 容器执行；缺少容器运行时即失败，不静默跳过。

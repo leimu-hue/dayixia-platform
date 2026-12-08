@@ -17,10 +17,10 @@ CREATE TABLE IF NOT EXISTS `sys_auth_token`
     `update_user_id` bigint unsigned NOT NULL DEFAULT 0 COMMENT '更新人ID',
     `is_deleted`     tinyint         NOT NULL DEFAULT 0 COMMENT '软删除标记：0-未删除，1-已删除',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_token_hash` (`token_hash`),
-    KEY `idx_family` (`family_id`),
-    KEY `idx_user_status` (`user_id`, `status`),
-    KEY `idx_expire_time` (`expire_time`)
+    UNIQUE KEY `uk_sys_auth_token_token_hash` (`token_hash`),
+    KEY `idx_sys_auth_token_family_id` (`family_id`),
+    KEY `idx_sys_auth_token_user_status` (`user_id`, `status`),
+    KEY `idx_sys_auth_token_expire_time` (`expire_time`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci COMMENT ='登录刷新令牌表';

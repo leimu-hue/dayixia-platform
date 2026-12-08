@@ -169,7 +169,8 @@ class AiModelServiceTest {
         when(channelMapper.selectById(1L)).thenReturn(channel(1L, "MiMo主通道"));
         when(modelMapper.existsByChannelIdAndModelKey(1L, "race-model", null)).thenReturn(false);
         when(extParamsCodec.normalizeForModel(null)).thenReturn("{}");
-        when(modelMapper.insert(any(AiModel.class))).thenThrow(new DuplicateKeyException("uk_channel_model"));
+        when(modelMapper.insert(any(AiModel.class)))
+                .thenThrow(new DuplicateKeyException("uk_ai_model_channel_model"));
 
         assertThatThrownBy(() -> modelService.createModel(request(1L, "race-model")))
                 .isInstanceOfSatisfying(BusinessException.class,

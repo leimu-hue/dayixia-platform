@@ -137,7 +137,8 @@ class AiChannelServiceTest {
         when(channelMapper.selectByName("MiMo主通道")).thenReturn(null);
         when(extParamsCodec.normalizeForChannel(null)).thenReturn("{}");
         when(apiKeyCipher.encrypt("sk-plain")).thenReturn("cipher");
-        when(channelMapper.insert(any(AiChannel.class))).thenThrow(new DuplicateKeyException("uk_name"));
+        when(channelMapper.insert(any(AiChannel.class)))
+                .thenThrow(new DuplicateKeyException("uk_ai_channel_name"));
 
         assertThatThrownBy(() -> channelService.createChannel(request))
                 .isInstanceOfSatisfying(BusinessException.class,
