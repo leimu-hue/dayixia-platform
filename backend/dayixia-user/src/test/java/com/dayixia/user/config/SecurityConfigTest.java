@@ -1,26 +1,24 @@
 package com.dayixia.user.config;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
-import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpHeaders;
-import org.springframework.mock.web.MockHttpServletRequest;
-
-import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.UserPrincipal;
+import com.dayixia.user.domain.TokenDetail;
 import com.dayixia.user.impl.security.request.CsrfCookieFilter;
 import com.dayixia.user.impl.security.request.JwtAuthenticationFilter;
 import com.dayixia.user.impl.security.request.SecurityErrorWriter;
 import com.dayixia.user.impl.security.request.TokenCookieWriter;
 import com.dayixia.user.impl.security.token.JwtTokenProvider;
-import com.dayixia.user.impl.security.token.TokenDetail;
 import com.dayixia.user.impl.security.token.TokenRevocationService;
-
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpServletRequest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 过滤链 401 口径解析测试：未登录 / 登录已过期 / 登录已失效区分（对应测试计划 2.8）。

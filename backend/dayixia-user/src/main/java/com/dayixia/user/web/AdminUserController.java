@@ -1,13 +1,5 @@
 package com.dayixia.user.web;
 
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
 import com.dayixia.common.PageResult;
 import com.dayixia.common.Result;
 import com.dayixia.user.api.annotation.CurrentUser;
@@ -15,10 +7,10 @@ import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.UserPageQuery;
 import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.api.model.UserStatusRequest;
-import com.dayixia.user.impl.UserAdminService;
-
+import com.dayixia.user.service.UserAdminService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 管理端用户管理接口（仅管理员可用）。
@@ -35,9 +27,9 @@ public class AdminUserController {
      */
     @GetMapping
     public Result<PageResult<AdminUserVO>> pageUsers(@RequestParam(defaultValue = "1") int page,
-                                                    @RequestParam(defaultValue = "10") int size,
-                                                    @RequestParam(required = false) String keyword,
-                                                    @RequestParam(required = false) Integer status) {
+                                                     @RequestParam(defaultValue = "10") int size,
+                                                     @RequestParam(required = false) String keyword,
+                                                     @RequestParam(required = false) Integer status) {
         return Result.ok(userAdminService.pageUsers(new UserPageQuery(page, size, keyword, status)));
     }
 

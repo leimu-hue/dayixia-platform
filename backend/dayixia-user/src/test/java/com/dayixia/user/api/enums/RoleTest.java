@@ -1,15 +1,17 @@
 package com.dayixia.user.api.enums;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 角色枚举的库值映射测试。
  */
 class RoleTest {
 
-    /** sys_user.role 列宽。 */
+    /**
+     * sys_user.role 列宽。
+     */
     private static final int ROLE_COLUMN_LENGTH = 20;
 
     @Test

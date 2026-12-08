@@ -1,16 +1,14 @@
 package com.dayixia.user.impl.security.login;
 
+import com.dayixia.user.entity.SysUser;
+import com.dayixia.user.mapper.UserMapper;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
-
-import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.mapper.UserMapper;
-
-import lombok.RequiredArgsConstructor;
 
 /**
  * 账号加载适配（供认证管理器使用）。

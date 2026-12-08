@@ -1,15 +1,17 @@
 package com.dayixia.user.api.enums;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 作废原因枚举的库值映射测试。
  */
 class RevokeReasonTest {
 
-    /** sys_auth_token.revoke_reason 列宽。 */
+    /**
+     * sys_auth_token.revoke_reason 列宽。
+     */
     private static final int REVOKE_REASON_COLUMN_LENGTH = 32;
 
     @Test

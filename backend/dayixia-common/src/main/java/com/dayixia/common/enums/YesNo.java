@@ -10,9 +10,13 @@ import com.baomidou.mybatisplus.annotation.EnumValue;
  */
 public enum YesNo {
 
-    /** 是。 */
+    /**
+     * 是。
+     */
     YES(1),
-    /** 否。 */
+    /**
+     * 否。
+     */
     NO(0);
 
     @EnumValue
@@ -20,19 +24,6 @@ public enum YesNo {
 
     YesNo(int code) {
         this.code = code;
-    }
-
-    public int code() {
-        return code;
-    }
-
-    /**
-     * 是否为「是」。
-     *
-     * @return 标记为是时为 true
-     */
-    public boolean isYes() {
-        return this == YES;
     }
 
     /**
@@ -51,5 +42,18 @@ public enum YesNo {
             }
         }
         return null;
+    }
+
+    public int code() {
+        return code;
+    }
+
+    /**
+     * 是否为「是」。
+     *
+     * @return 标记为是时为 true
+     */
+    public boolean isYes() {
+        return this == YES;
     }
 }

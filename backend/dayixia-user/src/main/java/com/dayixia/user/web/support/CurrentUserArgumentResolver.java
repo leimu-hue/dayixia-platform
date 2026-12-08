@@ -1,7 +1,8 @@
 package com.dayixia.user.web.support;
 
-import java.util.Optional;
-
+import com.dayixia.user.api.CurrentUserContext;
+import com.dayixia.user.api.annotation.CurrentUser;
+import lombok.RequiredArgsConstructor;
 import org.springframework.core.MethodParameter;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -9,10 +10,7 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
-import com.dayixia.user.api.CurrentUserContext;
-import com.dayixia.user.api.annotation.CurrentUser;
-
-import lombok.RequiredArgsConstructor;
+import java.util.Optional;
 
 /**
  * {@link CurrentUser} 参数解析：按参数可空性注入登录态快照（Optional 可选，其余必需）。

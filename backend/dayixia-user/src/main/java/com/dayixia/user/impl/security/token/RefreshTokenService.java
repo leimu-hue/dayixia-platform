@@ -1,5 +1,21 @@
 package com.dayixia.user.impl.security.token;
 
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.enums.AuthTokenStatus;
+import com.dayixia.user.api.enums.RevokeReason;
+import com.dayixia.user.config.AuthProperties;
+import com.dayixia.user.domain.RotateResult;
+import com.dayixia.user.entity.SysAuthToken;
+import com.dayixia.user.entity.SysUser;
+import com.dayixia.user.mapper.SysAuthTokenMapper;
+import com.dayixia.user.mapper.UserMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -9,23 +25,6 @@ import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
-
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.user.api.enums.AuthTokenStatus;
-import com.dayixia.user.api.enums.RevokeReason;
-import com.dayixia.user.config.AuthProperties;
-import com.dayixia.user.entity.SysAuthToken;
-import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.mapper.SysAuthTokenMapper;
-import com.dayixia.user.mapper.UserMapper;
-
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * 刷新令牌生命周期（签发、轮换、整族吊销、按用户吊销的唯一出入口）。
@@ -37,16 +36,24 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class RefreshTokenService {
 
-    /** 明文随机字节数：32 字节熵，Base64 后 43 字符。 */
+    /**
+     * 明文随机字节数：32 字节熵，Base64 后 43 字符。
+     */
     private static final int TOKEN_BYTES = 32;
 
-    /** 明文长度上限：仅用于拒绝明显非法的输入，正常值固定 43 字符。 */
+    /**
+     * 明文长度上限：仅用于拒绝明显非法的输入，正常值固定 43 字符。
+     */
     private static final int MAX_RAW_TOKEN_LENGTH = 512;
 
-    /** 来源地址列长（兼容 IPv6 文本形式）。 */
+    /**
+     * 来源地址列长（兼容 IPv6 文本形式）。
+     */
     private static final int MAX_CLIENT_IP_LENGTH = 45;
 
-    /** 客户端标识列长。 */
+    /**
+     * 客户端标识列长。
+     */
     private static final int MAX_USER_AGENT_LENGTH = 255;
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -69,6 +76,38 @@ public class RefreshTokenService {
         this.userMapper = userMapper;
         this.authProperties = authProperties;
         this.clock = clock;
+    }
+
+    /**
+     * 生成明文令牌：32 字节安全随机数，URL 安全 Base64 无填充（43 字符）。
+     */
+    private static String generateRawToken() {
+        byte[] bytes = new byte[TOKEN_BYTES];
+        SECURE_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /**
+     * 计算令牌摘要：SHA-256 转十六进制小写，定长 64 字符。
+     *
+     * @param rawToken 令牌明文
+     * @return 摘要
+     */
+    static String digest(String rawToken) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm must be available", e);
+        }
+    }
+
+    private static String truncate(String value, int maxLength) {
+        if (value == null) {
+            return "";
+        }
+        String trimmed = value.trim();
+        return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength);
     }
 
     /**
@@ -212,37 +251,5 @@ public class RefreshTokenService {
             }
             log.warn("Failed to revoke refresh token family familyId={} reason={}", familyId, reason.code(), e);
         }
-    }
-
-    /**
-     * 生成明文令牌：32 字节安全随机数，URL 安全 Base64 无填充（43 字符）。
-     */
-    private static String generateRawToken() {
-        byte[] bytes = new byte[TOKEN_BYTES];
-        SECURE_RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    /**
-     * 计算令牌摘要：SHA-256 转十六进制小写，定长 64 字符。
-     *
-     * @param rawToken 令牌明文
-     * @return 摘要
-     */
-    static String digest(String rawToken) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 algorithm must be available", e);
-        }
-    }
-
-    private static String truncate(String value, int maxLength) {
-        if (value == null) {
-            return "";
-        }
-        String trimmed = value.trim();
-        return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength);
     }
 }

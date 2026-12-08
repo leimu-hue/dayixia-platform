@@ -1,11 +1,10 @@
 package com.dayixia.ai.modelconfig.entity;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import org.junit.jupiter.api.Test;
-
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.enums.YesNo;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 模型实体派生判断测试：默认标记为「是」才算默认模型，启用状态只看状态值，null 均不算。

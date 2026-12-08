@@ -14,6 +14,13 @@ import com.dayixia.user.entity.SysUser;
  */
 public interface UserMapper extends BaseMapper<SysUser> {
 
+    private static LambdaQueryWrapper<SysUser> profileWrapper() {
+        return new LambdaQueryWrapper<SysUser>()
+                .select(SysUser::getId, SysUser::getUsername, SysUser::getEmail, SysUser::getNickname,
+                        SysUser::getAvatar, SysUser::getRole, SysUser::getStatus,
+                        SysUser::getLastLoginTime, SysUser::getCreateTime);
+    }
+
     /**
      * 按用户名或邮箱点查账号（登录链路专用，含密码列）。
      *
@@ -77,12 +84,5 @@ public interface UserMapper extends BaseMapper<SysUser> {
             wrapper.eq(SysUser::getStatus, status);
         }
         return selectPage(page, wrapper);
-    }
-
-    private static LambdaQueryWrapper<SysUser> profileWrapper() {
-        return new LambdaQueryWrapper<SysUser>()
-                .select(SysUser::getId, SysUser::getUsername, SysUser::getEmail, SysUser::getNickname,
-                        SysUser::getAvatar, SysUser::getRole, SysUser::getStatus,
-                        SysUser::getLastLoginTime, SysUser::getCreateTime);
     }
 }

@@ -1,19 +1,14 @@
 package com.dayixia.ai.modelconfig.converter;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-
-import org.mapstruct.InjectionStrategy;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.Named;
-import org.mapstruct.ReportingPolicy;
-
 import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
 import com.dayixia.ai.modelconfig.api.model.ChannelVO;
 import com.dayixia.ai.modelconfig.entity.AiChannel;
-import com.dayixia.ai.modelconfig.impl.support.ExtParamsCodec;
+import com.dayixia.ai.modelconfig.support.ExtParamsCodec;
 import com.dayixia.common.enums.EnabledStatus;
+import org.mapstruct.*;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 /**
  * 接入通道实体与出参转换（MapStruct）。
@@ -26,7 +21,9 @@ import com.dayixia.common.enums.EnabledStatus;
         injectionStrategy = InjectionStrategy.CONSTRUCTOR, unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface AiChannelConverter {
 
-    /** 出参时间格式：yyyy-MM-dd HH:mm:ss。 */
+    /**
+     * 出参时间格式：yyyy-MM-dd HH:mm:ss。
+     */
     DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /**

@@ -1,12 +1,11 @@
 package com.dayixia.user.entity;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import com.dayixia.user.api.enums.AuthTokenStatus;
+import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 
-import org.junit.jupiter.api.Test;
-
-import com.dayixia.user.api.enums.AuthTokenStatus;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 刷新令牌实体的本行派生判断测试。

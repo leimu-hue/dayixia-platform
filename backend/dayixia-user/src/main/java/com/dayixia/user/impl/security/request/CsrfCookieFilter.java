@@ -1,21 +1,19 @@
 package com.dayixia.user.impl.security.request;
 
-import java.io.IOException;
-import java.util.List;
-import java.util.Set;
-
-import org.jspecify.annotations.NonNull;
-import org.springframework.stereotype.Component;
-import org.springframework.web.filter.OncePerRequestFilter;
-
 import com.dayixia.common.ErrorCode;
-
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Set;
 
 /**
  * 跨站请求伪造防护：双提交式校验，写请求必须回传与校验 Cookie 同值的请求头。
@@ -37,11 +35,32 @@ public class CsrfCookieFilter extends OncePerRequestFilter {
     public static final List<String> CSRF_EXEMPT_PATHS =
             List.of("/api/auth/register", "/api/auth/login", "/api/auth/refresh");
 
-    /** 安全方法不改变状态，无需校验。 */
+    /**
+     * 安全方法不改变状态，无需校验。
+     */
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "TRACE", "OPTIONS");
 
     private final CsrfTokenCookie csrfTokenCookie;
     private final SecurityErrorWriter securityErrorWriter;
+
+    private static boolean requiresValidation(HttpServletRequest request) {
+        if (SAFE_METHODS.contains(request.getMethod())) {
+            return false;
+        }
+        return !CSRF_EXEMPT_PATHS.contains(servletPath(request));
+    }
+
+    /**
+     * 取站点内路径（去掉 contextPath），保证前缀/等值判断在非根部署下同样成立。
+     */
+    private static String servletPath(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String contextPath = request.getContextPath();
+        if (contextPath == null || contextPath.isEmpty()) {
+            return uri;
+        }
+        return uri.substring(contextPath.length());
+    }
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
@@ -54,22 +73,5 @@ public class CsrfCookieFilter extends OncePerRequestFilter {
             return;
         }
         chain.doFilter(request, response);
-    }
-
-    private static boolean requiresValidation(HttpServletRequest request) {
-        if (SAFE_METHODS.contains(request.getMethod())) {
-            return false;
-        }
-        return !CSRF_EXEMPT_PATHS.contains(servletPath(request));
-    }
-
-    /** 取站点内路径（去掉 contextPath），保证前缀/等值判断在非根部署下同样成立。 */
-    private static String servletPath(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        String contextPath = request.getContextPath();
-        if (contextPath == null || contextPath.isEmpty()) {
-            return uri;
-        }
-        return uri.substring(contextPath.length());
     }
 }

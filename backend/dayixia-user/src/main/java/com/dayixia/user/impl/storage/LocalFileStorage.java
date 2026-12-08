@@ -1,5 +1,12 @@
 package com.dayixia.user.impl.storage;
 
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.FileStorage;
+import com.dayixia.user.config.StorageProperties;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -8,15 +15,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
-
-import org.springframework.stereotype.Component;
-
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.user.api.FileStorage;
-import com.dayixia.user.config.StorageProperties;
-
-import lombok.RequiredArgsConstructor;
 
 /**
  * 本地磁盘头像存储实现。
@@ -28,11 +26,15 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class LocalFileStorage implements FileStorage {
 
-    /** 头像存储子目录与访问 URL 前缀。 */
+    /**
+     * 头像存储子目录与访问 URL 前缀。
+     */
     private static final String AVATAR_DIR = "avatars";
     private static final String AVATAR_URL_PREFIX = "/api/files/avatars/";
 
-    /** 后缀与文件名白名单。 */
+    /**
+     * 后缀与文件名白名单。
+     */
     private static final Set<String> ALLOWED_SUFFIXES = Set.of("jpg", "jpeg", "png", "webp");
     private static final Pattern AVATAR_FILENAME = Pattern.compile("[A-Za-z0-9]+\\.(jpg|jpeg|png|webp)");
 

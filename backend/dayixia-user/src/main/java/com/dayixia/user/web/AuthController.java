@@ -1,12 +1,5 @@
 package com.dayixia.user.web;
 
-import org.springframework.http.HttpHeaders;
-import org.springframework.web.bind.annotation.CookieValue;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
 import com.dayixia.common.Result;
 import com.dayixia.user.api.AuthService;
 import com.dayixia.user.api.model.LoginRequest;
@@ -14,11 +7,12 @@ import com.dayixia.user.api.model.LoginResultVO;
 import com.dayixia.user.api.model.LoginSession;
 import com.dayixia.user.api.model.RegisterRequest;
 import com.dayixia.user.impl.security.request.TokenCookieWriter;
-
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 认证接口：注册、登录、续期、登出。
@@ -33,6 +27,14 @@ public class AuthController {
 
     private final AuthService authService;
     private final TokenCookieWriter tokenCookieWriter;
+
+    private static String clientIp(HttpServletRequest request) {
+        return request.getRemoteAddr();
+    }
+
+    private static String userAgent(HttpServletRequest request) {
+        return request.getHeader(HttpHeaders.USER_AGENT);
+    }
 
     /**
      * 注册（用户名 + 邮箱 + 密码），注册成功即自动登录。
@@ -61,7 +63,7 @@ public class AuthController {
      */
     @PostMapping("/refresh")
     public Result<LoginResultVO> refresh(@CookieValue(name = TokenCookieWriter.REFRESH_COOKIE_NAME,
-                                                      required = false) String refreshToken,
+                                                 required = false) String refreshToken,
                                          HttpServletRequest httpRequest,
                                          HttpServletResponse httpResponse) {
         LoginSession session = authService.refresh(refreshToken, clientIp(httpRequest), userAgent(httpRequest));
@@ -73,7 +75,7 @@ public class AuthController {
      */
     @PostMapping("/logout")
     public Result<Void> logout(@CookieValue(name = TokenCookieWriter.REFRESH_COOKIE_NAME,
-                                           required = false) String refreshToken,
+                                       required = false) String refreshToken,
                                HttpServletRequest httpRequest,
                                HttpServletResponse httpResponse) {
         authService.logout(refreshToken);
@@ -81,17 +83,11 @@ public class AuthController {
         return Result.ok();
     }
 
-    /** 令牌只经 Cookie 下发：写双令牌 Cookie，响应体只回用户资料。 */
+    /**
+     * 令牌只经 Cookie 下发：写双令牌 Cookie，响应体只回用户资料。
+     */
     private Result<LoginResultVO> respondWithCookies(LoginSession session, HttpServletResponse response) {
         tokenCookieWriter.writePair(response, session.accessToken(), session.refreshToken());
         return Result.ok(new LoginResultVO(session.user()));
-    }
-
-    private static String clientIp(HttpServletRequest request) {
-        return request.getRemoteAddr();
-    }
-
-    private static String userAgent(HttpServletRequest request) {
-        return request.getHeader(HttpHeaders.USER_AGENT);
     }
 }

@@ -1,18 +1,23 @@
 package com.dayixia.user.impl;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
-import java.time.LocalDateTime;
-import java.util.Optional;
-
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.CurrentUserContext;
+import com.dayixia.user.api.enums.RevokeReason;
+import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.model.LoginRequest;
+import com.dayixia.user.api.model.LoginSession;
+import com.dayixia.user.api.model.RegisterRequest;
+import com.dayixia.user.api.model.UserPrincipal;
+import com.dayixia.user.converter.UserConverter;
+import com.dayixia.user.domain.RotateResult;
+import com.dayixia.user.entity.SysUser;
+import com.dayixia.user.impl.security.login.LoginAttemptLimiter;
+import com.dayixia.user.impl.security.token.JwtTokenProvider;
+import com.dayixia.user.impl.security.token.RefreshTokenService;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
+import com.dayixia.user.mapper.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,24 +33,14 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.enums.EnabledStatus;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.user.api.CurrentUserContext;
-import com.dayixia.user.api.enums.RevokeReason;
-import com.dayixia.user.api.enums.Role;
-import com.dayixia.user.api.model.LoginRequest;
-import com.dayixia.user.api.model.LoginSession;
-import com.dayixia.user.api.model.RegisterRequest;
-import com.dayixia.user.api.model.UserPrincipal;
-import com.dayixia.user.converter.UserConverter;
-import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.impl.security.login.LoginAttemptLimiter;
-import com.dayixia.user.impl.security.token.JwtTokenProvider;
-import com.dayixia.user.impl.security.token.RefreshTokenService;
-import com.dayixia.user.impl.security.token.RotateResult;
-import com.dayixia.user.impl.security.token.TokenRevocationService;
-import com.dayixia.user.mapper.UserMapper;
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
 
 /**
  * 注册、登录、续期与登出行为测试（对应测试计划 2.1 / 2.2 与令牌治理 T2 / T3 / T7）。
@@ -57,7 +52,7 @@ class AuthServiceImplTest {
     private static final String ENCODED_PASSWORD = "$2a$10$encodedhash";
     private static final String CLIENT_IP = "127.0.0.1";
     private static final String USER_AGENT = "JUnit";
-
+    private final UserConverter userConverter = Mappers.getMapper(UserConverter.class);
     @Mock
     private AuthenticationManager authenticationManager;
     @Mock
@@ -74,9 +69,6 @@ class AuthServiceImplTest {
     private RefreshTokenService refreshTokenService;
     @Mock
     private LoginAttemptLimiter loginAttemptLimiter;
-
-    private final UserConverter userConverter = Mappers.getMapper(UserConverter.class);
-
     private AuthServiceImpl authService;
 
     @BeforeEach

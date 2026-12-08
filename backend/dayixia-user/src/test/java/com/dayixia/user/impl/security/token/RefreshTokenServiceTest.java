@@ -1,23 +1,17 @@
 package com.dayixia.user.impl.security.token;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
-import java.time.Clock;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.List;
-
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.enums.AuthTokenStatus;
+import com.dayixia.user.api.enums.RevokeReason;
+import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.config.AuthProperties;
+import com.dayixia.user.domain.RotateResult;
+import com.dayixia.user.entity.SysAuthToken;
+import com.dayixia.user.entity.SysUser;
+import com.dayixia.user.mapper.SysAuthTokenMapper;
+import com.dayixia.user.mapper.UserMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -25,17 +19,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.enums.EnabledStatus;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.user.api.enums.AuthTokenStatus;
-import com.dayixia.user.api.enums.RevokeReason;
-import com.dayixia.user.api.enums.Role;
-import com.dayixia.user.config.AuthProperties;
-import com.dayixia.user.entity.SysAuthToken;
-import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.mapper.SysAuthTokenMapper;
-import com.dayixia.user.mapper.UserMapper;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 /**
  * 刷新令牌签发、轮换与吊销测试（对应令牌治理 T2 / T7）。
@@ -53,6 +44,27 @@ class RefreshTokenServiceTest {
     private UserMapper userMapper;
 
     private RefreshTokenService refreshTokenService;
+
+    private static SysAuthToken activeRecord() {
+        SysAuthToken record = new SysAuthToken();
+        record.setId(10L);
+        record.setUserId(1L);
+        record.setFamilyId("f1a2b3c4-0000-4000-8000-000000000001");
+        record.setStatus(AuthTokenStatus.ACTIVE);
+        record.setRevokeReason(RevokeReason.NONE);
+        record.setExpireTime(NOW.plusDays(30));
+        return record;
+    }
+
+    private static SysUser user() {
+        SysUser user = new SysUser();
+        user.setId(1L);
+        user.setUsername("dayixia_001");
+        user.setEmail("dayixia@example.com");
+        user.setRole(Role.USER);
+        user.setStatus(EnabledStatus.ENABLED);
+        return user;
+    }
 
     private void setUpService() {
         Clock clock = Clock.fixed(NOW.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
@@ -273,26 +285,5 @@ class RefreshTokenServiceTest {
         refreshTokenService.revokeAllByUser(null, RevokeReason.DISABLED);
 
         verify(authTokenMapper, never()).revokeActiveByUser(anyLong(), eq(RevokeReason.DISABLED));
-    }
-
-    private static SysAuthToken activeRecord() {
-        SysAuthToken record = new SysAuthToken();
-        record.setId(10L);
-        record.setUserId(1L);
-        record.setFamilyId("f1a2b3c4-0000-4000-8000-000000000001");
-        record.setStatus(AuthTokenStatus.ACTIVE);
-        record.setRevokeReason(RevokeReason.NONE);
-        record.setExpireTime(NOW.plusDays(30));
-        return record;
-    }
-
-    private static SysUser user() {
-        SysUser user = new SysUser();
-        user.setId(1L);
-        user.setUsername("dayixia_001");
-        user.setEmail("dayixia@example.com");
-        user.setRole(Role.USER);
-        user.setStatus(EnabledStatus.ENABLED);
-        return user;
     }
 }

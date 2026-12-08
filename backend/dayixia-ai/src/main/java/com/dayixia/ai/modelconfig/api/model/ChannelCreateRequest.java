@@ -1,15 +1,9 @@
 package com.dayixia.ai.modelconfig.api.model;
 
-import java.util.Map;
-
 import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
+import jakarta.validation.constraints.*;
 
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+import java.util.Map;
 
 /**
  * 新增接入通道入参。

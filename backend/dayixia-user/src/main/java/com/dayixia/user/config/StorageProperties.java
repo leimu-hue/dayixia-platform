@@ -8,7 +8,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "dayixia.storage")
 public record StorageProperties(String localRoot) {
 
-    /** 默认存储根目录。 */
+    /**
+     * 默认存储根目录。
+     */
     public static final String DEFAULT_LOCAL_ROOT = "./data/files";
 
     public StorageProperties {

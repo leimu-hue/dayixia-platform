@@ -10,9 +10,13 @@ import com.baomidou.mybatisplus.annotation.EnumValue;
  */
 public enum AuthTokenStatus {
 
-    /** 有效。 */
+    /**
+     * 有效。
+     */
     ACTIVE(1),
-    /** 已作废（单向终态）。 */
+    /**
+     * 已作废（单向终态）。
+     */
     REVOKED(0);
 
     @EnumValue
@@ -20,19 +24,6 @@ public enum AuthTokenStatus {
 
     AuthTokenStatus(int code) {
         this.code = code;
-    }
-
-    public int code() {
-        return code;
-    }
-
-    /**
-     * 是否有效。
-     *
-     * @return 有效时为 true
-     */
-    public boolean isActive() {
-        return this == ACTIVE;
     }
 
     /**
@@ -51,5 +42,18 @@ public enum AuthTokenStatus {
             }
         }
         return null;
+    }
+
+    public int code() {
+        return code;
+    }
+
+    /**
+     * 是否有效。
+     *
+     * @return 有效时为 true
+     */
+    public boolean isActive() {
+        return this == ACTIVE;
     }
 }

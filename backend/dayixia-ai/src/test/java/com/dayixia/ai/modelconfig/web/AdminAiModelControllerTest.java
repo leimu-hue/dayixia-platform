@@ -1,25 +1,15 @@
 package com.dayixia.ai.modelconfig.web;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-
+import com.dayixia.ai.modelconfig.api.enums.ConnectivityCategory;
+import com.dayixia.ai.modelconfig.api.enums.Modality;
+import com.dayixia.ai.modelconfig.api.model.ModelPageQuery;
+import com.dayixia.ai.modelconfig.api.model.ModelTestResultVO;
+import com.dayixia.ai.modelconfig.api.model.ModelVO;
+import com.dayixia.ai.modelconfig.service.AiModelService;
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.GlobalExceptionHandler;
+import com.dayixia.common.PageResult;
+import com.dayixia.common.exception.BusinessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,19 +21,23 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.dayixia.ai.modelconfig.api.enums.ConnectivityCategory;
-import com.dayixia.ai.modelconfig.api.enums.Modality;
-import com.dayixia.ai.modelconfig.api.model.ModelPageQuery;
-import com.dayixia.ai.modelconfig.api.model.ModelTestResultVO;
-import com.dayixia.ai.modelconfig.api.model.ModelVO;
-import com.dayixia.ai.modelconfig.impl.AiModelService;
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.GlobalExceptionHandler;
-import com.dayixia.common.PageResult;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 妯″瀷绠＄悊鎺ュ彛灞傛祴璇曪細鍙傛暟缁戝畾銆佹ā鎬佹牎楠屻€侀粯璁ゆā鍨嬩繚鎶や笌娴嬭瘯缁撴灉缁撴瀯锛堝搴旀祴璇曡鍒?2.6锛夈€? */
+ * 妯″瀷绠＄悊鎺ュ彛灞傛祴璇曪細鍙傛暟缁戝畾銆佹ā鎬佹牎楠屻€侀粯璁ゆā鍨嬩繚鎶や笌娴嬭瘯缁撴灉缁撴瀯锛堝搴旀祴璇曡鍒?2.6锛夈€?
+ */
 @ExtendWith(MockitoExtension.class)
 class AdminAiModelControllerTest {
 

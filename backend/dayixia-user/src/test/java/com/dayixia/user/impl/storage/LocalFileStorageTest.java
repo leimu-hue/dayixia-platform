@@ -1,20 +1,19 @@
 package com.dayixia.user.impl.storage;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.config.StorageProperties;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.user.config.StorageProperties;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 本地头像存储测试（对应测试计划 2.10 存储部分）。
@@ -43,7 +42,7 @@ class LocalFileStorageTest {
 
     @Test
     void storeAvatar_unsupportedSuffix_rejected() {
-        assertThatThrownBy(() -> fileStorage.storeAvatar("gif", new byte[] {1}))
+        assertThatThrownBy(() -> fileStorage.storeAvatar("gif", new byte[]{1}))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_TYPE_NOT_SUPPORTED));
     }

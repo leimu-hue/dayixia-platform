@@ -1,9 +1,5 @@
 package com.dayixia.ai.modelconfig.mapper;
 
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.Map;
-
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -13,6 +9,10 @@ import com.dayixia.ai.modelconfig.entity.AiModel;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.enums.YesNo;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * 模型数据访问。
  *
@@ -20,6 +20,14 @@ import com.dayixia.common.enums.YesNo;
  * 逻辑删除条件由 MyBatis-Plus 自动追加。
  */
 public interface AiModelMapper extends BaseMapper<AiModel> {
+
+    private static LambdaQueryWrapper<AiModel> selectColumns() {
+        return new LambdaQueryWrapper<AiModel>()
+                .select(AiModel::getId, AiModel::getChannelId, AiModel::getModelKey, AiModel::getDisplayName,
+                        AiModel::getInputModalities, AiModel::getOutputModalities, AiModel::getTemperature,
+                        AiModel::getMaxTokens, AiModel::getExtParams, AiModel::getIsDefault, AiModel::getStatus,
+                        AiModel::getSort, AiModel::getCreateTime, AiModel::getUpdateTime);
+    }
 
     /**
      * 按通道、关键字、状态分页查询，按排序值、ID 升序。
@@ -128,13 +136,5 @@ public interface AiModelMapper extends BaseMapper<AiModel> {
             wrapper.ne(AiModel::getId, excludeId);
         }
         return selectCount(wrapper) > 0;
-    }
-
-    private static LambdaQueryWrapper<AiModel> selectColumns() {
-        return new LambdaQueryWrapper<AiModel>()
-                .select(AiModel::getId, AiModel::getChannelId, AiModel::getModelKey, AiModel::getDisplayName,
-                        AiModel::getInputModalities, AiModel::getOutputModalities, AiModel::getTemperature,
-                        AiModel::getMaxTokens, AiModel::getExtParams, AiModel::getIsDefault, AiModel::getStatus,
-                        AiModel::getSort, AiModel::getCreateTime, AiModel::getUpdateTime);
     }
 }

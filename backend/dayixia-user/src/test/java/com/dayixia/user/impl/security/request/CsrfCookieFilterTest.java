@@ -1,22 +1,20 @@
 package com.dayixia.user.impl.security.request;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.util.Locale;
-import java.util.concurrent.atomic.AtomicBoolean;
-
+import com.dayixia.user.config.AuthProperties;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
-
-import com.dayixia.user.config.AuthProperties;
-
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.http.Cookie;
 import tools.jackson.databind.ObjectMapper;
+
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 跨站请求伪造防护过滤测试（对应令牌治理 T6 配套防护）。
@@ -31,19 +29,6 @@ class CsrfCookieFilterTest {
 
     private CsrfCookieFilter filter;
 
-    @BeforeEach
-    void setUp() {
-        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
-        messageSource.setBasename("messages");
-        messageSource.setDefaultEncoding("UTF-8");
-        Locale.setDefault(Locale.ENGLISH);
-        CsrfTokenCookie csrfTokenCookie =
-                new CsrfTokenCookie(new AuthProperties(SECRET, 900L, 2_592_000L, 5, false));
-        filter = new CsrfCookieFilter(csrfTokenCookie,
-                new SecurityErrorWriter(messageSource, new ObjectMapper()));
-        chainInvoked.set(false);
-    }
-
     private static MockHttpServletRequest request(String method, String uri, String cookieValue,
                                                   String headerValue) {
         MockServletContext servletContext = new MockServletContext();
@@ -57,6 +42,19 @@ class CsrfCookieFilterTest {
             request.addHeader(CsrfTokenCookie.HEADER_NAME, headerValue);
         }
         return request;
+    }
+
+    @BeforeEach
+    void setUp() {
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasename("messages");
+        messageSource.setDefaultEncoding("UTF-8");
+        Locale.setDefault(Locale.ENGLISH);
+        CsrfTokenCookie csrfTokenCookie =
+                new CsrfTokenCookie(new AuthProperties(SECRET, 900L, 2_592_000L, 5, false));
+        filter = new CsrfCookieFilter(csrfTokenCookie,
+                new SecurityErrorWriter(messageSource, new ObjectMapper()));
+        chainInvoked.set(false);
     }
 
     @Test

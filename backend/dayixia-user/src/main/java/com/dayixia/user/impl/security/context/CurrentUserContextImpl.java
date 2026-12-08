@@ -1,16 +1,15 @@
 package com.dayixia.user.impl.security.context;
 
-import java.util.Optional;
-
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.CurrentUserContext;
+import com.dayixia.user.api.model.UserPrincipal;
+import com.dayixia.user.domain.TokenDetail;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.user.api.CurrentUserContext;
-import com.dayixia.user.api.model.UserPrincipal;
-import com.dayixia.user.impl.security.token.TokenDetail;
+import java.util.Optional;
 
 /**
  * 登录态契约的安全框架适配实现。

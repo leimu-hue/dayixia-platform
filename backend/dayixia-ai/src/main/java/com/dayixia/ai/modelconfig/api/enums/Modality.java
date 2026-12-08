@@ -1,11 +1,11 @@
 package com.dayixia.ai.modelconfig.api.enums;
 
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
 
 /**
  * 模型模态。
@@ -14,13 +14,21 @@ import com.dayixia.common.ErrorCode;
  */
 public enum Modality {
 
-    /** 文本。 */
+    /**
+     * 文本。
+     */
     TEXT,
-    /** 图片。 */
+    /**
+     * 图片。
+     */
     IMAGE,
-    /** 音频。 */
+    /**
+     * 音频。
+     */
     AUDIO,
-    /** 视频。 */
+    /**
+     * 视频。
+     */
     VIDEO;
 
     private static final String SEPARATOR = ",";

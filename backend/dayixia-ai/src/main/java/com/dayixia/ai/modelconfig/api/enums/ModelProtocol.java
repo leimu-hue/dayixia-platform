@@ -7,6 +7,8 @@ package com.dayixia.ai.modelconfig.api.enums;
  */
 public enum ModelProtocol {
 
-    /** OpenAI 兼容协议。 */
+    /**
+     * OpenAI 兼容协议。
+     */
     OPENAI_COMPATIBLE
 }

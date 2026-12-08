@@ -1,18 +1,17 @@
 package com.dayixia.user.converter;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.time.LocalDateTime;
-
-import org.junit.jupiter.api.Test;
-import org.mapstruct.factory.Mappers;
-
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.RegisterRequest;
 import com.dayixia.user.api.model.UserProfileVO;
 import com.dayixia.user.entity.SysUser;
+import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
+
+import java.time.LocalDateTime;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 对象转换测试（对应测试计划 2.9）：枚举按库值输出，不改变出参契约。

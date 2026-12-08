@@ -1,8 +1,7 @@
 package com.dayixia.user.api.model;
 
-import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
-
+import com.dayixia.common.exception.BusinessException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;

@@ -15,6 +15,13 @@ import com.dayixia.user.entity.SysAuthToken;
  */
 public interface SysAuthTokenMapper extends BaseMapper<SysAuthToken> {
 
+    private static SysAuthToken revokePatch(RevokeReason reason) {
+        SysAuthToken patch = new SysAuthToken();
+        patch.setStatus(AuthTokenStatus.REVOKED);
+        patch.setRevokeReason(reason);
+        return patch;
+    }
+
     /**
      * 按摘要点查令牌记录。
      *
@@ -63,12 +70,5 @@ public interface SysAuthTokenMapper extends BaseMapper<SysAuthToken> {
         return update(revokePatch(reason), new LambdaUpdateWrapper<SysAuthToken>()
                 .eq(SysAuthToken::getUserId, userId)
                 .eq(SysAuthToken::getStatus, AuthTokenStatus.ACTIVE));
-    }
-
-    private static SysAuthToken revokePatch(RevokeReason reason) {
-        SysAuthToken patch = new SysAuthToken();
-        patch.setStatus(AuthTokenStatus.REVOKED);
-        patch.setRevokeReason(reason);
-        return patch;
     }
 }

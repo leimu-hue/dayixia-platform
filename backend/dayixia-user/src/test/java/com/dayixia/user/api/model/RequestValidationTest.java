@@ -1,16 +1,12 @@
 package com.dayixia.user.api.model;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import org.junit.jupiter.api.Test;
-
-import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
-
+import com.dayixia.common.exception.BusinessException;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.*;
 
 /**
  * 请求对象边界校验测试（对应测试计划第四章边界条件）。

@@ -1,19 +1,17 @@
 package com.dayixia.ai.modelconfig.converter;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
+import com.dayixia.ai.modelconfig.api.model.ChannelVO;
+import com.dayixia.ai.modelconfig.entity.AiChannel;
+import com.dayixia.ai.modelconfig.support.ExtParamsCodec;
+import com.dayixia.common.enums.EnabledStatus;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
 import java.util.Map;
 
-import org.junit.jupiter.api.Test;
-
-import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
-import com.dayixia.ai.modelconfig.api.model.ChannelVO;
-import com.dayixia.ai.modelconfig.entity.AiChannel;
-import com.dayixia.ai.modelconfig.impl.support.ExtParamsCodec;
-import com.dayixia.common.enums.EnabledStatus;
-
-import tools.jackson.databind.json.JsonMapper;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 通道实体转出参测试：时间格式、扩展参数解析与脏数据兜底；枚举按库值输出。

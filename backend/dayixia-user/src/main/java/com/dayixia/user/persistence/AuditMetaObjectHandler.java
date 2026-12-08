@@ -1,14 +1,12 @@
 package com.dayixia.user.persistence;
 
-import java.time.LocalDateTime;
-
+import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
+import com.dayixia.common.OperatorProvider;
+import lombok.RequiredArgsConstructor;
 import org.apache.ibatis.reflection.MetaObject;
 import org.springframework.stereotype.Component;
 
-import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
-import com.dayixia.common.OperatorProvider;
-
-import lombok.RequiredArgsConstructor;
+import java.time.LocalDateTime;
 
 /**
  * 审计字段自动填充。

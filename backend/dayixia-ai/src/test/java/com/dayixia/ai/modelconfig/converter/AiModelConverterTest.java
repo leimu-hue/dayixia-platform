@@ -1,22 +1,19 @@
 package com.dayixia.ai.modelconfig.converter;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-
-import org.junit.jupiter.api.Test;
-
 import com.dayixia.ai.modelconfig.api.enums.Modality;
 import com.dayixia.ai.modelconfig.api.model.ModelVO;
 import com.dayixia.ai.modelconfig.entity.AiModel;
-import com.dayixia.ai.modelconfig.impl.support.ExtParamsCodec;
+import com.dayixia.ai.modelconfig.support.ExtParamsCodec;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.enums.YesNo;
-
+import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 模型实体转出参测试：模态解析、默认标记、时间格式与扩展参数解析；枚举按库值输出。

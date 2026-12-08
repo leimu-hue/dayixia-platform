@@ -1,20 +1,18 @@
 package com.dayixia.ai.modelconfig.api.model;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import com.dayixia.ai.modelconfig.api.enums.Modality;
+import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.junit.jupiter.api.Test;
-
-import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
-import com.dayixia.ai.modelconfig.api.enums.Modality;
-
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validation;
-import jakarta.validation.Validator;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 出入参 Bean Validation 边界测试（对应测试计划 2.2 边界用例与第四节）。

@@ -1,10 +1,10 @@
 package com.dayixia.user.config;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 跨源白名单绑定测试：缺省为同源，显式配置即按来源放行。

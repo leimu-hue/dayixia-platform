@@ -1,9 +1,9 @@
 package com.dayixia.user.config;
 
+import org.junit.jupiter.api.Test;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import org.junit.jupiter.api.Test;
 
 /**
  * 认证配置默认值回落与密钥校验测试（对应令牌治理 T1 / T2）。

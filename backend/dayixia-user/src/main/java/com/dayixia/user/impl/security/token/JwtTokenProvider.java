@@ -1,25 +1,22 @@
 package com.dayixia.user.impl.security.token;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Date;
-import java.util.UUID;
-
-import javax.crypto.SecretKey;
-
-import org.springframework.stereotype.Component;
-
-import com.dayixia.common.BusinessException;
 import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.config.AuthProperties;
-import com.dayixia.user.impl.security.token.TokenDetail;
-
+import com.dayixia.user.domain.TokenDetail;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.stereotype.Component;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.UUID;
 
 /**
  * 登录凭证（JWT）签发与解析，认证体系中唯一的自研胶水层。
@@ -30,16 +27,17 @@ import io.jsonwebtoken.security.Keys;
 @Component
 public class JwtTokenProvider {
 
+    /**
+     * 访问令牌类型声明值。
+     */
+    static final String TOKEN_TYPE_ACCESS = "access";
+    /**
+     * 令牌校验允许的时钟偏移（秒）。
+     */
+    static final long CLOCK_SKEW_SECONDS = 60L;
     private static final String CLAIM_USERNAME = "username";
     private static final String CLAIM_ROLE = "role";
     private static final String CLAIM_TOKEN_TYPE = "typ";
-
-    /** 访问令牌类型声明值。 */
-    static final String TOKEN_TYPE_ACCESS = "access";
-
-    /** 令牌校验允许的时钟偏移（秒）。 */
-    static final long CLOCK_SKEW_SECONDS = 60L;
-
     private final SecretKey secretKey;
     private final long expireSeconds;
 

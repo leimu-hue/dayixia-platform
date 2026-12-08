@@ -13,7 +13,7 @@ public interface FileStorage {
      * @param suffix  文件后缀（jpg / jpeg / png / webp）
      * @param content 文件字节内容
      * @return 可访问 URL（形如 /api/files/avatars/{生成文件名}）
-     * @throws com.dayixia.common.BusinessException 存储写入失败（系统繁忙）
+     * @throws com.dayixia.common.exception.BusinessException 存储写入失败（系统繁忙）
      */
     String storeAvatar(String suffix, byte[] content);
 
@@ -22,7 +22,7 @@ public interface FileStorage {
      *
      * @param filename 上传接口返回 URL 的末段文件名
      * @return 图片字节内容
-     * @throws com.dayixia.common.BusinessException 文件名非法或文件缺失（文件不存在）
+     * @throws com.dayixia.common.exception.BusinessException 文件名非法或文件缺失（文件不存在）
      */
     byte[] loadAvatar(String filename);
 }

@@ -8,13 +8,19 @@ package com.dayixia.common;
  */
 public final class Constants {
 
-    /** 默认页码。 */
+    /**
+     * 默认页码。
+     */
     public static final int DEFAULT_PAGE = 1;
 
-    /** 默认页大小。 */
+    /**
+     * 默认页大小。
+     */
     public static final int DEFAULT_PAGE_SIZE = 10;
 
-    /** 页大小上限。 */
+    /**
+     * 页大小上限。
+     */
     public static final int MAX_PAGE_SIZE = 100;
 
     private Constants() {

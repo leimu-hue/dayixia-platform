@@ -1,14 +1,13 @@
 package com.dayixia.ai.modelconfig.api.enums;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import org.junit.jupiter.api.Test;
-
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 模态存储串编解码与文本判定测试（对应测试计划 TC-011、TC-115 ~ TC-117）。

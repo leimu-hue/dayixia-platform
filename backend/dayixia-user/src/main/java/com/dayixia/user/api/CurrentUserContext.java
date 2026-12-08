@@ -1,8 +1,8 @@
 package com.dayixia.user.api;
 
-import java.util.Optional;
-
 import com.dayixia.user.api.model.UserPrincipal;
+
+import java.util.Optional;
 
 /**
  * 当前登录用户获取契约。
@@ -29,7 +29,7 @@ public interface CurrentUserContext {
      * 获取当前登录用户，未登录即失败。
      *
      * @return 登录用户快照
-     * @throws com.dayixia.common.BusinessException 未登录
+     * @throws com.dayixia.common.exception.BusinessException 未登录
      */
     UserPrincipal require();
 }

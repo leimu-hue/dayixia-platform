@@ -1,12 +1,11 @@
 package com.dayixia.ai.modelconfig.api.model;
 
+import com.dayixia.ai.modelconfig.api.enums.Modality;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
-
-import com.dayixia.ai.modelconfig.api.enums.Modality;
-
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 模型出参。

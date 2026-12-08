@@ -1,19 +1,13 @@
 package com.dayixia.ai.modelconfig.entity;
 
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-
-import com.baomidou.mybatisplus.annotation.FieldFill;
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableLogic;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.*;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.enums.YesNo;
-
 import lombok.Getter;
 import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 /**
  * 模型表实体（ai_model）。
@@ -26,61 +20,95 @@ import lombok.Setter;
 @TableName("ai_model")
 public class AiModel {
 
-    /** 主键 ID。 */
+    /**
+     * 主键 ID。
+     */
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 所属通道 ID，创建后不可变更。 */
+    /**
+     * 所属通道 ID，创建后不可变更。
+     */
     private Long channelId;
 
-    /** 厂商模型标识（调用时传入的 model 名）。 */
+    /**
+     * 厂商模型标识（调用时传入的 model 名）。
+     */
     private String modelKey;
 
-    /** 展示名。 */
+    /**
+     * 展示名。
+     */
     private String displayName;
 
-    /** 输入模态，逗号分隔。 */
+    /**
+     * 输入模态，逗号分隔。
+     */
     private String inputModalities;
 
-    /** 输出模态，逗号分隔。 */
+    /**
+     * 输出模态，逗号分隔。
+     */
     private String outputModalities;
 
-    /** 温度，0.00–2.00。 */
+    /**
+     * 温度，0.00–2.00。
+     */
     private BigDecimal temperature;
 
-    /** 最大输出长度，0 表示使用模型默认上限。 */
+    /**
+     * 最大输出长度，0 表示使用模型默认上限。
+     */
     private Integer maxTokens;
 
-    /** 调用级扩展参数（JSON 文本），MySQL JSON 列经 JDBC 读取为字符串。 */
+    /**
+     * 调用级扩展参数（JSON 文本），MySQL JSON 列经 JDBC 读取为字符串。
+     */
     private String extParams;
 
-    /** 默认标记：YES-是，NO-否；全表至多一行为 YES。 */
+    /**
+     * 默认标记：YES-是，NO-否；全表至多一行为 YES。
+     */
     @TableField("is_default")
     private YesNo isDefault;
 
-    /** 状态：ENABLED-启用，DISABLED-停用。 */
+    /**
+     * 状态：ENABLED-启用，DISABLED-停用。
+     */
     private EnabledStatus status;
 
-    /** 排序值，升序。 */
+    /**
+     * 排序值，升序。
+     */
     private Integer sort;
 
-    /** 创建时间（持久层填充）。 */
+    /**
+     * 创建时间（持久层填充）。
+     */
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 
-    /** 更新时间（持久层填充）。 */
+    /**
+     * 更新时间（持久层填充）。
+     */
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
 
-    /** 创建人 ID（持久层填充，无登录态记 0）。 */
+    /**
+     * 创建人 ID（持久层填充，无登录态记 0）。
+     */
     @TableField(fill = FieldFill.INSERT)
     private Long createUserId;
 
-    /** 更新人 ID（持久层填充，无登录态记 0）。 */
+    /**
+     * 更新人 ID（持久层填充，无登录态记 0）。
+     */
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private Long updateUserId;
 
-    /** 软删除标记：0-未删除，1-已删除。 */
+    /**
+     * 软删除标记：0-未删除，1-已删除。
+     */
     @TableField("is_deleted")
     @TableLogic
     private Integer deleted;

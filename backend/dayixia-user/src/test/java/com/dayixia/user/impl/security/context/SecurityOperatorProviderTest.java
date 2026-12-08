@@ -1,18 +1,17 @@
 package com.dayixia.user.impl.security.context;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
-
-import java.util.Optional;
-
+import com.dayixia.user.api.CurrentUserContext;
+import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.model.UserPrincipal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.dayixia.user.api.CurrentUserContext;
-import com.dayixia.user.api.enums.Role;
-import com.dayixia.user.api.model.UserPrincipal;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 /**
  * 操作人契约适配测试（对应测试计划 2.6 无登录态兜底）。

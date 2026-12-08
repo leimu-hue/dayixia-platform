@@ -1,19 +1,17 @@
 package com.dayixia.user.impl.security.request;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.Result;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.Result;
-
-import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 过滤链 403 / 401 的统一 JSON 输出，跨站校验与路径级鉴权共用一个出口。

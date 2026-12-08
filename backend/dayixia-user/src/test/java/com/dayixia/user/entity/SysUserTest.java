@@ -1,10 +1,9 @@
 package com.dayixia.user.entity;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
+import com.dayixia.common.enums.EnabledStatus;
 import org.junit.jupiter.api.Test;
 
-import com.dayixia.common.enums.EnabledStatus;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 账号实体派生判断测试：只有状态为正常才算正常账号，null 与禁用均不算。

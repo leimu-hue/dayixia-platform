@@ -1,8 +1,26 @@
 package com.dayixia.user.impl;
 
-import java.time.LocalDateTime;
-import java.util.Optional;
-
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.AuthService;
+import com.dayixia.user.api.CurrentUserContext;
+import com.dayixia.user.api.enums.RevokeReason;
+import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.model.LoginRequest;
+import com.dayixia.user.api.model.LoginSession;
+import com.dayixia.user.api.model.RegisterRequest;
+import com.dayixia.user.api.model.UserPrincipal;
+import com.dayixia.user.converter.UserConverter;
+import com.dayixia.user.domain.RotateResult;
+import com.dayixia.user.entity.SysUser;
+import com.dayixia.user.impl.security.login.LoginAttemptLimiter;
+import com.dayixia.user.impl.security.token.JwtTokenProvider;
+import com.dayixia.user.impl.security.token.RefreshTokenService;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
+import com.dayixia.user.mapper.UserMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -13,28 +31,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.enums.EnabledStatus;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.user.api.AuthService;
-import com.dayixia.user.api.CurrentUserContext;
-import com.dayixia.user.api.enums.RevokeReason;
-import com.dayixia.user.api.enums.Role;
-import com.dayixia.user.api.model.LoginRequest;
-import com.dayixia.user.api.model.LoginSession;
-import com.dayixia.user.api.model.RegisterRequest;
-import com.dayixia.user.api.model.UserPrincipal;
-import com.dayixia.user.converter.UserConverter;
-import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.impl.security.login.LoginAttemptLimiter;
-import com.dayixia.user.impl.security.token.JwtTokenProvider;
-import com.dayixia.user.impl.security.token.RefreshTokenService;
-import com.dayixia.user.impl.security.token.RotateResult;
-import com.dayixia.user.impl.security.token.TokenRevocationService;
-import com.dayixia.user.mapper.UserMapper;
-
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.time.LocalDateTime;
+import java.util.Optional;
 
 /**
  * 注册、登录、续期与登出实现。

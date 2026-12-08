@@ -16,13 +16,19 @@ public record AuthProperties(String jwtSecret,
                              int loginAttemptThreshold,
                              boolean cookieSecure) {
 
-    /** 访问令牌默认寿命：15 分钟。 */
+    /**
+     * 访问令牌默认寿命：15 分钟。
+     */
     public static final long DEFAULT_ACCESS_TOKEN_EXPIRE_SECONDS = 900L;
 
-    /** 刷新令牌默认寿命：30 天。 */
+    /**
+     * 刷新令牌默认寿命：30 天。
+     */
     public static final long DEFAULT_REFRESH_TOKEN_EXPIRE_SECONDS = 2_592_000L;
 
-    /** 登录失败默认阈值：5 次。 */
+    /**
+     * 登录失败默认阈值：5 次。
+     */
     public static final int DEFAULT_LOGIN_ATTEMPT_THRESHOLD = 5;
 
     public AuthProperties {

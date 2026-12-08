@@ -1,10 +1,9 @@
 package com.dayixia.ai.modelconfig.entity;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
+import com.dayixia.common.enums.EnabledStatus;
 import org.junit.jupiter.api.Test;
 
-import com.dayixia.common.enums.EnabledStatus;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 通道实体派生判断测试：密钥配置只看密文是否非空，启用状态只看状态值。

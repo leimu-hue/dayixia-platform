@@ -10,9 +10,13 @@ import com.baomidou.mybatisplus.annotation.EnumValue;
  */
 public enum Role {
 
-    /** 普通用户。 */
+    /**
+     * 普通用户。
+     */
     USER("user"),
-    /** 管理员。 */
+    /**
+     * 管理员。
+     */
     ADMIN("admin");
 
     @EnumValue
@@ -20,10 +24,6 @@ public enum Role {
 
     Role(String code) {
         this.code = code;
-    }
-
-    public String code() {
-        return code;
     }
 
     /**
@@ -40,5 +40,9 @@ public enum Role {
         }
         // ponytail: 未知角色按最小权限兜底，出现即说明数据异常，需同步排查来源
         return USER;
+    }
+
+    public String code() {
+        return code;
     }
 }

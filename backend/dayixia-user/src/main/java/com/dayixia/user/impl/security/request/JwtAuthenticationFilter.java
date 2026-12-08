@@ -1,8 +1,17 @@
 package com.dayixia.user.impl.security.request;
 
-import java.io.IOException;
-import java.util.List;
-
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.model.UserPrincipal;
+import com.dayixia.user.domain.TokenDetail;
+import com.dayixia.user.impl.security.token.JwtTokenProvider;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -12,19 +21,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.WebUtils;
 
-import com.dayixia.common.BusinessException;
-import com.dayixia.user.api.model.UserPrincipal;
-import com.dayixia.user.impl.security.token.JwtTokenProvider;
-import com.dayixia.user.impl.security.token.TokenDetail;
-import com.dayixia.user.impl.security.token.TokenRevocationService;
-
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.Cookie;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.io.IOException;
+import java.util.List;
 
 /**
  * 令牌解析过滤器：把请求中的访问令牌解析为认证上下文。
@@ -38,7 +36,9 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    /** Bearer 令牌前缀。 */
+    /**
+     * Bearer 令牌前缀。
+     */
     public static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtTokenProvider tokenProvider;

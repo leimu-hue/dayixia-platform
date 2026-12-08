@@ -1,19 +1,17 @@
 package com.dayixia.user.impl.security.login;
 
-import java.util.Locale;
-import java.util.concurrent.atomic.AtomicInteger;
-
+import com.dayixia.cache.CacheNames;
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.config.AuthProperties;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
 
-import com.dayixia.cache.CacheNames;
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.user.config.AuthProperties;
-
-import lombok.extern.slf4j.Slf4j;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 登录失败限流：以「账号 + 来源地址」为键累计失败次数，达到阈值后拒绝登录，成功即清零。
@@ -38,6 +36,12 @@ public class LoginAttemptLimiter {
         }
         this.attemptCache = cache;
         this.authProperties = authProperties;
+    }
+
+    private static String key(String account, String clientIp) {
+        String normalizedAccount = account == null ? "" : account.trim().toLowerCase(Locale.ROOT);
+        String source = clientIp == null ? "" : clientIp.trim();
+        return normalizedAccount + KEY_SEPARATOR + source;
     }
 
     /**
@@ -97,11 +101,5 @@ public class LoginAttemptLimiter {
     // 同键并发首次写入由缓存的「取或算」语义保证只建一个计数器
     private AtomicInteger counter(String key) {
         return attemptCache.get(key, AtomicInteger::new);
-    }
-
-    private static String key(String account, String clientIp) {
-        String normalizedAccount = account == null ? "" : account.trim().toLowerCase(Locale.ROOT);
-        String source = clientIp == null ? "" : clientIp.trim();
-        return normalizedAccount + KEY_SEPARATOR + source;
     }
 }

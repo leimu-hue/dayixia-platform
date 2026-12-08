@@ -1,17 +1,14 @@
 package com.dayixia.user.web;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.hamcrest.Matchers.containsString;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import java.util.Locale;
-
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.GlobalExceptionHandler;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.AuthService;
+import com.dayixia.user.api.model.LoginSession;
+import com.dayixia.user.api.model.UserProfileVO;
+import com.dayixia.user.impl.security.request.TokenCookieWriter;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,16 +19,15 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.GlobalExceptionHandler;
-import com.dayixia.user.api.AuthService;
-import com.dayixia.user.api.model.LoginSession;
-import com.dayixia.user.api.model.UserProfileVO;
-import com.dayixia.user.impl.security.request.TokenCookieWriter;
+import java.util.Locale;
 
-import jakarta.servlet.http.Cookie;
-import jakarta.servlet.http.HttpServletResponse;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * 认证接口的统一响应、Cookie 下发与错误映射测试（对应测试计划 2.8 正反用例）。
@@ -48,6 +44,11 @@ class AuthControllerTest {
 
     private MockMvc mockMvc;
 
+    private static LoginSession session() {
+        return new LoginSession(new UserProfileVO(1L, "dayixia_001", "dayixia@example.com", "", "", "user"),
+                "access-1", "refresh-1");
+    }
+
     @BeforeEach
     void setUp() {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
@@ -57,11 +58,6 @@ class AuthControllerTest {
         mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, tokenCookieWriter))
                 .setControllerAdvice(new GlobalExceptionHandler(messageSource))
                 .build();
-    }
-
-    private static LoginSession session() {
-        return new LoginSession(new UserProfileVO(1L, "dayixia_001", "dayixia@example.com", "", "", "user"),
-                "access-1", "refresh-1");
     }
 
     @Test

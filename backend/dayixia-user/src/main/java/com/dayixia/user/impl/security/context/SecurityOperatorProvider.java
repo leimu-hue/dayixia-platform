@@ -1,12 +1,10 @@
 package com.dayixia.user.impl.security.context;
 
-import org.springframework.stereotype.Component;
-
 import com.dayixia.common.OperatorProvider;
 import com.dayixia.user.api.CurrentUserContext;
 import com.dayixia.user.api.model.UserPrincipal;
-
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
 /**
  * 操作人契约的安全框架适配实现（供审计字段填充使用）。

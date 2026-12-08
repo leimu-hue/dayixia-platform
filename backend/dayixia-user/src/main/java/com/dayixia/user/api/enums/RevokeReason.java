@@ -10,19 +10,33 @@ import com.baomidou.mybatisplus.annotation.EnumValue;
  */
 public enum RevokeReason {
 
-    /** 未作废，库中存空串。 */
+    /**
+     * 未作废，库中存空串。
+     */
     NONE(""),
-    /** 正常轮换。 */
+    /**
+     * 正常轮换。
+     */
     ROTATE("ROTATE"),
-    /** 主动登出。 */
+    /**
+     * 主动登出。
+     */
     LOGOUT("LOGOUT"),
-    /** 重放检测命中。 */
+    /**
+     * 重放检测命中。
+     */
     REUSE("REUSE"),
-    /** 过期清理时标记。 */
+    /**
+     * 过期清理时标记。
+     */
     EXPIRED("EXPIRED"),
-    /** 修改密码。 */
+    /**
+     * 修改密码。
+     */
     PASSWORD_CHANGED("PASSWORD_CHANGED"),
-    /** 账号被禁用。 */
+    /**
+     * 账号被禁用。
+     */
     DISABLED("DISABLED");
 
     @EnumValue
@@ -30,10 +44,6 @@ public enum RevokeReason {
 
     RevokeReason(String code) {
         this.code = code;
-    }
-
-    public String code() {
-        return code;
     }
 
     /**
@@ -52,5 +62,9 @@ public enum RevokeReason {
             }
         }
         return NONE;
+    }
+
+    public String code() {
+        return code;
     }
 }

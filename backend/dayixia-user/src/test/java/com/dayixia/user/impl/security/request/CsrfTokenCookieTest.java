@@ -1,15 +1,13 @@
 package com.dayixia.user.impl.security.request;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
+import com.dayixia.user.config.AuthProperties;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
 
-import com.dayixia.user.config.AuthProperties;
-
-import jakarta.servlet.http.Cookie;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 跨站校验 Cookie 的下发、比对与清理测试（对应令牌治理 T6 配套防护）。
@@ -35,7 +33,9 @@ class CsrfTokenCookieTest {
         return request;
     }
 
-    /** 取响应里下发的校验 Cookie 头：不同 Servlet 版本分别走 Cookie 与 Set-Cookie 头 */
+    /**
+     * 取响应里下发的校验 Cookie 头：不同 Servlet 版本分别走 Cookie 与 Set-Cookie 头
+     */
     private static String issuedCookie(MockHttpServletResponse response) {
         return response.getHeader("Set-Cookie");
     }
@@ -92,4 +92,5 @@ class CsrfTokenCookieTest {
         assertThat(issuedCookie(response))
                 .startsWith(CsrfTokenCookie.COOKIE_NAME + "=;")
                 .contains("Max-Age=0");
-    }}
+    }
+}

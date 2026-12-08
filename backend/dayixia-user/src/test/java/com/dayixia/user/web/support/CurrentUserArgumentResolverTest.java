@@ -1,24 +1,23 @@
 package com.dayixia.user.web.support;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.when;
-
-import java.lang.reflect.Method;
-import java.util.Optional;
-
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.CurrentUserContext;
+import com.dayixia.user.api.annotation.CurrentUser;
+import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.model.UserPrincipal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.MethodParameter;
 
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.user.api.CurrentUserContext;
-import com.dayixia.user.api.annotation.CurrentUser;
-import com.dayixia.user.api.enums.Role;
-import com.dayixia.user.api.model.UserPrincipal;
+import java.lang.reflect.Method;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 
 /**
  * {@link CurrentUser} 参数解析测试（对应测试计划 2.7 参数注入）。

@@ -1,15 +1,10 @@
 package com.dayixia.user.web;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.Result;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.FileStorage;
+import com.dayixia.user.api.model.AvatarUploadVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,11 +13,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.Result;
-import com.dayixia.user.api.FileStorage;
-import com.dayixia.user.api.model.AvatarUploadVO;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * 头像上传与读取接口测试（对应测试计划 2.10）。
@@ -105,7 +104,7 @@ class FileControllerTest {
 
     @Test
     void serveAvatar_jpegContentType() throws IOException {
-        when(fileStorage.loadAvatar("abc.jpeg")).thenReturn(new byte[] {1});
+        when(fileStorage.loadAvatar("abc.jpeg")).thenReturn(new byte[]{1});
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         fileController.serveAvatar("abc.jpeg", response);

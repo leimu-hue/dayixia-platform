@@ -10,9 +10,13 @@ import com.baomidou.mybatisplus.annotation.EnumValue;
  */
 public enum EnabledStatus {
 
-    /** 启用 / 正常。 */
+    /**
+     * 启用 / 正常。
+     */
     ENABLED(1),
-    /** 停用 / 禁用。 */
+    /**
+     * 停用 / 禁用。
+     */
     DISABLED(0);
 
     @EnumValue
@@ -20,19 +24,6 @@ public enum EnabledStatus {
 
     EnabledStatus(int code) {
         this.code = code;
-    }
-
-    public int code() {
-        return code;
-    }
-
-    /**
-     * 是否处于启用状态。
-     *
-     * @return 启用时为 true
-     */
-    public boolean isEnabled() {
-        return this == ENABLED;
     }
 
     /**
@@ -51,5 +42,18 @@ public enum EnabledStatus {
             }
         }
         return null;
+    }
+
+    public int code() {
+        return code;
+    }
+
+    /**
+     * 是否处于启用状态。
+     *
+     * @return 启用时为 true
+     */
+    public boolean isEnabled() {
+        return this == ENABLED;
     }
 }

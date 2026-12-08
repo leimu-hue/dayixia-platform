@@ -1,19 +1,18 @@
 package com.dayixia.user.converter;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.Named;
-import org.mapstruct.ReportingPolicy;
-
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.RegisterRequest;
 import com.dayixia.user.api.model.UserProfileVO;
 import com.dayixia.user.entity.SysUser;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.Named;
+import org.mapstruct.ReportingPolicy;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 /**
  * 账号实体与出入参对象转换（MapStruct）。
@@ -25,7 +24,9 @@ import com.dayixia.user.entity.SysUser;
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface UserConverter {
 
-    /** 出参时间格式：yyyy-MM-dd HH:mm:ss。 */
+    /**
+     * 出参时间格式：yyyy-MM-dd HH:mm:ss。
+     */
     DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /**

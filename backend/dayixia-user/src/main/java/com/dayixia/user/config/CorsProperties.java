@@ -1,8 +1,8 @@
 package com.dayixia.user.config;
 
-import java.util.List;
-
 import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.util.List;
 
 /**
  * 跨源访问白名单（dayixia.cors.*）。
@@ -17,7 +17,9 @@ public record CorsProperties(List<String> allowedOrigins) {
         allowedOrigins = allowedOrigins == null ? List.of() : List.copyOf(allowedOrigins);
     }
 
-    /** 白名单为空即同源部署。 */
+    /**
+     * 白名单为空即同源部署。
+     */
     public boolean isSameOrigin() {
         return allowedOrigins.isEmpty();
     }

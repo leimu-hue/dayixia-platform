@@ -1,23 +1,21 @@
 package com.dayixia.user.impl.security.token;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.model.UserPrincipal;
+import com.dayixia.user.config.AuthProperties;
+import com.dayixia.user.domain.TokenDetail;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
-import org.junit.jupiter.api.Test;
-
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.user.api.enums.Role;
-import com.dayixia.user.api.model.UserPrincipal;
-import com.dayixia.user.config.AuthProperties;
-import com.dayixia.user.impl.security.token.TokenDetail;
-
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 登录凭证签发与解析测试（对应测试计划 2.5，含令牌治理 T2 / T4 增量）。
@@ -30,6 +28,14 @@ class JwtTokenProviderTest {
 
     private final JwtTokenProvider tokenProvider = new JwtTokenProvider(
             new AuthProperties(SECRET, ACCESS_EXPIRE_SECONDS, 2_592_000L, 5, false));
+
+    private static Claims parseClaims(String token) {
+        return Jwts.parser()
+                .verifyWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+    }
 
     @Test
     void generateThenParse_roundTripKeepsClaimsAndTokenIdentity() {
@@ -155,13 +161,5 @@ class JwtTokenProviderTest {
         assertThatThrownBy(() -> tokenProvider.parse(""))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_LOGGED_IN));
-    }
-
-    private static Claims parseClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
     }
 }

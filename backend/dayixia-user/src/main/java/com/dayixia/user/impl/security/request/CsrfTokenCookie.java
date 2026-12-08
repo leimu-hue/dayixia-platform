@@ -1,17 +1,15 @@
 package com.dayixia.user.impl.security.request;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
-import java.security.MessageDigest;
-
+import com.dayixia.user.config.AuthProperties;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Component;
 
-import com.dayixia.user.config.AuthProperties;
+import java.security.MessageDigest;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
  * 跨站校验 Cookie（双提交式）：服务端下发校验值，写请求必须回传同名请求头。
@@ -22,10 +20,14 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class CsrfTokenCookie {
 
-    /** 校验 Cookie 名。 */
+    /**
+     * 校验 Cookie 名。
+     */
     public static final String COOKIE_NAME = "XSRF-TOKEN";
 
-    /** 校验请求头名。 */
+    /**
+     * 校验请求头名。
+     */
     public static final String HEADER_NAME = "X-XSRF-TOKEN";
 
     private static final String COOKIE_PATH = "/";

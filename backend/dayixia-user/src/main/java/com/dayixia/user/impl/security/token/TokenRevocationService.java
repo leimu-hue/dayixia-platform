@@ -1,18 +1,16 @@
 package com.dayixia.user.impl.security.token;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.Date;
-
+import com.dayixia.cache.CacheNames;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
 
-import com.dayixia.cache.CacheNames;
-
-import lombok.extern.slf4j.Slf4j;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
 
 /**
  * 登录凭证撤销登记与判定（撤销机制唯一出入口）。

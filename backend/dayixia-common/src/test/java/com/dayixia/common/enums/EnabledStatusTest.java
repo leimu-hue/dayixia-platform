@@ -1,8 +1,8 @@
 package com.dayixia.common.enums;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 启用状态枚举的库值映射测试。

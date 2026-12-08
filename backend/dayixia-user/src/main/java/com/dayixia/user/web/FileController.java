@@ -1,26 +1,19 @@
 package com.dayixia.user.web;
 
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.Result;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.FileStorage;
+import com.dayixia.user.api.model.AvatarUploadVO;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Set;
-
-import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
-
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.Result;
-import com.dayixia.user.api.FileStorage;
-import com.dayixia.user.api.model.AvatarUploadVO;
-
-import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
 
 /**
  * 头像上传与头像文件读取接口。
@@ -33,7 +26,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class FileController {
 
-    /** 头像类型与大小限制：jpg / png / webp，单张不超过 2MB。 */
+    /**
+     * 头像类型与大小限制：jpg / png / webp，单张不超过 2MB。
+     */
     private static final Set<String> ALLOWED_SUFFIXES = Set.of("jpg", "jpeg", "png", "webp");
     private static final long MAX_AVATAR_SIZE = 2 * 1024 * 1024;
 

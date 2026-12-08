@@ -1,13 +1,14 @@
 package com.dayixia.user.impl.security.request;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
-
-import java.util.Date;
-import java.util.concurrent.atomic.AtomicReference;
-
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.model.UserPrincipal;
+import com.dayixia.user.domain.TokenDetail;
+import com.dayixia.user.impl.security.token.JwtTokenProvider;
+import com.dayixia.user.impl.security.token.TokenRevocationService;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,16 +21,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import com.dayixia.common.BusinessException;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.user.api.enums.Role;
-import com.dayixia.user.api.model.UserPrincipal;
-import com.dayixia.user.impl.security.token.JwtTokenProvider;
-import com.dayixia.user.impl.security.token.TokenDetail;
-import com.dayixia.user.impl.security.token.TokenRevocationService;
+import java.util.Date;
+import java.util.concurrent.atomic.AtomicReference;
 
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.http.Cookie;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
 
 /**
  * 令牌解析过滤器行为测试：Cookie 优先、请求头兜底、撤销拦截与登录态建立（对应测试计划 2.6）。
@@ -40,19 +36,17 @@ class JwtAuthenticationFilterTest {
     private static final Date ISSUED_AT = new Date(1_700_000_000_000L);
     private static final UserPrincipal PRINCIPAL = new UserPrincipal(1L, "dayixia_001", Role.USER);
     private static final TokenDetail DETAIL = new TokenDetail(PRINCIPAL, "jti-1", ISSUED_AT);
-
+    private final AtomicReference<Authentication> captured = new AtomicReference<>();
+    /**
+     * 过滤链内捕获登录态：过滤器在请求结束后强制清理安全上下文。
+     */
+    private final FilterChain capturingChain = (request, response) ->
+            captured.set(SecurityContextHolder.getContext().getAuthentication());
     @Mock
     private JwtTokenProvider tokenProvider;
     @Mock
     private TokenRevocationService tokenRevocationService;
-
     private JwtAuthenticationFilter filter;
-
-    private final AtomicReference<Authentication> captured = new AtomicReference<>();
-
-    /** 过滤链内捕获登录态：过滤器在请求结束后强制清理安全上下文。 */
-    private final FilterChain capturingChain = (request, response) ->
-            captured.set(SecurityContextHolder.getContext().getAuthentication());
 
     @BeforeEach
     void setUp() {

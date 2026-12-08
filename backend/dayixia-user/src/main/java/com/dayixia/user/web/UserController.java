@@ -1,21 +1,15 @@
 package com.dayixia.user.web;
 
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
 import com.dayixia.common.Result;
 import com.dayixia.user.api.annotation.CurrentUser;
 import com.dayixia.user.api.model.ChangePasswordRequest;
 import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserPrincipal;
 import com.dayixia.user.api.model.UserProfileVO;
-import com.dayixia.user.impl.UserProfileService;
-
+import com.dayixia.user.service.UserProfileService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 个人资料与密码接口。

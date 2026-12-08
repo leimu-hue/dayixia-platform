@@ -1,27 +1,12 @@
 package com.dayixia.ai.modelconfig.web;
 
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.dayixia.ai.modelconfig.api.model.ModelCreateRequest;
-import com.dayixia.ai.modelconfig.api.model.ModelPageQuery;
-import com.dayixia.ai.modelconfig.api.model.ModelStatusRequest;
-import com.dayixia.ai.modelconfig.api.model.ModelTestResultVO;
-import com.dayixia.ai.modelconfig.api.model.ModelUpdateRequest;
-import com.dayixia.ai.modelconfig.api.model.ModelVO;
-import com.dayixia.ai.modelconfig.impl.AiModelService;
+import com.dayixia.ai.modelconfig.api.model.*;
+import com.dayixia.ai.modelconfig.service.AiModelService;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.Result;
-
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 管理端模型接口。

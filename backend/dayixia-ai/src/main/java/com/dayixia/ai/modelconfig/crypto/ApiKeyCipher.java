@@ -1,18 +1,16 @@
 package com.dayixia.ai.modelconfig.crypto;
 
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
-import java.util.Base64;
+import com.dayixia.ai.modelconfig.config.AiConfigProperties;
+import org.springframework.stereotype.Component;
 
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
-
-import org.springframework.stereotype.Component;
-
-import com.dayixia.ai.config.AiConfigProperties;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
+import java.util.Base64;
 
 /**
  * API Key 的加密、解密与脱敏（AES-256-GCM）。

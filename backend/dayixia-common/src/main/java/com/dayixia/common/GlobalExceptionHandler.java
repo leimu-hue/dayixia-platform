@@ -1,12 +1,8 @@
 package com.dayixia.common;
 
-import java.util.Arrays;
-import java.util.Locale;
-import java.util.stream.Collectors;
-
+import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
 import org.springframework.context.MessageSource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -18,6 +14,10 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * 全局异常处理器。
@@ -44,13 +44,13 @@ public class GlobalExceptionHandler {
                 .map(fieldError -> fieldError.getField() + ": " + fieldError.getDefaultMessage())
                 .collect(Collectors.joining("; "));
         log.warn("Request bean validation failed detail={}", detail);
-        return build(ErrorCode.PARAM_INVALID, new Object[] {detail}, locale);
+        return build(ErrorCode.PARAM_INVALID, new Object[]{detail}, locale);
     }
 
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ResponseEntity<Result<Void>> handleMethodValidation(HandlerMethodValidationException e, Locale locale) {
         log.warn("Request method validation failed errorCount={}", e.getAllErrors().size());
-        return build(ErrorCode.PARAM_INVALID, new Object[] {e.getMessage()}, locale);
+        return build(ErrorCode.PARAM_INVALID, new Object[]{e.getMessage()}, locale);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -60,7 +60,7 @@ public class GlobalExceptionHandler {
             return build(business.getErrorCode(), business.getArgs(), locale);
         }
         log.warn("Unreadable request body");
-        return build(ErrorCode.PARAM_INVALID, new Object[] {"body"}, locale);
+        return build(ErrorCode.PARAM_INVALID, new Object[]{"body"}, locale);
     }
 
     @ExceptionHandler({
@@ -70,7 +70,7 @@ public class GlobalExceptionHandler {
     })
     public ResponseEntity<Result<Void>> handleMalformedParameter(Exception e, Locale locale) {
         log.warn("Malformed request parameter type={}", e.getClass().getSimpleName());
-        return build(ErrorCode.PARAM_INVALID, new Object[] {e.getMessage()}, locale);
+        return build(ErrorCode.PARAM_INVALID, new Object[]{e.getMessage()}, locale);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

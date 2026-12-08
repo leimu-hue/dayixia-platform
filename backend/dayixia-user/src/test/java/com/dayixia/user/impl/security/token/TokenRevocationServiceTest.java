@@ -1,37 +1,39 @@
 package com.dayixia.user.impl.security.token;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Date;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.cache.CacheManager;
-import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 /**
  * 凭证撤销登记与判定测试（对应测试计划 2.4）。
  */
 class TokenRevocationServiceTest {
 
-    /** 固定当前时刻，秒粒度边界用例基准。 */
+    /**
+     * 固定当前时刻，秒粒度边界用例基准。
+     */
     private static final Instant NOW = Instant.parse("2026-12-04T10:00:05Z");
 
     private TokenRevocationService revocationService;
+
+    private static Date issuedAt(long epochSecondOffset) {
+        return Date.from(Instant.ofEpochSecond(NOW.getEpochSecond() + epochSecondOffset));
+    }
 
     @BeforeEach
     void setUp() {
         CacheManager cacheManager = new ConcurrentMapCacheManager();
         revocationService = new TokenRevocationService(cacheManager, Clock.fixed(NOW, ZoneOffset.UTC));
-    }
-
-    private static Date issuedAt(long epochSecondOffset) {
-        return Date.from(Instant.ofEpochSecond(NOW.getEpochSecond() + epochSecondOffset));
     }
 
     @Test

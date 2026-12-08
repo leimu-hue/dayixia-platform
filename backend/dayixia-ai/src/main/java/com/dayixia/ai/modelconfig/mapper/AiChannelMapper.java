@@ -1,11 +1,11 @@
 package com.dayixia.ai.modelconfig.mapper;
 
-import java.util.Collection;
-import java.util.List;
-
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.dayixia.ai.modelconfig.entity.AiChannel;
+
+import java.util.Collection;
+import java.util.List;
 
 /**
  * 接入通道数据访问。
@@ -13,6 +13,14 @@ import com.dayixia.ai.modelconfig.entity.AiChannel;
  * <p>查询一律条件构造器 + 绑定参数，显式指定返回列；逻辑删除条件由 MyBatis-Plus 自动追加。
  */
 public interface AiChannelMapper extends BaseMapper<AiChannel> {
+
+    private static LambdaQueryWrapper<AiChannel> selectColumns() {
+        return new LambdaQueryWrapper<AiChannel>()
+                .select(AiChannel::getId, AiChannel::getBrand, AiChannel::getName, AiChannel::getProtocol,
+                        AiChannel::getBaseUrl, AiChannel::getApiKeyCipher, AiChannel::getExtParams,
+                        AiChannel::getStatus, AiChannel::getSort, AiChannel::getCreateTime,
+                        AiChannel::getUpdateTime);
+    }
 
     /**
      * 查询全部未删除通道，按品牌、排序值、ID 升序。
@@ -51,13 +59,5 @@ public interface AiChannelMapper extends BaseMapper<AiChannel> {
         return selectList(new LambdaQueryWrapper<AiChannel>()
                 .select(AiChannel::getId, AiChannel::getName)
                 .in(AiChannel::getId, ids));
-    }
-
-    private static LambdaQueryWrapper<AiChannel> selectColumns() {
-        return new LambdaQueryWrapper<AiChannel>()
-                .select(AiChannel::getId, AiChannel::getBrand, AiChannel::getName, AiChannel::getProtocol,
-                        AiChannel::getBaseUrl, AiChannel::getApiKeyCipher, AiChannel::getExtParams,
-                        AiChannel::getStatus, AiChannel::getSort, AiChannel::getCreateTime,
-                        AiChannel::getUpdateTime);
     }
 }

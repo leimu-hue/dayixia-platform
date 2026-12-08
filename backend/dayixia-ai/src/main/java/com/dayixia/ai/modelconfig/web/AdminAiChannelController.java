@@ -1,25 +1,16 @@
 package com.dayixia.ai.modelconfig.web;
 
-import java.util.List;
-
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
 import com.dayixia.ai.modelconfig.api.model.ChannelCreateRequest;
 import com.dayixia.ai.modelconfig.api.model.ChannelStatusRequest;
 import com.dayixia.ai.modelconfig.api.model.ChannelUpdateRequest;
 import com.dayixia.ai.modelconfig.api.model.ChannelVO;
-import com.dayixia.ai.modelconfig.impl.AiChannelService;
+import com.dayixia.ai.modelconfig.service.AiChannelService;
 import com.dayixia.common.Result;
-
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 /**
  * 管理端接入通道接口。

@@ -22,7 +22,7 @@ public interface AuthService {
      * @param clientIp  客户端地址（记录到刷新令牌，供审计）
      * @param userAgent 客户端标识（记录到刷新令牌，供审计）
      * @return 登录会话（用户资料 + 双令牌）
-     * @throws com.dayixia.common.BusinessException 用户名或邮箱已存在、参数不合法
+     * @throws com.dayixia.common.exception.BusinessException 用户名或邮箱已存在、参数不合法
      */
     LoginSession register(RegisterRequest request, String clientIp, String userAgent);
 
@@ -33,7 +33,7 @@ public interface AuthService {
      * @param clientIp  客户端地址（同时作为登录失败限流键的一部分）
      * @param userAgent 客户端标识（记录到刷新令牌，供审计）
      * @return 登录会话（用户资料 + 双令牌）
-     * @throws com.dayixia.common.BusinessException 登录过于频繁、账号或密码错误、账号已被禁用
+     * @throws com.dayixia.common.exception.BusinessException 登录过于频繁、账号或密码错误、账号已被禁用
      */
     LoginSession login(LoginRequest request, String clientIp, String userAgent);
 
@@ -44,7 +44,7 @@ public interface AuthService {
      * @param clientIp     客户端地址
      * @param userAgent    客户端标识
      * @return 登录会话（用户资料 + 双令牌）
-     * @throws com.dayixia.common.BusinessException 续期凭据无效（摘要不存在、已过期、已作废）
+     * @throws com.dayixia.common.exception.BusinessException 续期凭据无效（摘要不存在、已过期、已作废）
      */
     LoginSession refresh(String refreshToken, String clientIp, String userAgent);
 

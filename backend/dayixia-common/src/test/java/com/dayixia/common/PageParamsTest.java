@@ -1,8 +1,8 @@
 package com.dayixia.common;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 分页参数归一化口径测试：页码 < 1 取 1，页大小缺省 10 且截断到 1–100。
