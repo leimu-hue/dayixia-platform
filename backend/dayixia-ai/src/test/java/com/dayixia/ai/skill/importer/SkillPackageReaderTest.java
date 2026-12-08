@@ -138,6 +138,15 @@ class SkillPackageReaderTest {
     }
 
     @Test
+    void read_singleMarkdownFileNamedSkillMdAcceptsAnySkillName() {
+        // 约定入口名 SKILL.md 是形态约定而不是名称，名称由 frontmatter 决定
+        SkillPackage pkg = reader.read(skillMd("admin-page-builder").getBytes(UTF_8), "SKILL.md", "");
+
+        assertThat(pkg.frontmatter().name()).isEqualTo("admin-page-builder");
+        assertThat(pkg.files()).isEmpty();
+    }
+
+    @Test
     void read_singleMarkdownFileWithMismatchedNameIsRejected() {
         byte[] markdown = skillMd("admin-page-builder").getBytes(UTF_8);
 

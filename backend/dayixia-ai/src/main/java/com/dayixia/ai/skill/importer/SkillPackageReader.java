@@ -168,8 +168,11 @@ public class SkillPackageReader {
             throw invalid("content");
         }
         SkillDocument document = frontmatterParser.parse(text);
-        String baseName = baseNameOf(filename);
-        if (!baseName.isEmpty() && !ENTRY_FILE.equalsIgnoreCase(baseName)
+        // 约定入口名（SKILL.md）不参与名称一致性校验，其余文件名去扩展名后必须与 name 相同；
+        // 这里比的是完整文件名，用去扩展名的 baseName 永远不可能等于 SKILL.md
+        String fileName = SkillPaths.fileNameOf(filename);
+        String baseName = baseNameOf(fileName);
+        if (!fileName.isEmpty() && !ENTRY_FILE.equalsIgnoreCase(fileName)
                 && !baseName.equals(document.frontmatter().name())) {
             throw invalid("name");
         }
@@ -275,8 +278,9 @@ public class SkillPackageReader {
     private SkillPackage singleFilePackage(Map<String, byte[]> files, String path) {
         byte[] bytes = files.get(path);
         SkillDocument document = frontmatterParser.parse(new String(bytes, StandardCharsets.UTF_8));
-        String baseName = baseNameOf(SkillPaths.fileNameOf(path));
-        if (!ENTRY_FILE.equalsIgnoreCase(baseName) && !baseName.equals(document.frontmatter().name())) {
+        String fileName = SkillPaths.fileNameOf(path);
+        String baseName = baseNameOf(fileName);
+        if (!ENTRY_FILE.equalsIgnoreCase(fileName) && !baseName.equals(document.frontmatter().name())) {
             throw invalid("name");
         }
         return new SkillPackage(document.frontmatter(), document.content(), List.of(), List.of());
@@ -351,7 +355,7 @@ public class SkillPackageReader {
                 return files;
             }
         }
-        if (prefix == null || files.containsKey(SkillPaths.resolve(prefix, ENTRY_FILE))) {
+        if (files.containsKey(SkillPaths.resolve(prefix, ENTRY_FILE))) {
             return files;
         }
         Map<String, byte[]> stripped = new LinkedHashMap<>();
