@@ -10,6 +10,11 @@ dist/
 dist-ssr/
 *.local
 
+# 端到端测试产物
+test-results/
+playwright-report/
+blob-report/
+
 # 环境变量
 .env
 .env.*

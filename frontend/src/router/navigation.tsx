@@ -3,6 +3,7 @@ import {
   DeploymentUnitOutlined,
   HomeOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons'
 import { lazy, type ComponentType, type ReactNode } from 'react'
 import type { UserRole } from '@/api/types/user'
@@ -11,6 +12,7 @@ const HomePage = lazy(() => import('@/pages/home/HomePage'))
 const ProfilePage = lazy(() => import('@/pages/user/ProfilePage'))
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
 const ModelConfigPage = lazy(() => import('@/pages/admin/model-config/ModelConfigPage'))
+const SkillConfigPage = lazy(() => import('@/pages/admin/skill-config/SkillConfigPage'))
 
 /**
  * 导航配置：菜单与路由的唯一事实来源。
@@ -62,6 +64,13 @@ export const NAV_ITEMS: NavItem[] = [
     name: '模型管理',
     icon: <DeploymentUnitOutlined />,
     component: ModelConfigPage,
+    roles: ['admin'],
+  },
+  {
+    path: '/admin/skills',
+    name: '技能管理',
+    icon: <ThunderboltOutlined />,
+    component: SkillConfigPage,
     roles: ['admin'],
   },
   {
