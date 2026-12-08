@@ -5,14 +5,13 @@
 | 版本 | 日期 | 作者 | 变更内容 |
 |------|------|------|----------|
 | 1.26.1206.35 | 2026-12-06 | leimu-hue | 初始版本 |
-| 1.26.1208.36 | 2026-12-08 | leimu-hue | 评审修订：鉴权补 Cookie 与 X-XSRF-TOKEN、候选清单字段、42208/42211 语义、{*path} |
+| 1.26.1208.36 | 2026-12-08 | leimu-hue | 评审修订：鉴权改为复用全局安全过滤链（不重复声明令牌与 CSRF）、候选清单字段、42208/42211 语义、{*path} |
 
 ## 一、接口清单
 
 **统一鉴权方式**：
 
-- 所有接口挂在 `/api/admin/ai/skills` 下，登录态由访问令牌承载：服务端按「先 HttpOnly Cookie（`dx_access`）、后请求头」解析，请求头 `Authorization: Bearer <accessToken>` 作为命令行与集成测试的兼容载体。
-- 所有写请求（POST / PUT / DELETE）必须回传请求头 `X-XSRF-TOKEN`，取值来自服务端下发的 `XSRF-TOKEN` Cookie；缺失或不匹配返回 HTTP 403（40301）。与 `令牌治理-后端/05-API文档.md` 的跨站校验口径一致。
+- 所有接口挂在 `/api/admin/ai/skills` 下，复用 `/api/admin/**` 的管理员规则；登录态解析与跨站校验由全局安全过滤链统一处理（口径见 `令牌治理-后端`），本模块不新增过滤器、不自定义鉴权注解，也不在接口层重复校验令牌与 CSRF。
 - 登录用户角色必须为管理员（`admin`）；普通用户访问返回 40301。
 - 本期不暴露面向普通用户的技能目录 / 加载 HTTP 接口；运行期由智能体/对话模块通过内部服务读取，是否可见由智能体挂载关系决定。
 
@@ -151,7 +150,6 @@
 
 ```text
 GET /api/admin/ai/skills?page=1&size=10&keyword=admin&status=1
-Authorization: Bearer <accessToken>
 ```
 
 **返回示例**：
@@ -231,7 +229,6 @@ Authorization: Bearer <accessToken>
 
 ```text
 GET /api/admin/ai/skills/1
-Authorization: Bearer <accessToken>
 ```
 
 **返回示例**：
@@ -325,7 +322,6 @@ Authorization: Bearer <accessToken>
 
 ```text
 POST /api/admin/ai/skills/import
-Authorization: Bearer <accessToken>
 Content-Type: multipart/form-data
 
 file=@admin-page-builder.zip
@@ -410,7 +406,6 @@ overwrite=false
 
 ```text
 POST /api/admin/ai/skills/import/remote
-Authorization: Bearer <accessToken>
 Content-Type: application/json
 
 {
@@ -463,7 +458,6 @@ Content-Type: application/json
 
 ```text
 PUT /api/admin/ai/skills/1
-Authorization: Bearer <accessToken>
 Content-Type: application/json
 
 {
@@ -506,7 +500,6 @@ Content-Type: application/json
 
 ```text
 PUT /api/admin/ai/skills/1/status
-Authorization: Bearer <accessToken>
 Content-Type: application/json
 
 { "status": 0 }
@@ -539,7 +532,6 @@ Content-Type: application/json
 
 ```text
 DELETE /api/admin/ai/skills/1
-Authorization: Bearer <accessToken>
 ```
 
 ### 2.8 预览技能资源
@@ -583,7 +575,6 @@ Authorization: Bearer <accessToken>
 
 ```text
 GET /api/admin/ai/skills/1/files/references/table-patterns.md
-Authorization: Bearer <accessToken>
 ```
 
 **返回示例**：
@@ -647,7 +638,6 @@ Authorization: Bearer <accessToken>
 
 ```text
 POST /api/admin/ai/skills/1/resync
-Authorization: Bearer <accessToken>
 ```
 
 **返回示例**：
