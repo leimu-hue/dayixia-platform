@@ -28,6 +28,26 @@ public interface UserMapper extends BaseMapper<SysUser> {
     }
 
     /**
+     * 用户名是否已被占用。
+     *
+     * @param username 用户名
+     * @return 存在返回 true
+     */
+    default boolean existsByUsername(String username) {
+        return exists(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, username));
+    }
+
+    /**
+     * 邮箱是否已被占用。
+     *
+     * @param email 邮箱
+     * @return 存在返回 true
+     */
+    default boolean existsByEmail(String email) {
+        return exists(new LambdaQueryWrapper<SysUser>().eq(SysUser::getEmail, email));
+    }
+
+    /**
      * 按 ID 查询资料（不含密码列）。
      *
      * @param id 用户 ID

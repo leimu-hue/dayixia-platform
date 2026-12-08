@@ -47,9 +47,6 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
-    /** 邮箱唯一索引名，用于并发注册冲突时区分冲突字段。 */
-    private static final String UNIQUE_KEY_EMAIL = "uk_email";
-
     private final AuthenticationManager authenticationManager;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
@@ -63,6 +60,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public LoginSession register(RegisterRequest request, String clientIp, String userAgent) {
+        if (userMapper.existsByUsername(request.username())) {
+            throw new BusinessException(ErrorCode.USERNAME_EXISTS);
+        }
+        if (userMapper.existsByEmail(request.email())) {
+            throw new BusinessException(ErrorCode.EMAIL_EXISTS);
+        }
         SysUser user = userConverter.toEntity(request);
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(Role.USER);
@@ -70,7 +73,8 @@ public class AuthServiceImpl implements AuthService {
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException e) {
-            throw duplicateKeyError(e);
+            // 预检查通过后仍冲突说明是并发注册，落到通用冲突码；不解析索引名，避免与表结构耦合
+            throw new BusinessException(ErrorCode.DATA_CONFLICT, e);
         }
         log.info("User registered userId={} username={}", user.getId(), user.getUsername());
         return issueSession(user, clientIp, userAgent);
@@ -144,14 +148,5 @@ public class AuthServiceImpl implements AuthService {
 
     private UserPrincipal toPrincipal(SysUser user) {
         return new UserPrincipal(user.getId(), user.getUsername(), user.getRole());
-    }
-
-    private BusinessException duplicateKeyError(DuplicateKeyException cause) {
-        // 唯一索引冲突按索引名区分冲突字段；不透出 SQL 细节
-        String message = String.valueOf(cause.getMessage());
-        if (message.contains(UNIQUE_KEY_EMAIL)) {
-            return new BusinessException(ErrorCode.EMAIL_EXISTS, cause);
-        }
-        return new BusinessException(ErrorCode.USERNAME_EXISTS, cause);
     }
 }

@@ -44,6 +44,8 @@ public enum ErrorCode {
     AI_CHANNEL_NOT_FOUND(40403, HttpStatus.NOT_FOUND),
     /** 模型不存在。 */
     AI_MODEL_NOT_FOUND(40404, HttpStatus.NOT_FOUND),
+    /** 数据已存在（唯一约束冲突的通用兜底，不区分具体字段）。 */
+    DATA_CONFLICT(40900, HttpStatus.CONFLICT),
     /** 用户名已存在。 */
     USERNAME_EXISTS(40901, HttpStatus.CONFLICT),
     /** 邮箱已存在。 */

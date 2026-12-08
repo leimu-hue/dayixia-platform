@@ -118,23 +118,36 @@ class AuthServiceImplTest {
     @Test
     void register_usernameConflict_mapsToUsernameExists() {
         RegisterRequest request = new RegisterRequest("dayixia_001", "dayixia@example.com", RAW_PASSWORD);
-        when(userMapper.insert(any(SysUser.class)))
-                .thenThrow(new DuplicateKeyException("Duplicate entry 'dayixia_001' for key 'sys_user.uk_username'"));
+        when(userMapper.existsByUsername("dayixia_001")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(request, CLIENT_IP, USER_AGENT))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.USERNAME_EXISTS));
+        verify(userMapper, never()).insert(any(SysUser.class));
     }
 
     @Test
     void register_emailConflict_mapsToEmailExists() {
         RegisterRequest request = new RegisterRequest("dayixia_001", "dayixia@example.com", RAW_PASSWORD);
-        when(userMapper.insert(any(SysUser.class)))
-                .thenThrow(new DuplicateKeyException("Duplicate entry 'dayixia@example.com' for key 'sys_user.uk_email'"));
+        when(userMapper.existsByEmail("dayixia@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(request, CLIENT_IP, USER_AGENT))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.EMAIL_EXISTS));
+        verify(userMapper, never()).insert(any(SysUser.class));
+    }
+
+    @Test
+    void register_concurrentUniqueConflict_mapsToDataConflict() {
+        RegisterRequest request = new RegisterRequest("dayixia_001", "dayixia@example.com", RAW_PASSWORD);
+        when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(ENCODED_PASSWORD);
+        when(userMapper.insert(any(SysUser.class)))
+                .thenThrow(new DuplicateKeyException(
+                        "Duplicate entry 'dayixia_001' for key 'sys_user.uk_sys_user_username'"));
+
+        assertThatThrownBy(() -> authService.register(request, CLIENT_IP, USER_AGENT))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.DATA_CONFLICT));
     }
 
     @Test
