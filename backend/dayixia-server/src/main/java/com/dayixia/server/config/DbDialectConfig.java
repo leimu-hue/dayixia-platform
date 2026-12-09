@@ -2,10 +2,16 @@ package com.dayixia.server.config;
 
 import com.dayixia.server.enums.DbDialect;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
+import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.boot.jdbc.DatabaseDriver;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
  * 方言装配：读取配置、做启动一致性校验，并派生迁移脚本目录。
@@ -31,6 +37,16 @@ public class DbDialectConfig {
      * 未配置方言时的默认值：MySQL 保持默认与存量部署零改动。
      */
     private static final String DEFAULT_DIALECT = "mysql";
+
+    /**
+     * SQLite 连接地址前缀：地址中此后到查询串之前的部分即数据库文件路径。
+     */
+    private static final String SQLITE_URL_PREFIX = "jdbc:sqlite:";
+
+    /**
+     * 内存库与 URI 形式的连接目标前缀：由驱动自行处理，没有可建的上级目录。
+     */
+    private static final String[] NON_FILE_TARGET_PREFIXES = {":memory:", "file:"};
 
     /**
      * 声明方言 Bean：解析配置值，并校验与连接地址推断结果一致。
@@ -63,5 +79,57 @@ public class DbDialectConfig {
     @Bean
     public FlywayConfigurationCustomizer flywayDialectCustomizer(DbDialect dialect) {
         return configuration -> configuration.locations(dialect.getMigrationLocation());
+    }
+
+    /**
+     * 迁移前补齐 SQLite 数据库文件所在目录。
+     *
+     * <p>SQLite 驱动会按连接地址创建数据库文件，但不会创建上级目录，目录缺失时首次连接即报
+     * {@code SQLITE_CANTOPEN}；容器部署由镜像预建数据卷挂载点，本地开发没有这一步，故在此补齐。
+     * MySQL 分支不做任何文件系统操作，保持原有迁移行为。
+     *
+     * @param dialect     已校验的方言
+     * @param environment 运行环境，用于读取连接地址
+     * @return 迁移策略
+     */
+    @Bean
+    public FlywayMigrationStrategy flywayMigrationStrategy(DbDialect dialect, Environment environment) {
+        return flyway -> {
+            if (dialect == DbDialect.SQLITE) {
+                createSqliteParentDirectory(environment.getRequiredProperty(DATASOURCE_URL_PROPERTY));
+            }
+            flyway.migrate();
+        };
+    }
+
+    /**
+     * 按连接地址创建 SQLite 数据库文件的上级目录；目录已存在时视为成功。
+     *
+     * @param url 连接地址，已由方言校验确认指向 SQLite
+     * @throws UncheckedIOException 目录创建失败
+     */
+    private static void createSqliteParentDirectory(String url) {
+        String path = url.substring(SQLITE_URL_PREFIX.length());
+        int queryStart = path.indexOf('?');
+        if (queryStart >= 0) {
+            path = path.substring(0, queryStart);
+        }
+        if (path.isBlank()) {
+            return;
+        }
+        for (String prefix : NON_FILE_TARGET_PREFIXES) {
+            if (path.startsWith(prefix)) {
+                return;
+            }
+        }
+        Path parent = Path.of(path).toAbsolutePath().getParent();
+        if (parent == null) {
+            return;
+        }
+        try {
+            Files.createDirectories(parent);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to create SQLite database directory: " + parent, e);
+        }
     }
 }

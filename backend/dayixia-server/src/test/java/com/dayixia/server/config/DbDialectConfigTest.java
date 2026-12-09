@@ -1,9 +1,11 @@
 package com.dayixia.server.config;
 
 import com.dayixia.server.enums.DbDialect;
+import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.Location;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -12,8 +14,12 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.jdbc.DatabaseDriver;
 import org.springframework.mock.env.MockEnvironment;
 
+import java.nio.file.Path;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 /**
  * 方言解析、派生与启动一致性校验。
@@ -149,5 +155,51 @@ class DbDialectConfigTest {
         assertThat(configuration.getLocations())
                 .extracting(Location::getDescriptor)
                 .containsExactly(dialect.getMigrationLocation());
+    }
+
+    @Test
+    void createsMissingSqliteDirectoryBeforeMigration(@TempDir Path tempDir) {
+        Path dbFile = tempDir.resolve("data/db/dayixia.db");
+        MockEnvironment environment = sqliteEnvironment(dbFile);
+        Flyway flyway = mock(Flyway.class);
+
+        config.flywayMigrationStrategy(config.dbDialect(environment), environment).migrate(flyway);
+
+        assertThat(dbFile.getParent()).isDirectory();
+        verify(flyway).migrate();
+    }
+
+    @Test
+    void toleratesMemoryDatabaseWithoutDirectory(@TempDir Path tempDir) {
+        MockEnvironment environment = new MockEnvironment()
+                .withProperty(DIALECT_PROPERTY, "sqlite")
+                .withProperty(URL_PROPERTY, "jdbc:sqlite::memory:");
+        Flyway flyway = mock(Flyway.class);
+
+        config.flywayMigrationStrategy(config.dbDialect(environment), environment).migrate(flyway);
+
+        verify(flyway).migrate();
+    }
+
+    @Test
+    void runsPlainMigrationForMysql() {
+        MockEnvironment environment = new MockEnvironment()
+                .withProperty(DIALECT_PROPERTY, "mysql")
+                .withProperty(URL_PROPERTY, MYSQL_URL);
+        Flyway flyway = mock(Flyway.class);
+
+        config.flywayMigrationStrategy(config.dbDialect(environment), environment).migrate(flyway);
+
+        verify(flyway).migrate();
+    }
+
+    /**
+     * 构造指向临时目录的 SQLite 环境：地址用正斜杠拼接，与配置文件中的写法一致。
+     */
+    private static MockEnvironment sqliteEnvironment(Path dbFile) {
+        String path = dbFile.toAbsolutePath().toString().replace('\\', '/');
+        return new MockEnvironment()
+                .withProperty(DIALECT_PROPERTY, "sqlite")
+                .withProperty(URL_PROPERTY, "jdbc:sqlite:" + path + "?busy_timeout=5000&journal_mode=WAL");
     }
 }
