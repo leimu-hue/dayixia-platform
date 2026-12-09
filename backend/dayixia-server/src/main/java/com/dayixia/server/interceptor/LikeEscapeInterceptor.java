@@ -1,6 +1,7 @@
 package com.dayixia.server.interceptor;
 
 import org.apache.ibatis.executor.parameter.ParameterHandler;
+import org.apache.ibatis.executor.statement.StatementHandler;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.plugin.Interceptor;
@@ -11,6 +12,7 @@ import org.apache.ibatis.reflection.MetaObject;
 import org.apache.ibatis.reflection.SystemMetaObject;
 import org.apache.ibatis.session.Configuration;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -20,30 +22,64 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * LIKE 参数统一转义：Mapper 直接 {@code like / likeRight / likeLeft} 绑定用户原始关键字，
- * 由本拦截器在参数绑定前补上转义，业务代码不再手写 {@code replace}。
+ * LIKE 查询统一转义：Mapper 直接 {@code like / likeRight / likeLeft} 绑定用户原始关键字，
+ * 由本拦截器在 SQL 侧为每个 {@code LIKE ?} 追加标准 {@code ESCAPE '!'} 子句，在参数绑定前
+ * 用同一字符补上转义。
  *
- * <p>转义规则：{@code %}、{@code _}、{@code \} 前加反斜杠，两侧的 {@code %} 保留为通配符（框架补的）。
- * SQL 不写 {@code ESCAPE}，依赖 MySQL 默认的 {@code \} 转义字符；若将来开启
- * {@code NO_BACKSLASH_ESCAPES}，需要改成显式 {@code ESCAPE}。
+ * <p>{@code ESCAPE} 是 SQL 标准语法，转义字符 {@code !} 以单字符字面量显式声明：
+ * MySQL、PostgreSQL、Oracle、SQL Server 等按同一语义处理
+ * （受 {@code NO_BACKSLASH_ESCAPES} 影响），也不依赖各库对字符串字面量里反斜杠的解释差异。
+ * 转义规则：{@code %}、{@code _}、{@code !} 前加 {@code !}；两侧的 {@code %} 保留为通配符（框架补的）；
+ * {@code \} 按普通字面量处理。
  *
- * <p>两个实现约束：
+ * <p>两个拦截点必须同时注册：{@code StatementHandler#prepare} 先改写 SQL，
+ * {@code ParameterHandler#setParameters} 再按 {@code LIKE ? ESCAPE '!'} 定位参数并临时改写值。
+ * 分页的 count / page 各自新建 BoundSql，改写是幂等的；参数绑定后立即还原，避免同一条件构造器
+ * 的关键字被转义两遍。
+ *
+ * <p>实现约束：
  * <ul>
- *     <li>只识别 {@code LIKE ?} 这类参数化写法，{@code LIKE CONCAT(...)} 不处理；</li>
- *     <li>绑定期临时改写参数值、绑定后立即还原：分页的 count / page 两次执行共用同一个条件构造器，
- *     不还原会把同一个关键字转义两遍。</li>
+ *     <li>只识别 {@code LIKE ?} 这类参数化写法，{@code LIKE CONCAT(...)} 不处理；已有 ESCAPE 子句不重复注入；</li>
+ *     <li>SQL 里没有 {@code ESCAPE '!'} 的 LIKE 参数保持原样，避免与手写 ESCAPE 的语义冲突；</li>
+ *     <li>占位符数量与参数映射对不上时按原样绑定，避免把值改到错误的位置。</li>
  * </ul>
  *
  * <p>已知边界：前缀/后缀查询的关键字若以 {@code %} 开头（或结尾），会被当成通配符而不是字面量；
  * 这与改造前 user / 模型模块的行为一致，属于接受的取舍。
  */
-@Intercepts(@Signature(type = ParameterHandler.class, method = "setParameters", args = PreparedStatement.class))
+@Intercepts({
+        @Signature(type = StatementHandler.class, method = "prepare", args = {Connection.class, Integer.class}),
+        @Signature(type = ParameterHandler.class, method = "setParameters", args = {PreparedStatement.class})
+})
 public class LikeEscapeInterceptor implements Interceptor {
 
+    private static final String ESCAPE_CHAR = "!";
+    private static final String ESCAPE_CLAUSE = " ESCAPE '" + ESCAPE_CHAR + "'";
     private static final Pattern LIKE_PLACEHOLDER = Pattern.compile("(?i)(?<![\\w`])like\\s+\\?");
+    private static final Pattern EXISTING_ESCAPE = Pattern.compile("(?i)\\s+escape\\b");
+    private static final Pattern ESCAPED_LIKE_PLACEHOLDER = Pattern.compile(
+            "(?i)(?<![\\w`])like\\s+\\?\\s+escape\\s+'" + ESCAPE_CHAR + "'");
+
+    private static void addEscapeClauses(BoundSql boundSql) {
+        String sql = boundSql.getSql();
+        StringBuilder rewritten = new StringBuilder(sql);
+        Matcher matcher = LIKE_PLACEHOLDER.matcher(sql);
+        int shift = 0;
+        while (matcher.find()) {
+            if (EXISTING_ESCAPE.matcher(sql).region(matcher.end(), sql.length()).lookingAt()) {
+                continue;
+            }
+            rewritten.insert(matcher.end() + shift, ESCAPE_CLAUSE);
+            shift += ESCAPE_CLAUSE.length();
+        }
+        if (shift > 0) {
+            // BoundSql#sql 没有 setter；MyBatis Reflector 支持通过字段反射改写
+            SystemMetaObject.forObject(boundSql).setValue("sql", rewritten.toString());
+        }
+    }
 
     private static List<Integer> likeOrdinals(String sql) {
-        Matcher matcher = LIKE_PLACEHOLDER.matcher(sql);
+        Matcher matcher = ESCAPED_LIKE_PLACEHOLDER.matcher(sql);
         List<Integer> ordinals = new ArrayList<>();
         while (matcher.find()) {
             ordinals.add(countPlaceholders(sql, matcher.end()) - 1);
@@ -72,11 +108,20 @@ public class LikeEscapeInterceptor implements Interceptor {
     }
 
     private static String escapeInner(String value) {
-        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return value.replace(ESCAPE_CHAR, ESCAPE_CHAR + ESCAPE_CHAR)
+                .replace("%", ESCAPE_CHAR + "%")
+                .replace("_", ESCAPE_CHAR + "_");
     }
 
     @Override
     public Object intercept(Invocation invocation) throws Throwable {
+        if (invocation.getTarget() instanceof StatementHandler statementHandler) {
+            addEscapeClauses(statementHandler.getBoundSql());
+            return invocation.proceed();
+        }
+        if (!(invocation.getTarget() instanceof ParameterHandler)) {
+            return invocation.proceed();
+        }
         MetaObject handlerMeta = SystemMetaObject.forObject(invocation.getTarget());
         BoundSql boundSql = (BoundSql) handlerMeta.getValue("boundSql");
         Object parameterObject = handlerMeta.getValue("parameterObject");
