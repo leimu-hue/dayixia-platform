@@ -13,8 +13,13 @@ concurrency:
 
 jobs:
   backend:
-    name: 后端编译与测试
+    name: 后端编译与测试（${{ matrix.dialect }}）
     runs-on: ubuntu-latest
+    # 双方言并行回归：MySQL 为默认基线，SQLite 验证免容器链路；两者用例数均须大于零
+    strategy:
+      fail-fast: false
+      matrix:
+        dialect: [mysql, sqlite]
     steps:
       - uses: actions/checkout@v4
 
@@ -25,16 +30,28 @@ jobs:
           java-version: '17'
           cache: maven
 
-      # verify 覆盖单元测试与集成测试（*IT 使用 Testcontainers，由运行环境自带的 Docker 提供）
-      - name: 编译与验证
+      # verify 覆盖单元测试与集成测试（*IT 的 MySQL 分支使用 Testcontainers，由运行环境自带的 Docker 提供）
+      # 方言与地址一律由环境变量注入：mysql 分支不设，走配置默认值，实际连接由容器连接细节覆盖
+      - name: 编译与验证（MySQL 基线）
+        if: matrix.dialect == 'mysql'
         working-directory: backend
+        run: mvn -B verify
+
+      - name: 编译与验证（SQLite 免容器）
+        if: matrix.dialect == 'sqlite'
+        working-directory: backend
+        env:
+          DB_DIALECT: sqlite
+          DB_JDBC_URL: "jdbc:sqlite:target/it-dayixia.db?busy_timeout=5000&journal_mode=WAL"
+          DB_POOL_SIZE: '1'
+          DB_MIN_IDLE: '1'
         run: mvn -B verify
 
       - name: 失败时归档测试报告
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: backend-reports
+          name: backend-reports-${{ matrix.dialect }}
           path: backend/**/target/*-reports
           if-no-files-found: ignore
 

@@ -12,6 +12,11 @@ FROM eclipse-temurin:17-jre-alpine
 RUN addgroup -S dayixia && adduser -S dayixia -G dayixia
 WORKDIR /app
 
+# 数据卷挂载点先建好并归属运行用户：挂载点不存在时由引擎以 root 创建，非 root 进程无法写入
+# （文件存储、技能存储、SQLite 数据库文件都落在这里）
+RUN mkdir -p /app/data/db /app/data/files /app/data/skills /app/logs \
+    && chown -R dayixia:dayixia /app/data /app/logs
+
 COPY --from=build --chown=dayixia:dayixia /build/dayixia-server/target/*.jar app.jar
 
 USER dayixia

@@ -29,7 +29,8 @@
 - SQL 用标准语法表达语义，不依赖单一数据库的隐式默认行为；方言差异（分页语法、迁移脚本等）由部署底座显式配置。
 - LIKE 关键字由 `server` 的 `LikeEscapeInterceptor` 统一处理。禁止在 Mapper 里手拼 `%`、手写 `replace` 转义或自加 `ESCAPE`；手写其他 ESCAPE 子句的 LIKE 不参与注入与转义。
 - 索引命名 `uk_{表}_{列}` / `idx_{表}_{列}`，多列按建索引顺序下划线连接；代码不解析唯一索引名区分冲突字段，唯一冲突统一兜底通用冲突码。
-- 结构唯一来源是 `db/migration` 的 Flyway 脚本（MySQL 方言）：只新增版本，不改已执行脚本；破坏性变更拆「加列（带默认值）→ 回填 → 删列」；种子数据与结构变更分离。
+- 结构唯一来源是 Flyway 脚本，按方言分目录。
+- 方言由 `dayixia.db.dialect` 显式声明。
 - `spring.sql.init.mode=never` 是硬约定：不要再加 `schema.sql` / `data.sql` 之类的应用侧初始化脚本，否则与迁移形成双来源漂移；本地建库只跑仓库根 `sql/init.sql`（仅建库）。
 - 新增表同步在 `test/resources/sql/cleanup.sql` 追加清理语句，否则集成用例间数据污染。
 
@@ -37,7 +38,7 @@
 
 - 模块内只写不启动完整容器的测试（单测、`MockMvcBuilders.standaloneSetup` 切片、`ApplicationContextRunner`）；`@SpringBootTest` 只放 `server`。
 - 行为变更必须补测试，交付前实际运行并确认执行用例数 > 0，不接受「0 tests」冒充通过。
-- `*IT` 继承 `support/IntegrationTestBase`（真实 MySQL 容器），只在 `mvn -B verify` 执行；缺容器即失败，不静默跳过。
+- `*IT` 继承 `support/IntegrationTestBase`（按方言选库：MySQL 分支条件化创建真实容器，缺容器运行时即失败、不静默跳过；SQLite 分支连固定路径文件库），只在 `mvn -B verify` 执行；用例本身不按方言分支。容器条件必须放在 Bean 定义层，不得在方法体内判断或返回 `null`，否则连接细节仍会覆盖配置地址。不要引入独立测试方言开关，也不要使用 `@DynamicPropertySource`（它优先级最高，会盖掉环境变量）。
 
 ## 5. 坑
 

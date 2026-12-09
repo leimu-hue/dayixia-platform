@@ -1,8 +1,9 @@
 # 集成测试画像：仅测试期生效，不进入产物
-# 数据源由 Testcontainers 的 @ServiceConnection 在上下文启动时替换为临时 MySQL 容器
+# 数据源与方言由环境变量驱动，本文件不配置：DB_DIALECT 决定容器是否创建与迁移目录，
+# DB_JDBC_URL / DB_POOL_SIZE / DB_MIN_IDLE 提供连接与池上限；两者不一致时启动校验拒绝，不会静默跑错库
 spring:
   flyway:
-    # 容器库为空库：上下文启动时按版本脚本从 V1 执行到最新，测试验证的就是迁移产物
+    # 空库：上下文启动时按版本脚本从 V1 执行到最新，测试验证的就是迁移产物
     enabled: true
 
 dayixia:

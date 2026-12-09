@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	- 自定义 SQL 错误码：只登记 SQLite。
+	- 框架先加载内置 sql-error-codes.xml，再叠加本文件，因此 MySQL 等既有条目不受影响。
+	- 唯一冲突翻译器只匹配 SQLITE_CONSTRAINT(19) 且消息含 "UNIQUE constraint failed" 的异常，
+	- 其余约束冲突返回 null，继续走框架内置翻译链，避免把 NOT NULL / 外键误判成业务冲突。
+	-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+	   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	   xsi:schemaLocation="http://www.springframework.org/schema/beans
+	   https://www.springframework.org/schema/beans/spring-beans.xsd">
+
+	<bean id="SQLite" class="org.springframework.jdbc.support.SQLErrorCodes">
+		<property name="databaseProductName">
+			<value>SQLite</value>
+		</property>
+		<property name="customSqlExceptionTranslatorClass"
+				  value="com.dayixia.server.config.SqliteUniqueConstraintTranslator"/>
+	</bean>
+</beans>

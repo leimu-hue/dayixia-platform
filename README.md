@@ -47,7 +47,8 @@
 | 后端 | Spring Boot | 4.2.0 |
 | 后端 | Spring AI（OpenAI 兼容接口） | 2.1.0 |
 | 后端 | MyBatis-Plus | 3.5.19 |
-| 后端 | MySQL | 8.x |
+| 后端 | MySQL（默认方言） | 8.x |
+| 后端 | SQLite（可选方言，单机文件库） | 3.x |
 | 后端 | Lombok | 1.18.48 |
 | 后端 | MapStruct | 1.6.3 |
 | 后端 | Spring Boot Actuator | 随 Boot 版本 |
@@ -88,8 +89,9 @@ dayixia-platform/
 ├── docs/
 │   ├── hld/                          # 需求、设计与接口文档（每专题 01 需求 / 02 概要 / 03 详细 / 05 接口）
 │   └── demo/                         # 前端 demo 界面（原型、示例页面）
-├── .github/workflows/ci.yml           # 持续集成：后端验证、前端检查与构建，失败阻断合并
+├── .github/workflows/ci.yml           # 持续集成：后端双方言验证、前端检查与构建，失败阻断合并
 ├── docker-compose.yml                # 一键拉起数据库、后端与前端
+├── docker-compose.sqlite.yml         # SQLite 单机部署：无数据库服务，数据落 app-db 卷，单实例
 ├── .env.example                      # 环境变量样板（复制为 .env 后填写，不入库）
 ├── sql/init.sql                      # 只建库；建表与种子数据由迁移脚本负责
 ├── AGENTS.md                         # 仓库级 AI Agent 约定（通用规则）
@@ -100,13 +102,15 @@ dayixia-platform/
 
 ### 1. 准备数据库
 
-要求 MySQL 8。只需创建数据库，建表与种子数据由迁移脚本在应用启动时自动执行：
+默认方言是 MySQL 8。只需创建数据库，建表与种子数据由迁移脚本在应用启动时自动执行：
 
 ```bash
 mysql -uroot -p < sql/init.sql
 ```
 
 后端启动时按 `backend/dayixia-server/src/main/resources/db/migration/` 下的版本脚本校验并迁移；已执行的脚本不可修改（校验和校验会拦截），结构变更一律新增版本。
+
+需要免独立数据库服务时，改用 SQLite 单机文件库：设置 `DB_DIALECT=sqlite` 与 `DB_JDBC_URL=jdbc:sqlite:<数据文件路径>?busy_timeout=5000&journal_mode=WAL`，并把连接池上限设为 1（`DB_POOL_SIZE=1`、`DB_MIN_IDLE=1`）。SQLite 使用独立脚本目录 `db/migration-sqlite/`，版本号与 MySQL 逐一对齐；方言与连接地址不一致时启动直接失败，不会静默连错库。
 
 初始管理员账号由种子脚本写入，用户名 `admin01`、口令 `admin123456`，生产环境用 `SEED_ADMIN_ENABLED=false` 关闭该账号写入，或用 `SEED_ADMIN_PASSWORD_HASH` 注入自定义口令哈希。
 
@@ -130,11 +134,20 @@ mvn -DskipTests -DskipITs install   # 首次：安装各模块到本地仓库（
 mvn -pl dayixia-server spring-boot:run
 ```
 
-集成验证需要容器运行时（Docker 或兼容实现），启动临时 MySQL 容器并跑完整链路：
+集成验证默认使用 MySQL 容器（需要 Docker 或兼容运行时），启动临时 MySQL 容器并跑完整链路：
 
 ```bash
 cd backend
 mvn -B verify                      # 单元测试 + 集成测试；无容器时集成用例直接失败并提示
+```
+
+没有容器运行时也能跑同一批集成用例：把方言切到 SQLite 即可，用例本身不分支：
+
+```bash
+cd backend
+DB_DIALECT=sqlite \
+DB_JDBC_URL='jdbc:sqlite:target/it-dayixia.db?busy_timeout=5000&journal_mode=WAL' \
+DB_POOL_SIZE=1 DB_MIN_IDLE=1 mvn -B verify
 ```
 
 ### 4. 启动前端
@@ -170,6 +183,26 @@ curl http://localhost:8080/actuator/health/readiness   # 就绪后访问 http://
 
 不带容器时仍可按「快速开始」的本地流程运行，容器化不强制替换现有部署。
 
+### SQLite 单机部署
+
+单机低配场景可用文件库替代独立数据库服务，编排文件为 `docker-compose.sqlite.yml`（不启动数据库容器）：
+
+```bash
+cp .env.example .env                 # 填写 JWT_SECRET、AI_CONFIG_SECRET
+docker compose -f docker-compose.sqlite.yml up -d --build
+curl http://localhost:8080/actuator/health/readiness
+```
+
+数据文件落在独立数据卷 `app-db`（容器内 `/app/data/db/dayixia.db`），与日志、上传文件、技能文件各自独立挂载。
+
+已知限制（SQLite 官方约束，不是本项目的取舍）：
+
+- **只支持单实例**：SQLite 是单写锁模型，Flyway 在该库上没有并发迁移锁，多实例同时启动会互相干扰。编排把副本数固定为 1，不要用 `--scale` 扩容；需要横向扩容时改用 MySQL 形态。
+- **不使用多 schema**：固定单库，也不切换当前 schema。
+- **长写事务串行**：技能导入这类长写事务会与其他写请求互斥，按 `busy_timeout` 等待后成功或明确失败，不会静默丢写。
+
+备份用一致性导出（`sqlite3 dayixia.db ".backup <目标文件>"`），不要直接复制正在写入的数据库文件。
+
 ## 开发约定
 
 - 前端（目录分层、React Compiler、antd API 查询等）→ `frontend/AGENTS.md`
@@ -183,11 +216,16 @@ curl http://localhost:8080/actuator/health/readiness   # 就绪后访问 http://
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `DB_HOST` | `localhost` | 数据库地址 |
-| `DB_PORT` | `3306` | 数据库端口 |
-| `DB_NAME` | `dayixia` | 数据库名 |
-| `DB_USERNAME` | `root` | 数据库账号 |
+| `DB_DIALECT` | `mysql` | 数据库方言（`mysql` / `sqlite`）：分页语法、迁移目录、唯一冲突翻译都由它派生；与连接地址推断结果不一致时启动失败 |
+| `DB_JDBC_URL` | 按下方 MySQL 分量拼装 | 连接地址；切到 SQLite 时填 `jdbc:sqlite:<数据文件路径>?busy_timeout=5000&journal_mode=WAL`。不要留空赋值，空值会覆盖默认地址 |
+| `DB_POOL_SIZE` | `10` | 连接池上限；由部署方按目标库注入，SQLite 必须为 `1` |
+| `DB_MIN_IDLE` | `5` | 连接池最小空闲；SQLite 与上限同设 `1` |
+| `DB_HOST` | `localhost` | 数据库地址（仅 `DB_JDBC_URL` 未设置时生效） |
+| `DB_PORT` | `3306` | 数据库端口（同上） |
+| `DB_NAME` | `dayixia` | 数据库名（同上） |
+| `DB_USERNAME` | `root` | 数据库账号（同上） |
 | `DB_PASSWORD` | 见 `application.yml` | 数据库口令；默认值只在配置文件定义一处，部署环境必须显式注入 |
+| `SQLITE_DB_PATH` | `/app/data/db/dayixia.db` | SQLite 单机编排的数据库文件路径，须位于 `app-db` 数据卷内 |
 | `AI_CONFIG_SECRET` | （无） | 模型配置 API Key 的加密主密钥（Base64 编码的 32 字节），缺失或长度不符时启动失败 |
 | `JWT_SECRET` | （无） | 登录令牌签名密钥（不少于 32 字符），缺失时启动失败 |
 | `STORAGE_LOCAL_ROOT` | `./data/files` | 头像等文件的本地存储根目录 |
@@ -199,7 +237,7 @@ curl http://localhost:8080/actuator/health/readiness   # 就绪后访问 http://
 
 ## 项目状态与演进
 
-已完成 monorepo 工程骨架、后端多模块拆分、前后端构建链路，以及用户模块（账号、JWT 认证鉴权、个人资料、头像上传、管理端用户管理）、缓存模块（Caffeine 多规格缓存、令牌治理）、数据库迁移（Flyway 版本脚本、启动期校验与基线接入）、集成测试基座（真实 MySQL 容器）与工程化治理（健康检查、日志与请求标识、持续集成、容器化）。核心 AI 能力将按章节逐步落地，每项启动前先在 `docs/hld/` 产出需求规格与概要设计：
+已完成 monorepo 工程骨架、后端多模块拆分、前后端构建链路，以及用户模块（账号、JWT 认证鉴权、个人资料、头像上传、管理端用户管理）、缓存模块（Caffeine 多规格缓存、令牌治理）、数据库迁移（Flyway 版本脚本、启动期校验与基线接入）、多数据库方言适配（MySQL 默认基线 + SQLite 单机文件库，双方言共用同一套业务链路）、集成测试基座（MySQL 容器 / SQLite 文件库按方言选库，后者免容器）与工程化治理（健康检查、日志与请求标识、持续集成双方言矩阵、容器化）。核心 AI 能力将按章节逐步落地，每项启动前先在 `docs/hld/` 产出需求规格与概要设计：
 
 1. AI 对话与工具调用
 2. 代码生成与运行沙箱

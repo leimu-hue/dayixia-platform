@@ -6,20 +6,21 @@ spring:
     name: dayixia-platform
 
   datasource:
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:dayixia}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    # 连接地址只决定连到哪个库，运行期行为由 dayixia.db.dialect 派生；两者不一致时启动失败
+    url: ${DB_JDBC_URL:jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:dayixia}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:123456}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 驱动由框架按连接地址推断，不再固定为某一数据库
     hikari:
-      maximum-pool-size: 10
-      minimum-idle: 5
+      # 连接池上限由部署方按目标库注入：SQLite 单写锁模型下必须为 1
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_MIN_IDLE:5}
       connection-timeout: 30000
       idle-timeout: 600000
 
   # 库结构唯一来源：版本化脚本随产物打包，启动期校验并执行
   flyway:
     enabled: true
-    locations: classpath:db/migration
     # 存量库无历史表时按基线标记接入，不重建、不清库
     baseline-on-migrate: true
     baseline-version: 0
@@ -62,6 +63,10 @@ logging:
     com.dayixia: INFO
 
 dayixia:
+  db:
+    # 数据库方言：运行时差异（分页语法、迁移目录、唯一冲突翻译）的唯一事实来源。
+    # 取值 mysql / sqlite；未配置按 mysql 运行。与连接地址推断结果不一致时拒绝启动。
+    dialect: ${DB_DIALECT:mysql}
   cors:
     # 跨源白名单：默认空表示前后端同源部署（生产形态）；非同源时逐条列出来源，不使用通配
     allowed-origins: [ ]

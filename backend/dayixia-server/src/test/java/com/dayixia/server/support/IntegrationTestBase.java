@@ -4,9 +4,13 @@ import com.dayixia.user.api.model.LoginRequest;
 import com.dayixia.user.api.model.RegisterRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,16 +31,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 集成测试基座：完整应用上下文 + 真实 MySQL 容器 + 统一登录入口与清理约定。
+ * 集成测试基座：完整应用上下文 + 按方言准备的数据库 + 统一登录入口与清理约定。
  *
- * <p>容器为静态字段并立即启动，全测试进程只启一次，进程退出由容器回收机制销毁；
- * 数据源由 {@link ServiceConnection} 在上下文启动时替换，迁移脚本随之执行，
- * 因此测试验证的结构就是迁移产物。每个用例结束后清空业务表，避免相互污染。
- * 无容器运行时时启动即失败并给出明确原因，不静默跳过。
+ * <p>方言与连接地址由环境变量驱动，与运行期共用同一份 {@code dayixia.db.dialect}：
+ * MySQL 分支由条件化容器 Bean 提供连接细节（容器随上下文启动、随上下文关闭）；
+ * SQLite 分支跳过容器 Bean，由 {@code spring.datasource.url} 连固定路径文件库，
+ * 因此无容器运行时也能执行同一批用例。方言与地址不一致时由启动校验拒绝，不会静默跑错库。
+ *
+ * <p>不使用 {@code @DynamicPropertySource}：动态属性优先级最高，会覆盖环境变量与测试配置，
+ * 与「配置驱动」口径冲突。每个用例结束后清空业务表，避免相互污染。
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(IntegrationTestBase.ContainerConfig.class)
 public abstract class IntegrationTestBase {
 
     /**
@@ -51,21 +59,7 @@ public abstract class IntegrationTestBase {
      * 与生产同大版本的镜像，保证方言与默认值行为一致；固定小版本避免拉取漂移。
      */
     private static final String MYSQL_IMAGE = "mysql:8.4";
-    @ServiceConnection
-    protected static final MySQLContainer MYSQL = new MySQLContainer(MYSQL_IMAGE)
-            .withDatabaseName("dayixia_it")
-            .withUsername("dayixia")
-            .withPassword("dayixia");
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
-
-    static {
-        try {
-            MYSQL.start();
-        } catch (RuntimeException e) {
-            throw new IllegalStateException(
-                    "Integration tests need a container runtime (Docker or compatible); image: " + MYSQL_IMAGE, e);
-        }
-    }
 
     @Autowired
     protected MockMvc mockMvc;
@@ -146,5 +140,31 @@ public abstract class IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andReturn();
         return LoginSession.of(username, result.getResponse());
+    }
+
+    /**
+     * 集成测试的数据源装配。
+     *
+     * <p>容器条件必须放在 Bean 定义层：只要带 {@link ServiceConnection} 的 Bean 定义存在，
+     * 框架就会生成连接细节并覆盖 {@code spring.datasource.url}；在方法体内判断或返回 null 无法阻止覆盖。
+     * SQLite 分支跳过该定义后，数据源回退到配置属性，不触发容器运行时检查。
+     */
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ContainerConfig {
+
+        /**
+         * MySQL 分支的真实容器：连接细节由 {@link ServiceConnection} 生成。
+         *
+         * @return MySQL 容器
+         */
+        @Bean
+        @ServiceConnection
+        @ConditionalOnProperty(name = "dayixia.db.dialect", havingValue = "mysql", matchIfMissing = true)
+        MySQLContainer mysqlContainer() {
+            return new MySQLContainer(MYSQL_IMAGE)
+                    .withDatabaseName("dayixia_it")
+                    .withUsername("dayixia")
+                    .withPassword("dayixia");
+        }
     }
 }
