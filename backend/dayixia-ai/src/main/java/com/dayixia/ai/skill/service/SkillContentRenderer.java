@@ -5,6 +5,7 @@ import com.dayixia.ai.skill.config.SkillCatalogProperties;
 import com.dayixia.ai.skill.domain.SkillDefinition;
 import com.dayixia.ai.skill.entity.AiSkillFile;
 import lombok.RequiredArgsConstructor;
+import org.apache.catalina.manager.JspHelper;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -45,23 +46,26 @@ public class SkillContentRenderer {
             return "";
         }
         StringBuilder builder = new StringBuilder();
-        builder.append("<system-reminder>\n")
-                .append("A skill is a reusable set of task-specific instructions. ")
-                .append("The following skills are available in this session:\n\n")
-                .append("<available_skills>\n");
+        builder.append("""
+                <system-reminder>
+                A skill is a reusable set of task-specific instructions.
+                The following skills are available in this session:
+                <available_skills>
+                """);
         for (SkillCatalogItemVO item : items) {
-            builder.append("- `").append(escapeXml(item.name())).append("`: ")
-                    .append(escapeXml(normalizeDescription(item.description()))).append('\n');
+            builder.append("- `").append(JspHelper.escapeXml(item.name())).append("`: ")
+                    .append(JspHelper.escapeXml(normalizeDescription(item.description()))).append('\n');
         }
-        builder.append("</available_skills>\n\n")
-                .append("If the user names a skill, or the task clearly matches a skill's description, ")
-                .append("call the `skill` tool with the exact skill name before taking task actions. ")
-                .append("Load all applicable skills, then follow their full instructions. ")
-                .append("This catalog contains summaries only; do not infer or follow a skill's instructions ")
-                .append("until it has been loaded.\n")
-                .append("A user may also invoke a skill directly; its <skill_content> block then appears ")
-                .append("in this conversation. Follow it, and do not call the `skill` tool again for that skill.\n")
-                .append("</system-reminder>");
+        builder.append("""
+                </available_skills>
+                
+                If the user names a skill, or the task clearly matches a skill's description, \
+                call the `skill` tool with the exact skill name before taking task actions. \
+                Load all applicable skills, then follow their full instructions. This catalog contains summaries only; \
+                do not infer or follow a skill's instructions until it has been loaded.
+                A user may also invoke a skill directly; its <skill_content> block then appears in this conversation. \
+                Follow it, and do not call the `skill` tool again for that skill.
+                </system-reminder>""");
         return builder.toString();
     }
 
@@ -73,25 +77,31 @@ public class SkillContentRenderer {
      */
     public String renderSkillContent(SkillDefinition definition) {
         StringBuilder builder = new StringBuilder();
-        builder.append("<skill_content name=\"").append(escapeXml(definition.skill().getName())).append("\">\n")
-                .append("<skill_resources>\n");
+        builder.append("""
+                <skill_content name="%s">
+                <skill_resources>
+                """.formatted(JspHelper.escapeXml(definition.skill().getName())));
         List<AiSkillFile> files = definition.files();
         if (files == null || files.isEmpty()) {
             builder.append("This skill has no additional resource files.\n");
         } else {
-            builder.append("Resources for this skill are managed by the platform. ")
-                    .append("Read referenced files with the `skill_resource` tool using this skill name ")
-                    .append("and a path from the list:\n");
+            builder.append("""
+                    Resources for this skill are managed by the platform. \
+                    Read referenced files with the `skill_resource` tool using this skill name \
+                    and a path from the list:
+                    """);
             for (AiSkillFile file : files) {
-                builder.append("- `").append(escapeXml(file.getPath())).append("` (")
+                builder.append("- `").append(JspHelper.escapeXml(file.getPath())).append("` (")
                         .append(file.getSize()).append(" bytes)\n");
             }
         }
-        builder.append("</skill_resources>\n\n")
-                .append("<skill_instructions>\n")
-                .append(definition.entryContent())
-                .append("\n</skill_instructions>\n")
-                .append("</skill_content>");
+        builder.append("""
+                </skill_resources>
+                
+                <skill_instructions>
+                %s
+                </skill_instructions>
+                </skill_content>""".formatted(definition.entryContent()));
         return builder.toString();
     }
 
@@ -124,22 +134,5 @@ public class SkillContentRenderer {
             builder.appendCodePoint(codePoint);
         }
         return truncate(builder.toString(), properties.descriptionMaxLength());
-    }
-
-    /**
-     * XML 转义：先处理 {@code &} 避免二次转义。
-     *
-     * @param value 原始文本
-     * @return 转义后的文本
-     */
-    public String escapeXml(String value) {
-        if (value == null || value.isEmpty()) {
-            return "";
-        }
-        return value.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&apos;");
     }
 }

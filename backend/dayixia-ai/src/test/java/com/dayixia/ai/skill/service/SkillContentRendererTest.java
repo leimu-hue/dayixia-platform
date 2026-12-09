@@ -35,6 +35,14 @@ class SkillContentRendererTest {
     }
 
     @Test
+    void renderCatalog_escapesXmlSpecialCharactersInNameAndDescription() {
+        String text = renderer.renderCatalog(List.of(
+                new SkillCatalogItemVO("a&b\"c'd", "q\" ' & <x>")));
+
+        assertThat(text).contains("- `a&amp;b&quot;c&apos;d`: q&quot; &apos; &amp; &lt;x&gt;");
+    }
+
+    @Test
     void renderSkillContent_listsResourcesAndKeepsBodyVerbatim() {
         AiSkill skill = new AiSkill();
         skill.setName("admin-page-builder");
@@ -47,6 +55,20 @@ class SkillContentRendererTest {
         assertThat(text).contains("- `references/table.md` (12 bytes)");
         assertThat(text).contains("<skill_instructions>\n# 指令\n\n<b>原文</b>\n</skill_instructions>");
         assertThat(text).endsWith("</skill_content>");
+    }
+
+    @Test
+    void renderSkillContent_escapesXmlSpecialCharactersInNameAndResourcePath() {
+        AiSkill skill = new AiSkill();
+        skill.setName("a&b\"c'd<e>");
+        AiSkillFile file = new AiSkillFile();
+        file.setPath("refs/a&b\"c'd.md");
+        file.setSize(1);
+
+        String text = renderer.renderSkillContent(new SkillDefinition(skill, "body", List.of(file)));
+
+        assertThat(text).startsWith("<skill_content name=\"a&amp;b&quot;c&apos;d&lt;e&gt;\">");
+        assertThat(text).contains("- `refs/a&amp;b&quot;c&apos;d.md` (1 bytes)");
     }
 
     @Test
