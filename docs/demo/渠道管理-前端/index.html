@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搭一下 · 渠道管理原型</title>
+<style>
+  /* ============ 设计令牌（与工作台、模型配置、智能体原型一致） ============ */
+  :root {
+    --paper: #f7f8fa;
+    --panel: #ffffff;
+    --ink: #1b2135;
+    --cobalt: #2e5bff;
+    --cobalt-soft: #edf1ff;
+    --mist: #e4e8f0;
+    --slate: #6b7280;
+    --muted: #a3a9b8;
+    --success: #1a7f4b;
+    --success-soft: #e8f7ef;
+    --danger: #c0392b;
+    --danger-soft: #fdecea;
+    --warn: #b26a00;
+    --warn-soft: #fff5e5;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans GB", "Noto Sans", "Microsoft YaHei", sans-serif;
+    --motion: .18s cubic-bezier(.645, .045, .355, 1);
+    --shadow-pop: 0 12px 36px rgba(27, 33, 53, .18);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    font: 14px/1.6 var(--font);
+    color: var(--ink);
+    background: #e8eaef;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :is(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--cobalt);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button { font: inherit; }
+  .shell {
+    display: flex;
+    margin: 24px auto;
+    max-width: 1440px;
+    min-height: 760px;
+    background: var(--paper);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 12px 40px rgba(27, 33, 53, .16);
+  }
+
+  /* ============ 侧栏 ============ */
+  .side {
+    width: 220px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px 14px;
+    background: var(--panel);
+    border-right: 1px solid var(--mist);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 9px;
+    background: var(--cobalt); color: #fff;
+    font-size: 17px; font-weight: 800;
+    display: grid; place-items: center; flex: none;
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+  .brand-name { font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
+  .brand-sub { font-size: 12px; color: var(--muted); }
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav-label { padding: 8px 8px 2px; font-size: 11px; color: var(--muted); letter-spacing: .08em; }
+  .nav-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 10px; border-radius: 8px;
+    color: var(--ink); text-decoration: none; font-size: 13.5px;
+    border: 0; background: transparent; cursor: pointer; text-align: left;
+    transition: background var(--motion), color var(--motion);
+  }
+  .nav-item:hover { background: rgba(27, 33, 53, .05); }
+  .nav-item[aria-current="page"] { background: var(--cobalt-soft); color: var(--cobalt); font-weight: 600; }
+  .nav-item svg { flex: none; opacity: .85; }
+  .side-foot {
+    margin-top: auto; padding: 10px; border-top: 1px solid var(--mist);
+    font-size: 12.5px; color: var(--slate); display: flex; align-items: center; gap: 8px;
+  }
+  .avatar {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--cobalt-soft); color: var(--cobalt);
+    display: grid; place-items: center; font-size: 12px; font-weight: 700;
+  }
+
+  /* ============ 主区 ============ */
+  .main { flex: 1; min-width: 0; padding: 20px 20px 18px; }
+  .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+  .page-head h1 { margin: 0 0 2px; font-size: 21px; letter-spacing: -.01em; }
+  .page-head p { margin: 0; color: var(--slate); font-size: 13px; }
+  .panel { background: var(--panel); border: 1px solid var(--mist); border-radius: var(--radius); }
+
+  /* ============ 工具条 ============ */
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--mist); flex-wrap: wrap; }
+  .toolbar .spacer { flex: 1; }
+  .input, .select {
+    height: 30px; border: 1px solid var(--mist); border-radius: 7px;
+    background: var(--panel); padding: 0 10px; font: inherit; font-size: 13px; color: var(--ink);
+    min-width: 0;
+  }
+  .input::placeholder { color: var(--muted); }
+  .input:focus, .select:focus, textarea:focus {
+    border-color: var(--cobalt); outline: none; box-shadow: 0 0 0 3px rgba(46, 91, 255, .12);
+  }
+  .search { width: 250px; }
+
+  /* ============ 按钮 ============ */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    height: 30px; padding: 0 12px; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--mist); background: var(--panel); color: var(--ink);
+    font-size: 13px; transition: background var(--motion), border-color var(--motion), color var(--motion);
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: #c9d0df; background: #fafbfd; }
+  .btn-primary { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+  .btn-primary:hover { background: #2449d8; border-color: #2449d8; }
+  .btn-ghost { border-color: transparent; background: transparent; color: var(--cobalt); padding: 0 8px; }
+  .btn-ghost:hover { background: var(--cobalt-soft); }
+  .btn-danger { color: var(--danger); }
+  .btn-danger:hover { border-color: #efc4bf; background: var(--danger-soft); }
+  .btn[disabled] { cursor: not-allowed; opacity: .45; background: var(--panel); }
+  .btn-sm { height: 26px; padding: 0 9px; font-size: 12.5px; }
+
+  /* ============ 标签 ============ */
+  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; line-height: 18px; white-space: nowrap; }
+  .tag-ok { background: var(--success-soft); color: var(--success); }
+  .tag-off { background: #f1f2f5; color: var(--slate); }
+  .tag-default { background: var(--cobalt-soft); color: var(--cobalt); font-weight: 600; }
+  .tag-warn { background: var(--warn-soft); color: var(--warn); }
+  .tag-plain { background: #f3f5fa; color: #3f4a63; border: 1px solid #e6e9f2; }
+  .row-tags { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+
+  /* ============ 表格 ============ */
+  .table-wrap { overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eef0f5; vertical-align: middle; white-space: nowrap; }
+  th { background: #fafbfd; color: var(--slate); font-weight: 500; font-size: 12.5px; }
+  tbody tr:hover { background: #fafbff; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .col-account { width: 21%; }
+  .col-type { width: 9%; }
+  .col-credential { width: 8%; }
+  .col-bound { width: 14%; }
+  .col-status { width: 10%; }
+  .col-sort { width: 6%; }
+  .col-update { width: 12%; }
+  .col-ops { width: 20%; }
+  .bound-agent {
+    display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; vertical-align: bottom;
+  }
+  .account-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .account-icon {
+    width: 32px; height: 32px; border-radius: 9px; flex: none;
+    display: grid; place-items: center; font-size: 14px; font-weight: 700;
+    background: var(--cobalt-soft); color: var(--cobalt);
+  }
+  .account-icon.platform { background: var(--success-soft); color: var(--success); }
+  .account-name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .account-name strong { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; }
+  .account-name span { color: var(--muted); font-size: 11.5px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  .ops { display: flex; gap: 2px; flex-wrap: nowrap; align-items: center; }
+  .ops .btn { padding: 0 6px; }
+  .empty { padding: 44px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  /* ============ 开关 ============ */
+  .switch {
+    position: relative; width: 34px; height: 18px; border-radius: 999px;
+    background: #d6dbe6; border: 0; cursor: pointer; padding: 0; vertical-align: middle;
+    transition: background var(--motion);
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 14px; height: 14px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(27, 33, 53, .25);
+    transition: transform var(--motion);
+  }
+  .switch[aria-checked="true"] { background: var(--cobalt); }
+  .switch[aria-checked="true"]::after { transform: translateX(16px); }
+  .switch[disabled] { opacity: .45; cursor: not-allowed; }
+  .status-text { margin-left: 4px; font-size: 11.5px; color: var(--slate); }
+
+  /* ============ 分页 ============ */
+  .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--mist); color: var(--slate); font-size: 12.5px; flex-wrap: wrap; }
+  .pager-btns { display: flex; gap: 4px; align-items: center; }
+  .page-btn { min-width: 28px; height: 28px; border: 1px solid var(--mist); background: var(--panel); border-radius: 7px; cursor: pointer; color: var(--ink); font-size: 12.5px; }
+  .page-btn:hover { border-color: #c9d0df; }
+  .page-btn[aria-current="page"] { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+  .page-btn[disabled] { opacity: .4; cursor: not-allowed; }
+
+  /* ============ 弹窗 ============ */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(15, 19, 32, .42);
+    display: grid; place-items: center;
+    padding: 24px;
+  }
+  #confirmModal { z-index: 80; }
+  .modal {
+    width: min(560px, 100%); max-height: calc(100vh - 48px); overflow: auto;
+    background: var(--panel); border-radius: 12px; box-shadow: var(--shadow-pop);
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--mist); }
+  .modal-head h3 { margin: 0; font-size: 16px; }
+  .icon-btn { border: 0; background: transparent; color: var(--slate); font-size: 18px; line-height: 1; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+  .icon-btn:hover { background: var(--paper); color: var(--ink); }
+  .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--mist); position: sticky; bottom: 0; background: var(--panel); }
+  .form-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .form-row > label { padding-top: 6px; color: var(--slate); font-size: 13px; }
+  .form-row .control { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .form-row .control input:not([type="checkbox"]), .form-row .control select, .form-row .control textarea { width: 100%; }
+  .form-hint { color: var(--muted); font-size: 12px; }
+  .textarea, .code-input {
+    min-height: 84px; resize: vertical; padding: 8px 10px;
+    border: 1px solid var(--mist); border-radius: 7px; background: var(--panel);
+    font: inherit; font-size: 13px; color: var(--ink);
+  }
+  .code-input { min-height: 92px; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .alert { padding: 10px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.6; }
+  .alert-danger { background: var(--danger-soft); color: #8f2b20; }
+  .alert-warn { background: var(--warn-soft); color: #7c4b00; }
+  .alert-info { background: var(--cobalt-soft); color: #2b429a; }
+  .fieldset { border: 1px solid var(--mist); border-radius: 8px; padding: 10px 12px; }
+  .fieldset legend { padding: 0 4px; color: var(--slate); font-size: 12.5px; }
+  .credential-row { margin-top: 10px; }
+  .credential-row:first-child { margin-top: 0; }
+  .readonly-box { padding: 7px 10px; border-radius: 7px; background: var(--paper); color: var(--slate); font-size: 13px; }
+
+  /* ============ 抽屉 ============ */
+  .drawer-mask {
+    position: fixed; inset: 0; z-index: 70;
+    background: rgba(15, 19, 32, .38);
+    display: flex; justify-content: flex-end;
+  }
+  .drawer {
+    width: min(720px, 100%); height: 100%; background: var(--panel);
+    display: flex; flex-direction: column; box-shadow: -12px 0 36px rgba(27, 33, 53, .18);
+    animation: slide-in .18s ease-out;
+  }
+  @keyframes slide-in { from { transform: translateX(24px); opacity: .6; } to { transform: translateX(0); opacity: 1; } }
+  .drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--mist); }
+  .drawer-head h3 { margin: 0 0 4px; font-size: 17px; }
+  .drawer-body { flex: 1; overflow: auto; padding: 16px 20px 22px; }
+  .drawer-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--mist); background: var(--panel); flex-wrap: wrap; }
+
+  /* ============ 提示 ============ */
+  .toast {
+    position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 12px);
+    background: rgba(27, 33, 53, .94); color: #fff; padding: 9px 16px; border-radius: 8px;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: opacity var(--motion), transform var(--motion);
+    z-index: 90; max-width: min(560px, calc(100vw - 48px));
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .prototype-note { margin: 14px 2px 0; color: var(--muted); font-size: 12px; }
+  .prototype-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  @media (max-width: 1100px) {
+    .col-update, .col-sort { display: none; }
+    table { table-layout: auto; }
+  }
+  @media (max-width: 780px) {
+    .shell { margin: 0; border-radius: 0; min-height: 100vh; }
+    .side { display: none; }
+    .main { padding: 16px; }
+    .form-row { grid-template-columns: 1fr; gap: 6px; }
+    .form-row > label { padding-top: 0; }
+    .drawer { width: 100%; }
+    .search { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">搭</span>
+      <span class="brand-text">
+        <span class="brand-name">搭一下</span>
+        <span class="brand-sub">管理台</span>
+      </span>
+    </div>
+
+    <nav class="nav" aria-label="管理台导航">
+      <div class="nav-label">平台管理</div>
+      <a class="nav-item" href="#users">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        用户管理
+      </a>
+      <a class="nav-item" href="#models">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v18M5 7l7 5 7-5M5 17l7-5 7 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        模型管理
+      </a>
+      <a class="nav-item" href="#skills">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M13 2 4.5 13.5H11L9.5 22 20 10h-6.5L13 2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        技能管理
+      </a>
+      <a class="nav-item" href="#channels" aria-current="page">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 12h8M6 8H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h2M18 8h2a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M8 8V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M8 16v2a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        渠道管理
+      </a>
+      <a class="nav-item" href="#agents">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8ZM5 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M19 8h2M3 8h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        智能体管理
+      </a>
+    </nav>
+
+    <div class="side-foot">
+      <span class="avatar" aria-hidden="true">管</span>
+      <span>admin01 · 管理员</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="page-head">
+      <div>
+        <h1>渠道管理</h1>
+        <p>维护平台与 QQ 机器人账号；一个渠道账号绑定一个智能体，删除前需先解绑。</p>
+      </div>
+      <button class="btn btn-primary" id="btnCreate" type="button">＋ 新建渠道账号</button>
+    </header>
+
+    <section class="panel" aria-label="渠道账号列表">
+      <div class="toolbar">
+        <select class="select" id="typeFilter" aria-label="按渠道类型筛选">
+          <option value="">全部类型</option>
+        </select>
+        <select class="select" id="statusFilter" aria-label="按状态筛选">
+          <option value="">全部状态</option>
+          <option value="1">已启用</option>
+          <option value="0">已停用</option>
+        </select>
+        <input class="input search" id="keyword" type="search" placeholder="搜索账号标识或展示名" aria-label="搜索渠道账号">
+        <span class="spacer"></span>
+        <button class="btn btn-sm" id="btnReset" type="button">重置</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-account">渠道账号</th>
+              <th class="col-type">类型</th>
+              <th class="col-credential">凭证</th>
+              <th class="col-bound">绑定</th>
+              <th class="col-status">状态</th>
+              <th class="col-sort">排序</th>
+              <th class="col-update">更新时间</th>
+              <th class="col-ops">操作</th>
+            </tr>
+          </thead>
+          <tbody id="accountRows"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="emptyAccounts" hidden>没有符合条件的渠道账号。调整筛选，或点击右上角「新建渠道账号」。</div>
+
+      <div class="pager">
+        <span id="pagerSummary">共 0 条</span>
+        <div class="pager-btns" id="pagerBtns"></div>
+      </div>
+    </section>
+
+    <p class="prototype-note">
+      原型说明：本页只界定页面结构与元素位置，视觉以 antd / ProComponents 的主题 token 为准。
+      平台账号为内置只读账号，但可以绑定智能体；QQ 账号凭证加密保存，列表只显示是否已配置。绑定、改绑与解绑在本页完成，智能体页不展示渠道明细。
+      文档见 <code>docs/hld/渠道管理-后端/</code>，接口见该目录 <code>05-API文档.md</code>。
+    </p>
+  </main>
+</div>
+
+<!-- ============ 新建 / 编辑渠道账号 ============ -->
+<div class="drawer-mask" id="editMask" hidden>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="drawer-head">
+      <div>
+        <h3 id="editTitle">新建渠道账号</h3>
+        <div class="form-hint" id="editHint">填写渠道类型、账号标识与凭证</div>
+      </div>
+      <button class="icon-btn" type="button" data-close="editMask" aria-label="关闭">×</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="form-row">
+        <label for="fieldType">渠道类型 <span style="color: var(--danger);">*</span></label>
+        <div class="control">
+          <select class="select" id="fieldType" aria-label="选择渠道类型"></select>
+          <span class="form-hint" id="typeHint">平台账号为内置只读账号；QQ 机器人账号可维护。</span>
+        </div>
+      </div>
+
+      <div class="form-row" style="margin-top: 12px;">
+        <label for="fieldKey">账号标识 <span style="color: var(--danger);">*</span></label>
+        <div class="control">
+          <input class="input" id="fieldKey" maxlength="128" placeholder="如：bot-10001" autocomplete="off">
+          <span class="form-hint" id="keyHint">创建后不可修改；同一渠道类型下唯一。</span>
+        </div>
+      </div>
+
+      <div class="form-row" style="margin-top: 12px;">
+        <label for="fieldName">展示名</label>
+        <div class="control">
+          <input class="input" id="fieldName" maxlength="128" placeholder="如：QQ 机器人 10001">
+          <span class="form-hint">1–128 字符；为空时使用账号标识。</span>
+        </div>
+      </div>
+
+      <fieldset class="fieldset" id="credentialBox" style="margin-top: 14px;">
+        <legend>凭证</legend>
+        <div id="credentialFields"></div>
+        <div class="form-hint" id="credentialHint" style="margin-top: 8px;">凭证加密保存，接口不回显明文或密文。</div>
+      </fieldset>
+
+      <div class="form-row" style="margin-top: 14px;">
+        <label for="fieldExt">扩展参数</label>
+        <div class="control">
+          <textarea class="code-input" id="fieldExt" placeholder='{ "sandbox": false }'></textarea>
+          <span class="form-hint">JSON 对象；键名不能包含 key、token、secret、password；编辑时留空表示清空。</span>
+        </div>
+      </div>
+
+      <div class="form-row" style="margin-top: 12px;">
+        <label for="fieldSort">排序值</label>
+        <div class="control">
+          <input class="input" id="fieldSort" type="number" min="0" max="9999" value="0">
+          <span class="form-hint">0–9999，数值越小越靠前。</span>
+        </div>
+      </div>
+
+      <div class="alert alert-info" style="margin-top: 14px;" id="editNote">
+        新建默认启用；平台账号不可创建、编辑、启停或删除。
+      </div>
+    </div>
+
+    <div class="drawer-foot">
+      <button class="btn" type="button" data-close="editMask">取消</button>
+      <button class="btn btn-primary" id="btnSave" type="button">保存</button>
+    </div>
+  </aside>
+</div>
+
+<!-- ============ 绑定智能体 ============ -->
+<div class="modal-mask" id="bindModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="bindTitle" style="width: min(560px, 100%);">
+    <div class="modal-head">
+      <h3 id="bindTitle">绑定智能体</h3>
+      <button class="icon-btn" type="button" data-close="bindModal" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-info" id="bindAccount"></div>
+      <div class="form-row">
+        <label for="bindAgent">智能体</label>
+        <div class="control">
+          <select class="select" id="bindAgent"></select>
+          <span class="form-hint">只列未删除智能体；停用或模型不可用的智能体不可选。选择「不绑定」即解绑。</span>
+        </div>
+      </div>
+      <div class="alert alert-warn" id="bindWarn" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close="bindModal">取消</button>
+      <button class="btn btn-primary" id="btnBindSave" type="button">保存绑定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 通用确认 ============ -->
+<div class="modal-mask" id="confirmModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" style="width: min(440px, 100%);">
+    <div class="modal-head">
+      <h3 id="confirmTitle">确认操作</h3>
+      <button class="icon-btn" type="button" data-close="confirmModal" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmBody" style="margin: 0; color: var(--slate); font-size: 13.5px;"></p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close="confirmModal">取消</button>
+      <button class="btn btn-primary" id="btnConfirmOk" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  // ---------------- 渠道类型描述（与 05-API 文档一致） ----------------
+  var CHANNEL_TYPES = [
+    {
+      type: 'PLATFORM',
+      displayName: '平台',
+      icon: '平',
+      builtIn: true,
+      manageable: false,
+      credentialRequired: false,
+      accountKeyPattern: '^platform-default$',
+      credentialFields: []
+    },
+    {
+      type: 'QQ',
+      displayName: 'QQ 机器人',
+      icon: 'Q',
+      builtIn: false,
+      manageable: true,
+      credentialRequired: true,
+      accountKeyPattern: '^[A-Za-z0-9_.:-]{1,128}$',
+      credentialFields: [
+        { key: 'appId', label: 'App ID', required: true, maxLength: 128 },
+        { key: 'appSecret', label: 'App Secret', required: true, maxLength: 2048 },
+        { key: 'token', label: 'Token', required: false, maxLength: 2048 }
+      ]
+    }
+  ];
+
+  var state = {
+    keyword: '',
+    type: '',
+    status: '',
+    page: 1,
+    pageSize: 8,
+    accounts: [],
+    agents: [],
+    editId: null,
+    bindId: null,
+    confirmHandler: null
+  };
+
+  state.accounts = [
+    {
+      id: 1,
+      channelType: 'PLATFORM',
+      accountKey: 'platform-default',
+      displayName: '平台用户端',
+      status: 1,
+      sort: 0,
+      credentialConfigured: false,
+      extParams: {},
+      bound: true,
+      boundAgentId: 1,
+      boundAgentName: '代码助手',
+      createTime: '2026-12-10 09:00',
+      updateTime: '2026-12-10 09:00'
+    },
+    {
+      id: 2,
+      channelType: 'QQ',
+      accountKey: 'bot-10001',
+      displayName: 'QQ 机器人 10001',
+      status: 1,
+      sort: 10,
+      credentialConfigured: true,
+      extParams: { sandbox: false },
+      bound: true,
+      boundAgentId: 1,
+      boundAgentName: '代码助手',
+      createTime: '2026-12-10 09:30',
+      updateTime: '2026-12-10 10:20'
+    },
+    {
+      id: 3,
+      channelType: 'QQ',
+      accountKey: 'bot-10002',
+      displayName: 'QQ 机器人 10002',
+      status: 0,
+      sort: 20,
+      credentialConfigured: true,
+      extParams: {},
+      bound: false,
+      boundAgentId: null,
+      boundAgentName: null,
+      createTime: '2026-12-09 15:10',
+      updateTime: '2026-12-10 08:40'
+    },
+    {
+      id: 4,
+      channelType: 'QQ',
+      accountKey: 'bot-10003',
+      displayName: 'QQ 机器人 10003（测试）',
+      status: 1,
+      sort: 30,
+      credentialConfigured: false,
+      extParams: { sandbox: true },
+      bound: false,
+      boundAgentId: null,
+      boundAgentName: null,
+      createTime: '2026-12-08 11:00',
+      updateTime: '2026-12-09 17:30'
+    }
+  ];
+
+  state.agents = [
+    { id: 1, name: '代码助手', status: 1, modelAvailable: true },
+    { id: 2, name: '接口契约审核', status: 1, modelAvailable: true },
+    { id: 3, name: '测试用例生成', status: 1, modelAvailable: true },
+    { id: 4, name: '文档整理', status: 1, modelAvailable: true },
+    { id: 5, name: '旧版页面助手', status: 0, modelAvailable: true },
+    { id: 6, name: '数据表设计', status: 1, modelAvailable: false }
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  var toastEl = $('toast');
+  var toastTimer;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
+  }
+
+  function nowText() {
+    var d = new Date();
+    function pad(n) { return n < 10 ? '0' + n : String(n); }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function findType(type) {
+    return CHANNEL_TYPES.filter(function (t) { return t.type === type; })[0] || null;
+  }
+
+  function typeName(type) {
+    var t = findType(type);
+    return t ? t.displayName : type;
+  }
+
+  function renderTypeFilter() {
+    var options = CHANNEL_TYPES.map(function (t) {
+      return '<option value="' + t.type + '">' + escapeHtml(t.displayName) + '</option>';
+    }).join('');
+    $('typeFilter').innerHTML = '<option value="">全部类型</option>' + options;
+  }
+
+  function typeOrder(type) {
+    var index = CHANNEL_TYPES.map(function (t) { return t.type; }).indexOf(type);
+    return index < 0 ? 99 : index;
+  }
+
+  function findAccount(id) {
+    return state.accounts.filter(function (a) { return a.id === id; })[0] || null;
+  }
+
+  function filteredAccounts() {
+    var keyword = state.keyword.trim().toLowerCase();
+    return state.accounts.filter(function (a) {
+      if (state.type && a.channelType !== state.type) return false;
+      if (state.status !== '' && String(a.status) !== state.status) return false;
+      if (!keyword) return true;
+      return a.accountKey.toLowerCase().indexOf(keyword) !== -1 ||
+        (a.displayName || '').toLowerCase().indexOf(keyword) !== -1;
+    }).sort(function (a, b) {
+      return (typeOrder(a.channelType) - typeOrder(b.channelType)) ||
+        (a.sort - b.sort) || (a.id - b.id);
+    });
+  }
+
+  function statusTag(account) {
+    return account.status === 1
+      ? '<span class="tag tag-ok">已启用</span>'
+      : '<span class="tag tag-off">已停用</span>';
+  }
+
+  function boundTag(account) {
+    return account.bound
+      ? '<span class="tag tag-default bound-agent" title="已绑定：' + escapeHtml(account.boundAgentName || '未知智能体') + '">' +
+          escapeHtml(account.boundAgentName || '已绑定') + '</span>'
+      : '<span class="tag tag-plain">未绑定</span>';
+  }
+
+  function credentialTag(account) {
+    var type = findType(account.channelType);
+    if (type && !type.credentialRequired) return '<span class="tag tag-plain">—</span>';
+    return account.credentialConfigured
+      ? '<span class="tag tag-ok">已配置</span>'
+      : '<span class="tag tag-warn">未配置</span>';
+  }
+
+  // ---------------- 列表渲染 ----------------
+  function renderTable() {
+    var all = filteredAccounts();
+    var totalPages = Math.max(1, Math.ceil(all.length / state.pageSize));
+    if (state.page > totalPages) state.page = totalPages;
+    var start = (state.page - 1) * state.pageSize;
+    var pageRows = all.slice(start, start + state.pageSize);
+
+    $('emptyAccounts').hidden = pageRows.length > 0;
+
+    $('accountRows').innerHTML = pageRows.map(function (a) {
+      var type = findType(a.channelType);
+      var manageable = !!(type && type.manageable);
+      var iconClass = a.channelType === 'PLATFORM' ? 'account-icon platform' : 'account-icon';
+      var bindAction = '<button class="btn btn-ghost btn-sm" type="button" data-action="bind" data-id="' + a.id + '">' +
+        (a.bound ? '改绑' : '绑定') + '</button>';
+      var ops = bindAction + (!manageable
+        ? '<span class="tag tag-plain">只读</span>'
+        : '<button class="btn btn-ghost btn-sm" type="button" data-action="edit" data-id="' + a.id + '">编辑</button>' +
+          '<button class="btn btn-ghost btn-sm btn-danger" type="button" data-action="delete" data-id="' + a.id + '"' +
+            (a.bound ? ' title="已绑定智能体，先解绑后才能删除"' : '') + '>删除</button>');
+
+      return '' +
+        '<tr>' +
+          '<td class="col-account">' +
+            '<div class="account-cell">' +
+              '<span class="' + iconClass + '" aria-hidden="true">' + escapeHtml(type ? type.icon : '?') + '</span>' +
+              '<span class="account-name">' +
+                '<strong title="' + escapeHtml(a.displayName) + '">' + escapeHtml(a.displayName || a.accountKey) + '</strong>' +
+                '<span class="mono">' + escapeHtml(a.accountKey) + ' · #' + a.id + '</span>' +
+              '</span>' +
+            '</div>' +
+          '</td>' +
+          '<td class="col-type"><div class="row-tags">' +
+            '<span class="tag tag-plain">' + escapeHtml(typeName(a.channelType)) + '</span>' +
+            (type && type.builtIn ? '<span class="tag tag-plain">内置</span>' : '') +
+          '</div></td>' +
+          '<td class="col-credential">' + credentialTag(a) + '</td>' +
+          '<td class="col-bound">' + boundTag(a) + '</td>' +
+          '<td class="col-status">' +
+            '<button class="switch" type="button" role="switch" aria-checked="' + (a.status === 1) + '"' +
+              (!manageable ? ' disabled title="内置账号只读"' : '') +
+              ' data-toggle-status="' + a.id + '" aria-label="切换渠道账号状态"></button>' +
+            '<span class="status-text">' + (!manageable ? '只读' : (a.status === 1 ? '启用' : '停用')) + '</span>' +
+          '</td>' +
+          '<td class="col-sort mono">' + a.sort + '</td>' +
+          '<td class="col-update mono">' + escapeHtml(a.updateTime) + '</td>' +
+          '<td class="col-ops"><div class="ops">' + ops + '</div></td>' +
+        '</tr>';
+    }).join('');
+
+    Array.prototype.forEach.call($('accountRows').querySelectorAll('[data-action]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = Number(btn.getAttribute('data-id'));
+        var action = btn.getAttribute('data-action');
+        if (action === 'bind') openBind(id);
+        if (action === 'edit') openEdit(id);
+        if (action === 'delete') askDelete(id);
+      });
+    });
+
+    Array.prototype.forEach.call($('accountRows').querySelectorAll('[data-toggle-status]'), function (btn) {
+      btn.addEventListener('click', function () {
+        toggleStatus(Number(btn.getAttribute('data-toggle-status')));
+      });
+    });
+
+    $('pagerSummary').textContent = '共 ' + all.length + ' 条';
+    renderPager(totalPages);
+  }
+
+  function renderPager(totalPages) {
+    var box = $('pagerBtns');
+    var html = '<button class="page-btn" type="button" data-page="' + (state.page - 1) + '"' +
+      (state.page <= 1 ? ' disabled' : '') + '>上一页</button>';
+    for (var i = 1; i <= totalPages; i++) {
+      html += '<button class="page-btn" type="button" data-page="' + i + '"' +
+        (i === state.page ? ' aria-current="page"' : '') + '>' + i + '</button>';
+    }
+    html += '<button class="page-btn" type="button" data-page="' + (state.page + 1) + '"' +
+      (state.page >= totalPages ? ' disabled' : '') + '>下一页</button>';
+    box.innerHTML = html;
+    Array.prototype.forEach.call(box.querySelectorAll('[data-page]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var page = Number(btn.getAttribute('data-page'));
+        if (page < 1 || page > totalPages) return;
+        state.page = page;
+        renderTable();
+      });
+    });
+  }
+
+  // ---------------- 新建 / 编辑 ----------------
+  function renderTypeOptions(selectedType) {
+    var manageable = CHANNEL_TYPES.filter(function (t) { return t.manageable; });
+    var options = manageable.map(function (t) {
+      return '<option value="' + t.type + '"' + (t.type === selectedType ? ' selected' : '') + '>' +
+        escapeHtml(t.displayName) + '</option>';
+    }).join('');
+    $('fieldType').innerHTML = options;
+  }
+
+  function renderCredentialFields(type, account, isEdit) {
+    var desc = findType(type);
+    var box = $('credentialFields');
+    var hint = $('credentialHint');
+
+    if (!desc || !desc.credentialFields.length) {
+      box.innerHTML = '<div class="readonly-box">该渠道类型不需要凭证。</div>';
+      hint.textContent = '平台账号由种子数据提供，不允许编辑。';
+      return;
+    }
+
+    box.innerHTML = desc.credentialFields.map(function (field) {
+      var placeholder = isEdit && account && account.credentialConfigured
+        ? '留空表示不修改'
+        : '请输入' + field.label;
+      return '' +
+        '<div class="form-row credential-row">' +
+          '<label for="cred_' + field.key + '">' + escapeHtml(field.label) +
+            (field.required ? ' <span style="color: var(--danger);">*</span>' : '') + '</label>' +
+          '<div class="control">' +
+            '<input class="input" id="cred_' + field.key + '" data-credential-key="' + field.key + '"' +
+              ' type="password" maxlength="' + field.maxLength + '" placeholder="' + escapeHtml(placeholder) + '"' +
+              ' autocomplete="new-password">' +
+            '<span class="form-hint">长度 1–' + field.maxLength + ' 字符。</span>' +
+          '</div>' +
+        '</div>';
+    }).join('');
+
+    if (isEdit && account && account.credentialConfigured) {
+      hint.textContent = '当前已配置凭证；所有字段留空表示保持原凭证，填写则整体替换。';
+    } else if (desc.credentialRequired) {
+      hint.textContent = '该类型必须配置凭证；保存时校验必填字段。';
+    } else {
+      hint.textContent = '可选凭证；不填写表示不配置。';
+    }
+  }
+
+  function syncTypeForm() {
+    var type = $('fieldType').value;
+    var desc = findType(type);
+    var isEdit = !!state.editId;
+
+    renderCredentialFields(type, isEdit ? findAccount(state.editId) : null, isEdit);
+    $('keyHint').textContent = desc
+      ? '账号标识正则：' + desc.accountKeyPattern + '；创建后不可修改。'
+      : '创建后不可修改。';
+  }
+
+  function openCreate() {
+    state.editId = null;
+    renderTypeOptions('QQ');
+    $('editTitle').textContent = '新建渠道账号';
+    $('editHint').textContent = '填写渠道类型、账号标识与凭证';
+    $('fieldType').disabled = false;
+    $('fieldKey').disabled = false;
+    $('fieldKey').value = '';
+    $('fieldName').value = '';
+    $('fieldExt').value = '';
+    $('fieldSort').value = '0';
+    $('editNote').className = 'alert alert-info';
+    $('editNote').textContent = '新建默认启用；平台账号不可创建、编辑、启停或删除。';
+    syncTypeForm();
+    $('editMask').hidden = false;
+    setTimeout(function () { $('fieldKey').focus(); }, 0);
+  }
+
+  function openEdit(id) {
+    var account = findAccount(id);
+    if (!account) return;
+    var type = findType(account.channelType);
+    if (!type || !type.manageable) {
+      toast('该渠道账号为内置只读账号，不能编辑');
+      return;
+    }
+
+    state.editId = id;
+    renderTypeOptions(account.channelType);
+    $('editTitle').textContent = '编辑渠道账号';
+    $('editHint').textContent = '账号标识与渠道类型不可修改；凭证留空表示不修改';
+    $('fieldType').disabled = true;
+    $('fieldKey').disabled = true;
+    $('fieldKey').value = account.accountKey;
+    $('fieldName').value = account.displayName;
+    $('fieldExt').value = Object.keys(account.extParams || {}).length
+      ? JSON.stringify(account.extParams, null, 2)
+      : '';
+    $('fieldSort').value = String(account.sort);
+    $('editNote').className = 'alert alert-info';
+    $('editNote').textContent = account.bound
+      ? '该账号已被智能体绑定；可以停用或编辑，但删除前需先在当前页解绑。'
+      : '编辑保存后立即生效；账号标识不可修改。';
+    syncTypeForm();
+    $('editMask').hidden = false;
+    setTimeout(function () { $('fieldName').focus(); }, 0);
+  }
+
+  function collectCredential(account) {
+    var type = $('fieldType').value;
+    var desc = findType(type);
+    var inputs = Array.prototype.slice.call($('credentialFields').querySelectorAll('[data-credential-key]'));
+    var values = {};
+    var any = false;
+
+    inputs.forEach(function (input) {
+      var key = input.getAttribute('data-credential-key');
+      var value = input.value;
+      if (value.trim()) {
+        values[key] = value;
+        any = true;
+      }
+    });
+
+    if (!any) {
+      if (state.editId && account && account.credentialConfigured) return null;
+      if (desc && desc.credentialRequired) {
+        throw new Error('请填写必填凭证字段');
+      }
+      return null;
+    }
+
+    if (desc) {
+      desc.credentialFields.forEach(function (field) {
+        if (field.required && !values[field.key]) {
+          throw new Error('请填写凭证字段：' + field.label);
+        }
+      });
+    }
+    return values;
+  }
+
+  function parseExtParams(text) {
+    var trimmed = text.trim();
+    if (!trimmed) return {};
+    var value;
+    try {
+      value = JSON.parse(trimmed);
+    } catch (e) {
+      throw new Error('扩展参数不是合法 JSON');
+    }
+    if (value === null || Array.isArray(value) || typeof value !== 'object') {
+      throw new Error('扩展参数必须是 JSON 对象');
+    }
+    var reserved = ['channelType', 'accountKey', 'displayName', 'credential', 'status', 'sort'];
+    Object.keys(value).forEach(function (key) {
+      if (!/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(key)) {
+        throw new Error('扩展参数键名不合法：' + key);
+      }
+      if (reserved.some(function (item) { return item.toLowerCase() === key.toLowerCase(); })) {
+        throw new Error('扩展参数不能使用保留键：' + key);
+      }
+      if (/key|token|secret|password/i.test(key)) {
+        throw new Error('扩展参数不能包含敏感键名：' + key);
+      }
+    });
+    if (JSON.stringify(value).length > 4096) {
+      throw new Error('扩展参数过大（序列化后不超过 4096 字符）');
+    }
+    return value;
+  }
+
+  function saveAccount() {
+    var type = $('fieldType').value;
+    var desc = findType(type);
+    var key = $('fieldKey').value.trim();
+    var name = $('fieldName').value.trim();
+    var sort = Number($('fieldSort').value);
+    var account = state.editId ? findAccount(state.editId) : null;
+
+    try {
+      if (!desc) throw new Error('请选择渠道类型');
+      if (!desc.manageable) throw new Error('该渠道类型为内置只读类型，不能创建');
+      if (!key) throw new Error('请填写账号标识');
+      if (!new RegExp(desc.accountKeyPattern).test(key)) {
+        throw new Error('账号标识格式不匹配：' + desc.accountKeyPattern);
+      }
+      if (!state.editId && state.accounts.some(function (a) {
+        return a.channelType === type && a.accountKey.toLowerCase() === key.toLowerCase();
+      })) {
+        throw new Error('同类型下账号标识已存在');
+      }
+      if (name && name.length > 128) throw new Error('展示名不能超过 128 字符');
+      if (!isFinite(sort) || sort < 0 || sort > 9999) throw new Error('排序值需在 0–9999 之间');
+
+      var extParams = parseExtParams($('fieldExt').value);
+      var credential = collectCredential(account);
+
+      if (state.editId) {
+        account.displayName = name || key;
+        account.sort = sort;
+        account.extParams = extParams;
+        if (credential) account.credentialConfigured = true;
+        account.updateTime = nowText();
+        toast('渠道账号已更新');
+      } else {
+        state.accounts.push({
+          id: Math.max.apply(null, state.accounts.map(function (a) { return a.id; })) + 1,
+          channelType: type,
+          accountKey: key,
+          displayName: name || key,
+          status: 1,
+          sort: sort,
+          credentialConfigured: !!credential,
+          extParams: extParams,
+          bound: false,
+          boundAgentId: null,
+          boundAgentName: null,
+          createTime: nowText(),
+          updateTime: nowText()
+        });
+        toast('渠道账号已创建');
+      }
+
+      $('editMask').hidden = true;
+      state.page = 1;
+      renderTable();
+    } catch (e) {
+      toast(e.message || '保存失败');
+    }
+  }
+
+  // ---------------- 绑定智能体 ----------------
+  function openBind(id) {
+    var account = findAccount(id);
+    if (!account) return;
+    state.bindId = id;
+
+    $('bindAccount').textContent = account.displayName + ' · ' + account.accountKey +
+      ' · ' + typeName(account.channelType);
+
+    var current = account.boundAgentId || '';
+    var options = ['<option value="">不绑定（解绑）</option>'];
+    state.agents.forEach(function (agent) {
+      var disabled = agent.status !== 1 || !agent.modelAvailable;
+      var suffix = agent.status !== 1 ? '（未启用）' : (!agent.modelAvailable ? '（模型不可用）' : '');
+      options.push('<option value="' + agent.id + '"' +
+        (String(agent.id) === String(current) ? ' selected' : '') +
+        (disabled ? ' disabled' : '') + '>' +
+        escapeHtml(agent.name + suffix) + '</option>');
+    });
+    $('bindAgent').innerHTML = options.join('');
+
+    var warn = $('bindWarn');
+    if (account.status !== 1) {
+      warn.hidden = false;
+      warn.textContent = '渠道账号已停用：只能解绑，不能绑定或改绑。';
+    } else {
+      warn.hidden = true;
+      warn.textContent = '';
+    }
+
+    $('bindModal').hidden = false;
+  }
+
+  function saveBind() {
+    var account = findAccount(state.bindId);
+    if (!account) return;
+    var raw = $('bindAgent').value;
+    var agentId = raw ? Number(raw) : null;
+
+    if (agentId === account.boundAgentId) {
+      closeModal('bindModal');
+      toast('绑定关系未变化');
+      return;
+    }
+
+    if (!agentId) {
+      account.bound = false;
+      account.boundAgentId = null;
+      account.boundAgentName = null;
+      account.updateTime = nowText();
+      closeModal('bindModal');
+      renderTable();
+      toast('已解绑智能体');
+      return;
+    }
+
+    if (account.status !== 1) {
+      toast('渠道账号未启用，不能绑定或改绑');
+      return;
+    }
+
+    var agent = state.agents.filter(function (item) { return item.id === agentId; })[0];
+    if (!agent) {
+      toast('智能体不存在，请刷新后重试');
+      return;
+    }
+    if (agent.status !== 1) {
+      toast('智能体未启用，不能绑定');
+      return;
+    }
+    if (!agent.modelAvailable) {
+      toast('智能体绑定的模型不可用，不能绑定');
+      return;
+    }
+
+    account.bound = true;
+    account.boundAgentId = agent.id;
+    account.boundAgentName = agent.name;
+    account.updateTime = nowText();
+    closeModal('bindModal');
+    renderTable();
+    toast('已绑定「' + agent.name + '」');
+  }
+
+  // ---------------- 启停 / 删除 ----------------
+  function toggleStatus(id) {
+    var account = findAccount(id);
+    if (!account) return;
+    var type = findType(account.channelType);
+    if (!type || !type.manageable) {
+      toast('该渠道账号为内置只读账号，不能启停');
+      return;
+    }
+    account.status = account.status === 1 ? 0 : 1;
+    account.updateTime = nowText();
+    renderTable();
+    if (account.status === 0 && account.bound) {
+      toast('已停用；绑定保留，运行时将返回「渠道账号未启用」');
+    } else {
+      toast(account.status === 1 ? '渠道账号已启用' : '渠道账号已停用');
+    }
+  }
+
+  function askDelete(id) {
+    var account = findAccount(id);
+    if (!account) return;
+    var type = findType(account.channelType);
+    if (!type || !type.manageable) {
+      toast('该渠道账号为内置只读账号，不能删除');
+      return;
+    }
+    if (account.bound) {
+      toast('该账号已被智能体绑定，请先在当前页解绑或改绑');
+      return;
+    }
+    $('confirmTitle').textContent = '删除渠道账号';
+    $('confirmBody').textContent = '确定删除「' + account.displayName + '」吗？删除后账号标识可重新使用。';
+    state.confirmHandler = function () {
+      state.accounts = state.accounts.filter(function (a) { return a.id !== id; });
+      $('confirmModal').hidden = true;
+      renderTable();
+      toast('渠道账号已删除');
+    };
+    $('confirmModal').hidden = false;
+  }
+
+  function closeModal(id) {
+    $(id).hidden = true;
+    if (id === 'confirmModal') state.confirmHandler = null;
+    if (id === 'bindModal') state.bindId = null;
+  }
+
+  // ---------------- 事件绑定 ----------------
+  $('btnCreate').addEventListener('click', openCreate);
+  $('btnReset').addEventListener('click', function () {
+    state.keyword = '';
+    state.type = '';
+    state.status = '';
+    state.page = 1;
+    $('keyword').value = '';
+    $('typeFilter').value = '';
+    $('statusFilter').value = '';
+    renderTable();
+  });
+
+  $('keyword').addEventListener('input', function (e) {
+    state.keyword = e.target.value;
+    state.page = 1;
+    renderTable();
+  });
+  $('typeFilter').addEventListener('change', function (e) {
+    state.type = e.target.value;
+    state.page = 1;
+    renderTable();
+  });
+  $('statusFilter').addEventListener('change', function (e) {
+    state.status = e.target.value;
+    state.page = 1;
+    renderTable();
+  });
+
+  $('fieldType').addEventListener('change', syncTypeForm);
+  $('btnSave').addEventListener('click', saveAccount);
+  $('btnBindSave').addEventListener('click', saveBind);
+  $('btnConfirmOk').addEventListener('click', function () {
+    if (state.confirmHandler) state.confirmHandler();
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (btn) {
+    btn.addEventListener('click', function () {
+      closeModal(btn.getAttribute('data-close'));
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.modal-mask, .drawer-mask'), function (mask) {
+    mask.addEventListener('click', function (e) {
+      if (e.target === mask) closeModal(mask.id);
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!$('confirmModal').hidden) { closeModal('confirmModal'); return; }
+    if (!$('bindModal').hidden) { closeModal('bindModal'); return; }
+    if (!$('editMask').hidden) closeModal('editMask');
+  });
+
+  renderTypeFilter();
+  renderTable();
+</script>
+</body>
+</html>

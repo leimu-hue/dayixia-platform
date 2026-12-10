@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搭一下 · 智能体管理原型</title>
+<style>
+  /* ============ 设计令牌（与工作台、技能管理原型一致） ============ */
+  :root {
+    --paper: #f7f8fa;
+    --panel: #ffffff;
+    --ink: #1b2135;
+    --cobalt: #2e5bff;
+    --cobalt-soft: #edf1ff;
+    --mist: #e4e8f0;
+    --slate: #6b7280;
+    --muted: #a3a9b8;
+    --success: #1a7f4b;
+    --success-soft: #e8f7ef;
+    --danger: #c0392b;
+    --danger-soft: #fdecea;
+    --warn: #b26a00;
+    --warn-soft: #fff5e5;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans GB", "Noto Sans", "Microsoft YaHei", sans-serif;
+    --motion: .18s cubic-bezier(.645, .045, .355, 1);
+    --shadow-pop: 0 12px 36px rgba(27, 33, 53, .18);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    font: 14px/1.6 var(--font);
+    color: var(--ink);
+    background: #e8eaef;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :is(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--cobalt);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button { font: inherit; }
+  .shell {
+    display: flex;
+    margin: 24px auto;
+    max-width: 1480px;
+    min-height: 800px;
+    background: var(--paper);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 12px 40px rgba(27, 33, 53, .16);
+  }
+
+  /* ============ 侧栏 ============ */
+  .side {
+    width: 220px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px 14px;
+    background: var(--panel);
+    border-right: 1px solid var(--mist);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 9px;
+    background: var(--cobalt); color: #fff;
+    font-size: 17px; font-weight: 800;
+    display: grid; place-items: center; flex: none;
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+  .brand-name { font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
+  .brand-sub { font-size: 12px; color: var(--muted); }
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav-label { padding: 8px 8px 2px; font-size: 11px; color: var(--muted); letter-spacing: .08em; }
+  .nav-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 10px; border-radius: 8px;
+    color: var(--ink); text-decoration: none; font-size: 13.5px;
+    border: 0; background: transparent; cursor: pointer; text-align: left;
+    transition: background var(--motion), color var(--motion);
+  }
+  .nav-item:hover { background: rgba(27, 33, 53, .05); }
+  .nav-item[aria-current="page"] { background: var(--cobalt-soft); color: var(--cobalt); font-weight: 600; }
+  .nav-item svg { flex: none; opacity: .85; }
+  .side-foot {
+    margin-top: auto; padding: 10px; border-top: 1px solid var(--mist);
+    font-size: 12.5px; color: var(--slate); display: flex; align-items: center; gap: 8px;
+  }
+  .avatar {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--cobalt-soft); color: var(--cobalt);
+    display: grid; place-items: center; font-size: 12px; font-weight: 700;
+  }
+
+  /* ============ 主区 ============ */
+  .main { flex: 1; min-width: 0; padding: 20px 20px 18px; }
+  .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+  .page-head h1 { margin: 0 0 2px; font-size: 21px; letter-spacing: -.01em; }
+  .page-head p { margin: 0; color: var(--slate); font-size: 13px; }
+  .panel { background: var(--panel); border: 1px solid var(--mist); border-radius: var(--radius); }
+
+  /* ============ 工具条 ============ */
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--mist); flex-wrap: wrap; }
+  .toolbar .spacer { flex: 1; }
+  .input, .select {
+    height: 30px; border: 1px solid var(--mist); border-radius: 7px;
+    background: var(--panel); padding: 0 10px; font: inherit; font-size: 13px; color: var(--ink);
+    min-width: 0;
+  }
+  .input::placeholder { color: var(--muted); }
+  .input:focus, .select:focus, textarea:focus {
+    border-color: var(--cobalt); outline: none; box-shadow: 0 0 0 3px rgba(46, 91, 255, .12);
+  }
+  .search { width: 250px; }
+
+  /* ============ 按钮 ============ */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    height: 30px; padding: 0 12px; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--mist); background: var(--panel); color: var(--ink);
+    font-size: 13px; transition: background var(--motion), border-color var(--motion), color var(--motion);
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: #c9d0df; background: #fafbfd; }
+  .btn-primary { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+  .btn-primary:hover { background: #2449d8; border-color: #2449d8; }
+  .btn-ghost { border-color: transparent; background: transparent; color: var(--cobalt); padding: 0 8px; }
+  .btn-ghost:hover { background: var(--cobalt-soft); }
+  .btn-danger { color: var(--danger); }
+  .btn-danger:hover { border-color: #efc4bf; background: var(--danger-soft); }
+  .btn[disabled] { cursor: not-allowed; opacity: .45; background: var(--panel); }
+  .btn-sm { height: 26px; padding: 0 9px; font-size: 12.5px; }
+
+  /* ============ 标签 ============ */
+  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; line-height: 18px; white-space: nowrap; }
+  .tag-ok { background: var(--success-soft); color: var(--success); }
+  .tag-off { background: #f1f2f5; color: var(--slate); }
+  .tag-default { background: var(--cobalt-soft); color: var(--cobalt); font-weight: 600; }
+  .tag-warn { background: var(--warn-soft); color: var(--warn); }
+  .tag-plain { background: #f3f5fa; color: #3f4a63; border: 1px solid #e6e9f2; }
+  .row-tags { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+
+  /* ============ 表格 ============ */
+  .table-wrap { overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eef0f5; vertical-align: middle; white-space: nowrap; }
+  th { background: #fafbfd; color: var(--slate); font-weight: 500; font-size: 12.5px; }
+  tbody tr:hover { background: #fafbff; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .col-agent { width: 25%; }
+  .col-model { width: 15%; }
+  .col-skill { width: 8%; }
+  .col-tool { width: 8%; }
+  .col-status { width: 10%; }
+  .col-bound { width: 11%; }
+  .col-update { width: 12%; }
+  .col-ops { width: 11%; }
+  .agent-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .agent-icon {
+    width: 32px; height: 32px; border-radius: 9px; flex: none;
+    display: grid; place-items: center; font-size: 16px;
+    background: var(--cobalt-soft);
+  }
+  .agent-name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .agent-name strong { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; }
+  .agent-desc { color: var(--slate); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+  .agent-meta { color: var(--muted); font-size: 11.5px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  .count-cell { display: flex; align-items: baseline; gap: 3px; }
+  .count-cell strong { font-size: 14px; font-weight: 600; }
+  .count-cell span { color: var(--muted); font-size: 11.5px; }
+  .ops { display: flex; gap: 2px; flex-wrap: nowrap; align-items: center; }
+  .ops .btn { padding: 0 6px; }
+  .empty { padding: 44px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  /* ============ 智能体卡片 ============ */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+    padding: 16px;
+  }
+  .agent-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    background: var(--panel);
+    border: 1px solid var(--mist);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color var(--motion), box-shadow var(--motion), transform var(--motion);
+  }
+  .agent-card:hover {
+    border-color: #c9d5f5;
+    box-shadow: 0 8px 22px rgba(27, 33, 53, .08);
+    transform: translateY(-1px);
+  }
+  .agent-card:focus-visible {
+    outline: 2px solid var(--cobalt);
+    outline-offset: 2px;
+  }
+  .card-top { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+  .agent-icon-lg {
+    width: 42px; height: 42px; border-radius: 11px; flex: none;
+    background: var(--cobalt-soft); display: grid; place-items: center; font-size: 21px;
+  }
+  .card-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .card-title strong { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-title .mono { color: var(--muted); }
+  .card-desc {
+    color: var(--slate); font-size: 12.5px; line-height: 1.55; min-height: 38px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card-tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-height: 22px; }
+  .card-metrics {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px;
+    padding-top: 10px; border-top: 1px dashed var(--mist);
+  }
+  .metric { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+  .metric span:first-child { color: var(--muted); font-size: 11.5px; }
+  .metric strong { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-foot {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding-top: 10px; border-top: 1px solid var(--mist);
+  }
+  .card-foot .spacer { flex: 1; }
+  .switch-group { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--slate); }
+  .card-empty { grid-column: 1 / -1; }
+
+  /* ============ 详情页 ============ */
+  .detail-back { margin-bottom: 12px; }
+  .detail-hero { display: flex; align-items: flex-start; gap: 14px; padding: 18px; margin-bottom: 14px; flex-wrap: wrap; }
+  .detail-hero .agent-icon-lg { width: 54px; height: 54px; border-radius: 14px; font-size: 26px; }
+  .detail-title { flex: 1; min-width: 220px; }
+  .detail-title h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -.01em; }
+  .detail-title p { margin: 0 0 8px; color: var(--slate); font-size: 13px; }
+  .detail-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+  .detail-card { padding: 16px; margin-bottom: 14px; }
+  .detail-card:last-child { margin-bottom: 0; }
+  .detail-card h3, .detail-side h3 { margin: 0 0 8px; font-size: 14px; }
+  .detail-side { padding: 16px; position: sticky; top: 20px; }
+  .side-list { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px 10px; margin: 0; font-size: 13px; }
+  .side-list dt { color: var(--slate); }
+  .side-list dd { margin: 0; word-break: break-word; }
+
+  /* ============ 渠道绑定提示 ============ */
+  .binding-hint {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 14px 16px; margin-bottom: 14px; flex-wrap: wrap;
+  }
+  .binding-hint strong { font-size: 13.5px; }
+  .binding-hint p { margin: 3px 0 0; }
+
+  /* ============ 开关 ============ */
+  .switch {
+    position: relative; width: 34px; height: 18px; border-radius: 999px;
+    background: #d6dbe6; border: 0; cursor: pointer; padding: 0; vertical-align: middle;
+    transition: background var(--motion);
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 14px; height: 14px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(27, 33, 53, .25);
+    transition: transform var(--motion);
+  }
+  .switch[aria-checked="true"] { background: var(--cobalt); }
+  .switch[aria-checked="true"]::after { transform: translateX(16px); }
+  .status-text { margin-left: 4px; font-size: 11.5px; color: var(--slate); }
+
+  /* ============ 分页 ============ */
+  .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--mist); color: var(--slate); font-size: 12.5px; flex-wrap: wrap; }
+  .pager-btns { display: flex; gap: 4px; align-items: center; }
+  .page-btn { min-width: 28px; height: 28px; border: 1px solid var(--mist); background: var(--panel); border-radius: 7px; cursor: pointer; color: var(--ink); font-size: 12.5px; }
+  .page-btn:hover { border-color: #c9d0df; }
+  .page-btn[aria-current="page"] { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+  .page-btn[disabled] { opacity: .4; cursor: not-allowed; }
+
+  /* ============ 弹窗 ============ */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(15, 19, 32, .42);
+    display: grid; place-items: center;
+    padding: 24px;
+  }
+  #confirmModal { z-index: 80; }
+  .modal {
+    width: min(600px, 100%); max-height: calc(100vh - 48px); overflow: auto;
+    background: var(--panel); border-radius: 12px; box-shadow: var(--shadow-pop);
+  }
+  .modal-wide { width: min(680px, 100%); }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--mist); }
+  .modal-head h3 { margin: 0; font-size: 16px; }
+  .icon-btn { border: 0; background: transparent; color: var(--slate); font-size: 18px; line-height: 1; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+  .icon-btn:hover { background: var(--paper); color: var(--ink); }
+  .modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--mist); position: sticky; bottom: 0; background: var(--panel); }
+  .form-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .form-row > label { padding-top: 6px; color: var(--slate); font-size: 13px; }
+  .form-row .control { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .form-row .control input:not([type="checkbox"]), .form-row .control select, .form-row .control textarea { width: 100%; }
+  .form-hint { color: var(--muted); font-size: 12px; }
+  .textarea {
+    min-height: 84px; resize: vertical; padding: 8px 10px;
+    border: 1px solid var(--mist); border-radius: 7px; background: var(--panel);
+    font: inherit; font-size: 13px; color: var(--ink);
+  }
+  .alert { padding: 10px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.6; }
+  .alert-danger { background: var(--danger-soft); color: #8f2b20; }
+  .alert-warn { background: var(--warn-soft); color: #7c4b00; }
+  .alert-info { background: var(--cobalt-soft); color: #2b429a; }
+
+  /* ============ 抽屉 ============ */
+  .drawer-mask {
+    position: fixed; inset: 0; z-index: 70;
+    background: rgba(15, 19, 32, .38);
+    display: flex; justify-content: flex-end;
+  }
+  .drawer {
+    width: min(760px, 100%); height: 100%; background: var(--panel);
+    display: flex; flex-direction: column; box-shadow: -12px 0 36px rgba(27, 33, 53, .18);
+    animation: slide-in .18s ease-out;
+  }
+  @keyframes slide-in { from { transform: translateX(24px); opacity: .6; } to { transform: translateX(0); opacity: 1; } }
+  .drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--mist); }
+  .drawer-head h3 { margin: 0 0 4px; font-size: 17px; }
+  .drawer-body { flex: 1; overflow: auto; padding: 16px 20px 22px; }
+  .form-section {
+    padding: 14px; margin-bottom: 12px; border: 1px solid var(--mist);
+    border-radius: 10px; background: #fcfdff;
+  }
+  .form-section:last-of-type { margin-bottom: 0; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .section-head h4 { margin: 0; font-size: 13.5px; }
+  .drawer-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--mist); background: var(--panel); flex-wrap: wrap; }
+  .detail-grid { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; font-size: 13px; margin: 0 0 16px; }
+  .detail-grid dt { color: var(--slate); }
+  .detail-grid dd { margin: 0; word-break: break-word; }
+  .pre {
+    margin: 0; padding: 12px; background: #fafbfd; border: 1px solid var(--mist); border-radius: 8px;
+    max-height: 34vh; overflow: auto; white-space: pre-wrap; word-break: break-word;
+    font: 12.5px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #303849;
+  }
+  .section { margin-top: 16px; }
+  .section h4 { margin: 0 0 6px; font-size: 13px; color: var(--slate); font-weight: 600; }
+  .section .pre { max-height: 24vh; }
+
+  /* ============ 选择卡片 ============ */
+  .picker {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    border: 1px solid var(--mist); border-radius: 8px; padding: 10px; max-height: 220px; overflow: auto;
+    background: #fcfdff;
+  }
+  .pick {
+    display: flex; align-items: flex-start; gap: 8px; padding: 8px 9px;
+    border: 1px solid var(--mist); border-radius: 7px; background: var(--panel); cursor: pointer;
+    transition: border-color var(--motion), background var(--motion);
+  }
+  .pick:hover { border-color: #c9d5f5; background: #fafbff; }
+  .pick:has(input:checked) { border-color: var(--cobalt); background: var(--cobalt-soft); }
+  .pick input { margin: 3px 0 0; accent-color: var(--cobalt); flex: none; }
+  .pick .pick-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .pick strong { font-size: 12.5px; font-weight: 600; }
+  .pick span { color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+  .pick.disabled { opacity: .55; cursor: not-allowed; background: #f7f8fa; }
+  .pick-loading { padding: 16px; color: var(--muted); font-size: 12.5px; text-align: center; grid-column: 1 / -1; }
+
+  /* ============ 提示 ============ */
+  .toast {
+    position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 12px);
+    background: rgba(27, 33, 53, .94); color: #fff; padding: 9px 16px; border-radius: 8px;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: opacity var(--motion), transform var(--motion);
+    z-index: 90; max-width: min(560px, calc(100vw - 48px));
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .prototype-note { margin: 14px 2px 0; color: var(--muted); font-size: 12px; }
+  .prototype-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  @media (max-width: 1100px) {
+    .col-model, .col-update { display: none; }
+    table { table-layout: auto; }
+  }
+  @media (max-width: 980px) {
+    .detail-layout { grid-template-columns: 1fr; }
+    .detail-side { position: static; }
+  }
+  @media (max-width: 780px) {
+    .shell { margin: 0; border-radius: 0; min-height: 100vh; }
+    .side { display: none; }
+    .main { padding: 16px; }
+    .form-row { grid-template-columns: 1fr; gap: 6px; }
+    .form-row > label { padding-top: 0; }
+    .picker { grid-template-columns: 1fr; }
+    .drawer { width: 100%; }
+    .card-grid { grid-template-columns: 1fr; padding: 12px; }
+    .detail-grid { grid-template-columns: 90px minmax(0, 1fr); }
+    .detail-actions { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- 管理台外壳：与全站 ProLayout 一致 -->
+  <aside class="side">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">搭</span>
+      <span class="brand-text">
+        <span class="brand-name">搭一下</span>
+        <span class="brand-sub">管理台</span>
+      </span>
+    </div>
+
+    <nav class="nav" aria-label="管理台导航">
+      <div class="nav-label">平台管理</div>
+      <a class="nav-item" href="#users">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        用户管理
+      </a>
+      <a class="nav-item" href="#models">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v18M5 7l7 5 7-5M5 17l7-5 7 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        模型管理
+      </a>
+      <a class="nav-item" href="#skills">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M13 2 4.5 13.5H11L9.5 22 20 10h-6.5L13 2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        技能管理
+      </a>
+      <a class="nav-item" href="#agents" aria-current="page">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8ZM5 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M19 8h2M3 8h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        智能体管理
+      </a>
+    </nav>
+
+    <div class="side-foot">
+      <span class="avatar" aria-hidden="true">管</span>
+      <span>admin01 · 管理员</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div id="listView">
+      <header class="page-head">
+        <div>
+          <h1>智能体管理</h1>
+          <p>配置系统提示词与模型，挂载技能和文件工具；平台与 QQ 机器人按渠道账号绑定智能体。</p>
+        </div>
+        <button class="btn btn-primary" id="btnCreate" type="button">＋ 新建智能体</button>
+      </header>
+
+      <section class="panel" aria-label="智能体列表">
+        <div class="toolbar">
+          <input class="input search" id="keyword" type="search" placeholder="搜索智能体名称或描述" aria-label="搜索智能体">
+          <select class="select" id="statusFilter" aria-label="按状态筛选">
+            <option value="">全部状态</option>
+            <option value="1">已启用</option>
+            <option value="0">已停用</option>
+          </select>
+          <span class="spacer"></span>
+          <button class="btn btn-sm" id="btnReset" type="button">重置</button>
+        </div>
+
+        <div class="card-grid" id="agentCards"></div>
+        <div class="empty card-empty" id="emptyAgents" hidden>
+          没有符合条件的智能体。调整筛选，或点击右上角「新建智能体」开始。
+        </div>
+
+        <div class="pager">
+          <span id="pagerSummary">共 0 条</span>
+          <div class="pager-btns" id="pagerBtns"></div>
+        </div>
+      </section>
+
+      <p class="prototype-note">
+        原型说明：本页只界定页面结构与元素位置，视觉以 antd / ProComponents 的主题 token 为准。
+        智能体按需实时解析，不保存配置快照；被任一渠道账号绑定的智能体不能停用或删除。一个渠道账号只绑定一个智能体，一个智能体可服务多个渠道账号。
+        文档见 <code>docs/hld/智能体管理-后端/</code>，接口见该目录 <code>05-API文档.md</code>。
+      </p>
+    </div>
+
+    <!-- ============ 智能体详情页（独立视图，非弹窗） ============ -->
+    <div id="detailView" hidden>
+      <div class="detail-back">
+        <a class="btn btn-sm" href="#/agents">← 返回智能体列表</a>
+      </div>
+
+      <section class="panel detail-hero">
+        <span class="agent-icon-lg" id="detailIcon" aria-hidden="true">✨</span>
+        <div class="detail-title">
+          <h1 id="detailName">—</h1>
+          <p id="detailDescription"></p>
+          <div class="row-tags" id="detailTags"></div>
+        </div>
+        <div class="detail-actions">
+          <button class="btn btn-primary" id="btnDetailEdit" type="button">编辑</button>
+          <button class="btn" id="btnDetailStatus" type="button">停用</button>
+          <button class="btn btn-danger" id="btnDetailDelete" type="button">删除</button>
+        </div>
+      </section>
+
+      <section class="panel binding-hint" aria-label="渠道绑定说明">
+        <div>
+          <strong>渠道绑定在渠道管理中维护</strong>
+          <p class="form-hint">这里只显示是否被渠道绑定，不展开渠道账号列表；绑定、改绑与解绑请到渠道管理页操作。</p>
+        </div>
+        <a class="btn btn-sm" href="../渠道管理-前端/index.html">去渠道管理</a>
+      </section>
+
+      <div class="detail-layout">
+        <div>
+          <section class="panel detail-card">
+            <h3>模型</h3>
+            <div class="row-tags" id="detailModels"></div>
+          </section>
+
+          <section class="panel detail-card">
+            <h3>系统提示词</h3>
+            <pre class="pre" id="detailPrompt"></pre>
+          </section>
+
+          <section class="panel detail-card">
+            <h3>欢迎语</h3>
+            <div id="detailWelcome" style="font-size: 13px; color: var(--ink);"></div>
+          </section>
+
+          <section class="panel detail-card">
+            <h3>推荐问题</h3>
+            <div class="row-tags" id="detailQuestions"></div>
+          </section>
+
+          <section class="panel detail-card">
+            <h3>已挂载技能</h3>
+            <div class="row-tags" id="detailSkills"></div>
+          </section>
+
+          <section class="panel detail-card">
+            <h3>已挂载工具</h3>
+            <div class="row-tags" id="detailTools"></div>
+          </section>
+        </div>
+
+        <aside class="panel detail-side">
+          <h3>配置概览</h3>
+          <dl class="side-list" id="detailSummary"></dl>
+        </aside>
+      </div>
+
+      <p class="prototype-note">
+        详情为独立页面；渠道绑定在渠道管理页完成，编辑与删除确认再以抽屉或弹窗承载，避免弹窗套弹窗。
+      </p>
+    </div>
+  </main>
+</div>
+
+<!-- ============ 新建 / 编辑智能体 ============ -->
+<div class="drawer-mask" id="editMask" hidden>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="drawer-head">
+      <div>
+        <h3 id="editTitle">新建智能体</h3>
+        <div class="form-hint" id="editHint">一次保存基本信息与挂载关系</div>
+      </div>
+      <button class="icon-btn" type="button" data-close="editMask" aria-label="关闭">×</button>
+    </div>
+
+    <div class="drawer-body">
+      <section class="form-section" data-section="basic">
+        <div class="section-head">
+          <h4>基本信息</h4>
+          <button class="btn btn-sm section-save" type="button" data-save-section="basic">保存本节</button>
+        </div>
+        <div class="form-row">
+          <label for="fieldName">名称 <span style="color: var(--danger);">*</span></label>
+          <div class="control">
+            <input class="input" id="fieldName" maxlength="64" placeholder="如：代码助手">
+            <span class="form-hint">1–64 字符，未删除智能体内唯一；允许中文展示名。</span>
+          </div>
+        </div>
+        <div class="form-row" style="margin-top: 12px;">
+          <label for="fieldIcon">图标</label>
+          <div class="control">
+            <select class="select" id="fieldIcon" aria-label="选择图标">
+              <option value="🧑‍💻">🧑‍💻 代码</option>
+              <option value="🔍">🔍 检索</option>
+              <option value="🧪">🧪 测试</option>
+              <option value="📄">📄 文档</option>
+              <option value="📊">📊 数据</option>
+              <option value="🗂️">🗂️ 整理</option>
+              <option value="📱">📱 应用</option>
+              <option value="✨">✨ 通用</option>
+            </select>
+            <span class="form-hint">预设图标或 emoji，0–64 字符；本期不做图片上传。</span>
+          </div>
+        </div>
+        <div class="form-row" style="margin-top: 12px;">
+          <label for="fieldDescription">简介</label>
+          <div class="control">
+            <textarea class="textarea" id="fieldDescription" maxlength="512" style="min-height: 58px;" placeholder="一句话说明这个智能体能做什么"></textarea>
+            <span class="form-hint">0–512 字符，用于列表展示。</span>
+          </div>
+        </div>
+        <div class="form-row" style="margin-top: 12px;">
+          <label for="fieldSort">排序值</label>
+          <div class="control">
+            <input class="input" id="fieldSort" type="number" min="0" max="9999" value="0">
+            <span class="form-hint">0–9999，数值越小越靠前。</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section" data-section="prompt">
+        <div class="section-head">
+          <h4>提示词</h4>
+          <button class="btn btn-sm section-save" type="button" data-save-section="prompt">保存本节</button>
+        </div>
+        <div class="form-row">
+          <label for="fieldSystemPrompt">系统提示词 <span style="color: var(--danger);">*</span></label>
+          <div class="control">
+            <textarea class="textarea" id="fieldSystemPrompt" maxlength="16384" style="min-height: 110px;" placeholder="定义角色、边界与输出要求"></textarea>
+            <span class="form-hint">必填，UTF-8 下不超过 16 KB。</span>
+          </div>
+        </div>
+        <div class="form-row" style="margin-top: 12px;">
+          <label for="fieldWelcome">欢迎语</label>
+          <div class="control">
+            <textarea class="textarea" id="fieldWelcome" maxlength="2048" style="min-height: 58px;" placeholder="用户打开对话时看到的第一句话"></textarea>
+            <span class="form-hint">0–2048 字符。</span>
+          </div>
+        </div>
+        <div class="form-row" style="margin-top: 12px;">
+          <label for="fieldQuestions">推荐问题</label>
+          <div class="control">
+            <textarea class="textarea" id="fieldQuestions" maxlength="1400" style="min-height: 76px;" placeholder="每行一条，最多 6 条"></textarea>
+            <span class="form-hint">每行一条，最多 6 条，每条不超过 200 字符。</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section" data-section="models">
+        <div class="section-head">
+          <h4>模型</h4>
+          <button class="btn btn-sm section-save" type="button" data-save-section="models">保存本节</button>
+        </div>
+        <div class="form-row">
+          <label>绑定模型 <span style="color: var(--danger);">*</span></label>
+          <div class="control">
+            <div class="picker" id="modelPicker"></div>
+            <span class="form-hint">至少选择一个模型；所有模型必须启用、通道启用且输出含文本。</span>
+          </div>
+        </div>
+        <div class="form-row" style="margin-top: 12px;">
+          <label for="fieldDefaultModel">默认模型 <span style="color: var(--danger);">*</span></label>
+          <div class="control">
+            <select class="select" id="fieldDefaultModel" aria-label="选择默认模型"></select>
+            <span class="form-hint">仅默认模型参与对话；必须属于已选模型。</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section" data-section="capabilities">
+        <div class="section-head">
+          <h4>能力挂载</h4>
+          <button class="btn btn-sm section-save" type="button" data-save-section="capabilities">保存本节</button>
+        </div>
+        <div class="form-row">
+          <label>技能</label>
+          <div class="control">
+            <div class="picker" id="skillPicker"></div>
+            <span class="form-hint">只能选择已启用技能；允许不挂载。挂载集合整体替换。</span>
+          </div>
+        </div>
+        <div class="form-row" style="margin-top: 12px;">
+          <label>工具</label>
+          <div class="control">
+            <div class="picker" id="toolPicker"></div>
+            <span class="form-hint">工具目录来自平台内置能力；未知 key 会被后端拒绝。</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="alert alert-info" style="margin-top: 14px;">
+        编辑时分段保存，只提交当前段；创建仍一次提交。状态与渠道绑定不随编辑改变。
+      </div>
+    </div>
+
+    <div class="drawer-foot">
+      <button class="btn" type="button" data-close="editMask">取消</button>
+      <button class="btn btn-primary" id="btnSave" type="button">创建智能体</button>
+    </div>
+  </aside>
+</div>
+
+<!-- ============ 通用确认 ============ -->
+<div class="modal-mask" id="confirmModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" style="width: min(440px, 100%);">
+    <div class="modal-head">
+      <h3 id="confirmTitle">确认操作</h3>
+      <button class="icon-btn" type="button" data-close="confirmModal" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmBody" style="margin: 0; color: var(--slate); font-size: 13.5px;"></p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" data-close="confirmModal">取消</button>
+      <button class="btn btn-primary" id="btnConfirmOk" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  // ---------------- 演示数据（与后端文档口径一致） ----------------
+  var TOOL_DIRECTORY = [
+    { key: 'READ_FILE', toolName: 'read_file', description: '读取会话工作区中的文本文件' },
+    { key: 'WRITE_FILE', toolName: 'write_file', description: '写入会话工作区中的文本文件' },
+    { key: 'EDIT_FILE', toolName: 'edit_file', description: '按字面量替换文件内容' },
+    { key: 'FIND_FILES', toolName: 'find_files', description: '按 glob 查找文件' },
+    { key: 'GREP', toolName: 'grep', description: '在文件中搜索文本或正则' },
+    { key: 'LIST_DIR', toolName: 'list_dir', description: '列出目录内容' }
+  ];
+
+  var state = {
+    keyword: '',
+    status: '',
+    page: 1,
+    pageSize: 6,
+    agents: [],
+    models: [],
+    skills: [],
+    tools: [],
+    toolsLoading: true,
+    detailId: null,
+    editId: null,
+    confirmHandler: null
+  };
+
+  state.models = [
+    { id: 1, name: 'gpt-4.1', enabled: true, channelEnabled: true, outputText: true },
+    { id: 2, name: 'deepseek-v3', enabled: true, channelEnabled: true, outputText: true },
+    { id: 3, name: 'qwen-max', enabled: true, channelEnabled: true, outputText: true },
+    { id: 4, name: 'gpt-4o-mini', enabled: true, channelEnabled: true, outputText: true },
+    { id: 5, name: 'legacy-text', enabled: false, channelEnabled: true, outputText: true }
+  ];
+
+  state.skills = [
+    { id: 1, name: 'admin-page-builder', enabled: true },
+    { id: 2, name: 'react-form-validation', enabled: true },
+    { id: 3, name: 'api-contract-review', enabled: true },
+    { id: 4, name: 'test-case-generator', enabled: true },
+    { id: 5, name: 'legacy-page-skill', enabled: false }
+  ];
+
+  state.agents = [
+    {
+      id: 1,
+      name: '代码助手',
+      description: '面向日常编码、读文件与安全修改。',
+      icon: '🧑‍💻',
+      systemPrompt: '你是一个严谨的代码助手。先读取相关文件，再给出修改；不确定时先提问。\n只修改用户点名的文件，保持现有代码风格。',
+      modelIds: [1, 2],
+      defaultModelId: 1,
+      skillIds: [1, 2],
+      toolKeys: ['READ_FILE', 'WRITE_FILE', 'EDIT_FILE', 'GREP'],
+      welcomeMessage: '你好，我可以帮你读代码、改代码，也可以整理工作区文件。',
+      suggestedQuestions: ['帮我读取 README', '搜索工作区里的 TODO', '把这段代码改成 TypeScript'],
+      status: 1,
+      bound: true,
+      sort: 0,
+      createTime: '2026-12-09 09:30',
+      updateTime: '2026-12-10 10:20'
+    },
+    {
+      id: 2,
+      name: '接口契约审核',
+      description: '按统一响应、错误码、分页与幂等检查接口契约。',
+      icon: '🔍',
+      systemPrompt: '你是接口契约审核员。先读文档，再按鉴权、请求、响应、错误码、幂等逐项检查，输出问题清单。',
+      modelIds: [2],
+      defaultModelId: 2,
+      skillIds: [3],
+      toolKeys: ['READ_FILE', 'FIND_FILES', 'GREP'],
+      welcomeMessage: '把接口文档发给我，我会按检查项逐条评审。',
+      suggestedQuestions: ['评审这份 API 文档', '检查错误码是否完整', '看看分页参数是否统一'],
+      status: 1,
+      bound: false,
+      sort: 10,
+      createTime: '2026-12-08 14:00',
+      updateTime: '2026-12-10 09:45'
+    },
+    {
+      id: 3,
+      name: '测试用例生成',
+      description: '根据接口或页面结构补正向、反向与边界用例。',
+      icon: '🧪',
+      systemPrompt: '你是测试设计助手。先列输入域与状态，再覆盖正向、反向、边界，用例写清前置、步骤、预期。',
+      modelIds: [3],
+      defaultModelId: 3,
+      skillIds: [4],
+      toolKeys: ['READ_FILE', 'WRITE_FILE'],
+      welcomeMessage: '告诉我被测功能，我会输出可执行的测试用例。',
+      suggestedQuestions: ['给这个接口生成测试用例', '补并发测试方案', '列一下边界条件'],
+      status: 1,
+      bound: false,
+      sort: 20,
+      createTime: '2026-12-07 16:20',
+      updateTime: '2026-12-09 18:10'
+    },
+    {
+      id: 4,
+      name: '文档整理',
+      description: '读取工作区文档，统一结构并生成摘要。',
+      icon: '🗂️',
+      systemPrompt: '你是文档整理助手。先列目录，再读目标文件，保留事实，不编造内容。输出前给出改动摘要。',
+      modelIds: [1],
+      defaultModelId: 1,
+      skillIds: [1],
+      toolKeys: ['READ_FILE', 'WRITE_FILE', 'LIST_DIR'],
+      welcomeMessage: '我可以帮你整理工作区里的文档。',
+      suggestedQuestions: ['整理 docs 目录', '给这份文档生成摘要', '找出重复的章节'],
+      status: 1,
+      bound: false,
+      sort: 30,
+      createTime: '2026-12-07 10:10',
+      updateTime: '2026-12-08 11:30'
+    },
+    {
+      id: 5,
+      name: '旧版页面助手',
+      description: '旧版页面生成规范，保留用于历史项目。',
+      icon: '📄',
+      systemPrompt: '你负责维护旧版页面。优先保持现状，不做无关重构。',
+      modelIds: [4],
+      defaultModelId: 4,
+      skillIds: [2],
+      toolKeys: [],
+      welcomeMessage: '旧版页面问题可以问我。',
+      suggestedQuestions: ['看看这个旧页面', '这段样式怎么改'],
+      status: 0,
+      bound: false,
+      sort: 40,
+      createTime: '2026-11-28 10:30',
+      updateTime: '2026-12-02 15:05'
+    },
+    {
+      id: 6,
+      name: '数据表设计',
+      description: '从需求推导表结构、索引与容量边界。',
+      icon: '📊',
+      systemPrompt: '你是数据建模助手。先确认实体与关系，再设计字段、索引和迁移；明确不建外键的理由。',
+      modelIds: [2],
+      defaultModelId: 2,
+      skillIds: [1, 3],
+      toolKeys: ['READ_FILE', 'GREP'],
+      welcomeMessage: '把需求或现有表结构发给我，我来补设计。',
+      suggestedQuestions: ['设计一张智能体表', '这个索引是否合理', '帮我写迁移脚本'],
+      status: 1,
+      bound: false,
+      sort: 50,
+      createTime: '2026-12-06 09:00',
+      updateTime: '2026-12-07 17:40'
+    },
+    {
+      id: 7,
+      name: '小程序骨架',
+      description: '生成小程序目录与页面骨架，供用户手动选用。',
+      icon: '📱',
+      systemPrompt: '你是小程序脚手架助手。只在用户明确要求时生成骨架，不默认创建业务页面。',
+      modelIds: [3],
+      defaultModelId: 3,
+      skillIds: [],
+      toolKeys: ['READ_FILE', 'WRITE_FILE', 'LIST_DIR'],
+      welcomeMessage: '需要小程序骨架时告诉我。',
+      suggestedQuestions: ['搭一个页面骨架', '生成目录结构'],
+      status: 0,
+      bound: false,
+      sort: 60,
+      createTime: '2026-11-26 14:12',
+      updateTime: '2026-11-30 09:20'
+    }
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  var toastEl = $('toast');
+  var toastTimer;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
+  }
+
+  function nowText() {
+    var d = new Date();
+    function pad(n) { return n < 10 ? '0' + n : String(n); }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function byteLength(text) {
+    if (window.TextEncoder) return new TextEncoder().encode(text).length;
+    return unescape(encodeURIComponent(text)).length;
+  }
+
+  function findAgent(id) {
+    return state.agents.filter(function (a) { return a.id === id; })[0] || null;
+  }
+
+  function findModel(id) {
+    return state.models.filter(function (m) { return m.id === id; })[0] || null;
+  }
+
+  function modelAvailable(id) {
+    var m = findModel(id);
+    return !!(m && m.enabled && m.channelEnabled && m.outputText);
+  }
+
+  function agentModelsAvailable(agent) {
+    var ids = agent.modelIds || [];
+    return ids.length > 0 && ids.every(modelAvailable);
+  }
+
+  function modelName(id) {
+    var m = findModel(id);
+    return m ? m.name : '已删除';
+  }
+
+  function skillName(id) {
+    var s = state.skills.filter(function (x) { return x.id === id; })[0];
+    return s ? s.name : '已删除';
+  }
+
+  function toolName(key) {
+    var t = TOOL_DIRECTORY.filter(function (x) { return x.key === key; })[0];
+    return t ? t.toolName : key;
+  }
+
+  function filteredAgents() {
+    var keyword = state.keyword.trim().toLowerCase();
+    return state.agents.filter(function (a) {
+      if (state.status !== '' && String(a.status) !== state.status) return false;
+      if (!keyword) return true;
+      return a.name.toLowerCase().indexOf(keyword) !== -1 ||
+        (a.description || '').toLowerCase().indexOf(keyword) !== -1;
+    }).sort(function (a, b) {
+      return (a.sort - b.sort) || (a.id - b.id);
+    });
+  }
+
+  function statusTag(agent) {
+    return agent.status === 1
+      ? '<span class="tag tag-ok">已启用</span>'
+      : '<span class="tag tag-off">已停用</span>';
+  }
+
+  function boundTag(agent) {
+    return agent.bound
+      ? '<span class="tag tag-default">已绑定</span>'
+      : '<span class="tag tag-plain">未绑定</span>';
+  }
+
+  // ---------------- 列表卡片渲染 ----------------
+  function renderCards() {
+    var box = $('agentCards');
+    var all = filteredAgents();
+    var totalPages = Math.max(1, Math.ceil(all.length / state.pageSize));
+    if (state.page > totalPages) state.page = totalPages;
+    var start = (state.page - 1) * state.pageSize;
+    var pageRows = all.slice(start, start + state.pageSize);
+
+    $('emptyAgents').hidden = pageRows.length > 0;
+
+    box.innerHTML = pageRows.map(function (a) {
+      return '' +
+        '<article class="agent-card" data-open-agent="' + a.id + '" tabindex="0" role="link" ' +
+          'aria-label="查看智能体 ' + escapeHtml(a.name) + '">' +
+          '<div class="card-top">' +
+            '<span class="agent-icon-lg" aria-hidden="true">' + escapeHtml(a.icon || '✨') + '</span>' +
+            '<span class="card-title">' +
+              '<strong title="' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</strong>' +
+              '<span class="mono">#' + a.id + ' · 排序 ' + a.sort + '</span>' +
+            '</span>' +
+          '</div>' +
+          '<div class="card-desc" title="' + escapeHtml(a.description) + '">' + escapeHtml(a.description || '—') + '</div>' +
+          '<div class="card-tags">' +
+            statusTag(a) +
+            '<span class="tag tag-plain">默认 ' + escapeHtml(modelName(a.defaultModelId)) + '</span>' +
+            '<span class="tag tag-plain">' + (a.modelIds || []).length + ' 个模型</span>' +
+            (agentModelsAvailable(a) ? '' : '<span class="tag tag-warn">模型不可用</span>') +
+          '</div>' +
+          '<div class="card-metrics">' +
+            '<div class="metric"><span>技能</span><strong>' + (a.skillIds || []).length + ' 个</strong></div>' +
+            '<div class="metric"><span>工具</span><strong>' + (a.toolKeys || []).length + ' 个</strong></div>' +
+            '<div class="metric"><span>更新时间</span><strong class="mono">' + escapeHtml(a.updateTime) + '</strong></div>' +
+            '<div class="metric"><span>渠道绑定</span><strong>' + (a.bound ? '已绑定' : '未绑定') + '</strong></div>' +
+          '</div>' +
+          '<div class="card-foot">' +
+            '<span class="switch-group"><button class="switch" type="button" role="switch" aria-checked="' +
+              (a.status === 1) + '" data-toggle-status="' + a.id + '" aria-label="切换智能体状态"></button>' +
+              (a.status === 1 ? '启用' : '停用') + '</span>' +
+            '<span class="spacer"></span>' +
+            '<button class="btn btn-ghost btn-sm" type="button" data-action="edit" data-id="' + a.id + '">编辑</button>' +
+            '<button class="btn btn-ghost btn-sm" type="button" data-action="open" data-id="' + a.id + '">详情 →</button>' +
+          '</div>' +
+        '</article>';
+    }).join('');
+
+    Array.prototype.forEach.call(box.querySelectorAll('[data-open-agent]'), function (card) {
+      var id = Number(card.getAttribute('data-open-agent'));
+      card.addEventListener('click', function (e) {
+        if (e.target.closest('button, a, input, select, label')) return;
+        goDetail(id);
+      });
+      card.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.target.closest('button, a, input, select, label')) return;
+        e.preventDefault();
+        goDetail(id);
+      });
+    });
+
+    Array.prototype.forEach.call(box.querySelectorAll('[data-action]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = Number(btn.getAttribute('data-id'));
+        var action = btn.getAttribute('data-action');
+        if (action === 'open') goDetail(id);
+        if (action === 'edit') openEdit(id);
+      });
+    });
+
+    Array.prototype.forEach.call(box.querySelectorAll('[data-toggle-status]'), function (btn) {
+      btn.addEventListener('click', function () {
+        toggleStatus(Number(btn.getAttribute('data-toggle-status')));
+      });
+    });
+
+    renderPager(all.length, totalPages);
+  }
+
+  function renderPager(total, totalPages) {
+    $('pagerSummary').textContent = '共 ' + total + ' 条 · 第 ' + state.page + ' / ' + totalPages + ' 页';
+    var btns = $('pagerBtns');
+    btns.innerHTML = '';
+    function add(label, page, opts) {
+      opts = opts || {};
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'page-btn';
+      b.textContent = label;
+      if (opts.current) b.setAttribute('aria-current', 'page');
+      if (opts.disabled) b.disabled = true;
+      if (!opts.disabled && !opts.current) {
+        b.addEventListener('click', function () { state.page = page; renderCards(); });
+      }
+      btns.appendChild(b);
+    }
+    add('‹', state.page - 1, { disabled: state.page <= 1 });
+    for (var i = 1; i <= totalPages; i++) {
+      add(String(i), i, { current: i === state.page });
+    }
+    add('›', state.page + 1, { disabled: state.page >= totalPages });
+  }
+
+  // ---------------- 路由：列表 / 详情 ----------------
+  function routeAgentId() {
+    var match = /^#\/agents\/(\d+)$/.exec(location.hash || '');
+    return match ? Number(match[1]) : null;
+  }
+
+  function goDetail(id) {
+    location.hash = '#/agents/' + id;
+  }
+
+  function goList() {
+    if (location.hash === '#/agents' || location.hash === '') {
+      renderRoute();
+    } else {
+      location.hash = '#/agents';
+    }
+  }
+
+  function renderRoute() {
+    var id = routeAgentId();
+    if (id) {
+      var agent = findAgent(id);
+      if (!agent) {
+        toast('智能体不存在或已删除');
+        location.hash = '#/agents';
+        return;
+      }
+      state.detailId = id;
+      $('listView').hidden = true;
+      $('detailView').hidden = false;
+      renderDetailPage(agent);
+    } else {
+      state.detailId = null;
+      $('detailView').hidden = true;
+      $('listView').hidden = false;
+      renderCards();
+    }
+    syncBodyLock();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function refreshCurrentView() {
+    if (state.detailId) {
+      var agent = findAgent(state.detailId);
+      if (agent) renderDetailPage(agent); else goList();
+    } else {
+      renderCards();
+    }
+  }
+
+  // ---------------- 状态与渠道绑定 ----------------
+  function toggleStatus(id) {
+    var agent = findAgent(id);
+    if (!agent) return;
+    if (agent.status === 1 && agent.bound) {
+      toast('被渠道账号绑定的智能体不能停用或删除，请先到渠道管理解绑或改绑');
+      return;
+    }
+    agent.status = agent.status === 1 ? 0 : 1;
+    agent.updateTime = nowText();
+    refreshCurrentView();
+    toast(agent.status === 1 ? '已启用「' + agent.name + '」' : '已停用「' + agent.name + '」');
+  }
+
+  // ---------------- 详情页渲染 ----------------
+  function renderDetailPage(agent) {
+    $('detailIcon').textContent = agent.icon || '✨';
+    $('detailName').textContent = agent.name;
+    $('detailDescription').textContent = agent.description || '—';
+    $('detailTags').innerHTML = statusTag(agent) + boundTag(agent) +
+      '<span class="tag tag-plain">默认 ' + escapeHtml(modelName(agent.defaultModelId)) + '</span>' +
+      '<span class="tag tag-plain">' + (agent.modelIds || []).length + ' 个模型</span>' +
+      (agentModelsAvailable(agent) ? '' : '<span class="tag tag-warn">模型不可用</span>');
+
+    $('detailSummary').innerHTML = '' +
+      '<dt>状态</dt><dd>' + (agent.status === 1 ? '已启用' : '已停用') + '</dd>' +
+      '<dt>渠道绑定</dt><dd>' + (agent.bound ? '已绑定' : '未绑定') + '</dd>' +
+      '<dt>默认模型</dt><dd>' + escapeHtml(modelName(agent.defaultModelId)) +
+        (agentModelsAvailable(agent) ? '' : ' <span class="tag tag-warn">不可用</span>') + '</dd>' +
+      '<dt>模型数量</dt><dd>' + (agent.modelIds || []).length + ' 个</dd>' +
+      '<dt>排序值</dt><dd>' + agent.sort + '</dd>' +
+      '<dt>技能 / 工具</dt><dd>' + (agent.skillIds || []).length + ' 个技能 · ' + (agent.toolKeys || []).length + ' 个工具</dd>' +
+      '<dt>智能体 ID</dt><dd class="mono">#' + agent.id + '</dd>' +
+      '<dt>创建时间</dt><dd class="mono">' + escapeHtml(agent.createTime) + '</dd>' +
+      '<dt>更新时间</dt><dd class="mono">' + escapeHtml(agent.updateTime) + '</dd>';
+
+    $('detailModels').innerHTML = (agent.modelIds || []).map(function (id) {
+      var isDefault = id === agent.defaultModelId;
+      var off = !modelAvailable(id);
+      return '<span class="tag ' + (off ? 'tag-warn' : (isDefault ? 'tag-default' : 'tag-plain')) + '">' +
+        escapeHtml(modelName(id)) + (isDefault ? ' · 默认' : '') + (off ? ' · 不可用' : '') + '</span>';
+    }).join('') || '<span class="form-hint">未绑定模型</span>';
+
+    $('detailPrompt').textContent = agent.systemPrompt || '—';
+    $('detailWelcome').textContent = agent.welcomeMessage || '—';
+
+    $('detailQuestions').innerHTML = (agent.suggestedQuestions || []).length
+      ? agent.suggestedQuestions.map(function (q) {
+          return '<span class="tag tag-plain">' + escapeHtml(q) + '</span>';
+        }).join('')
+      : '<span class="form-hint">未配置推荐问题</span>';
+
+    $('detailSkills').innerHTML = (agent.skillIds || []).length
+      ? agent.skillIds.map(function (sid) {
+          var s = state.skills.filter(function (x) { return x.id === sid; })[0];
+          var off = !s || !s.enabled;
+          return '<span class="tag ' + (off ? 'tag-warn' : 'tag-plain') + '">' +
+            escapeHtml(skillName(sid)) + (off ? ' · 不可用' : '') + '</span>';
+        }).join('')
+      : '<span class="form-hint">未挂载技能</span>';
+
+    $('detailTools').innerHTML = (agent.toolKeys || []).length
+      ? agent.toolKeys.map(function (key) {
+          return '<span class="tag tag-plain mono">' + escapeHtml(key) + ' · ' + escapeHtml(toolName(key)) + '</span>';
+        }).join('')
+      : '<span class="form-hint">未挂载工具</span>';
+
+    $('btnDetailStatus').textContent = agent.status === 1 ? '停用' : '启用';
+    $('btnDetailDelete').disabled = false;
+    $('btnDetailStatus').disabled = false;
+  }
+
+  $('btnDetailEdit').addEventListener('click', function () {
+    if (state.detailId) openEdit(state.detailId);
+  });
+  $('btnDetailStatus').addEventListener('click', function () {
+    if (state.detailId) toggleStatus(state.detailId);
+  });
+  $('btnDetailDelete').addEventListener('click', function () {
+    if (state.detailId) askDelete(state.detailId);
+  });
+
+  // ---------------- 新建 / 分段编辑 ----------------
+  var form = {
+    name: '', icon: '🧑‍💻', description: '', systemPrompt: '', modelIds: [], defaultModelId: null,
+    skillIds: [], toolKeys: [], welcomeMessage: '', suggestedQuestions: [], sort: 0
+  };
+
+  function openEdit(id) {
+    state.editId = id || null;
+    var agent = id ? findAgent(id) : null;
+    if (id && !agent) return;
+
+    form = agent ? {
+      name: agent.name,
+      icon: agent.icon || '✨',
+      description: agent.description || '',
+      systemPrompt: agent.systemPrompt || '',
+      modelIds: (agent.modelIds || []).slice(),
+      defaultModelId: agent.defaultModelId || null,
+      skillIds: (agent.skillIds || []).slice(),
+      toolKeys: (agent.toolKeys || []).slice(),
+      welcomeMessage: agent.welcomeMessage || '',
+      suggestedQuestions: (agent.suggestedQuestions || []).slice(),
+      sort: agent.sort
+    } : {
+      name: '', icon: '🧑‍💻', description: '', systemPrompt: '',
+      modelIds: [availableModelId()], defaultModelId: availableModelId(),
+      skillIds: [], toolKeys: [], welcomeMessage: '', suggestedQuestions: [], sort: 0
+    };
+
+    var editing = !!id;
+    $('editTitle').textContent = editing ? '编辑智能体' : '新建智能体';
+    $('editHint').textContent = editing
+      ? '#' + id + ' · 分段保存，只提交当前段'
+      : '新建默认启用、不绑定渠道';
+    $('fieldName').value = form.name;
+    $('fieldIcon').value = form.icon;
+    $('fieldDescription').value = form.description;
+    $('fieldSystemPrompt').value = form.systemPrompt;
+    $('fieldWelcome').value = form.welcomeMessage;
+    $('fieldQuestions').value = form.suggestedQuestions.join('\n');
+    $('fieldSort').value = form.sort;
+
+    renderModelPicker();
+    renderSkillPicker();
+    renderToolPicker();
+    Array.prototype.forEach.call(document.querySelectorAll('.section-save'), function (btn) {
+      btn.hidden = !editing;
+    });
+    $('btnSave').hidden = editing;
+    $('btnSave').textContent = '创建智能体';
+
+    $('editMask').hidden = false;
+    syncBodyLock();
+    setTimeout(function () { $('fieldName').focus(); }, 40);
+  }
+
+  function availableModelId() {
+    var m = state.models.filter(modelAvailable)[0];
+    return m ? m.id : state.models[0].id;
+  }
+
+  function renderModelPicker() {
+    var box = $('modelPicker');
+    box.innerHTML = state.models.map(function (m) {
+      var checked = form.modelIds.indexOf(m.id) !== -1;
+      var off = !modelAvailable(m.id);
+      return '<label class="pick' + (off && !checked ? ' disabled' : '') + '">' +
+        '<input type="checkbox" value="' + m.id + '" data-model="' + m.id + '"' +
+          (checked ? ' checked' : '') + (off && !checked ? ' disabled' : '') + '>' +
+        '<span class="pick-body"><strong>' + escapeHtml(m.name) + '</strong>' +
+          '<span>' + (off ? '不可用' : '可用') + '</span></span>' +
+      '</label>';
+    }).join('');
+
+    Array.prototype.forEach.call(box.querySelectorAll('[data-model]'), function (input) {
+      input.addEventListener('change', function () {
+        var id = Number(input.getAttribute('data-model'));
+        if (input.checked) {
+          if (form.modelIds.indexOf(id) === -1) form.modelIds.push(id);
+        } else {
+          form.modelIds = form.modelIds.filter(function (x) { return x !== id; });
+        }
+        renderDefaultModelSelect();
+      });
+    });
+    renderDefaultModelSelect();
+  }
+
+  function renderDefaultModelSelect() {
+    var select = $('fieldDefaultModel');
+    if (!form.modelIds.length) {
+      form.defaultModelId = null;
+      select.innerHTML = '<option value="">请先选择模型</option>';
+      select.disabled = true;
+      return;
+    }
+    select.disabled = false;
+    if (!form.defaultModelId || form.modelIds.indexOf(form.defaultModelId) === -1) {
+      form.defaultModelId = form.modelIds[0];
+    }
+    select.innerHTML = form.modelIds.map(function (id) {
+      return '<option value="' + id + '"' + (id === form.defaultModelId ? ' selected' : '') + '>' +
+        escapeHtml(modelName(id)) + '</option>';
+    }).join('');
+  }
+
+  function renderSkillPicker() {
+    var box = $('skillPicker');
+    box.innerHTML = state.skills.map(function (s) {
+      var checked = form.skillIds.indexOf(s.id) !== -1;
+      return '<label class="pick' + (s.enabled ? '' : ' disabled') + '">' +
+        '<input type="checkbox" value="' + s.id + '" data-skill="' + s.id + '"' +
+          (checked ? ' checked' : '') + (s.enabled ? '' : ' disabled') + '>' +
+        '<span class="pick-body"><strong>' + escapeHtml(s.name) + '</strong>' +
+          '<span>' + (s.enabled ? '已启用' : '已停用，不可选择') + '</span></span>' +
+      '</label>';
+    }).join('');
+
+    Array.prototype.forEach.call(box.querySelectorAll('[data-skill]'), function (input) {
+      input.addEventListener('change', function () {
+        var id = Number(input.getAttribute('data-skill'));
+        if (input.checked) {
+          if (form.skillIds.indexOf(id) === -1) form.skillIds.push(id);
+        } else {
+          form.skillIds = form.skillIds.filter(function (x) { return x !== id; });
+        }
+      });
+    });
+  }
+
+  function loadTools() {
+    state.toolsLoading = true;
+    renderToolPicker();
+    setTimeout(function () {
+      state.tools = TOOL_DIRECTORY.slice();
+      state.toolsLoading = false;
+      renderToolPicker();
+    }, 160);
+  }
+
+  function renderToolPicker() {
+    var box = $('toolPicker');
+    if (!box) return;
+    if (state.toolsLoading) {
+      box.innerHTML = '<div class="pick-loading">正在加载工具目录…</div>';
+      return;
+    }
+    box.innerHTML = state.tools.map(function (t) {
+      var checked = form.toolKeys.indexOf(t.key) !== -1;
+      return '<label class="pick">' +
+        '<input type="checkbox" value="' + t.key + '" data-tool="' + t.key + '"' + (checked ? ' checked' : '') + '>' +
+        '<span class="pick-body"><strong class="mono">' + escapeHtml(t.toolName) + '</strong>' +
+          '<span>' + escapeHtml(t.description) + '</span></span>' +
+      '</label>';
+    }).join('');
+
+    Array.prototype.forEach.call(box.querySelectorAll('[data-tool]'), function (input) {
+      input.addEventListener('change', function () {
+        var key = input.getAttribute('data-tool');
+        if (input.checked) {
+          if (form.toolKeys.indexOf(key) === -1) form.toolKeys.push(key);
+        } else {
+          form.toolKeys = form.toolKeys.filter(function (x) { return x !== key; });
+        }
+      });
+    });
+  }
+
+  function readQuestions() {
+    return $('fieldQuestions').value.split('\n')
+      .map(function (q) { return q.trim(); })
+      .filter(function (q) { return q.length > 0; });
+  }
+
+  function validateBasic() {
+    var name = $('fieldName').value.trim();
+    if (!name || name.length > 64) throw new Error('名称需为 1–64 字符');
+    var duplicate = state.agents.some(function (a) {
+      return a.id !== state.editId && a.name === name;
+    });
+    if (duplicate) throw new Error('智能体名称已存在');
+    var description = $('fieldDescription').value.trim();
+    if (description.length > 512) throw new Error('简介不能超过 512 字符');
+    var sort = Number($('fieldSort').value);
+    if (!isFinite(sort) || sort < 0 || sort > 9999) throw new Error('排序值需在 0–9999 之间');
+    return { name: name, description: description, icon: $('fieldIcon').value, sort: sort };
+  }
+
+  function validatePrompt() {
+    var systemPrompt = $('fieldSystemPrompt').value.trim();
+    if (!systemPrompt) throw new Error('系统提示词不能为空');
+    if (byteLength(systemPrompt) > 16384) throw new Error('系统提示词不能超过 16 KB');
+    var welcome = $('fieldWelcome').value.trim();
+    if (welcome.length > 2048) throw new Error('欢迎语不能超过 2048 字符');
+    var questions = readQuestions();
+    if (questions.length > 6) throw new Error('推荐问题最多 6 条');
+    if (questions.some(function (q) { return q.length > 200; })) throw new Error('每条推荐问题不能超过 200 字符');
+    return { systemPrompt: systemPrompt, welcomeMessage: welcome, suggestedQuestions: questions };
+  }
+
+  function validateModels() {
+    if (!form.modelIds.length) throw new Error('至少选择一个模型');
+    if (!form.defaultModelId || form.modelIds.indexOf(form.defaultModelId) === -1) {
+      throw new Error('默认模型必须属于已选模型');
+    }
+    if (form.modelIds.some(function (id) { return !modelAvailable(id); })) {
+      throw new Error('存在不可用的模型，请调整选择');
+    }
+    return { modelIds: form.modelIds.slice(), defaultModelId: form.defaultModelId };
+  }
+
+  function validateCapabilities() {
+    return { skillIds: form.skillIds.slice(), toolKeys: form.toolKeys.slice() };
+  }
+
+  function saveSection(section) {
+    var agent = findAgent(state.editId);
+    if (!agent) return;
+    try {
+      if (section === 'basic') {
+        var basic = validateBasic();
+        agent.name = basic.name;
+        agent.description = basic.description;
+        agent.icon = basic.icon;
+        agent.sort = basic.sort;
+      } else if (section === 'prompt') {
+        var prompt = validatePrompt();
+        agent.systemPrompt = prompt.systemPrompt;
+        agent.welcomeMessage = prompt.welcomeMessage;
+        agent.suggestedQuestions = prompt.suggestedQuestions;
+      } else if (section === 'models') {
+        var models = validateModels();
+        agent.modelIds = models.modelIds;
+        agent.defaultModelId = models.defaultModelId;
+      } else if (section === 'capabilities') {
+        var capabilities = validateCapabilities();
+        agent.skillIds = capabilities.skillIds;
+        agent.toolKeys = capabilities.toolKeys;
+      }
+      agent.updateTime = nowText();
+      refreshCurrentView();
+      toast('本节已保存');
+    } catch (e) {
+      toast(e.message || '保存失败');
+    }
+  }
+
+  $('fieldDefaultModel').addEventListener('change', function () {
+    form.defaultModelId = Number($('fieldDefaultModel').value) || null;
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-save-section]'), function (btn) {
+    btn.addEventListener('click', function () {
+      saveSection(btn.getAttribute('data-save-section'));
+    });
+  });
+
+  function saveAgent() {
+    try {
+      var basic = validateBasic();
+      var prompt = validatePrompt();
+      var models = validateModels();
+      var capabilities = validateCapabilities();
+      var now = nowText();
+      var maxId = state.agents.reduce(function (max, a) { return Math.max(max, a.id); }, 0);
+      state.agents.push({
+        id: maxId + 1,
+        name: basic.name,
+        icon: basic.icon,
+        description: basic.description,
+        systemPrompt: prompt.systemPrompt,
+        modelIds: models.modelIds,
+        defaultModelId: models.defaultModelId,
+        skillIds: capabilities.skillIds,
+        toolKeys: capabilities.toolKeys,
+        welcomeMessage: prompt.welcomeMessage,
+        suggestedQuestions: prompt.suggestedQuestions,
+        status: 1,
+        bound: false,
+        sort: basic.sort,
+        createTime: now,
+        updateTime: now
+      });
+      $('editMask').hidden = true;
+      state.editId = null;
+      state.page = 1;
+      refreshCurrentView();
+      syncBodyLock();
+      toast('已创建智能体「' + basic.name + '」');
+    } catch (e) {
+      toast(e.message || '创建失败');
+    }
+  }
+
+  $('btnSave').addEventListener('click', saveAgent);
+
+  // ---------------- 删除 ----------------
+  function askDelete(id) {
+    var agent = findAgent(id);
+    if (!agent) return;
+    if (agent.bound) {
+      toast('被渠道账号绑定的智能体不能停用或删除，请先到渠道管理解绑或改绑');
+      return;
+    }
+    $('confirmTitle').textContent = '删除智能体';
+    $('confirmBody').textContent = '确认删除「' + agent.name + '」？删除后名称可复用，历史挂载关系保留。';
+    state.confirmHandler = function () {
+      state.agents = state.agents.filter(function (a) { return a.id !== id; });
+      if (state.detailId === id) {
+        state.detailId = null;
+        goList();
+      } else {
+        renderCards();
+      }
+      toast('已删除「' + agent.name + '」');
+    };
+    $('confirmModal').hidden = false;
+    syncBodyLock();
+  }
+
+  $('btnConfirmOk').addEventListener('click', function () {
+    var fn = state.confirmHandler;
+    state.confirmHandler = null;
+    $('confirmModal').hidden = true;
+    if (fn) fn();
+    syncBodyLock();
+  });
+
+  // ---------------- 交互辅助 ----------------
+  function syncBodyLock() {
+    var open = !$('editMask').hidden || !$('confirmModal').hidden;
+    document.body.style.overflow = open ? 'hidden' : '';
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (btn) {
+    btn.addEventListener('click', function () {
+      var id = btn.getAttribute('data-close');
+      $(id).hidden = true;
+      if (id === 'editMask') state.editId = null;
+      if (id === 'confirmModal') state.confirmHandler = null;
+      syncBodyLock();
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.drawer-mask, .modal-mask'), function (mask) {
+    mask.addEventListener('click', function (e) {
+      if (e.target !== mask) return;
+      mask.hidden = true;
+      if (mask.id === 'editMask') state.editId = null;
+      if (mask.id === 'confirmModal') state.confirmHandler = null;
+      syncBodyLock();
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!$('confirmModal').hidden) { $('confirmModal').hidden = true; state.confirmHandler = null; }
+    else if (!$('editMask').hidden) { $('editMask').hidden = true; state.editId = null; }
+    syncBodyLock();
+  });
+
+  $('keyword').addEventListener('input', function () {
+    state.keyword = $('keyword').value;
+    state.page = 1;
+    renderCards();
+  });
+
+  $('statusFilter').addEventListener('change', function () {
+    state.status = $('statusFilter').value;
+    state.page = 1;
+    renderCards();
+  });
+
+  $('btnReset').addEventListener('click', function () {
+    state.keyword = '';
+    state.status = '';
+    state.page = 1;
+    $('keyword').value = '';
+    $('statusFilter').value = '';
+    renderCards();
+  });
+
+  $('btnCreate').addEventListener('click', function () { openEdit(null); });
+
+  // 初始加载：模拟拉取工具目录，按 hash 渲染列表或详情
+  window.addEventListener('hashchange', renderRoute);
+  loadTools();
+  renderRoute();
+</script>
+</body>
+</html>
+
+
