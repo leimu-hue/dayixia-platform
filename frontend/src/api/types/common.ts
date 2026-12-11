@@ -23,6 +23,13 @@ export const EnabledStatus = {
 export type EnabledStatus = (typeof EnabledStatus)[keyof typeof EnabledStatus]
 
 /**
+ * 扩展参数：JSON 对象，值允许字符串/数字/布尔/对象/数组。
+ *
+ * 模型配置与渠道管理共用同一形状；具体哪些键不能用由各领域的保留键约束。
+ */
+export type ExtParams = Record<string, unknown>
+
+/**
  * 业务响应码，对齐后端 common.ErrorCode：0-成功，其余为各模块错误码。
  *
  * 这里只登记前端需要分支处理的码；未登记的码按接口返回文案直接展示。

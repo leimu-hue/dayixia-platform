@@ -1,4 +1,4 @@
-package com.dayixia.ai.modelconfig.support;
+package com.dayixia.ai.support;
 
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
@@ -9,14 +9,20 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
  * 扩展参数编解码：形状校验、大小限制、键名校验、序列化与解析。
  *
- * <p>通道与模型共用同一套规则，差异只在保留键集合；任何不合法输入都直接拒绝，
- * 不做静默丢弃或截断。
+ * <p>各领域共用同一套形状规则，差异只在保留键集合与是否拒绝敏感键；
+ * 任何不合法输入都直接拒绝，不做静默丢弃或截断。
  */
 @Slf4j
 @Component
@@ -28,34 +34,60 @@ public class ExtParamsCodec {
     private static final int MAX_DEPTH = 3;
     private static final Pattern KEY_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z0-9_.-]{0,63}$");
     private static final List<String> SENSITIVE_KEY_PARTS = List.of("key", "token", "secret", "password");
-    private static final Set<String> CHANNEL_RESERVED_KEYS = Set.of("baseurl", "apikey", "protocol", "name");
-    private static final Set<String> MODEL_RESERVED_KEYS = Set.of(
+    private static final Set<String> AI_CHANNEL_RESERVED_KEYS =
+            Set.of("baseurl", "apikey", "protocol", "name");
+    private static final Set<String> AI_MODEL_RESERVED_KEYS = Set.of(
             "model", "modelkey", "temperature", "maxtokens", "messages", "stream");
+    private static final Set<String> CHANNEL_ACCOUNT_RESERVED_KEYS = Set.of(
+            "channeltype", "accountkey", "displayname", "credential", "status", "sort");
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
     };
 
     private final ObjectMapper objectMapper;
 
     /**
-     * 校验并序列化通道扩展参数。
+     * 校验并序列化模型配置的接入通道扩展参数。
      *
      * @param params 扩展参数，可为 null
      * @return 紧凑 JSON 字符串；null 返回 {}
      * @throws BusinessException 参数不合法
      */
     public String normalizeForChannel(Map<String, Object> params) {
-        return normalize(params, CHANNEL_RESERVED_KEYS);
+        return normalize(params, AI_CHANNEL_RESERVED_KEYS);
     }
 
     /**
-     * 校验并序列化模型扩展参数。
+     * 校验并序列化模型配置的模型扩展参数。
      *
      * @param params 扩展参数，可为 null
      * @return 紧凑 JSON 字符串；null 返回 {}
      * @throws BusinessException 参数不合法
      */
     public String normalizeForModel(Map<String, Object> params) {
-        return normalize(params, MODEL_RESERVED_KEYS);
+        return normalize(params, AI_MODEL_RESERVED_KEYS);
+    }
+
+    /**
+     * 校验并序列化渠道账号扩展参数。
+     *
+     * @param params 扩展参数，可为 null
+     * @return 紧凑 JSON 字符串；null 返回 {}
+     * @throws BusinessException 参数不合法
+     */
+    public String normalizeForChannelAccount(Map<String, Object> params) {
+        return normalize(params, CHANNEL_ACCOUNT_RESERVED_KEYS);
+    }
+
+    /**
+     * 按调用方给定的保留键校验并序列化扩展参数，供新领域直接复用。
+     *
+     * @param params       扩展参数，可为 null
+     * @param reservedKeys 该领域不允许使用的键名（小写）
+     * @return 紧凑 JSON 字符串；null 返回 {}
+     * @throws BusinessException 参数不合法
+     */
+    public String normalize(Map<String, Object> params, Set<String> reservedKeys) {
+        return normalize(params, reservedKeys, true, "extParams");
     }
 
     /**
@@ -94,10 +126,6 @@ public class ExtParamsCodec {
             log.warn("Failed to decode ext params length={}", json.length());
             return Map.of();
         }
-    }
-
-    private String normalize(Map<String, Object> params, Set<String> reservedKeys) {
-        return normalize(params, reservedKeys, true, "extParams");
     }
 
     private String normalize(Map<String, Object> params, Set<String> reservedKeys, boolean rejectSensitiveKeys,

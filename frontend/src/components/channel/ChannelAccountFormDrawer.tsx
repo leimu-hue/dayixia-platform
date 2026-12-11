@@ -5,7 +5,6 @@ import {
   ProFormGroup,
   ProFormSelect,
   ProFormText,
-  ProFormTextArea,
   type ProFormRef,
 } from '@ant-design/pro-components'
 import { Typography, message } from 'antd'
@@ -21,12 +20,9 @@ import type {
 } from '@/api/types/channel'
 import { ErrorCode } from '@/api/types/common'
 import { trimText } from '@/components/common/formValues'
-import { MONO_FONT_FAMILY } from '@/components/channel/constants'
+import ExtParamsField from '@/components/common/ExtParamsField'
+import { formatExtParams, validateExtParams } from '@/components/common/extParams'
 import { collectChannelCredential } from '@/components/channel/credential'
-import {
-  formatChannelExtParams,
-  validateChannelExtParams,
-} from '@/components/channel/extParams'
 
 interface ChannelAccountFormValues {
   channelType: string
@@ -116,7 +112,7 @@ export default function ChannelAccountFormDrawer({
         accountKey: account.accountKey,
         displayName: account.displayName,
         credential: {},
-        extParamsText: formatChannelExtParams(account.extParams),
+        extParamsText: formatExtParams(account.extParams),
         sort: account.sort,
       }
     : {
@@ -134,7 +130,7 @@ export default function ChannelAccountFormDrawer({
       message.error('渠道类型不支持，请重新选择')
       return false
     }
-    const extCheck = validateChannelExtParams(values.extParamsText)
+    const extCheck = validateExtParams(values.extParamsText, 'channelAccount')
     if (!extCheck.ok) {
       message.error(extCheck.reason)
       return false
@@ -271,21 +267,7 @@ export default function ChannelAccountFormDrawer({
         rules={[{ max: 128, message: '展示名不能超过 128 个字符' }]}
       />
 
-      <ProFormTextArea
-        name="extParamsText"
-        label="扩展参数"
-        placeholder='{ "sandbox": false }'
-        fieldProps={{ rows: 3, style: { fontFamily: MONO_FONT_FAMILY } }}
-        extra="JSON 对象；键名不能包含 key、token、secret、password；留空表示清空。"
-        rules={[
-          {
-            validator: async (_rule, value: unknown) => {
-              const check = validateChannelExtParams(typeof value === 'string' ? value : '')
-              if (!check.ok) throw new Error(check.reason)
-            },
-          },
-        ]}
-      />
+      <ExtParamsField scope="channelAccount" />
 
       <ProFormDigit
         name="sort"

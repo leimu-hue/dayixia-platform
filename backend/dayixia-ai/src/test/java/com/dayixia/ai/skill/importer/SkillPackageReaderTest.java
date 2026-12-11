@@ -1,6 +1,6 @@
 package com.dayixia.ai.skill.importer;
 
-import com.dayixia.ai.modelconfig.support.ExtParamsCodec;
+import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.ai.skill.config.SkillImportProperties;
 import com.dayixia.ai.skill.domain.SkillPackage;
 import com.dayixia.ai.skill.importer.exception.SkillPathRequiredException;

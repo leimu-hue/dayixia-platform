@@ -1,6 +1,6 @@
 package com.dayixia.ai.skill.support;
 
-import com.dayixia.ai.modelconfig.support.ExtParamsCodec;
+import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;

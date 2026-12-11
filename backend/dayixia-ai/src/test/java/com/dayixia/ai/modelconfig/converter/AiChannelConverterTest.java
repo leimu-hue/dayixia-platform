@@ -3,7 +3,7 @@ package com.dayixia.ai.modelconfig.converter;
 import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
 import com.dayixia.ai.modelconfig.api.model.ChannelVO;
 import com.dayixia.ai.modelconfig.entity.AiChannel;
-import com.dayixia.ai.modelconfig.support.ExtParamsCodec;
+import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.common.enums.EnabledStatus;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;

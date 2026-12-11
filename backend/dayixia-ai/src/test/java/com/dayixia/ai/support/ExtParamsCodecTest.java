@@ -1,4 +1,4 @@
-package com.dayixia.ai.modelconfig.support;
+package com.dayixia.ai.support;
 
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
@@ -11,10 +11,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 扩展参数编解码测试（对应测试计划 2.7）。
+ * 扩展参数编解码测试：各领域共用形状规则，保留键按领域区分。
  */
 class ExtParamsCodecTest {
 
@@ -51,9 +53,22 @@ class ExtParamsCodecTest {
     }
 
     @Test
+    void normalizeForChannelAccountKeepsStructure() {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("sandbox", false);
+        params.put("tags", List.of("a", "b"));
+        params.put("nested", Map.of("region", "cn"));
+
+        String json = codec.normalizeForChannelAccount(params);
+
+        assertThat(codec.decode(json)).isEqualTo(params);
+    }
+
+    @Test
     void nullParamsAreTreatedAsEmptyObject() {
         assertThat(codec.normalizeForChannel(null)).isEqualTo("{}");
         assertThat(codec.normalizeForModel(null)).isEqualTo("{}");
+        assertThat(codec.normalizeForChannelAccount(null)).isEqualTo("{}");
         assertThat(codec.decode("{}")).isEmpty();
     }
 
@@ -61,6 +76,7 @@ class ExtParamsCodecTest {
     void emptyMapIsSerializedAsEmptyObject() {
         assertThat(codec.normalizeForChannel(Map.of())).isEqualTo("{}");
         assertThat(codec.normalizeForModel(Map.of())).isEqualTo("{}");
+        assertThat(codec.normalizeForChannelAccount(Map.of())).isEqualTo("{}");
     }
 
     @Test
@@ -117,7 +133,7 @@ class ExtParamsCodecTest {
     void sensitiveKeyNamesAreRejected() {
         assertThatThrownBy(() -> codec.normalizeForChannel(Map.of("apiKey", "sk-1")))
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> codec.normalizeForChannel(Map.of("accessToken", "t")))
+        assertThatThrownBy(() -> codec.normalizeForChannelAccount(Map.of("accessToken", "t")))
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> codec.normalizeForChannel(Map.of("client_secret", "s")))
                 .isInstanceOf(BusinessException.class);
@@ -127,10 +143,12 @@ class ExtParamsCodecTest {
     void sensitiveKeyNamesAreRejectedInsideNestedObjects() {
         assertThatThrownBy(() -> codec.normalizeForModel(Map.of("headers", Map.of("secretValue", "s"))))
                 .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> codec.normalizeForChannelAccount(Map.of("nested", Map.of("appSecret", "x"))))
+                .isInstanceOf(BusinessException.class);
     }
 
     @Test
-    void channelReservedKeysAreRejectedIgnoringCase() {
+    void aiChannelReservedKeysAreRejectedIgnoringCase() {
         assertThatThrownBy(() -> codec.normalizeForChannel(Map.of("baseUrl", "x")))
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> codec.normalizeForChannel(Map.of("BaseUrl", "x")))
@@ -142,12 +160,48 @@ class ExtParamsCodecTest {
     }
 
     @Test
-    void modelReservedKeysAreRejectedIgnoringCase() {
+    void aiModelReservedKeysAreRejectedIgnoringCase() {
         assertThatThrownBy(() -> codec.normalizeForModel(Map.of("temperature", 0.5)))
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> codec.normalizeForModel(Map.of("model", "x")))
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> codec.normalizeForModel(Map.of("Stream", true)))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void channelAccountReservedKeysAreRejectedIgnoringCase() {
+        assertThatThrownBy(() -> codec.normalizeForChannelAccount(Map.of("ChannelType", "QQ")))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> codec.normalizeForChannelAccount(Map.of("sort", 1)))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> codec.normalizeForChannelAccount(Map.of("credential", "x")))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void sameKeyCanBeReservedInOnlyOneScope() {
+        assertThatThrownBy(() -> codec.normalizeForChannelAccount(Map.of("credential", "x")))
+                .isInstanceOf(BusinessException.class);
+
+        assertThatCode(() -> codec.normalizeForModel(Map.of("credential", "x")))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void skillMetadataAllowsAuthorAndLicense() {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("author", "dayixia");
+        metadata.put("license", "MIT");
+
+        assertThat(codec.decode(codec.normalizeForSkillMetadata(metadata))).isEqualTo(metadata);
+    }
+
+    @Test
+    void skillMetadataStillEnforcesShapeRules() {
+        assertThatThrownBy(() -> codec.normalizeForSkillMetadata(Map.of("1abc", 1)))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> codec.normalizeForSkillMetadata(Map.of("a", null)))
                 .isInstanceOf(BusinessException.class);
     }
 

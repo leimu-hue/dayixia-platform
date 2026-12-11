@@ -15,7 +15,7 @@ import com.dayixia.ai.channel.converter.ChannelAccountConverter;
 import com.dayixia.ai.channel.entity.AiChannelAccount;
 import com.dayixia.ai.channel.mapper.AiChannelAccountMapper;
 import com.dayixia.ai.channel.support.ChannelCredentialCodec;
-import com.dayixia.ai.channel.support.ChannelExtParamsCodec;
+import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.ai.channel.api.enums.ChannelType;
 import com.dayixia.ai.channel.support.ChannelTypeCatalog;
 import com.dayixia.ai.support.crypto.SecretCipher;
@@ -50,7 +50,7 @@ class ChannelAccountServiceTest {
     @Mock
     private ChannelCredentialCodec credentialCodec;
     @Mock
-    private ChannelExtParamsCodec extParamsCodec;
+    private ExtParamsCodec extParamsCodec;
     @Mock
     private SecretCipher secretCipher;
     @Mock
@@ -154,7 +154,7 @@ class ChannelAccountServiceTest {
     void createEncryptsCredentialAndUsesDefaults() {
         when(credentialCodec.normalize(anyMap(), any())).thenReturn("{\"appId\":\"a\"}");
         when(secretCipher.encrypt("{\"appId\":\"a\"}")).thenReturn("cipher");
-        when(extParamsCodec.normalize(null)).thenReturn("{}");
+        when(extParamsCodec.normalizeForChannelAccount(null)).thenReturn("{}");
         when(extParamsCodec.decode("{}")).thenReturn(Map.of());
         doAnswer(invocation -> {
             AiChannelAccount inserted = invocation.getArgument(0);
@@ -184,7 +184,7 @@ class ChannelAccountServiceTest {
     @Test
     void createDuplicateKeyFromDatabaseIsMapped() {
         when(credentialCodec.normalize(anyMap(), any())).thenReturn("{}");
-        when(extParamsCodec.normalize(null)).thenReturn("{}");
+        when(extParamsCodec.normalizeForChannelAccount(null)).thenReturn("{}");
         when(secretCipher.encrypt(anyString())).thenReturn("cipher");
         when(accountMapper.insert(any(AiChannelAccount.class))).thenThrow(new DuplicateKeyException("dup"));
         ChannelAccountCreateRequest request = new ChannelAccountCreateRequest(

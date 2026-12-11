@@ -13,8 +13,8 @@ import { ApiError, apiErrorMessage } from '@/api/client'
 import { Modality, type AiChannel, type AiModel, type ModelUpdatePayload } from '@/api/types/ai'
 import { trimText } from '@/components/common/formValues'
 import { MODALITY_OPTIONS } from '@/components/ai/constants'
-import ExtParamsField from '@/components/ai/ExtParamsField'
-import { formatExtParams, validateExtParams } from '@/components/ai/extParams'
+import ExtParamsField from '@/components/common/ExtParamsField'
+import { formatExtParams, validateExtParams } from '@/components/common/extParams'
 import { hasTextOutput } from '@/components/ai/modelRules'
 
 /** 模型标识校验：字母、数字与 . _ - : / @；正则提到模块级避免每次渲染重建 */
@@ -69,7 +69,7 @@ export default function ModelFormModal({ channel, model, onClose, onSaved }: Mod
       }
 
   const handleFinish = async (values: ModelFormValues) => {
-    const check = validateExtParams(values.extParamsText, 'model')
+    const check = validateExtParams(values.extParamsText, 'aiModel')
     if (!check.ok) {
       message.error(check.reason)
       return false
@@ -211,7 +211,7 @@ export default function ModelFormModal({ channel, model, onClose, onSaved }: Mod
           )
         }}
       </ProFormDependency>
-      <ExtParamsField scope="model" rows={4} />
+      <ExtParamsField scope="aiModel" rows={4} />
       <ProFormDigit
         name="sort"
         label="排序"

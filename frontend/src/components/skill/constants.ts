@@ -43,7 +43,7 @@ export const IMPORT_ACCEPT = '.zip,.md,.markdown'
 export const IMPORT_MAX_BYTES = 10 * 1024 * 1024
 
 /** 等宽字体：技能名称、来源地址、资源路径等机器可读内容统一用它 */
-export const MONO_FONT_FAMILY = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+export { MONO_FONT_FAMILY } from '@/components/common/constants'
 
 /** 技能入口文件名：后端按此名取正文，前端只用它把正文交给 Markdown 渲染（正文恒为 Markdown） */
 export const SKILL_ENTRY_FILE = 'SKILL.md'

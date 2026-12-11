@@ -16,9 +16,9 @@ import com.dayixia.ai.channel.converter.ChannelAccountConverter;
 import com.dayixia.ai.channel.entity.AiChannelAccount;
 import com.dayixia.ai.channel.mapper.AiChannelAccountMapper;
 import com.dayixia.ai.channel.support.ChannelCredentialCodec;
-import com.dayixia.ai.channel.support.ChannelExtParamsCodec;
 import com.dayixia.ai.channel.api.enums.ChannelType;
 import com.dayixia.ai.channel.support.ChannelTypeCatalog;
+import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.ai.support.crypto.SecretCipher;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageParams;
@@ -56,7 +56,7 @@ public class ChannelAccountService {
     private final AiChannelAccountMapper accountMapper;
     private final ChannelTypeCatalog typeCatalog;
     private final ChannelCredentialCodec credentialCodec;
-    private final ChannelExtParamsCodec extParamsCodec;
+    private final ExtParamsCodec extParamsCodec;
     private final SecretCipher secretCipher;
     private final ChannelAccountConverter accountConverter;
     private final ChannelAccountReferenceChecker referenceChecker;
@@ -142,7 +142,7 @@ public class ChannelAccountService {
         account.setDisplayName(displayName);
         account.setStatus(EnabledStatus.ENABLED);
         account.setCredentialCipher(credentialCipher);
-        account.setExtParams(extParamsCodec.normalize(request.extParams()));
+        account.setExtParams(extParamsCodec.normalizeForChannelAccount(request.extParams()));
         account.setSort(sort);
         try {
             accountMapper.insert(account);
@@ -183,7 +183,7 @@ public class ChannelAccountService {
             patch.setCredentialCipher(applyCredential(request.credential(), descriptor));
         }
         if (request.extParams() != null) {
-            patch.setExtParams(extParamsCodec.normalize(request.extParams()));
+            patch.setExtParams(extParamsCodec.normalizeForChannelAccount(request.extParams()));
         }
         if (request.sort() != null) {
             patch.setSort(validateSort(request.sort()));

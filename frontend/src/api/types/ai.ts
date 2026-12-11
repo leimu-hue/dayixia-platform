@@ -2,7 +2,7 @@
  * 模型配置管理出入参类型，字段严格对应 docs/hld/模型配置管理-后端/05-API文档.md。
  */
 
-import type { EnabledStatus } from '@/api/types/common'
+import type { EnabledStatus, ExtParams } from '@/api/types/common'
 
 /** 内容模态，对齐后端 ai.modelconfig.api.enums.Modality */
 export const Modality = {
@@ -22,7 +22,7 @@ export const ModelProtocol = {
 export type ModelProtocol = (typeof ModelProtocol)[keyof typeof ModelProtocol]
 
 /** 扩展参数：JSON 对象，值允许字符串/数字/布尔/对象/数组 */
-export type ExtParams = Record<string, unknown>
+export type { ExtParams }
 
 /** 接入通道（API 文档 2.1） */
 export interface AiChannel {

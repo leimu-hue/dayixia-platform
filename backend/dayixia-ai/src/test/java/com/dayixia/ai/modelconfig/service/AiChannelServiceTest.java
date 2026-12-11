@@ -9,7 +9,7 @@ import com.dayixia.ai.modelconfig.crypto.ApiKeyCipher;
 import com.dayixia.ai.modelconfig.entity.AiChannel;
 import com.dayixia.ai.modelconfig.mapper.AiChannelMapper;
 import com.dayixia.ai.modelconfig.mapper.AiModelMapper;
-import com.dayixia.ai.modelconfig.support.ExtParamsCodec;
+import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;

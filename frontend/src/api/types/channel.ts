@@ -5,10 +5,7 @@
  * 凭证字段与是否可管理都从描述符读取，新增类型不需要改前端。
  */
 
-import type { EnabledStatus } from '@/api/types/common'
-
-/** 渠道扩展参数：JSON 对象，值允许字符串/数字/布尔/对象/数组 */
-export type ChannelExtParams = Record<string, unknown>
+import type { EnabledStatus, ExtParams } from '@/api/types/common'
 
 /** 凭证为字段名到字符串值的对象，字段由渠道类型描述符声明 */
 export type ChannelCredential = Record<string, string>
@@ -46,7 +43,7 @@ export interface ChannelAccount {
   manageable: boolean
   /** 只返回是否配置凭证，不返回明文、密文或脱敏片段 */
   credentialConfigured: boolean
-  extParams: ChannelExtParams
+  extParams: ExtParams
   bound: boolean
   /** 未绑定为 null */
   boundAgentId: number | null
@@ -82,7 +79,7 @@ export interface ChannelAccountCreatePayload {
   /** 为空时服务端回落账号标识 */
   displayName?: string
   credential?: ChannelCredential
-  extParams?: ChannelExtParams
+  extParams?: ExtParams
   sort?: number
 }
 
@@ -91,7 +88,7 @@ export interface ChannelAccountUpdatePayload {
   displayName?: string
   credential?: ChannelCredential
   /** 省略表示不修改，`{}` 表示清空，对象表示整体替换 */
-  extParams?: ChannelExtParams
+  extParams?: ExtParams
   sort?: number
 }
 
