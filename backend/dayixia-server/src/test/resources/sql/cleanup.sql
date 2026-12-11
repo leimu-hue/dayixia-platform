@@ -8,9 +8,25 @@ FROM ai_skill_file;
 DELETE
 FROM ai_skill;
 DELETE
+FROM ai_agent_binding;
+DELETE
+FROM ai_agent_skill;
+DELETE
+FROM ai_agent_tool;
+DELETE
+FROM ai_agent_model;
+DELETE
+FROM ai_agent;
+DELETE
 FROM ai_model;
 DELETE
 FROM ai_channel;
+DELETE
+FROM ai_channel_account;
+-- 渠道账号清理后立即补回平台种子，保证后续用例始终有平台账号可绑定
+INSERT INTO ai_channel_account
+(channel_type, account_key, display_name, status, credential_cipher, ext_params, sort)
+VALUES ('PLATFORM', 'platform-default', '平台用户端', 1, '', '{}', 0);
 DELETE
 FROM sys_auth_token;
 DELETE

@@ -29,6 +29,14 @@ public enum ErrorCode {
      */
     FILE_SIZE_EXCEEDED(40003, HttpStatus.BAD_REQUEST),
     /**
+     * 渠道类型不支持。
+     */
+    CHANNEL_TYPE_INVALID(40010, HttpStatus.BAD_REQUEST),
+    /**
+     * 渠道凭证不合法。
+     */
+    CHANNEL_CREDENTIAL_INVALID(40011, HttpStatus.BAD_REQUEST),
+    /**
      * 未登录或登录凭证无效。
      */
     NOT_LOGGED_IN(40101, HttpStatus.UNAUTHORIZED),
@@ -81,6 +89,14 @@ public enum ErrorCode {
      */
     SKILL_NOT_FOUND(40405, HttpStatus.NOT_FOUND),
     /**
+     * 智能体不存在。
+     */
+    AGENT_NOT_FOUND(40406, HttpStatus.NOT_FOUND),
+    /**
+     * 渠道账号不存在。
+     */
+    CHANNEL_ACCOUNT_NOT_FOUND(40409, HttpStatus.NOT_FOUND),
+    /**
      * 数据已存在（唯一约束冲突的通用兜底，不区分具体字段）。
      */
     DATA_CONFLICT(40900, HttpStatus.CONFLICT),
@@ -108,6 +124,14 @@ public enum ErrorCode {
      * 技能名称已存在。
      */
     SKILL_NAME_EXISTS(40906, HttpStatus.CONFLICT),
+    /**
+     * 渠道账号绑定冲突。
+     */
+    AGENT_BINDING_CONFLICT(40908, HttpStatus.CONFLICT),
+    /**
+     * 同类型下渠道账号标识已存在。
+     */
+    CHANNEL_ACCOUNT_KEY_EXISTS(40909, HttpStatus.CONFLICT),
     /**
      * 原密码错误。
      */
@@ -161,6 +185,26 @@ public enum ErrorCode {
      */
     SKILL_RESYNC_NAME_MISMATCH(42213, HttpStatus.UNPROCESSABLE_ENTITY),
     /**
+     * 智能体未启用。
+     */
+    AGENT_NOT_AVAILABLE(42214, HttpStatus.UNPROCESSABLE_ENTITY),
+    /**
+     * 渠道账号未启用。
+     */
+    CHANNEL_ACCOUNT_NOT_AVAILABLE(42215, HttpStatus.UNPROCESSABLE_ENTITY),
+    /**
+     * 智能体绑定的模型不可用。
+     */
+    AGENT_MODEL_UNAVAILABLE(42216, HttpStatus.UNPROCESSABLE_ENTITY),
+    /**
+     * 渠道账号已被智能体绑定。
+     */
+    CHANNEL_ACCOUNT_BOUND(42227, HttpStatus.UNPROCESSABLE_ENTITY),
+    /**
+     * 平台内置账号只读。
+     */
+    CHANNEL_ACCOUNT_BUILT_IN_PROTECTED(42228, HttpStatus.UNPROCESSABLE_ENTITY),
+    /**
      * 登录尝试过于频繁。
      */
     LOGIN_TOO_MANY_ATTEMPTS(42901, HttpStatus.TOO_MANY_REQUESTS),
@@ -172,6 +216,10 @@ public enum ErrorCode {
      * 技能文件存储异常。
      */
     SKILL_STORAGE_ERROR(50001, HttpStatus.INTERNAL_SERVER_ERROR),
+    /**
+     * 渠道凭证加解密失败。
+     */
+    CHANNEL_CREDENTIAL_CIPHER_ERROR(50003, HttpStatus.INTERNAL_SERVER_ERROR),
     /**
      * 技能导入失败（上游错误、网络或 TLS 失败）。
      */

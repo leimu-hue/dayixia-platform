@@ -3,11 +3,12 @@ package com.dayixia.ai.modelconfig.service;
 import com.dayixia.ai.modelconfig.api.enums.ConnectivityCategory;
 import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
 import com.dayixia.ai.modelconfig.api.model.ModelTestResultVO;
-import com.dayixia.ai.modelconfig.config.AiConfigProperties;
 import com.dayixia.ai.modelconfig.config.AiConnectivityProperties;
 import com.dayixia.ai.modelconfig.crypto.ApiKeyCipher;
 import com.dayixia.ai.modelconfig.entity.AiChannel;
 import com.dayixia.ai.modelconfig.entity.AiModel;
+import com.dayixia.ai.support.crypto.SecretCipher;
+import com.dayixia.ai.support.crypto.SecretCipherProperties;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
@@ -56,7 +57,7 @@ class ModelConnectivityTesterTest {
     @BeforeEach
     void setUp() {
         requestCount.set(0);
-        cipher = new ApiKeyCipher(new AiConfigProperties(SECRET));
+        cipher = new ApiKeyCipher(new SecretCipher(new SecretCipherProperties(SECRET)));
         tester = new ModelConnectivityTester(cipher, new AiConnectivityProperties(Duration.ofSeconds(10)));
     }
 

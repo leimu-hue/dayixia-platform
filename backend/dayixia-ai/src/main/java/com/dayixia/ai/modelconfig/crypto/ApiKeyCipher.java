@@ -1,43 +1,23 @@
 package com.dayixia.ai.modelconfig.crypto;
 
-import com.dayixia.ai.modelconfig.config.AiConfigProperties;
+import com.dayixia.ai.support.crypto.SecretCipher;
 import org.springframework.stereotype.Component;
 
-import javax.crypto.Cipher;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
-import java.util.Base64;
-
 /**
- * API Key 的加密、解密与脱敏（AES-256-GCM）。
+ * API Key 的加密、解密与脱敏。
  *
- * <p>密钥材料只在构造期从配置读取一次；密文形态为 Base64(IV || 密文与认证标签)；
+ * <p>加解密委托共享 {@link SecretCipher}，本类只保留模型配置所需的脱敏语义；
  * 任何方法都不记录明文或密文。
  */
 @Component
 public class ApiKeyCipher {
 
-    private static final String ALGORITHM = "AES";
-    private static final String TRANSFORMATION = "AES/GCM/NoPadding";
-    private static final int KEY_BYTES = 32;
-    private static final int IV_BYTES = 12;
-    private static final int TAG_BITS = 128;
-    private static final int TAG_BYTES = TAG_BITS / 8;
     private static final String MASK = "****";
 
-    private final SecretKey secretKey;
-    private final SecureRandom random = new SecureRandom();
+    private final SecretCipher secretCipher;
 
-    public ApiKeyCipher(AiConfigProperties properties) {
-        byte[] key = Base64.getDecoder().decode(properties.configSecret());
-        if (key.length != KEY_BYTES) {
-            throw new IllegalStateException("dayixia.ai.config-secret must decode to exactly 32 bytes");
-        }
-        this.secretKey = new SecretKeySpec(key, ALGORITHM);
+    public ApiKeyCipher(SecretCipher secretCipher) {
+        this.secretCipher = secretCipher;
     }
 
     /**
@@ -48,19 +28,7 @@ public class ApiKeyCipher {
      * @throws IllegalStateException 加密器不可用
      */
     public String encrypt(String plainKey) {
-        try {
-            byte[] iv = new byte[IV_BYTES];
-            random.nextBytes(iv);
-            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey, new GCMParameterSpec(TAG_BITS, iv));
-            byte[] body = cipher.doFinal(plainKey.getBytes(StandardCharsets.UTF_8));
-            byte[] sealed = new byte[iv.length + body.length];
-            System.arraycopy(iv, 0, sealed, 0, iv.length);
-            System.arraycopy(body, 0, sealed, iv.length, body.length);
-            return Base64.getEncoder().encodeToString(sealed);
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Failed to encrypt api key", e);
-        }
+        return secretCipher.encrypt(plainKey);
     }
 
     /**
@@ -71,26 +39,7 @@ public class ApiKeyCipher {
      * @throws IllegalStateException 密文损坏或主密钥不匹配
      */
     public String decrypt(String cipherText) {
-        if (cipherText == null || cipherText.isBlank()) {
-            throw new IllegalStateException("Api key cipher is blank");
-        }
-        byte[] raw;
-        try {
-            raw = Base64.getDecoder().decode(cipherText);
-        } catch (IllegalArgumentException e) {
-            throw new IllegalStateException("Malformed api key cipher", e);
-        }
-        if (raw.length < IV_BYTES + TAG_BYTES) {
-            throw new IllegalStateException("Malformed api key cipher");
-        }
-        try {
-            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, new GCMParameterSpec(TAG_BITS, raw, 0, IV_BYTES));
-            byte[] plain = cipher.doFinal(raw, IV_BYTES, raw.length - IV_BYTES);
-            return new String(plain, StandardCharsets.UTF_8);
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Failed to decrypt api key", e);
-        }
+        return secretCipher.decrypt(cipherText);
     }
 
     /**
@@ -104,7 +53,7 @@ public class ApiKeyCipher {
         if (cipherText == null || cipherText.isBlank()) {
             return "";
         }
-        String plainKey = decrypt(cipherText);
+        String plainKey = secretCipher.decrypt(cipherText);
         if (plainKey.length() <= 4) {
             return MASK;
         }

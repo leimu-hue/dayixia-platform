@@ -47,6 +47,8 @@ export const ErrorCode = {
   ModelKeyExists: 40904,
   /** 技能名称已存在 */
   SkillNameExists: 40906,
+  /** 同类型下渠道账号标识已存在 */
+  ChannelAccountKeyExists: 40909,
   /** 原密码错误 */
   OldPasswordWrong: 42201,
 } as const

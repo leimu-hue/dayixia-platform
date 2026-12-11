@@ -1,5 +1,6 @@
 import {
   AppstoreOutlined,
+  ClusterOutlined,
   DeploymentUnitOutlined,
   HomeOutlined,
   TeamOutlined,
@@ -28,6 +29,7 @@ const profilePage = lazyPage(() => import('@/pages/user/ProfilePage'))
 const adminUsersPage = lazyPage(() => import('@/pages/admin/AdminUsersPage'))
 const modelConfigPage = lazyPage(() => import('@/pages/admin/model-config/ModelConfigPage'))
 const skillConfigPage = lazyPage(() => import('@/pages/admin/skill-config/SkillConfigPage'))
+const channelConfigPage = lazyPage(() => import('@/pages/admin/channel-config/ChannelConfigPage'))
 
 /**
  * 导航配置：菜单与路由的唯一事实来源。
@@ -90,6 +92,13 @@ export const NAV_ITEMS: NavItem[] = [
     name: '技能管理',
     icon: <ThunderboltOutlined />,
     ...skillConfigPage,
+    roles: [NavRole.Admin],
+  },
+  {
+    path: '/admin/channels',
+    name: '渠道管理',
+    icon: <ClusterOutlined />,
+    ...channelConfigPage,
     roles: [NavRole.Admin],
   },
   {

@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
  * MyBatis-Plus 分页拦截器与审计填充器由全局配置统一注册，这里不重复声明，避免 Bean 冲突。
  */
 @Configuration
-@MapperScan({"com.dayixia.ai.modelconfig.mapper", "com.dayixia.ai.skill.mapper"})
+@MapperScan({"com.dayixia.ai.modelconfig.mapper", "com.dayixia.ai.skill.mapper",
+        "com.dayixia.ai.channel.mapper", "com.dayixia.ai.agent.mapper"})
 public class AiPersistenceConfig {
 }
