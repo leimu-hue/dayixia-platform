@@ -1,5 +1,6 @@
 package com.dayixia.ai.channel.support;
 
+import com.dayixia.ai.channel.api.model.ChannelCredentialField;
 import com.dayixia.ai.channel.api.model.ChannelTypeDescriptor;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +53,7 @@ class ChannelTypeCatalogTest {
         assertThat(descriptor.manageable()).isTrue();
         assertThat(descriptor.credentialRequired()).isTrue();
         assertThat(descriptor.credentialFields())
-                .extracting(field -> field.key())
+                .extracting(ChannelCredentialField::key)
                 .containsExactly("appId", "appSecret", "token");
     }
 }

@@ -77,7 +77,7 @@ class ChannelAccountIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.boundAgentName").value("IT Agent"));
 
         mockMvc.perform(delete("/api/admin/ai/channel-accounts/" + qqId).with(admin.authorize()))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value(42227));
 
         mockMvc.perform(put("/api/admin/ai/channel-accounts/" + qqId + "/agent-binding")
@@ -108,7 +108,7 @@ class ChannelAccountIT extends IntegrationTestBase {
                         .with(admin.authorize())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"agentId\":" + agentId + ",\"bound\":true}"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value(42215));
 
         mockMvc.perform(put("/api/admin/ai/channel-accounts/" + platformId + "/agent-binding")
@@ -123,7 +123,7 @@ class ChannelAccountIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.boundAgentName").value("IT Agent"));
 
         mockMvc.perform(delete("/api/admin/ai/channel-accounts/" + platformId).with(admin.authorize()))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value(42228));
 
         mockMvc.perform(put("/api/admin/ai/channel-accounts/" + platformId + "/agent-binding")

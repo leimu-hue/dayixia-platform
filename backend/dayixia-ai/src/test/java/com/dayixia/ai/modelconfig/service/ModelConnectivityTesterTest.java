@@ -249,10 +249,8 @@ class ModelConnectivityTesterTest {
         try {
             HttpServer created = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             created.createContext("/v1/chat/completions", exchange -> {
-                try {
+                try (exchange) {
                     handler.handle(exchange);
-                } finally {
-                    exchange.close();
                 }
             });
             return created;

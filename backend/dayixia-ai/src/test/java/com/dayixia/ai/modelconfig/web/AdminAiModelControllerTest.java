@@ -173,7 +173,7 @@ class AdminAiModelControllerTest {
                                   "outputModalities": ["IMAGE"]
                                 }
                                 """))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value(42204));
     }
 
@@ -185,7 +185,7 @@ class AdminAiModelControllerTest {
         mockMvc.perform(put("/api/admin/ai/models/10/status")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":0}"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value(42202));
     }
 
@@ -195,7 +195,7 @@ class AdminAiModelControllerTest {
                 .when(modelService).setDefault(10L);
 
         mockMvc.perform(put("/api/admin/ai/models/10/default"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value(42206));
     }
 
@@ -205,7 +205,7 @@ class AdminAiModelControllerTest {
                 .when(modelService).deleteModel(10L);
 
         mockMvc.perform(delete("/api/admin/ai/models/10"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value(42202));
     }
 
@@ -228,7 +228,7 @@ class AdminAiModelControllerTest {
                 .thenThrow(new BusinessException(ErrorCode.AI_MODEL_NOT_TESTABLE));
 
         mockMvc.perform(post("/api/admin/ai/models/10/test"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value(42205));
     }
 
