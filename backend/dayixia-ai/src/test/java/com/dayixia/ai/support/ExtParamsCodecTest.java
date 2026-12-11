@@ -201,7 +201,9 @@ class ExtParamsCodecTest {
     void skillMetadataStillEnforcesShapeRules() {
         assertThatThrownBy(() -> codec.normalizeForSkillMetadata(Map.of("1abc", 1)))
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> codec.normalizeForSkillMetadata(Map.of("a", null)))
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("a", null);
+        assertThatThrownBy(() -> codec.normalizeForSkillMetadata(params))
                 .isInstanceOf(BusinessException.class);
     }
 
