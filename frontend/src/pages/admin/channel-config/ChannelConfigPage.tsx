@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Modal, Typography, message } from 'antd'
+import { Alert, App, Button, Modal, Typography } from 'antd'
 import { Suspense, lazy, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
@@ -96,6 +96,7 @@ export default function ChannelConfigPage() {
   const [formState, setFormState] = useState<FormState | null>(null)
   const [bindTarget, setBindTarget] = useState<ChannelAccount | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ChannelAccount | null>(null)
+  const { message } = App.useApp()
 
   /** 写回 URL：调用方只关心新的查询条件，序列化交给 toSearchParams */
   const applyQuery = (next: ChannelQueryState) => {

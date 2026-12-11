@@ -5,7 +5,7 @@ import {
   ProFormText,
   type ProFormRef,
 } from '@ant-design/pro-components'
-import { message } from 'antd'
+import { App } from 'antd'
 import { useRef, useState } from 'react'
 import { createChannel, updateChannel } from '@/api/ai'
 import { ApiError, apiErrorMessage } from '@/api/client'
@@ -39,6 +39,7 @@ interface ChannelFormModalProps {
 /** 新增 / 编辑接入通道；编辑时 API Key 留空保持原密钥不变 */
 export default function ChannelFormModal({ channel, onClose, onSaved }: ChannelFormModalProps) {
   const formRef = useRef<ProFormRef<ChannelFormValues> | undefined>(undefined)
+  const { message } = App.useApp()
   const [submitting, setSubmitting] = useState(false)
 
   const initialValues: ChannelFormValues = channel

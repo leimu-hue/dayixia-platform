@@ -1,6 +1,7 @@
 import { InboxOutlined } from '@ant-design/icons'
 import {
   Alert,
+  App,
   Button,
   Checkbox,
   Descriptions,
@@ -12,7 +13,6 @@ import {
   Tag,
   Typography,
   Upload,
-  message,
   type UploadFile,
 } from 'antd'
 import { useState } from 'react'
@@ -80,6 +80,7 @@ function resultSummary(result: SkillImportResult): { title: string; description:
 
 /** 导入技能：上传技能包或从 GitHub / HTTPS 地址导入，结果页就地展示候选与警告 */
 export default function SkillImportModal({ onClose, onImported, onOpenDetail }: SkillImportModalProps) {
+  const { message } = App.useApp()
   const [form] = Form.useForm<ImportFormValues>()
   const [tab, setTab] = useState<ImportTab>('upload')
   const [file, setFile] = useState<File | null>(null)

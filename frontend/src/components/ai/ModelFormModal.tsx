@@ -6,7 +6,7 @@ import {
   ProFormText,
   type ProFormRef,
 } from '@ant-design/pro-components'
-import { Form, message, Typography, theme } from 'antd'
+import { App, Form, Typography, theme } from 'antd'
 import { useRef, useState } from 'react'
 import { createModel, updateModel } from '@/api/ai'
 import { ApiError, apiErrorMessage } from '@/api/client'
@@ -45,6 +45,7 @@ export default function ModelFormModal({ channel, model, onClose, onSaved }: Mod
   const formRef = useRef<ProFormRef<ModelFormValues> | undefined>(undefined)
   const [submitting, setSubmitting] = useState(false)
   const { token } = theme.useToken()
+  const { message } = App.useApp()
 
   const initialValues: ModelFormValues = model
     ? {

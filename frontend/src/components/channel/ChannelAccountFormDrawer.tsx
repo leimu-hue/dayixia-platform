@@ -7,7 +7,7 @@ import {
   ProFormText,
   type ProFormRef,
 } from '@ant-design/pro-components'
-import { Typography, message } from 'antd'
+import { App, Typography } from 'antd'
 import { useRef } from 'react'
 import { createChannelAccount, updateChannelAccount } from '@/api/channel'
 import { ApiError, apiErrorMessage } from '@/api/client'
@@ -104,6 +104,7 @@ export default function ChannelAccountFormDrawer({
   onSaved,
 }: ChannelAccountFormDrawerProps) {
   const formRef = useRef<ProFormRef<ChannelAccountFormValues> | undefined>(undefined)
+  const { message } = App.useApp()
   const manageableTypes = descriptors.filter((descriptor) => descriptor.manageable)
 
   const initialValues: ChannelAccountFormValues = account

@@ -1,7 +1,7 @@
 import { XProvider } from '@ant-design/x'
 import xZhCN from '@ant-design/x/locale/zh_CN'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ThemeConfig } from 'antd'
+import { App as AntdApp, type ThemeConfig } from 'antd'
 import antdZhCN from 'antd/locale/zh_CN'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -55,9 +55,12 @@ createRoot(container).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <XProvider locale={locale} theme={theme}>
-        <AuthProvider>
-          <AppRouter />
-        </AuthProvider>
+        {/* message / notification / modal 要有 App 提供上下文，才能在业务组件里拿到带主题的实例 */}
+        <AntdApp>
+          <AuthProvider>
+            <AppRouter />
+          </AuthProvider>
+        </AntdApp>
       </XProvider>
     </QueryClientProvider>
   </StrictMode>,

@@ -1,5 +1,5 @@
 import { ProForm, ProFormText, type ProFormRef } from '@ant-design/pro-components'
-import { Button, message } from 'antd'
+import { App, Button } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { apiErrorMessage, ApiError, takeLoginNotice } from '@/api/client'
@@ -29,12 +29,13 @@ export default function LoginPage() {
   const { login, register } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const { message } = App.useApp()
 
   // 登录态过期等跳转过来时，一次性展示原因
   useEffect(() => {
     const notice = takeLoginNotice()
     if (notice) message.warning(notice)
-  }, [])
+  }, [message])
 
   const switchMode = (next: Mode) => {
     formRef.current?.resetFields()

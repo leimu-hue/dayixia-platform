@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Alert, Button, Flex, Modal, Select, Typography, message } from 'antd'
+import { Alert, App, Button, Flex, Modal, Select, Typography } from 'antd'
 import { useState } from 'react'
 import { fetchAgents } from '@/api/agent'
 import { setChannelAccountAgentBinding } from '@/api/channel'
@@ -27,6 +27,7 @@ export default function AgentBindingModal({
   onClose,
   onSaved,
 }: AgentBindingModalProps) {
+  const { message } = App.useApp()
   const enabled = account.status === EnabledStatus.Enabled
   const currentAgentId = account.boundAgentId
   const [selected, setSelected] = useState<BindingSelection>(currentAgentId ?? 'none')

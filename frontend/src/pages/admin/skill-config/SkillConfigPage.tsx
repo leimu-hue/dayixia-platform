@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Flex, Input, Modal, Select, Typography, message } from 'antd'
+import { Alert, App, Button, Card, Flex, Input, Modal, Select, Typography } from 'antd'
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { apiErrorMessage } from '@/api/client'
 import { deleteSkill, fetchSkills, resyncSkill, updateSkillStatus } from '@/api/skill'
@@ -86,6 +86,7 @@ function confirmCopy(state: ConfirmState): {
 export default function SkillConfigPage() {
   const { page: pageClass, pageHead, toolbar, spacer } = styles
   const queryClient = useQueryClient()
+  const { message } = App.useApp()
   const [query, setQuery] = useState<SkillQueryState>(INITIAL_QUERY)
   // 输入框与查询关键字分开：输入时只更新输入框，防抖后再发请求
   const [keywordInput, setKeywordInput] = useState('')

@@ -1,4 +1,4 @@
-import { Avatar, message, Spin, theme, Upload } from 'antd'
+import { App, Avatar, Spin, theme, Upload } from 'antd'
 import { useState } from 'react'
 import { apiErrorMessage } from '@/api/client'
 import { uploadAvatar } from '@/api/user'
@@ -17,6 +17,7 @@ interface AvatarUploadProps {
 /** 头像上传：前端先校验类型与大小，再上传并即时预览 */
 export default function AvatarUpload({ value, onChange }: AvatarUploadProps) {
   const { token } = theme.useToken()
+  const { message } = App.useApp()
   const [uploading, setUploading] = useState(false)
 
   return (
