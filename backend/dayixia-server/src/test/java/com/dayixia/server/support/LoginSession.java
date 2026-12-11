@@ -28,7 +28,7 @@ public record LoginSession(String account, Cookie[] cookies, String csrfToken, S
     private static final String ACCESS_COOKIE_NAME = "dx_access";
 
     /**
-     * 跨站校验 Cookie 名，与 CsrfTokenCookie.COOKIE_NAME 保持一致。
+     * 跨站校验 Cookie 名：与框架默认值一致。
      */
     private static final String CSRF_COOKIE_NAME = "XSRF-TOKEN";
 

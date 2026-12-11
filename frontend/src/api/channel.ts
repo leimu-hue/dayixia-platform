@@ -28,11 +28,6 @@ export function fetchChannelAccounts(
   return request<ChannelAccountPageResult>(`/admin/ai/channel-accounts?${query.toString()}`)
 }
 
-/** 查询渠道账号详情（2.3） */
-export function fetchChannelAccount(id: number): Promise<ChannelAccount> {
-  return request<ChannelAccount>(`/admin/ai/channel-accounts/${id}`)
-}
-
 /** 新建渠道账号（2.4）：账号标识创建后不可修改 */
 export function createChannelAccount(
   payload: ChannelAccountCreatePayload,

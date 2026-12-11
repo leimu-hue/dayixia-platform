@@ -100,14 +100,4 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
                 .orderByAsc(AiSkill::getSort)
                 .orderByAsc(AiSkill::getName));
     }
-
-    /**
-     * 判断未删除技能名称是否已被占用。
-     *
-     * @param name 技能名称
-     * @return 已占用返回 true
-     */
-    default boolean existsByName(String name) {
-        return selectCount(new LambdaQueryWrapper<AiSkill>().eq(AiSkill::getName, name)) > 0;
-    }
 }

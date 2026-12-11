@@ -19,16 +19,4 @@ public record SkillImportResultVO(
         boolean needPath,
         List<SkillImportCandidateVO> candidates,
         List<SkillImportWarningVO> warnings) {
-
-    /**
-     * 多技能包待指定路径的结果：不写库、不写文件。
-     *
-     * @param candidates 候选清单
-     * @param warnings   解析警告
-     * @return 成功响应体
-     */
-    public static SkillImportResultVO pathRequired(List<SkillImportCandidateVO> candidates,
-                                                   List<SkillImportWarningVO> warnings) {
-        return new SkillImportResultVO(null, false, false, true, candidates, warnings);
-    }
 }

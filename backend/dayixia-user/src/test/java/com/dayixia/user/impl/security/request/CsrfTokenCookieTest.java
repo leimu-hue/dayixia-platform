@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CsrfTokenCookieTest {
 
     private static final String SECRET = "test-secret-key-with-at-least-32-characters!!";
+    private static final String COOKIE_NAME = "XSRF-TOKEN";
 
     private final CsrfTokenCookie csrfTokenCookie =
             new CsrfTokenCookie(new AuthProperties(SECRET, 900L, 2_592_000L, 5, false));
@@ -25,7 +26,7 @@ class CsrfTokenCookieTest {
         servletContext.setMajorVersion(5);
         MockHttpServletRequest request = new MockHttpServletRequest(servletContext);
         if (cookieValue != null) {
-            request.setCookies(new Cookie(CsrfTokenCookie.COOKIE_NAME, cookieValue));
+            request.setCookies(new Cookie(COOKIE_NAME, cookieValue));
         }
         if (headerValue != null) {
             request.addHeader(CsrfTokenCookie.HEADER_NAME, headerValue);
@@ -47,8 +48,8 @@ class CsrfTokenCookieTest {
         csrfTokenCookie.ensure(requestWith(null, null), response);
 
         assertThat(issuedCookie(response))
-                .startsWith(CsrfTokenCookie.COOKIE_NAME + "=")
-                .doesNotContain(CsrfTokenCookie.COOKIE_NAME + "=;")
+                .startsWith(COOKIE_NAME + "=")
+                .doesNotContain(COOKIE_NAME + "=;")
                 .contains("Path=/")
                 .contains("SameSite=Lax")
                 .doesNotContain("HttpOnly");
@@ -90,7 +91,7 @@ class CsrfTokenCookieTest {
         csrfTokenCookie.clear(requestWith("token-1", null), response);
 
         assertThat(issuedCookie(response))
-                .startsWith(CsrfTokenCookie.COOKIE_NAME + "=;")
+                .startsWith(COOKIE_NAME + "=;")
                 .contains("Max-Age=0");
     }
 }

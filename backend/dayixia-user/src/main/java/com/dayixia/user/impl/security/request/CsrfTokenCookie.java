@@ -21,11 +21,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class CsrfTokenCookie {
 
     /**
-     * 校验 Cookie 名。
-     */
-    public static final String COOKIE_NAME = "XSRF-TOKEN";
-
-    /**
      * 校验请求头名。
      */
     public static final String HEADER_NAME = "X-XSRF-TOKEN";
