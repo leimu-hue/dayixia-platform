@@ -1,7 +1,6 @@
 /*
  * 接入通道列表样式。
- * 主色与选中底色沿用 main.tsx 的 theme.token.colorPrimary(#2E5BFF) / colorPrimaryBg(#EDF1FF)，
- * 改主色时两处一起改。
+ * 颜色通过主题变量提供，支持浅色 / 深色模式。
  */
 .channelList {
   display: flex;
@@ -28,18 +27,18 @@
 .channelList::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 999px;
-  background-color: rgba(27, 33, 53, 0.24);
+  background-color: color-mix(in srgb, var(--ant-color-text) 24%, transparent);
   background-clip: padding-box;
 }
 
 .channelList::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(27, 33, 53, 0.4);
+  background-color: color-mix(in srgb, var(--ant-color-text) 40%, transparent);
 }
 
 @supports not selector(::-webkit-scrollbar) {
   .channelList {
     scrollbar-width: thin;
-    scrollbar-color: rgba(27, 33, 53, 0.24) transparent;
+    scrollbar-color: color-mix(in srgb, var(--ant-color-text) 24%, transparent) transparent;
   }
 }
 
@@ -61,21 +60,21 @@
 }
 
 .channelItem:hover {
-  background: rgba(27, 33, 53, 0.05);
+  background: var(--app-hover-bg);
 }
 
 .channelItem:focus-visible {
-  outline: 2px solid #2e5bff;
+  outline: 2px solid var(--ant-color-primary);
   outline-offset: 1px;
 }
 
 .channelItemActive {
-  background: #edf1ff;
-  border-color: rgba(46, 91, 255, 0.28);
+  background: var(--app-selected-bg);
+  border-color: color-mix(in srgb, var(--ant-color-primary) 28%, transparent);
 }
 
 .channelItemActive:hover {
-  background: #edf1ff;
+  background: var(--app-selected-bg);
 }
 
 .channelTop {
@@ -93,12 +92,12 @@
 }
 
 .channelMeta {
-  color: #6b7280;
+  color: var(--ant-color-text-secondary);
   font-size: 12px;
 }
 
 .channelKey {
-  color: #a3a9b8;
+  color: var(--ant-color-text-tertiary);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
 }

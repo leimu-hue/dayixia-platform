@@ -1,0 +1,47 @@
+:global(:root) {
+  color-scheme: light dark;
+  --app-hover-bg: rgba(27, 33, 53, 0.05);
+  --app-selected-bg: #edf1ff;
+  --app-border: rgba(0, 0, 0, 0.08);
+  --app-shadow: rgba(27, 33, 53, 0.08);
+  --app-shadow-soft: rgba(31, 35, 48, 0.04);
+  --app-code-bg: rgba(0, 0, 0, 0.03);
+  --app-code-inline-bg: rgba(0, 0, 0, 0.05);
+  --app-loading-bg: rgba(255, 255, 255, 0.92);
+  --app-login-accent: #23c4e8;
+}
+
+.themeRoot {
+  min-height: 100vh;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not(:has(> head > meta[name='color-scheme'][content='light']))) {
+    --app-hover-bg: rgba(255, 255, 255, 0.07);
+    --app-selected-bg: rgba(143, 167, 255, 0.2);
+    --app-border: rgba(255, 255, 255, 0.12);
+    --app-shadow: rgba(0, 0, 0, 0.35);
+    --app-shadow-soft: rgba(0, 0, 0, 0.24);
+    --app-code-bg: rgba(0, 0, 0, 0.2);
+    --app-code-inline-bg: rgba(255, 255, 255, 0.08);
+    --app-loading-bg: rgba(31, 35, 44, 0.94);
+    --app-login-accent: #64d5e8;
+  }
+}
+
+:global(:root:has(> head > meta[name='color-scheme'][content='dark'])) {
+  color-scheme: dark;
+  --app-hover-bg: rgba(255, 255, 255, 0.07);
+  --app-selected-bg: rgba(143, 167, 255, 0.2);
+  --app-border: rgba(255, 255, 255, 0.12);
+  --app-shadow: rgba(0, 0, 0, 0.35);
+  --app-shadow-soft: rgba(0, 0, 0, 0.24);
+  --app-code-bg: rgba(0, 0, 0, 0.2);
+  --app-code-inline-bg: rgba(255, 255, 255, 0.08);
+  --app-loading-bg: rgba(31, 35, 44, 0.94);
+  --app-login-accent: #64d5e8;
+}
+
+:global(:root:has(> head > meta[name='color-scheme'][content='light'])) {
+  color-scheme: light;
+}

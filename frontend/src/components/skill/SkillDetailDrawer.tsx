@@ -95,7 +95,7 @@ export default function SkillDetailDrawer({
       >
         <div
           style={{
-            border: '1px solid rgba(0, 0, 0, 0.06)',
+            border: '1px solid var(--app-border)',
             borderRadius: 8,
             padding: 6,
             maxHeight: '54vh',
@@ -115,8 +115,8 @@ export default function SkillDetailDrawer({
                   height: 'auto',
                   padding: '5px 8px',
                   textAlign: 'left',
-                  background: active ? 'rgba(46, 91, 255, 0.08)' : undefined,
-                  color: active ? '#2E5BFF' : undefined,
+                  background: active ? 'var(--app-selected-bg)' : undefined,
+                  color: active ? 'var(--ant-color-primary)' : undefined,
                 }}
               >
                 <Flex vertical align="flex-start" gap={0} style={{ width: '100%', minWidth: 0 }}>
@@ -175,8 +175,8 @@ export default function SkillDetailDrawer({
                     style={{
                       padding: '6px 12px',
                       borderRadius: 999,
-                      background: 'rgba(255, 255, 255, 0.92)',
-                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
+                      background: 'var(--app-loading-bg)',
+                      boxShadow: '0 2px 8px var(--app-shadow)',
                     }}
                   >
                     <Spin size="small" />

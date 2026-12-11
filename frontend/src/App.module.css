@@ -1,6 +1,6 @@
 /*
  * 外壳内的品牌与账号区样式。
- * 颜色与 main.tsx 的 theme.token.colorPrimary(#2E5BFF) 保持一致，改主色时两处一起改。
+ * 颜色取 antd 主题变量，随主题模式切换。
  */
 .brandMark {
   display: flex;
@@ -10,8 +10,8 @@
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: #2e5bff;
-  color: #ffffff;
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary);
   font-size: 17px;
   font-weight: 800;
   line-height: 1;
@@ -39,17 +39,17 @@
 }
 
 .account:hover {
-  background: rgba(27, 33, 53, 0.05);
+  background: var(--app-hover-bg);
 }
 
 .account:focus-visible {
-  outline: 2px solid #2e5bff;
+  outline: 2px solid var(--ant-color-primary);
   outline-offset: 2px;
 }
 
 .accountName {
   overflow: hidden;
-  color: #1b2135;
+  color: var(--ant-color-text);
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;

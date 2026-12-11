@@ -70,7 +70,7 @@ export default function AvatarUpload({ value, onChange }: AvatarUploadProps) {
           </Avatar>
         </Spin>
       </Upload>
-      <div style={{ color: '#5A6072', fontSize: 13, lineHeight: 1.7 }}>
+      <div style={{ color: 'var(--ant-color-text-secondary)', fontSize: 13, lineHeight: 1.7 }}>
         <div>点击头像上传新图片</div>
         <div>支持 jpg、png、webp，不超过 2MB</div>
       </div>

@@ -1,7 +1,7 @@
 /*
  * 工作台首页：Hero + 创作入口。
- * 颜色一律取 antd 主题变量（--ant-color-*），换主题不用改这里；
- * 发送按钮的墨黑是 CTA 专属色，单独保留。
+ * 文字、边框、输入框底色取 antd 主题变量（--ant-color-*），换主题不用改这里；
+ * 阴影与状态色使用语义变量，随当前模式调整。
  */
 .content {
   display: flex;
@@ -52,7 +52,7 @@
   border-color: var(--ant-color-border);
   border-radius: 16px;
   background: var(--ant-color-bg-container);
-  box-shadow: 0 8px 24px rgba(27, 33, 53, 0.08);
+  box-shadow: 0 8px 24px var(--app-shadow);
   transition:
     border-color 0.18s cubic-bezier(0.645, 0.045, 0.355, 1),
     box-shadow 0.18s cubic-bezier(0.645, 0.045, 0.355, 1);
@@ -61,7 +61,7 @@
 .composer:focus-within :global(.ant-sender.ant-sender-main) {
   border-color: color-mix(in srgb, var(--ant-color-primary) 45%, transparent);
   box-shadow:
-    0 8px 24px rgba(27, 33, 53, 0.08),
+    0 8px 24px var(--app-shadow),
     0 0 0 3px color-mix(in srgb, var(--ant-color-primary) 12%, transparent);
 }
 
@@ -86,26 +86,26 @@
   gap: 12px;
 }
 
-/* 发送按钮：原型里的圆形主按钮，配色默认墨黑（禁用态置灰） */
+/* 发送按钮跟随主题主色，禁用态使用中性填充色 */
 .composerFoot :global(.ant-btn.ant-sender-actions-btn) {
-  color: #ffffff;
-  background: #1b2135;
+  color: var(--ant-color-white);
+  background: var(--ant-color-primary);
   box-shadow: none;
 }
 
 .composerFoot :global(.ant-btn.ant-sender-actions-btn:not(:disabled)):hover {
-  color: #ffffff;
-  background: #2a3247;
+  color: var(--ant-color-white);
+  background: var(--ant-color-primary-hover);
 }
 
 .composerFoot :global(.ant-btn.ant-sender-actions-btn:not(:disabled)):active {
-  color: #ffffff;
-  background: #141926;
+  color: var(--ant-color-white);
+  background: var(--ant-color-primary-active);
 }
 
 .composerFoot :global(.ant-btn.ant-sender-actions-btn:disabled) {
   color: var(--ant-color-text-quaternary);
-  background: #edeff3;
+  background: var(--ant-color-fill-tertiary);
 }
 
 @media (min-width: 768px) {

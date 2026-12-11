@@ -207,7 +207,7 @@ export default function ChannelAccountTable({
               onChange={() => onToggle(record)}
               aria-label={`切换渠道账号「${record.displayName || record.accountKey}」状态`}
             />
-            <span style={{ color: 'rgba(0, 0, 0, 0.45)', fontSize: 12 }}>
+            <span style={{ color: 'var(--ant-color-text-secondary)', fontSize: 12 }}>
               {record.manageable ? (enabled ? '启用' : '停用') : '只读'}
             </span>
           </Flex>

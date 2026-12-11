@@ -3,6 +3,7 @@ import { App, Button } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { apiErrorMessage, ApiError, takeLoginNotice } from '@/api/client'
+import ThemeSwitcher from '@/components/common/ThemeSwitcher'
 import { useAuth } from '@/context/AuthContext'
 import styles from '@/pages/auth/LoginPage.module.css'
 
@@ -23,7 +24,18 @@ function safeRedirect(raw: string | null): string {
 }
 
 export default function LoginPage() {
-  const { page, glow, panel, brand, brandMark, brandName, title, switchLine, switchButton } = styles
+  const {
+    page,
+    glow,
+    themeControl,
+    panel,
+    brand,
+    brandMark,
+    brandName,
+    title,
+    switchLine,
+    switchButton,
+  } = styles
   const [mode, setMode] = useState<Mode>('login')
   const formRef = useRef<ProFormRef<AuthFormValues> | undefined>(undefined)
   const { login, register } = useAuth()
@@ -68,6 +80,9 @@ export default function LoginPage() {
     <div className={page}>
       {/* 背后一层极淡的渐变光晕，呼应品牌渐变 */}
       <div className={glow} aria-hidden />
+      <div className={themeControl}>
+        <ThemeSwitcher />
+      </div>
       <div className={panel}>
         <div className={brand}>
           <div className={brandMark} aria-hidden>

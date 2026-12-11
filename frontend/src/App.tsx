@@ -3,8 +3,10 @@ import { ProLayout, type ProLayoutProps } from '@ant-design/pro-components'
 import { Avatar, Button, Dropdown, Spin, Tooltip, theme, type MenuProps } from 'antd'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { Suspense, useEffect, useState } from 'react'
+import { themeMenuItems } from '@/components/common/ThemeSwitcher'
 import PageLoading from '@/components/common/PageLoading'
 import { useAuth } from '@/context/AuthContext'
+import { ThemeMode, useThemeMode } from '@/context/ThemeContext'
 import { menuItemsForRole, preloadPage } from '@/router/navigation'
 import styles from '@/App.module.css'
 
@@ -22,6 +24,7 @@ const MOBILE_QUERY = '(max-width: 767px)'
 export default function App() {
   const { brandMark, account, accountName, guestLogin, guestLoginText } = styles
   const { user, status, logout } = useAuth()
+  const { mode, setMode } = useThemeMode()
   const { token } = theme.useToken()
   const location = useLocation()
   const navigate = useNavigate()
@@ -67,10 +70,19 @@ export default function App() {
   const accountMenu: MenuProps = {
     items: [
       { key: 'profile', label: '个人中心' },
+      {
+        key: 'appearance',
+        label: `外观（${mode === ThemeMode.System ? '跟随系统' : mode === ThemeMode.Light ? '浅色' : '深色'}）`,
+        children: themeMenuItems(mode),
+      },
       { type: 'divider' },
       { key: 'logout', label: '退出登录' },
     ],
     onClick: ({ key }) => {
+      if (key === ThemeMode.System || key === ThemeMode.Light || key === ThemeMode.Dark) {
+        setMode(key)
+        return
+      }
       if (key === 'profile') {
         navigate('/profile')
         return
@@ -102,13 +114,13 @@ export default function App() {
       // ProLayout 会用自己的 token 覆盖 Menu 的选中态，品牌色要在这里给
       token={{
         sider: {
-          colorMenuBackground: '#FFFFFF',
-          colorTextMenu: '#1B2135',
-          colorTextMenuItemHover: '#1B2135',
-          colorTextMenuActive: '#2E5BFF',
-          colorBgMenuItemHover: 'rgba(27, 33, 53, 0.05)',
-          colorBgMenuItemSelected: '#EDF1FF',
-          colorTextMenuSelected: '#2E5BFF',
+          colorMenuBackground: token.colorBgContainer,
+          colorTextMenu: token.colorText,
+          colorTextMenuItemHover: token.colorText,
+          colorTextMenuActive: token.colorLink,
+          colorBgMenuItemHover: token.colorFillTertiary,
+          colorBgMenuItemSelected: token.colorPrimaryBg,
+          colorTextMenuSelected: token.colorLink,
         },
       }}
       // 个人中心不在菜单里，ProLayout 拿不到页面名，这里直接补上浏览器标题
