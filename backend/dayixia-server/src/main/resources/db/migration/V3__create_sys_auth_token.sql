@@ -1,6 +1,6 @@
 -- 令牌治理：登录刷新令牌表（详见 docs/hld/令牌治理-后端/04-数据库设计.md）
 -- 只保存令牌摘要，不保存明文；清理走物理删除，is_deleted 恒为 0
-CREATE TABLE IF NOT EXISTS `sys_auth_token`
+CREATE TABLE `sys_auth_token`
 (
     `id`             bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `user_id`        bigint unsigned NOT NULL DEFAULT 0 COMMENT '所属用户ID',

@@ -12,7 +12,7 @@
 -- 已执行脚本只读：结构变更一律新增版本，禁止修改本文件
 
 -- 用户模块：用户账号表
-CREATE TABLE IF NOT EXISTS sys_user
+CREATE TABLE sys_user
 (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,                     -- 主键ID
     username        TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,            -- 用户名，唯一且大小写不敏感
@@ -30,12 +30,12 @@ CREATE TABLE IF NOT EXISTS sys_user
     is_deleted      INTEGER NOT NULL DEFAULT 0                             -- 软删除标记：0-未删除，1-已删除
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_sys_user_username ON sys_user (username);
-CREATE UNIQUE INDEX IF NOT EXISTS uk_sys_user_email ON sys_user (email);
-CREATE INDEX IF NOT EXISTS idx_sys_user_status_create_time ON sys_user (status, create_time);
+CREATE UNIQUE INDEX uk_sys_user_username ON sys_user (username);
+CREATE UNIQUE INDEX uk_sys_user_email ON sys_user (email);
+CREATE INDEX idx_sys_user_status_create_time ON sys_user (status, create_time);
 
 -- 模型配置管理：接入通道表
-CREATE TABLE IF NOT EXISTS ai_channel
+CREATE TABLE ai_channel
 (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,                      -- 主键ID
     brand          TEXT    NOT NULL DEFAULT '',                            -- 厂商/品牌，仅用于展示分组
@@ -53,11 +53,11 @@ CREATE TABLE IF NOT EXISTS ai_channel
     is_deleted     INTEGER NOT NULL DEFAULT 0                              -- 软删除标记：0-未删除，1-已删除
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_channel_name ON ai_channel (name);
-CREATE INDEX IF NOT EXISTS idx_ai_channel_brand_sort ON ai_channel (brand, sort);
+CREATE UNIQUE INDEX uk_ai_channel_name ON ai_channel (name);
+CREATE INDEX idx_ai_channel_brand_sort ON ai_channel (brand, sort);
 
 -- 模型配置管理：模型表
-CREATE TABLE IF NOT EXISTS ai_model
+CREATE TABLE ai_model
 (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,                   -- 主键ID
     channel_id        INTEGER NOT NULL DEFAULT 0,                          -- 所属接入通道ID
@@ -78,6 +78,6 @@ CREATE TABLE IF NOT EXISTS ai_model
     is_deleted        INTEGER NOT NULL DEFAULT 0                           -- 软删除标记：0-未删除，1-已删除
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_model_channel_model ON ai_model (channel_id, model_key);
-CREATE INDEX IF NOT EXISTS idx_ai_model_channel_status_sort ON ai_model (channel_id, status, sort);
-CREATE INDEX IF NOT EXISTS idx_ai_model_default ON ai_model (is_default);
+CREATE UNIQUE INDEX uk_ai_model_channel_model ON ai_model (channel_id, model_key);
+CREATE INDEX idx_ai_model_channel_status_sort ON ai_model (channel_id, status, sort);
+CREATE INDEX idx_ai_model_default ON ai_model (is_default);

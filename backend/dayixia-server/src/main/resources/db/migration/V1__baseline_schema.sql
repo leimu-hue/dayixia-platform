@@ -1,10 +1,10 @@
--- 基线结构（版本 1）：用户账号表、AI 接入通道表、AI 模型表
+-- 初始结构（版本 1）：用户账号表、AI 接入通道表、AI 模型表
 -- 权威定义见 docs/hld/用户模块-后端/04-数据库设计.md、docs/hld/模型配置管理-后端/04-数据库设计.md
--- 写法为「不存在才创建」：兼容已按 sql/init.sql 初始化过的存量库，使其按基线接入而不重建
+-- 仅适用于由 Flyway 初始化的新数据库
 -- 已执行脚本只读：结构变更一律新增版本，禁止修改本文件
 
 -- 用户模块：用户账号表
-CREATE TABLE IF NOT EXISTS `sys_user`
+CREATE TABLE `sys_user`
 (
     `id`             bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `username`       varchar(64)  NOT NULL DEFAULT '' COMMENT '用户名',
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS `sys_user`
   COLLATE = utf8mb4_unicode_ci COMMENT = '用户账号表';
 
 -- 模型配置管理：接入通道表
-CREATE TABLE IF NOT EXISTS `ai_channel`
+CREATE TABLE `ai_channel`
 (
     `id`             bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `brand`          varchar(32)  NOT NULL DEFAULT '' COMMENT '厂商/品牌，仅用于展示分组',
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS `ai_channel`
   COLLATE = utf8mb4_unicode_ci COMMENT = 'AI 接入通道表';
 
 -- 模型配置管理：模型表
-CREATE TABLE IF NOT EXISTS `ai_model`
+CREATE TABLE `ai_model`
 (
     `id`                bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `channel_id`        bigint unsigned NOT NULL DEFAULT 0 COMMENT '所属接入通道ID',

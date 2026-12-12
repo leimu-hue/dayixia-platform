@@ -1,7 +1,7 @@
 -- 技能管理：技能表与技能资源表（详见 docs/hld/技能管理-后端/04-数据库设计.md）
 -- 只保存元数据与文件索引：SKILL.md 正文与资源内容在技能文件存储中，按 storage_key 读取
 -- active_name 生成列只承载「未删除记录名称唯一」：删除后置 NULL，名称立即可复用
-CREATE TABLE IF NOT EXISTS `ai_skill`
+CREATE TABLE `ai_skill`
 (
     `id`             bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `name`           varchar(64)   NOT NULL DEFAULT '' COMMENT '技能名称，kebab-case，未删除记录内唯一',
@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS `ai_skill`
 
 -- 技能管理：技能资源表
 -- 资源行是技能包快照，覆盖导入时物理替换；path 用 utf8mb4_bin 与文件系统大小写敏感保持一致
-CREATE TABLE IF NOT EXISTS `ai_skill_file`
+CREATE TABLE `ai_skill_file`
 (
     `id`             bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `skill_id`       bigint unsigned NOT NULL DEFAULT 0 COMMENT '所属技能ID',

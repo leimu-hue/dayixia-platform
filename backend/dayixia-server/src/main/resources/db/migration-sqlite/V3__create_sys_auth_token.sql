@@ -1,7 +1,7 @@
 -- 令牌治理（版本 3，SQLite 方言）：登录刷新令牌表
 -- 与 MySQL 目录 db/migration/V3__create_sys_auth_token.sql 语义等价
 -- 只保存令牌摘要，不保存明文；清理走物理删除，is_deleted 恒为 0
-CREATE TABLE IF NOT EXISTS sys_auth_token
+CREATE TABLE sys_auth_token
 (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,                      -- 主键ID
     user_id       INTEGER NOT NULL DEFAULT 0,                             -- 所属用户ID
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS sys_auth_token
     is_deleted    INTEGER NOT NULL DEFAULT 0                              -- 软删除标记：0-未删除，1-已删除
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_sys_auth_token_token_hash ON sys_auth_token (token_hash);
-CREATE INDEX IF NOT EXISTS idx_sys_auth_token_family_id ON sys_auth_token (family_id);
-CREATE INDEX IF NOT EXISTS idx_sys_auth_token_user_status ON sys_auth_token (user_id, status);
-CREATE INDEX IF NOT EXISTS idx_sys_auth_token_expire_time ON sys_auth_token (expire_time);
+CREATE UNIQUE INDEX uk_sys_auth_token_token_hash ON sys_auth_token (token_hash);
+CREATE INDEX idx_sys_auth_token_family_id ON sys_auth_token (family_id);
+CREATE INDEX idx_sys_auth_token_user_status ON sys_auth_token (user_id, status);
+CREATE INDEX idx_sys_auth_token_expire_time ON sys_auth_token (expire_time);

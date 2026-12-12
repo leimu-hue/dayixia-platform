@@ -21,9 +21,6 @@ spring:
   # 库结构唯一来源：版本化脚本随产物打包，启动期校验并执行
   flyway:
     enabled: true
-    # 存量库无历史表时按基线标记接入，不重建、不清库
-    baseline-on-migrate: true
-    baseline-version: 0
     # 已执行脚本被改动即拒绝启动
     validate-on-migrate: true
     clean-disabled: true

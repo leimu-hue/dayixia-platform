@@ -3,7 +3,7 @@
 -- 只保存元数据与文件索引：SKILL.md 正文与资源内容在技能文件存储中，按 storage_key 读取
 -- MySQL 的生成列 active_name 在 SQLite 用部分唯一索引表达：未删除记录名称唯一，软删除后名称可复用
 
-CREATE TABLE IF NOT EXISTS ai_skill
+CREATE TABLE ai_skill
 (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,                    -- 主键ID
     name            TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,           -- 技能名称，kebab-case，未删除记录内唯一
@@ -31,14 +31,14 @@ CREATE TABLE IF NOT EXISTS ai_skill
 );
 
 -- 未删除记录的名称唯一：与 MySQL 生成列 active_name 上的唯一索引等价
-CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_skill_active_name ON ai_skill (name) WHERE is_deleted = 0;
-CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_skill_storage_key ON ai_skill (storage_key);
-CREATE INDEX IF NOT EXISTS idx_ai_skill_status_sort ON ai_skill (status, sort, name);
-CREATE INDEX IF NOT EXISTS idx_ai_skill_source_type ON ai_skill (source_type);
+CREATE UNIQUE INDEX uk_ai_skill_active_name ON ai_skill (name) WHERE is_deleted = 0;
+CREATE UNIQUE INDEX uk_ai_skill_storage_key ON ai_skill (storage_key);
+CREATE INDEX idx_ai_skill_status_sort ON ai_skill (status, sort, name);
+CREATE INDEX idx_ai_skill_source_type ON ai_skill (source_type);
 
 -- 技能管理：技能资源表
 -- 资源行是技能包快照，覆盖导入时物理替换；path 保持大小写敏感（对应 MySQL 的 utf8mb4_bin）
-CREATE TABLE IF NOT EXISTS ai_skill_file
+CREATE TABLE ai_skill_file
 (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,                     -- 主键ID
     skill_id       INTEGER NOT NULL DEFAULT 0,                            -- 所属技能ID
@@ -52,4 +52,4 @@ CREATE TABLE IF NOT EXISTS ai_skill_file
     is_deleted     INTEGER NOT NULL DEFAULT 0                             -- 软删除标记；资源行固定为0
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_skill_file_skill_path ON ai_skill_file (skill_id, path);
+CREATE UNIQUE INDEX uk_ai_skill_file_skill_path ON ai_skill_file (skill_id, path);
