@@ -14,6 +14,8 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Arrays;
 import java.util.Locale;
@@ -77,6 +79,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Result<Void>> handleMaxUploadSize(MaxUploadSizeExceededException e, Locale locale) {
         log.warn("Upload size exceeded maxUploadSize={}", e.getMaxUploadSize());
         return build(ErrorCode.FILE_SIZE_EXCEEDED, new Object[0], locale);
+    }
+
+    /**
+     * 未映射的 URI 按 404 返回：已下线的接口与拼错的路径都属于这一类，不能被兜底成 500。
+     */
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<Result<Void>> handleNotMapped(Exception e, Locale locale) {
+        log.warn("No handler mapped path={}", e.getMessage());
+        return build(ErrorCode.API_NOT_FOUND, new Object[0], locale);
     }
 
     @ExceptionHandler(Exception.class)

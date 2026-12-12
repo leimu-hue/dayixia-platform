@@ -81,6 +81,10 @@ public enum ErrorCode {
      */
     SKILL_NOT_FOUND(40405, HttpStatus.NOT_FOUND),
     /**
+     * 请求的接口不存在（URI 未映射：已下线接口或拼错路径）。
+     */
+    API_NOT_FOUND(40400, HttpStatus.NOT_FOUND),
+    /**
      * 数据已存在（唯一约束冲突的通用兜底，不区分具体字段）。
      */
     DATA_CONFLICT(40900, HttpStatus.CONFLICT),
