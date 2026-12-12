@@ -47,7 +47,7 @@ public class RefreshTokenService {
     private static final int MAX_RAW_TOKEN_LENGTH = 512;
 
     /**
-     * 来源地址列长（兼容 IPv6 文本形式）。
+     * 来源地址列长（支持 IPv6 文本形式）。
      */
     private static final int MAX_CLIENT_IP_LENGTH = 45;
 

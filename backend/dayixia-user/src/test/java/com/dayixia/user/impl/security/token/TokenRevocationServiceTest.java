@@ -54,14 +54,6 @@ class TokenRevocationServiceTest {
     }
 
     @Test
-    void revokeToken_blankTokenId_isNoop() {
-        revocationService.revokeToken(null);
-        revocationService.revokeToken("");
-
-        assertThat(revocationService.isRevoked(1L, null, issuedAt(-10))).isFalse();
-    }
-
-    @Test
     void revokeUser_revokesTokensIssuedBeforeRevocation() {
         revocationService.revokeUser(1L);
 
@@ -84,14 +76,9 @@ class TokenRevocationServiceTest {
     }
 
     @Test
-    void isRevoked_legacyTokenWithoutTokenId_skipsBlacklistOnly() {
-        revocationService.revokeToken("jti-1");
-
-        assertThat(revocationService.isRevoked(1L, null, issuedAt(-10))).isFalse();
-
-        revocationService.revokeUser(1L);
-
-        assertThat(revocationService.isRevoked(1L, null, issuedAt(-10))).isTrue();
+    void isRevoked_missingTokenClaims_isRejected() {
+        assertThatThrownBy(() -> revocationService.isRevoked(1L, null, issuedAt(-10)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

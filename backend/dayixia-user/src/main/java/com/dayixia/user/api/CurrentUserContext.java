@@ -21,7 +21,7 @@ public interface CurrentUserContext {
     /**
      * 查询当前登录凭证的唯一标识（凭证级撤销用）。
      *
-     * @return 凭证唯一标识；未登录或存量凭证无标识返回空
+     * @return 凭证唯一标识；未登录返回空
      */
     Optional<String> currentTokenId();
 

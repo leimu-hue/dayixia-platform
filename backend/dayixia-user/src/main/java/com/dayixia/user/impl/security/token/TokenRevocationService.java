@@ -48,12 +48,9 @@ public class TokenRevocationService {
     /**
      * 凭证级撤销：仅失效指定凭证（登出）。
      *
-     * @param tokenId 凭证唯一标识；为空时无操作
+     * @param tokenId 凭证唯一标识
      */
     public void revokeToken(String tokenId) {
-        if (tokenId == null || tokenId.isBlank()) {
-            return;
-        }
         tokenRevokedCache.put(tokenId, Boolean.TRUE);
         log.info("Token revoked tokenId={}", tokenId);
     }
@@ -77,16 +74,16 @@ public class TokenRevocationService {
      * 撤销判定：凭证级黑名单优先，其次用户级时间戳。
      *
      * @param userId   用户 ID
-     * @param tokenId  凭证唯一标识（存量凭证为空）
-     * @param issuedAt 凭证签发时间（存量凭证为空）
+     * @param tokenId  凭证唯一标识
+     * @param issuedAt 凭证签发时间
      * @return true 表示已撤销，须拒绝
      */
     public boolean isRevoked(Long userId, String tokenId, Date issuedAt) {
-        if (tokenId != null && tokenRevokedCache.get(tokenId) != null) {
-            return true;
+        if (userId == null || tokenId == null || tokenId.isBlank() || issuedAt == null) {
+            throw new IllegalArgumentException("userId, tokenId and issuedAt are required");
         }
-        if (userId == null || issuedAt == null) {
-            return false;
+        if (tokenRevokedCache.get(tokenId) != null) {
+            return true;
         }
         Cache.ValueWrapper wrapper = userRevokedAtCache.get(userId);
         if (wrapper == null || !(wrapper.get() instanceof Instant revokedAt)) {

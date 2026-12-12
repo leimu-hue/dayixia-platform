@@ -275,15 +275,15 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void logout_legacyTokenWithoutId_revokesUserTokens() {
+    void logout_authenticatedContextWithoutTokenId_failsWithoutUserWideFallback() {
         when(currentUserContext.find()).thenReturn(Optional.of(new UserPrincipal(1L, "dayixia_001", Role.USER)));
         when(currentUserContext.currentTokenId()).thenReturn(Optional.empty());
-        when(refreshTokenService.revokeByRawToken("refresh-1", RevokeReason.LOGOUT)).thenReturn(true);
 
-        authService.logout("refresh-1");
+        assertThatThrownBy(() -> authService.logout("refresh-1"))
+                .isInstanceOf(IllegalStateException.class);
 
-        verify(tokenRevocationService).revokeUser(1L);
-        verify(tokenRevocationService, never()).revokeToken(any());
+        verify(tokenRevocationService, never()).revokeUser(any());
+        verify(refreshTokenService, never()).revokeByRawToken(any(), any());
     }
 
     @Test

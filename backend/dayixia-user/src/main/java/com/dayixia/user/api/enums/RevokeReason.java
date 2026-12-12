@@ -50,7 +50,7 @@ public enum RevokeReason {
      * 按库值解析原因。
      *
      * @param code 库值，可为 null
-     * @return 对应原因；null 按未作废处理，未知取值返回 {@link #NONE}（历史脏数据不阻断读链路）
+     * @return 对应原因；null 或空白按未作废处理，未知取值返回 null
      */
     public static RevokeReason ofCode(String code) {
         if (code == null || code.isBlank()) {
@@ -61,7 +61,7 @@ public enum RevokeReason {
                 return reason;
             }
         }
-        return NONE;
+        return null;
     }
 
     public String code() {

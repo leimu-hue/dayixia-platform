@@ -39,6 +39,6 @@ public class CurrentUserContextImpl implements CurrentUserContext {
         if (authentication == null || !(authentication.getDetails() instanceof TokenDetail detail)) {
             return Optional.empty();
         }
-        return Optional.ofNullable(detail.tokenId());
+        return Optional.of(detail.tokenId());
     }
 }

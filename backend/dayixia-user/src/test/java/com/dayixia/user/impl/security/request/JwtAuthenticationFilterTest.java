@@ -147,15 +147,4 @@ class JwtAuthenticationFilterTest {
         verifyNoInteractions(tokenProvider);
     }
 
-    @Test
-    void resolveAuthentication_legacyToken_revocationCheckedWithNullTokenId() throws Exception {
-        TokenDetail legacy = new TokenDetail(PRINCIPAL, null, null);
-        when(tokenProvider.parse("legacy")).thenReturn(legacy);
-        when(tokenRevocationService.isRevoked(1L, null, null)).thenReturn(false);
-
-        filter.doFilter(requestWithToken("legacy"), new MockHttpServletResponse(), capturingChain);
-
-        assertThat(captured.get()).isNotNull();
-        verify(tokenRevocationService).isRevoked(1L, null, null);
-    }
 }

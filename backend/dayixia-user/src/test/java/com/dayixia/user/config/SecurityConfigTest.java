@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
 
+import java.util.Date;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -26,7 +28,8 @@ import static org.mockito.Mockito.when;
 class SecurityConfigTest {
 
     private static final TokenDetail DETAIL =
-            new TokenDetail(new UserPrincipal(1L, "dayixia_001", Role.USER), "jti-1", null);
+            new TokenDetail(new UserPrincipal(1L, "dayixia_001", Role.USER), "jti-1",
+                    new Date(1_700_000_000_000L));
 
     private final JwtTokenProvider tokenProvider = mock(JwtTokenProvider.class);
     private final TokenRevocationService tokenRevocationService = mock(TokenRevocationService.class);
@@ -76,7 +79,7 @@ class SecurityConfigTest {
     @Test
     void resolveUnauthorizedCode_revokedToken_returnsTokenRevoked() {
         when(tokenProvider.parse("revoked")).thenReturn(DETAIL);
-        when(tokenRevocationService.isRevoked(1L, "jti-1", null)).thenReturn(true);
+        when(tokenRevocationService.isRevoked(1L, "jti-1", DETAIL.issuedAt())).thenReturn(true);
 
         ErrorCode code = securityConfig.resolveUnauthorizedCode(requestWithToken("revoked"));
 
@@ -97,7 +100,7 @@ class SecurityConfigTest {
     @Test
     void resolveUnauthorizedCode_validToken_returnsNotLoggedIn() {
         when(tokenProvider.parse("good")).thenReturn(DETAIL);
-        when(tokenRevocationService.isRevoked(1L, "jti-1", null)).thenReturn(false);
+        when(tokenRevocationService.isRevoked(1L, "jti-1", DETAIL.issuedAt())).thenReturn(false);
 
         ErrorCode code = securityConfig.resolveUnauthorizedCode(requestWithToken("good"));
 

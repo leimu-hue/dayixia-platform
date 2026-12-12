@@ -22,7 +22,7 @@ import java.util.UUID;
  * 登录凭证（JWT）签发与解析，认证体系中唯一的自研胶水层。
  *
  * <p>载荷：用户 ID、用户名、角色快照、唯一标识、类型声明、签发时间、过期时间；HS256 对称签名。
- * 解析允许 60 秒时钟漂移；类型声明缺失的存量凭证保持可解析（升级期不允许全量掉线）。
+ * 解析允许 60 秒时钟漂移；缺少必要声明的凭证按未登录拒绝。
  */
 @Component
 public class JwtTokenProvider {
@@ -70,7 +70,7 @@ public class JwtTokenProvider {
      * 解析访问令牌。
      *
      * @param token 令牌字符串
-     * @return 凭证细节模型（登录态 + 唯一标识 + 签发时间；存量凭证后两字段为空）
+     * @return 含登录态、唯一标识和签发时间的凭证细节
      * @throws BusinessException 令牌无效（未登录）或令牌过期（登录已过期）
      */
     public TokenDetail parse(String token) {
@@ -88,12 +88,20 @@ public class JwtTokenProvider {
             // 篡改、格式非法统一按未登录处理，不透出内部细节
             throw new BusinessException(ErrorCode.NOT_LOGGED_IN, e);
         }
-        String tokenType = claims.get(CLAIM_TOKEN_TYPE, String.class);
-        if (tokenType != null && !TOKEN_TYPE_ACCESS.equals(tokenType)) {
-            // 非访问令牌（如后续新增的其他令牌类型）不得建立登录态
+        String tokenType;
+        String tokenId;
+        Date issuedAt;
+        try {
+            tokenType = claims.get(CLAIM_TOKEN_TYPE, String.class);
+            tokenId = claims.getId();
+            issuedAt = claims.getIssuedAt();
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new BusinessException(ErrorCode.NOT_LOGGED_IN, e);
+        }
+        if (!TOKEN_TYPE_ACCESS.equals(tokenType) || tokenId == null || tokenId.isBlank() || issuedAt == null) {
             throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
         }
-        return new TokenDetail(toPrincipal(claims), claims.getId(), claims.getIssuedAt());
+        return new TokenDetail(toPrincipal(claims), tokenId, issuedAt);
     }
 
     private UserPrincipal toPrincipal(Claims claims) {

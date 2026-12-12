@@ -70,20 +70,54 @@ class JwtTokenProviderTest {
     }
 
     @Test
-    void parse_legacyTokenWithoutTokenId_compatible() {
-        String legacy = Jwts.builder()
+    void parse_tokenWithoutTypeClaim_isRejected() {
+        String token = Jwts.builder()
                 .subject("1")
                 .claim("username", "dayixia_001")
                 .claim("role", "user")
+                .id("jti")
+                .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + 60_000))
                 .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
                 .compact();
 
-        TokenDetail detail = tokenProvider.parse(legacy);
+        assertThatThrownBy(() -> tokenProvider.parse(token))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_LOGGED_IN));
+    }
 
-        assertThat(detail.principal().id()).isEqualTo(1L);
-        assertThat(detail.tokenId()).isNull();
-        assertThat(detail.issuedAt()).isNull();
+    @Test
+    void parse_tokenWithoutIdClaim_isRejected() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("username", "dayixia_001")
+                .claim("role", "user")
+                .claim("typ", "access")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .compact();
+
+        assertThatThrownBy(() -> tokenProvider.parse(token))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_LOGGED_IN));
+    }
+
+    @Test
+    void parse_tokenWithoutIssuedAtClaim_isRejected() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("username", "dayixia_001")
+                .claim("role", "user")
+                .claim("typ", "access")
+                .id("jti")
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .compact();
+
+        assertThatThrownBy(() -> tokenProvider.parse(token))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_LOGGED_IN));
     }
 
     @Test
@@ -109,6 +143,7 @@ class JwtTokenProviderTest {
                 .claim("username", "dayixia_001")
                 .claim("role", "user")
                 .claim("typ", "access")
+                .id("jti")
                 .issuedAt(new Date(System.currentTimeMillis() - 60_000))
                 .expiration(new Date(System.currentTimeMillis() - 30_000))
                 .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)

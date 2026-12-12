@@ -123,11 +123,9 @@ public class AuthServiceImpl implements AuthService {
         Optional<UserPrincipal> currentUser = currentUserContext.find();
         Optional<String> tokenId = currentUserContext.currentTokenId();
         Long userId = currentUser.map(UserPrincipal::id).orElse(null);
-        if (tokenId.isPresent()) {
-            tokenRevocationService.revokeToken(tokenId.get());
-        } else if (userId != null) {
-            // 存量凭证无唯一标识，按用户级撤销兜底（保守失效该用户全部凭证）
-            tokenRevocationService.revokeUser(userId);
+        if (currentUser.isPresent()) {
+            tokenRevocationService.revokeToken(tokenId.orElseThrow(
+                    () -> new IllegalStateException("Authenticated request is missing its token id")));
         }
         // 刷新令牌按族作废：命中 Cookie 中的刷新令牌即整族失效，查不到再按用户兜底
         boolean familyRevoked = refreshTokenService.revokeByRawToken(refreshToken, RevokeReason.LOGOUT);

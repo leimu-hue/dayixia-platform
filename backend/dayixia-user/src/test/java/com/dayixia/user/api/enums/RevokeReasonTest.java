@@ -33,11 +33,11 @@ class RevokeReasonTest {
     }
 
     @Test
-    void ofCode_blankOrUnknown_fallsBackToNone() {
+    void ofCode_blankMeansNone_unknownCodeIsNotRecognized() {
         assertThat(RevokeReason.ofCode(null)).isEqualTo(RevokeReason.NONE);
         assertThat(RevokeReason.ofCode("")).isEqualTo(RevokeReason.NONE);
         assertThat(RevokeReason.ofCode("  ")).isEqualTo(RevokeReason.NONE);
-        assertThat(RevokeReason.ofCode("LEGACY_UNKNOWN_REASON")).isEqualTo(RevokeReason.NONE);
+        assertThat(RevokeReason.ofCode("UNKNOWN_REASON")).isNull();
     }
 
     @Test
