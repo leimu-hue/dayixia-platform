@@ -21,7 +21,7 @@ class SkillPropertiesBindingTest {
             .withUserConfiguration(BindingConfig.class);
 
     @Test
-    void bindsSkillImportCatalogAndStorageProperties() {
+    void bindsSkillImportAndCatalogProperties() {
         runner.withPropertyValues(
                         "dayixia.ai.skill.import.max-package-size=10MB",
                         "dayixia.ai.skill.import.max-extracted-size=10MB",
@@ -40,8 +40,7 @@ class SkillPropertiesBindingTest {
                         "dayixia.ai.skill.import.user-agent=dayixia-skill-importer/1.0",
                         "dayixia.ai.skill.import.text-extensions[0]=md",
                         "dayixia.ai.skill.import.text-extensions[1]=yaml",
-                        "dayixia.ai.skill.catalog.description-max-length=500",
-                        "dayixia.ai.skill.storage.root=./data/skills")
+                        "dayixia.ai.skill.catalog.description-max-length=500")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     SkillImportProperties properties = context.getBean(SkillImportProperties.class);
@@ -53,7 +52,6 @@ class SkillPropertiesBindingTest {
                     assertThat(properties.allowLocalAddress()).isTrue();
                     assertThat(properties.textExtensions()).containsExactly("md", "yaml");
                     assertThat(context.getBean(SkillCatalogProperties.class).descriptionMaxLength()).isEqualTo(500);
-                    assertThat(context.getBean(SkillStorageProperties.class).root()).isEqualTo("./data/skills");
                 });
     }
 
@@ -65,14 +63,11 @@ class SkillPropertiesBindingTest {
             assertThat(properties.maxFiles()).isEqualTo(200);
             assertThat(properties.readTimeout()).isEqualTo(Duration.ofSeconds(180));
             assertThat(context.getBean(SkillCatalogProperties.class).descriptionMaxLength()).isEqualTo(500);
-            assertThat(context.getBean(SkillStorageProperties.class).root())
-                    .isEqualTo(SkillStorageProperties.DEFAULT_ROOT);
         });
     }
 
     @Configuration
-    @EnableConfigurationProperties({SkillImportProperties.class, SkillCatalogProperties.class,
-            SkillStorageProperties.class})
+    @EnableConfigurationProperties({SkillImportProperties.class, SkillCatalogProperties.class})
     static class BindingConfig {
     }
 }

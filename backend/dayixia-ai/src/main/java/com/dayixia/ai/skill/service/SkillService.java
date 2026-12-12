@@ -10,7 +10,7 @@ import com.dayixia.ai.skill.entity.AiSkillFile;
 import com.dayixia.ai.skill.importer.SkillPackageReader;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
-import com.dayixia.ai.skill.storage.SkillStorage;
+import com.dayixia.ai.skill.storage.ResourceSkillStorage;
 import com.dayixia.ai.skill.support.SkillDigest;
 import com.dayixia.ai.skill.support.SkillStorageCleaner;
 import com.dayixia.common.ErrorCode;
@@ -30,7 +30,7 @@ import java.util.List;
  * 技能管理服务：分页、详情、资源预览、元数据编辑、启停与删除。
  *
  * <p>名称、正文、资源与来源不可通过编辑接口修改，只能重新导入或同步；
- * 删除为逻辑删除，资源索引行在同一事务内物理删除，文件目录提交后清理。
+ * 删除为逻辑删除，资源索引行在同一事务内物理删除，资源清理由通用队列异步执行。
  */
 @Slf4j
 @Service
@@ -40,7 +40,7 @@ public class SkillService {
     private final AiSkillMapper skillMapper;
     private final AiSkillFileMapper fileMapper;
     private final SkillConverter converter;
-    private final SkillStorage storage;
+    private final ResourceSkillStorage storage;
     private final SkillStorageCleaner storageCleaner;
 
     private static void verify(byte[] bytes, Integer expectedSize, String expectedSha256, String path) {
@@ -121,7 +121,7 @@ public class SkillService {
                 .filter(file -> file.getPath().equals(relativePath))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.SKILL_NOT_FOUND, relativePath));
-        byte[] bytes = storage.read(skill.getStorageKey(), relativePath);
+        byte[] bytes = storage.read(skill.getResourceRef(), relativePath);
         verify(bytes, matched.getSize(), matched.getSha256(), relativePath);
         return new SkillResourceVO(relativePath, new String(bytes, StandardCharsets.UTF_8), bytes.length);
     }
@@ -174,7 +174,7 @@ public class SkillService {
     }
 
     /**
-     * 逻辑删除技能；资源索引行同事务物理删除，文件目录提交后清理。
+     * 逻辑删除技能；资源索引行同事务物理删除并登记异步资源清理。
      *
      * @param id 技能 ID
      * @throws BusinessException 技能不存在
@@ -186,7 +186,7 @@ public class SkillService {
             throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, id);
         }
         fileMapper.deleteBySkillId(id);
-        storageCleaner.deleteAfterCommit(skill.getStorageKey());
+        storageCleaner.requestDelete(skill.getResourceRef());
         log.info("Skill deleted skillId={} name={}", id, skill.getName());
     }
 
@@ -199,7 +199,7 @@ public class SkillService {
     }
 
     private String readEntry(AiSkill skill) {
-        byte[] bytes = storage.read(skill.getStorageKey(), SkillPackageReader.ENTRY_FILE);
+        byte[] bytes = storage.read(skill.getResourceRef(), SkillPackageReader.ENTRY_FILE);
         verify(bytes, skill.getEntrySize(), skill.getEntrySha256(), SkillPackageReader.ENTRY_FILE);
         return new String(bytes, StandardCharsets.UTF_8);
     }

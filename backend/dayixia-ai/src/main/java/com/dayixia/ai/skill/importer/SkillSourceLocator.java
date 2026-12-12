@@ -110,7 +110,7 @@ public class SkillSourceLocator {
      *
      * @param url          远程地址
      * @param refOverride  请求参数中的 ref，优先于地址中的值
-     * @param pathOverride 请求参数中的 path，优先于地址中的值
+     * @param pathOverride 请求参数中的 path（来源内子目录 / 扫描根），优先于地址中的值
      * @return 来源定位信息
      * @throws BusinessException 地址不合法或来源不支持
      */
@@ -120,7 +120,7 @@ public class SkillSourceLocator {
         if (GITHUB_HOST.equals(host) && isGithubPage(uri.getPath())) {
             return locateGithub(uri, refOverride, pathOverride);
         }
-        return locateDirect(uri);
+        return locateDirect(uri, pathOverride);
     }
 
     private SkillSourceLocation locateGithub(URI uri, String refOverride, String pathOverride) {
@@ -134,35 +134,41 @@ public class SkillSourceLocator {
             throw unsupported();
         }
         String ref = "";
-        String path = "";
+        String scanRoot = "";
         if (segments.size() > 2) {
             String kind = segments.get(2);
             if ((!TREE.equals(kind) && !BLOB.equals(kind)) || segments.size() < 4) {
                 throw unsupported();
             }
             ref = segments.get(3);
-            path = String.join("/", segments.subList(4, segments.size()));
-            if (BLOB.equals(kind) && path.toLowerCase(Locale.ROOT).endsWith(".md")) {
-                path = SkillPaths.parentOf(path);
+            scanRoot = String.join("/", segments.subList(4, segments.size()));
+            if (BLOB.equals(kind) && scanRoot.toLowerCase(Locale.ROOT).endsWith(".md")) {
+                scanRoot = SkillPaths.parentOf(scanRoot);
             }
         }
         if (refOverride != null && !refOverride.isBlank()) {
             ref = refOverride.trim();
         }
-        path = SkillPaths.normalizeRelative(pathOverride != null && !pathOverride.isBlank() ? pathOverride : path);
+        scanRoot = SkillPaths.normalizeRelative(pathOverride != null && !pathOverride.isBlank() ? pathOverride : scanRoot);
         if (!ref.isEmpty() && !REF_PART.matcher(ref).matches()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "ref");
         }
-        return new SkillSourceLocation(SkillSourceType.GITHUB, normalizeUrl(uri), owner, repo, ref, path,
+        return new SkillSourceLocation(SkillSourceType.GITHUB, normalizeUrl(uri), owner, repo, ref, scanRoot,
                 repo + ".zip");
     }
 
-    private SkillSourceLocation locateDirect(URI uri) {
+    /**
+     * 直链：{@code path} 只对压缩包生效，作为包内子目录与扫描根；单文件 {@code SKILL.md} 忽略该值。
+     */
+    private SkillSourceLocation locateDirect(URI uri, String pathOverride) {
         String path = uri.getPath() == null ? "" : uri.getPath();
         if (!endsWithDirectExtension(path)) {
             throw unsupported();
         }
-        return new SkillSourceLocation(SkillSourceType.URL, normalizeUrl(uri), "", "", "", "",
-                SkillPaths.fileNameOf(path));
+        String filename = SkillPaths.fileNameOf(path);
+        String scanRoot = filename.toLowerCase(Locale.ROOT).endsWith(".md")
+                ? ""
+                : SkillPaths.normalizeRelative(pathOverride);
+        return new SkillSourceLocation(SkillSourceType.URL, normalizeUrl(uri), "", "", "", scanRoot, filename);
     }
 }

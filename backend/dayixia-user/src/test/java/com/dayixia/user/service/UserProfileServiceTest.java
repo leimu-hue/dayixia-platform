@@ -5,6 +5,7 @@ import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.user.api.enums.RevokeReason;
 import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.FileStorage;
 import com.dayixia.user.api.model.ChangePasswordRequest;
 import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserProfileVO;
@@ -40,6 +41,8 @@ class UserProfileServiceTest {
     @Mock
     private UserMapper userMapper;
     @Mock
+    private FileStorage fileStorage;
+    @Mock
     private PasswordEncoder passwordEncoder;
     @Mock
     private TokenRevocationService tokenRevocationService;
@@ -49,7 +52,7 @@ class UserProfileServiceTest {
 
     @BeforeEach
     void setUp() {
-        userProfileService = new UserProfileService(userMapper, userConverter, passwordEncoder,
+        userProfileService = new UserProfileService(userMapper, fileStorage, userConverter, passwordEncoder,
                 tokenRevocationService, refreshTokenService);
     }
 
@@ -86,16 +89,20 @@ class UserProfileServiceTest {
         ArgumentCaptor<SysUser> captor = ArgumentCaptor.forClass(SysUser.class);
         verify(userMapper).updateById(captor.capture());
         assertThat(captor.getValue().getNickname()).isEqualTo("新昵称");
+        verify(fileStorage, never()).requestDeleteAvatar(any());
     }
 
     @Test
     void updateProfile_avatarBlank_clearsAvatar() {
-        when(userMapper.selectProfileById(1L)).thenReturn(existingUser());
+        SysUser existing = existingUser();
+        existing.setAvatar("/api/files/avatars/" + "a".repeat(32) + ".png");
+        when(userMapper.selectProfileById(1L)).thenReturn(existing);
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
 
         UserProfileVO profile = userProfileService.updateProfile(1L, new UpdateProfileRequest("小搭", ""));
 
         assertThat(profile.avatar()).isEmpty();
+        verify(fileStorage).requestDeleteAvatar("/api/files/avatars/" + "a".repeat(32) + ".png");
     }
 
     @Test

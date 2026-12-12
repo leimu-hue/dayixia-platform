@@ -1,14 +1,17 @@
 import { IMPORT_TIMEOUT_MS, request } from '@/api/client'
 import type {
   Skill,
+  SkillBatch,
+  SkillBatchCommitPayload,
+  SkillBatchCommitResult,
+  SkillBatchListResult,
+  SkillBatchRemotePayload,
   SkillDetail,
-  SkillImportResult,
   SkillPageQuery,
   SkillPageResult,
-  SkillRemoteImportPayload,
+  SkillResyncResult,
   SkillResource,
   SkillUpdatePayload,
-  SkillUploadPayload,
 } from '@/api/types/skill'
 import type { EnabledStatus } from '@/api/types/common'
 
@@ -39,27 +42,56 @@ export function fetchSkill(id: number): Promise<SkillDetail> {
   return request<SkillDetail>(`/admin/ai/skills/${id}`)
 }
 
-/** 上传 ZIP / Markdown 导入技能（2.3） */
-export function importSkillPackage(payload: SkillUploadPayload): Promise<SkillImportResult> {
+/**
+ * 上传技能包创建暂存批次。
+ *
+ * <p>只建立暂存批次并扫描候选，不写入正式技能库；同一管理员已有未完成批次时返回 42218。
+ */
+export function prepareSkillBatchUpload(file: File): Promise<SkillBatch> {
   const form = new FormData()
-  form.append('file', payload.file)
-  if (payload.path) form.append('path', payload.path)
-  form.append('overwrite', String(payload.overwrite))
-  return request<SkillImportResult>(
-    '/admin/ai/skills/import',
-    { method: 'POST', body: form },
+  form.append('file', file)
+  return request<SkillBatch>('/admin/ai/skills/imports/upload', { method: 'POST', body: form }, IMPORT_TIMEOUT_MS)
+}
+
+/** 从 GitHub / HTTPS 地址创建暂存批次：取源与扫描一次完成，后续查询不再访问外部来源 */
+export function prepareSkillBatchRemote(payload: SkillBatchRemotePayload): Promise<SkillBatch> {
+  return request<SkillBatch>(
+    '/admin/ai/skills/imports/remote',
+    { method: 'POST', body: JSON.stringify(payload) },
     IMPORT_TIMEOUT_MS,
   )
 }
 
-/** 从 GitHub / HTTPS 地址导入技能（2.4） */
-export function importSkillRemote(payload: SkillRemoteImportPayload): Promise<SkillImportResult> {
-  return request<SkillImportResult>(
-    '/admin/ai/skills/import/remote',
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
+/** 查询可继续的暂存批次：打开导入弹窗先调它，最多 1 条 */
+export function fetchResumableSkillBatches(): Promise<SkillBatchListResult> {
+  return request<SkillBatchListResult>('/admin/ai/skills/imports')
+}
+
+/** 查询暂存批次与候选清单：候选超过单页上限时按页取回 */
+export function fetchSkillBatch(
+  batchId: string,
+  candidatePage = 1,
+  candidateSize?: number,
+): Promise<SkillBatch> {
+  const query = new URLSearchParams()
+  query.set('candidatePage', String(candidatePage))
+  if (candidateSize !== undefined) query.set('candidateSize', String(candidateSize))
+  return request<SkillBatch>(`/admin/ai/skills/imports/${batchId}?${query.toString()}`)
+}
+
+/** 放弃暂存批次：释放活跃槽位，已写入平台的技能不受影响 */
+export function abandonSkillBatch(batchId: string): Promise<null> {
+  return request<null>(`/admin/ai/skills/imports/${batchId}`, { method: 'DELETE' })
+}
+
+/** 批量提交暂存技能：逐项独立判定，单项失败不影响其它项 */
+export function commitSkillBatch(
+  batchId: string,
+  payload: SkillBatchCommitPayload,
+): Promise<SkillBatchCommitResult> {
+  return request<SkillBatchCommitResult>(
+    `/admin/ai/skills/imports/${batchId}/commit`,
+    { method: 'POST', body: JSON.stringify(payload) },
     IMPORT_TIMEOUT_MS,
   )
 }
@@ -85,9 +117,9 @@ export function deleteSkill(id: number): Promise<null> {
   return request<null>(`/admin/ai/skills/${id}`, { method: 'DELETE' })
 }
 
-/** 按原来源重新同步远程技能（2.9）：上传来源会返回 42212 */
-export function resyncSkill(id: number): Promise<SkillImportResult> {
-  return request<SkillImportResult>(`/admin/ai/skills/${id}/resync`, { method: 'POST' })
+/** 按原来源重新同步远程技能（2.8）：上传来源会返回 42212；结果与导入结果结构分离 */
+export function resyncSkill(id: number): Promise<SkillResyncResult> {
+  return request<SkillResyncResult>(`/admin/ai/skills/${id}/resync`, { method: 'POST' }, IMPORT_TIMEOUT_MS)
 }
 
 /** 预览技能文本资源（2.8）：路径必须属于该技能，单文件不超过 1 MB */

@@ -6,7 +6,12 @@ vi.mock('@/api/client', () => ({
 }))
 
 import { request } from '@/api/client'
-import { encodeResourcePath, importSkillRemote } from '@/api/skill'
+import {
+  commitSkillBatch,
+  encodeResourcePath,
+  fetchSkillBatch,
+  prepareSkillBatchRemote,
+} from '@/api/skill'
 
 describe('encodeResourcePath', () => {
   it('保留路径分隔符，只转义每一段', () => {
@@ -30,19 +35,45 @@ describe('encodeResourcePath', () => {
   })
 })
 
-describe('importSkillRemote', () => {
-  it('远程导入使用长超时', async () => {
+describe('批次接口', () => {
+  it('远程准备使用长超时且不带覆盖开关', async () => {
     vi.mocked(request).mockClear()
 
-    await importSkillRemote({
+    await prepareSkillBatchRemote({
       url: 'https://github.com/vercel-labs/agent-skills',
-      overwrite: false,
+      ref: 'main',
     })
 
     expect(request).toHaveBeenCalledWith(
-      '/admin/ai/skills/import/remote',
-      expect.objectContaining({ method: 'POST' }),
+      '/admin/ai/skills/imports/remote',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ url: 'https://github.com/vercel-labs/agent-skills', ref: 'main' }),
+      }),
       180_000,
     )
+  })
+
+  it('批量提交走 commits 路径并携带勾选项', async () => {
+    vi.mocked(request).mockClear()
+
+    await commitSkillBatch('abc', { candidateIds: ['1', '2'], overwrite: true })
+
+    expect(request).toHaveBeenCalledWith(
+      '/admin/ai/skills/imports/abc/commit',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ candidateIds: ['1', '2'], overwrite: true }),
+      }),
+      180_000,
+    )
+  })
+
+  it('查询批次按候选页传参', async () => {
+    vi.mocked(request).mockClear()
+
+    await fetchSkillBatch('abc', 2, 5)
+
+    expect(request).toHaveBeenCalledWith('/admin/ai/skills/imports/abc?candidatePage=2&candidateSize=5')
   })
 })

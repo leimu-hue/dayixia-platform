@@ -5,7 +5,7 @@ import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
-import com.dayixia.ai.skill.storage.SkillStorage;
+import com.dayixia.ai.skill.storage.ResourceSkillStorage;
 import com.dayixia.ai.skill.support.SkillDigest;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.enums.EnabledStatus;
@@ -36,7 +36,7 @@ class SkillCatalogServiceTest {
     @Mock
     private AiSkillFileMapper fileMapper;
     @Mock
-    private SkillStorage storage;
+    private ResourceSkillStorage storage;
     @Mock
     private SkillConverter converter;
     @Mock
@@ -49,7 +49,7 @@ class SkillCatalogServiceTest {
         skill.setId(1L);
         skill.setName("admin-page-builder");
         skill.setDescription("desc");
-        skill.setStorageKey("admin-page-builder/1-uuid");
+        skill.setResourceRef("a".repeat(32));
         skill.setStatus(status);
         return skill;
     }
@@ -110,7 +110,7 @@ class SkillCatalogServiceTest {
         skill.setEntrySha256(SkillDigest.sha256(content));
         when(skillMapper.selectByName("admin-page-builder")).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.read("admin-page-builder/1-uuid", "SKILL.md")).thenReturn(content);
+        when(storage.read("a".repeat(32), "SKILL.md")).thenReturn(content);
         when(renderer.renderSkillContent(any())).thenReturn("<skill_content/>");
 
         String rendered = catalogService.renderForNames(
@@ -138,13 +138,13 @@ class SkillCatalogServiceTest {
         skill.setEntrySha256(SkillDigest.sha256(content));
         when(skillMapper.selectByName("admin-page-builder")).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.read("admin-page-builder/1-uuid", "SKILL.md")).thenReturn(content);
+        when(storage.read("a".repeat(32), "SKILL.md")).thenReturn(content);
 
         assertThatThrownBy(() -> catalogService.readResource("admin-page-builder", "../secret.md",
                 Set.of("admin-page-builder")))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
                         .isEqualTo(ErrorCode.SKILL_NOT_FOUND));
-        verify(storage, never()).read("admin-page-builder/1-uuid", "../secret.md");
+        verify(storage, never()).read("a".repeat(32), "../secret.md");
     }
 }

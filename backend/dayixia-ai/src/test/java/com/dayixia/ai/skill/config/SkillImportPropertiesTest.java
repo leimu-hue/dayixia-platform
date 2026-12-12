@@ -17,7 +17,7 @@ class SkillImportPropertiesTest {
     @Test
     void defaultsApplyWhenAllValuesMissing() {
         SkillImportProperties properties = new SkillImportProperties(
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
         assertThat(properties.maxPackageSize()).isEqualTo(DataSize.ofMegabytes(10));
         assertThat(properties.maxExtractedSize()).isEqualTo(DataSize.ofMegabytes(10));
@@ -36,13 +36,15 @@ class SkillImportPropertiesTest {
         assertThat(properties.userAgent()).isEqualTo("dayixia-skill-importer/1.0");
         assertThat(properties.textExtensions()).containsExactly(
                 "md", "markdown", "txt", "json", "yaml", "yml", "csv", "tsv", "xml");
+        assertThat(properties.maxCandidates()).isEqualTo(5);
+        assertThat(properties.maxBatchSize()).isEqualTo(20);
     }
 
     @Test
     void textExtensionsAreNormalizedAndDeduplicated() {
         SkillImportProperties properties = new SkillImportProperties(null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null,
-                List.of(" .MD ", "TXT", "txt", "", "  "));
+                List.of(" .MD ", "TXT", "txt", "", "  "), null, null);
 
         assertThat(properties.textExtensions()).containsExactly("md", "txt");
     }
@@ -51,7 +53,8 @@ class SkillImportPropertiesTest {
     void nonPositiveValuesFallBackAndHostsAreNormalized() {
         SkillImportProperties properties = new SkillImportProperties(
                 DataSize.ofBytes(0), null, null, null, 0, -1, Duration.ZERO, Duration.ofSeconds(-1), 99,
-                List.of(" Gitee.com ", "  "), true, "https://api.github.com/", " ghp_token ", " agent/2.0 ", null);
+                List.of(" Gitee.com ", "  "), true, "https://api.github.com/", " ghp_token ", " agent/2.0 ", null,
+                null, null);
 
         assertThat(properties.maxPackageSize()).isEqualTo(DataSize.ofMegabytes(10));
         assertThat(properties.maxFiles()).isEqualTo(200);
@@ -69,15 +72,28 @@ class SkillImportPropertiesTest {
     @Test
     void githubTokenNeverAppearsInToString() {
         SkillImportProperties properties = new SkillImportProperties(null, null, null, null, null, null, null,
-                null, null, null, null, null, "ghp_secret", null, null);
+                null, null, null, null, null, "ghp_secret", null, null, null, null);
 
         assertThat(properties.toString()).contains("githubToken=***").doesNotContain("ghp_secret");
     }
 
     @Test
+    void batchLimitsFallBackAndAreCapped() {
+        SkillImportProperties zero = new SkillImportProperties(null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, 0, -1);
+        assertThat(zero.maxCandidates()).isEqualTo(5);
+        assertThat(zero.maxBatchSize()).isEqualTo(20);
+
+        SkillImportProperties capped = new SkillImportProperties(null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, 999, 999);
+        assertThat(capped.maxCandidates()).isEqualTo(50);
+        assertThat(capped.maxBatchSize()).isEqualTo(50);
+    }
+
+    @Test
     void nonHttpsGithubApiBaseUrlFailsFast() {
         assertThatThrownBy(() -> new SkillImportProperties(null, null, null, null, null, null, null, null, null,
-                null, null, "http://api.github.com", null, null, null))
+                null, null, "http://api.github.com", null, null, null, null, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("https");
     }
@@ -89,8 +105,4 @@ class SkillImportPropertiesTest {
         assertThat(new SkillCatalogProperties(5000).descriptionMaxLength()).isEqualTo(1000);
     }
 
-    @Test
-    void storageRootFallsBackToDefault() {
-        assertThat(new SkillStorageProperties("  ").root()).isEqualTo(SkillStorageProperties.DEFAULT_ROOT);
-    }
 }

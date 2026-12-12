@@ -41,7 +41,6 @@ services:
       JWT_SECRET: "${JWT_SECRET:?缺少 JWT_SECRET，请在 .env 中填写}"
       AI_CONFIG_SECRET: "${AI_CONFIG_SECRET:?缺少 AI_CONFIG_SECRET，请在 .env 中填写}"
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      STORAGE_LOCAL_ROOT: /app/data/files
       SKILL_STORAGE_ROOT: /app/data/skills
       LOG_PATH: /app/logs
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75}

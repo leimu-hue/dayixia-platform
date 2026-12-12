@@ -2,12 +2,13 @@ package com.dayixia.ai.skill.importer.source;
 
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.domain.SkillSourceCommand;
-import com.dayixia.ai.skill.domain.SkillSourcePayload;
+import com.dayixia.ai.skill.domain.SkillSourceDownload;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.importer.RemoteSkillFetcher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -37,12 +38,12 @@ public class RemoteSkillSourceStrategy implements SkillSourceStrategy {
     }
 
     @Override
-    public SkillSourcePayload fetch(SkillSourceCommand command) {
-        return fetcher.fetch(command.url(), command.ref(), command.path());
+    public SkillSourceDownload fetch(SkillSourceCommand command, Path target) {
+        return fetcher.fetchTo(command.url(), command.ref(), command.path(), target);
     }
 
     @Override
-    public SkillSourcePayload resync(AiSkill skill) {
-        return fetcher.fetch(skill.getSourceUrl(), skill.getSourceRef(), skill.getSourcePath());
+    public SkillSourceDownload resync(AiSkill skill, Path target) {
+        return fetcher.fetchTo(skill.getSourceUrl(), skill.getSourceRef(), null, target);
     }
 }

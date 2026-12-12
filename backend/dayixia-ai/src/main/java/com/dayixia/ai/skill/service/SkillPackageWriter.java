@@ -1,6 +1,5 @@
 package com.dayixia.ai.skill.service;
 
-import com.dayixia.ai.skill.api.model.SkillImportResultVO;
 import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.domain.*;
 import com.dayixia.ai.skill.entity.AiSkill;
@@ -8,7 +7,7 @@ import com.dayixia.ai.skill.entity.AiSkillFile;
 import com.dayixia.ai.skill.importer.SkillPackageReader;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
-import com.dayixia.ai.skill.storage.SkillStorage;
+import com.dayixia.ai.skill.storage.ResourceSkillStorage;
 import com.dayixia.ai.skill.support.SkillDigest;
 import com.dayixia.ai.skill.support.SkillStorageCleaner;
 import com.dayixia.common.ErrorCode;
@@ -24,7 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
- * 技能包写入：文件先落盘，索引在事务内写入，提交后清理旧目录。
+ * 技能包写入：生成新的不可变资源版本，索引更新与旧资源清理登记在同一事务提交。
  *
  * <p>同名冲突由数据库唯一约束兜底（{@code uk_ai_skill_active_name}），服务层不依赖「先查后插」；
  * 摘要相同不写文件、不写索引、不升版本，只同步描述、使用提示与 metadata。
@@ -45,7 +44,7 @@ public class SkillPackageWriter {
 
     private final AiSkillMapper skillMapper;
     private final AiSkillFileMapper fileMapper;
-    private final SkillStorage storage;
+    private final ResourceSkillStorage storage;
     private final SkillStorageCleaner storageCleaner;
     private final SkillConverter converter;
 
@@ -55,7 +54,7 @@ public class SkillPackageWriter {
         skill.setWhenToUse(pkg.frontmatter().whenToUse());
         skill.setMetadata(pkg.frontmatter().metadataJson());
         skill.setPackageDigest(digest);
-        skill.setStorageKey(stored.storageKey());
+        skill.setResourceRef(stored.resourceRef());
         skill.setEntrySize(entryText.getBytes(StandardCharsets.UTF_8).length);
         skill.setEntrySha256(SkillDigest.sha256(entryText));
         skill.setFileCount(stored.fileCount());
@@ -63,11 +62,11 @@ public class SkillPackageWriter {
         skill.setRevision(revision);
     }
 
-    private static void applySourceFields(AiSkill skill, SkillSourcePayload source) {
+    private static void applySourceFields(AiSkill skill, SkillSourcePayload source, String sourcePath) {
         skill.setSourceType(source.sourceType());
-        skill.setSourceUrl(source.sourceUrl() == null ? "" : source.sourceUrl());
-        skill.setSourceRef(source.sourceRef() == null ? "" : source.sourceRef());
-        skill.setSourcePath(source.sourcePath() == null ? "" : source.sourcePath());
+        skill.setSourceUrl(source.sourceUrl());
+        skill.setSourceRef(source.sourceRef());
+        skill.setSourcePath(sourcePath == null ? "" : sourcePath);
     }
 
     private static Map<String, String> toFiles(String entryText, List<SkillFileContent> files) {
@@ -84,14 +83,16 @@ public class SkillPackageWriter {
     /**
      * 写入一个技能包。
      *
-     * @param pkg       解析后的技能包
-     * @param source    取源结果（来源类型、地址、ref、子路径）
-     * @param overwrite 同名技能已存在时是否覆盖
-     * @return 导入结果（新建 / 覆盖 / 无变化 + 警告）
+     * @param pkg        解析后的技能包
+     * @param source     来源元数据（来源类型、地址、版本标识；批次扫描根不写入正式记录）
+     * @param sourcePath 该技能在来源内的完整目录，原样写入 {@code ai_skill.source_path}，供重新同步定位
+     * @param overwrite  同名技能已存在时是否覆盖
+     * @return 单项写入结果（新建 / 覆盖 / 无变化 + 警告）
      * @throws BusinessException 名称冲突、技能不存在或文件写入失败
      */
     @Transactional
-    public SkillImportResultVO write(SkillPackage pkg, SkillSourcePayload source, boolean overwrite) {
+    public SkillWriteResult write(SkillPackage pkg, SkillSourcePayload source, String sourcePath,
+                                  boolean overwrite) {
         SkillFrontmatter frontmatter = pkg.frontmatter();
         String name = frontmatter.name();
         AiSkill existing = skillMapper.selectByName(name);
@@ -108,26 +109,25 @@ public class SkillPackageWriter {
         try {
             Long skillId;
             if (existing == null) {
-                skillId = insertSkill(pkg, source, digest, entryText, stored, revision);
+                skillId = insertSkill(pkg, source, sourcePath, digest, entryText, stored, revision);
             } else {
-                skillId = replaceSkill(existing, pkg, source, digest, entryText, stored, revision);
+                skillId = replaceSkill(existing, pkg, source, sourcePath, digest, entryText, stored, revision);
             }
             replaceFiles(skillId, pkg.files());
             if (existing != null) {
-                storageCleaner.deleteAfterCommit(existing.getStorageKey());
+                storageCleaner.requestDelete(existing.getResourceRef());
             }
             AiSkill latest = skillMapper.selectDetailById(skillId);
             log.info("Skill written name={} created={} revision={} files={} bytes={}", name, existing == null,
                     revision, stored.fileCount(), stored.totalSize());
-            return new SkillImportResultVO(converter.toVO(latest), existing == null, true, false, List.of(),
-                    pkg.warnings());
+            return new SkillWriteResult(converter.toVO(latest), existing == null, true, pkg.warnings());
         } catch (RuntimeException e) {
-            deleteStoredQuietly(stored.storageKey());
+            storageCleaner.deleteAfterRollback(stored.resourceRef());
             throw e;
         }
     }
 
-    private SkillImportResultVO syncEditableFields(AiSkill existing, SkillPackage pkg) {
+    private SkillWriteResult syncEditableFields(AiSkill existing, SkillPackage pkg) {
         AiSkill patch = new AiSkill();
         patch.setId(existing.getId());
         patch.setDescription(pkg.frontmatter().description());
@@ -136,15 +136,15 @@ public class SkillPackageWriter {
         skillMapper.updateById(patch);
         AiSkill latest = skillMapper.selectDetailById(existing.getId());
         log.info("Skill unchanged name={} revision={}", existing.getName(), existing.getRevision());
-        return new SkillImportResultVO(converter.toVO(latest), false, false, false, List.of(), pkg.warnings());
+        return new SkillWriteResult(converter.toVO(latest), false, false, pkg.warnings());
     }
 
-    private Long insertSkill(SkillPackage pkg, SkillSourcePayload source, String digest, String entryText,
-                             StoredPackage stored, int revision) {
+    private Long insertSkill(SkillPackage pkg, SkillSourcePayload source, String sourcePath, String digest,
+                             String entryText, StoredPackage stored, int revision) {
         AiSkill skill = new AiSkill();
         skill.setName(pkg.frontmatter().name());
         applyPackageFields(skill, pkg, digest, entryText, stored, revision);
-        applySourceFields(skill, source);
+        applySourceFields(skill, source, sourcePath);
         skill.setStatus(EnabledStatus.ENABLED);
         skill.setSort(DEFAULT_SORT);
         try {
@@ -155,15 +155,15 @@ public class SkillPackageWriter {
         return skill.getId();
     }
 
-    private Long replaceSkill(AiSkill existing, SkillPackage pkg, SkillSourcePayload source, String digest,
-                              String entryText, StoredPackage stored, int revision) {
+    private Long replaceSkill(AiSkill existing, SkillPackage pkg, SkillSourcePayload source, String sourcePath,
+                              String digest, String entryText, StoredPackage stored, int revision) {
         AiSkill patch = new AiSkill();
         patch.setId(existing.getId());
         applyPackageFields(patch, pkg, digest, entryText, stored, revision);
-        applySourceFields(patch, source);
+        applySourceFields(patch, source, sourcePath);
         try {
-            if (skillMapper.updateById(patch) == 0) {
-                throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, existing.getId());
+            if (skillMapper.updatePackageIfRevisionMatches(patch, existing.getRevision()) == 0) {
+                throw new BusinessException(ErrorCode.DATA_CONFLICT);
             }
         } catch (DuplicateKeyException e) {
             throw new BusinessException(ErrorCode.SKILL_NAME_EXISTS, e);
@@ -184,11 +184,4 @@ public class SkillPackageWriter {
         }
     }
 
-    private void deleteStoredQuietly(String storageKey) {
-        try {
-            storage.delete(storageKey);
-        } catch (RuntimeException e) {
-            log.warn("Failed to clean up skill storage dir storageKey={}", storageKey, e);
-        }
-    }
 }

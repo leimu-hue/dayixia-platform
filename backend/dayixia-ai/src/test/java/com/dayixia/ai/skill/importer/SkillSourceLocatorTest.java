@@ -24,7 +24,7 @@ class SkillSourceLocatorTest {
         assertThat(location.owner()).isEqualTo("dayixia");
         assertThat(location.repo()).isEqualTo("skills");
         assertThat(location.ref()).isEmpty();
-        assertThat(location.path()).isEmpty();
+        assertThat(location.scanRoot()).isEmpty();
         assertThat(location.sourceUrl()).isEqualTo("https://github.com/dayixia/skills");
     }
 
@@ -34,7 +34,7 @@ class SkillSourceLocatorTest {
                 "https://github.com/dayixia/skills/tree/main/admin-page-builder", null, null);
 
         assertThat(location.ref()).isEqualTo("main");
-        assertThat(location.path()).isEqualTo("admin-page-builder");
+        assertThat(location.scanRoot()).isEqualTo("admin-page-builder");
     }
 
     @Test
@@ -43,7 +43,7 @@ class SkillSourceLocatorTest {
                 "https://github.com/dayixia/skills/blob/main/admin-page-builder/SKILL.md", null, null);
 
         assertThat(location.ref()).isEqualTo("main");
-        assertThat(location.path()).isEqualTo("admin-page-builder");
+        assertThat(location.scanRoot()).isEqualTo("admin-page-builder");
     }
 
     @Test
@@ -52,7 +52,7 @@ class SkillSourceLocatorTest {
                 "https://github.com/dayixia/skills/tree/main/old", "dev", "new-skill");
 
         assertThat(location.ref()).isEqualTo("dev");
-        assertThat(location.path()).isEqualTo("new-skill");
+        assertThat(location.scanRoot()).isEqualTo("new-skill");
     }
 
     @Test

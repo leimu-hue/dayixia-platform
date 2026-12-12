@@ -1,8 +1,12 @@
 package com.dayixia.ai.skill.web;
 
 import com.dayixia.ai.skill.api.model.*;
+import com.dayixia.ai.skill.domain.SkillSourceCommand;
 import com.dayixia.ai.skill.service.SkillImportService;
 import com.dayixia.ai.skill.service.SkillService;
+import com.dayixia.ai.skill.staging.service.SkillBatchCommitService;
+import com.dayixia.ai.skill.staging.service.SkillStagingService;
+import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.Result;
 import jakarta.validation.Valid;
@@ -14,7 +18,8 @@ import org.springframework.web.multipart.MultipartFile;
  * 管理端技能接口。
  *
  * <p>统一挂在 /api/admin/ai/skills 下，管理员校验由过滤链的 /api/admin/** 规则完成；
- * 控制器只做参数绑定与响应包装，业务规则全部在服务层。
+ * 控制器只做参数绑定与响应包装，业务规则全部在服务层。导入只保留「准备 → 勾选 → 提交」一条链路，
+ * 重新同步保持单技能语义。
  */
 @RestController
 @RequestMapping("/api/admin/ai/skills")
@@ -23,6 +28,9 @@ public class AdminSkillController {
 
     private final SkillService skillService;
     private final SkillImportService importService;
+    private final SkillStagingService stagingService;
+    private final SkillBatchCommitService commitService;
+    private final OperatorProvider operatorProvider;
 
     /**
      * 分页查询技能，支持关键字、状态与来源筛选。
@@ -39,33 +47,69 @@ public class AdminSkillController {
     /**
      * 查询技能详情，含指令正文与资源清单。
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:[0-9]+}")
     public Result<SkillDetailVO> detail(@PathVariable("id") Long id) {
         return Result.ok(skillService.detail(id));
     }
 
     /**
-     * 上传 ZIP / Markdown 导入技能。
+     * 上传技能包创建暂存批次，返回可勾选的候选技能。
      */
-    @PostMapping("/import")
-    public Result<SkillImportResultVO> importUpload(@RequestPart("file") MultipartFile file,
-                                                    @RequestParam(required = false) String path,
-                                                    @RequestParam(defaultValue = "false") boolean overwrite) {
-        return Result.ok(importService.importUpload(file, path, overwrite));
+    @PostMapping("/imports/upload")
+    public Result<SkillBatchVO> prepareUpload(@RequestPart("file") MultipartFile file) {
+        SkillSourceCommand command = new SkillSourceCommand(file, null, null, null);
+        return Result.ok(stagingService.prepare(command, operatorId()));
     }
 
     /**
-     * 从 GitHub / HTTPS 地址导入技能。
+     * 从 GitHub / HTTPS 地址创建暂存批次。
      */
-    @PostMapping("/import/remote")
-    public Result<SkillImportResultVO> importRemote(@Valid @RequestBody SkillRemoteImportRequest request) {
-        return Result.ok(importService.importRemote(request));
+    @PostMapping("/imports/remote")
+    public Result<SkillBatchVO> prepareRemote(@Valid @RequestBody SkillBatchRemoteRequest request) {
+        SkillSourceCommand command = new SkillSourceCommand(null, request.url(), request.ref(), request.path());
+        return Result.ok(stagingService.prepare(command, operatorId()));
+    }
+
+    /**
+     * 查询可继续的准备批次，供「继续上次准备」展示。
+     */
+    @GetMapping("/imports")
+    public Result<SkillBatchListVO> resumableBatches() {
+        return Result.ok(new SkillBatchListVO(stagingService.listResumable(operatorId())));
+    }
+
+    /**
+     * 查询批次状态与候选清单。
+     */
+    @GetMapping("/imports/{batchId}")
+    public Result<SkillBatchVO> batch(@PathVariable("batchId") String batchId,
+                                      @RequestParam(defaultValue = "1") int candidatePage,
+                                      @RequestParam(required = false) Integer candidateSize) {
+        return Result.ok(stagingService.get(batchId, candidatePage, candidateSize, operatorId()));
+    }
+
+    /**
+     * 放弃未提交的暂存批次。
+     */
+    @DeleteMapping("/imports/{batchId}")
+    public Result<Void> abandonBatch(@PathVariable("batchId") String batchId) {
+        stagingService.abandon(batchId, operatorId());
+        return Result.ok();
+    }
+
+    /**
+     * 勾选多个技能一次写入平台。
+     */
+    @PostMapping("/imports/{batchId}/commit")
+    public Result<SkillBatchCommitResultVO> commitBatch(@PathVariable("batchId") String batchId,
+                                                        @Valid @RequestBody SkillBatchCommitRequest request) {
+        return Result.ok(commitService.commit(batchId, request, operatorId()));
     }
 
     /**
      * 编辑描述、使用提示与排序值。
      */
-    @PutMapping("/{id}")
+    @PutMapping("/{id:[0-9]+}")
     public Result<SkillVO> update(@PathVariable("id") Long id,
                                   @Valid @RequestBody SkillUpdateRequest request) {
         return Result.ok(skillService.update(id, request));
@@ -74,7 +118,7 @@ public class AdminSkillController {
     /**
      * 启用 / 停用技能。
      */
-    @PutMapping("/{id}/status")
+    @PutMapping("/{id:[0-9]+}/status")
     public Result<Void> changeStatus(@PathVariable("id") Long id,
                                      @Valid @RequestBody SkillStatusRequest request) {
         skillService.changeStatus(id, request.status());
@@ -84,25 +128,29 @@ public class AdminSkillController {
     /**
      * 删除技能（逻辑删除，名称可重新导入）。
      */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:[0-9]+}")
     public Result<Void> delete(@PathVariable("id") Long id) {
         skillService.delete(id);
         return Result.ok();
     }
 
     /**
-     * 按原来源重新同步远程技能。
+     * 按原来源重新同步单个远程技能。
      */
-    @PostMapping("/{id}/resync")
-    public Result<SkillImportResultVO> resync(@PathVariable("id") Long id) {
+    @PostMapping("/{id:[0-9]+}/resync")
+    public Result<SkillResyncResultVO> resync(@PathVariable("id") Long id) {
         return Result.ok(importService.resync(id));
     }
 
     /**
      * 预览技能文本资源。
      */
-    @GetMapping("/{id}/files/{*path}")
+    @GetMapping("/{id:[0-9]+}/files/{*path}")
     public Result<SkillResourceVO> resource(@PathVariable("id") Long id, @PathVariable("path") String path) {
         return Result.ok(skillService.readResource(id, path));
+    }
+
+    private Long operatorId() {
+        return operatorProvider.currentUserId();
     }
 }

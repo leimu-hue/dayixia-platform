@@ -2,46 +2,59 @@ package com.dayixia.user.impl.storage;
 
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
-import com.dayixia.user.config.StorageProperties;
+import com.dayixia.fileresource.api.enums.CleanupReason;
+import com.dayixia.fileresource.api.model.ResourceMetadata;
+import com.dayixia.fileresource.api.model.ResourceRef;
+import com.dayixia.fileresource.api.ResourceStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-/**
- * 本地头像存储测试（对应测试计划 2.10 存储部分）。
- */
 class LocalFileStorageTest {
 
-    @TempDir
-    Path tempDir;
+    private static final String REF = "0123456789abcdef0123456789abcdef";
 
+    private ResourceStore resourceStore;
     private LocalFileStorage fileStorage;
+    private byte[] stored;
 
     @BeforeEach
-    void setUp() {
-        fileStorage = new LocalFileStorage(new StorageProperties(tempDir.toString()));
+    void setUp() throws Exception {
+        resourceStore = mock(ResourceStore.class);
+        fileStorage = new LocalFileStorage(resourceStore);
+        when(resourceStore.save(any(InputStream.class), any(ResourceMetadata.class))).thenAnswer(invocation -> {
+            try (InputStream input = invocation.getArgument(0)) {
+                stored = input.readAllBytes();
+            }
+            return new ResourceRef(REF);
+        });
+        when(resourceStore.openRead(new ResourceRef(REF))).thenAnswer(invocation -> new ByteArrayInputStream(stored));
     }
 
     @Test
-    void storeAvatar_generatesServerSideFilenameAndReturnsUrl() throws IOException {
-        String url = fileStorage.storeAvatar("png", "image-bytes".getBytes(StandardCharsets.UTF_8));
+    void storeAvatar_returnsUrlWithOpaqueResourceReferenceAndPreservesContent() {
+        byte[] content = "image-bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
-        assertThat(url).matches("/api/files/avatars/[a-f0-9]{32}\\.png");
-        String filename = url.substring(url.lastIndexOf('/') + 1);
-        assertThat(Files.readAllBytes(tempDir.resolve("avatars").resolve(filename)))
-                .isEqualTo("image-bytes".getBytes(StandardCharsets.UTF_8));
+        String url = fileStorage.storeAvatar("png", content);
+
+        assertThat(url).isEqualTo("/api/files/avatars/" + REF + ".png");
+        assertThat(stored).containsExactly(content);
     }
 
     @Test
-    void storeAvatar_unsupportedSuffix_rejected() {
+    void storeAvatar_unsupportedSuffix_rejectedWithoutSaving() {
         assertThatThrownBy(() -> fileStorage.storeAvatar("gif", new byte[]{1}))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_TYPE_NOT_SUPPORTED));
@@ -49,30 +62,37 @@ class LocalFileStorageTest {
 
     @Test
     void loadAvatar_returnsStoredContent() {
-        String url = fileStorage.storeAvatar("jpg", "image-bytes".getBytes(StandardCharsets.UTF_8));
-        String filename = url.substring(url.lastIndexOf('/') + 1);
+        stored = "image-bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
-        assertThat(fileStorage.loadAvatar(filename))
-                .isEqualTo("image-bytes".getBytes(StandardCharsets.UTF_8));
+        assertThat(fileStorage.loadAvatar(REF + ".jpg")).containsExactly(stored);
     }
 
     @Test
-    void loadAvatar_pathTraversal_treatedAsNotFound() {
+    void loadAvatar_resourceNotFound_throwsFileNotFound() {
+        doThrow(new BusinessException(ErrorCode.FILE_NOT_FOUND)).when(resourceStore).openRead(new ResourceRef(REF));
+
+        assertThatThrownBy(() -> fileStorage.loadAvatar(REF + ".png"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_NOT_FOUND));
+    }
+
+    @Test
+    void loadAvatar_invalidFilename_isNotFound() {
         assertThatThrownBy(() -> fileStorage.loadAvatar("../secret.png"))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_NOT_FOUND));
-        assertThatThrownBy(() -> fileStorage.loadAvatar("sub/dir/a.png"))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_NOT_FOUND));
-        assertThatThrownBy(() -> fileStorage.loadAvatar("a.txt"))
+        assertThatThrownBy(() -> fileStorage.loadAvatar(REF + ".txt"))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_NOT_FOUND));
     }
 
     @Test
-    void loadAvatar_missingFile_treatedAsNotFound() {
-        assertThatThrownBy(() -> fileStorage.loadAvatar("0123456789abcdef0123456789abcdef.png"))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_NOT_FOUND));
+    void requestDeleteAvatar_platformUrlRegistersOpaqueReferenceOnly() {
+        String avatarUrl = "/api/files/avatars/" + REF + ".webp";
+
+        fileStorage.requestDeleteAvatar(avatarUrl);
+        fileStorage.requestDeleteAvatar("https://example.com/avatar.png");
+
+        verify(resourceStore).requestDelete(eq(new ResourceRef(REF)), eq(CleanupReason.USER_AVATAR));
     }
 }

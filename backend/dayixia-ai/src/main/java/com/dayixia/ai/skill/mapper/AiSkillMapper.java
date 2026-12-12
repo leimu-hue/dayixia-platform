@@ -3,6 +3,7 @@ package com.dayixia.ai.skill.mapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.common.enums.EnabledStatus;
@@ -65,7 +66,7 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
                 .select(AiSkill::getId, AiSkill::getName, AiSkill::getDescription, AiSkill::getWhenToUse,
                         AiSkill::getMetadata, AiSkill::getStatus, AiSkill::getSort, AiSkill::getSourceType,
                         AiSkill::getSourceUrl, AiSkill::getSourceRef, AiSkill::getSourcePath,
-                        AiSkill::getPackageDigest, AiSkill::getStorageKey, AiSkill::getEntrySize,
+                        AiSkill::getPackageDigest, AiSkill::getResourceRef, AiSkill::getEntrySize,
                         AiSkill::getEntrySha256, AiSkill::getFileCount, AiSkill::getTotalSize,
                         AiSkill::getRevision, AiSkill::getCreateTime, AiSkill::getUpdateTime)
                 .eq(AiSkill::getId, id));
@@ -80,10 +81,23 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
     default AiSkill selectByName(String name) {
         return selectOne(new LambdaQueryWrapper<AiSkill>()
                 .select(AiSkill::getId, AiSkill::getName, AiSkill::getDescription, AiSkill::getWhenToUse,
-                        AiSkill::getStatus, AiSkill::getSort, AiSkill::getStorageKey, AiSkill::getEntrySize,
+                        AiSkill::getStatus, AiSkill::getSort, AiSkill::getResourceRef, AiSkill::getEntrySize,
                         AiSkill::getEntrySha256, AiSkill::getFileCount, AiSkill::getTotalSize,
                         AiSkill::getRevision)
                 .eq(AiSkill::getName, name));
+    }
+
+    /**
+     * 原子替换技能包，仅当 revision 仍等于读取时的版本才更新，避免并发覆盖丢失版本或资源引用。
+     *
+     * @param skill           新技能字段
+     * @param expectedRevision 读取时的版本
+     * @return 更新行数；0 表示技能已被并发修改或删除
+     */
+    default int updatePackageIfRevisionMatches(AiSkill skill, Integer expectedRevision) {
+        return update(skill, Wrappers.<AiSkill>lambdaUpdate()
+                .eq(AiSkill::getId, skill.getId())
+                .eq(AiSkill::getRevision, expectedRevision));
     }
 
     /**

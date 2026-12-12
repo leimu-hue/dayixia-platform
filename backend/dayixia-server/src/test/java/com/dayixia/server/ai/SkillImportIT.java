@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -19,10 +20,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 技能导入回归：名称唯一只约束未删除记录、删除后名称可复用、覆盖导入升版本。
+ * 技能导入回归：名称唯一只约束未删除记录、删除后名称可复用、覆盖提交升版本。
  *
- * <p>验证的是迁移产物（生成列 {@code active_name} + 唯一索引）与文件落盘的真实行为，
- * 而不是服务层的「先查后插」。
+ * <p>导入链路已改为「准备批次 → 勾选提交」，验证的是迁移产物（生成列 {@code active_name} + 唯一索引）
+ * 与文件落盘的真实行为，而不是服务层的「先查后插」。
  */
 class SkillImportIT extends IntegrationTestBase {
 
@@ -35,6 +36,19 @@ class SkillImportIT extends IntegrationTestBase {
         int start = index + "\"id\":".length();
         int end = body.indexOf(',', start);
         return Long.parseLong(body.substring(start, end).trim());
+    }
+
+    private static String batchIdOf(String body) {
+        int index = body.indexOf("\"batchId\":\"");
+        assertThat(index).isGreaterThan(0);
+        int start = index + "\"batchId\":\"".length();
+        int end = body.indexOf('"', start);
+        return body.substring(start, end);
+    }
+
+    private String candidateIdOf(String batchId) {
+        return jdbcTemplate.queryForObject(
+                "select id from ai_skill_import_candidate where batch_id = ?", String.class, batchId);
     }
 
     private static byte[] zip(String bodyMarker) throws IOException {
@@ -57,17 +71,37 @@ class SkillImportIT extends IntegrationTestBase {
     void importDeleteReimport_reusesNameAndIncrementsRevisionOnOverwrite() throws Exception {
         LoginSession admin = login(SEED_ADMIN_ACCOUNT, SEED_ADMIN_PASSWORD);
 
-        upload(admin, false, "v1").andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.created").value(true))
-                .andExpect(jsonPath("$.data.skill.revision").value(1));
+        String first = prepareBatch(admin, "v1").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SELECTABLE"))
+                .andExpect(jsonPath("$.data.candidates[0].candidateId").isNotEmpty())
+                .andExpect(jsonPath("$.data.candidates[0].path").value(SKILL_NAME))
+                .andExpect(jsonPath("$.data.candidates[0].status").value("READY"))
+                .andReturn().getResponse().getContentAsString(UTF_8);
+        String firstBatch = batchIdOf(first);
 
-        upload(admin, false, "v1").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(40906));
+        commit(admin, firstBatch, false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.batchStatus").value("COMMITTED"))
+                .andExpect(jsonPath("$.data.items[0].status").value("CREATED"))
+                .andExpect(jsonPath("$.data.items[0].skill.revision").value(1));
 
-        upload(admin, true, "v2").andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.created").value(false))
-                .andExpect(jsonPath("$.data.changed").value(true))
-                .andExpect(jsonPath("$.data.skill.revision").value(2));
+        // 同名未覆盖：该项记为冲突，批次停在 PARTIAL 且保持占用
+        String second = prepareBatch(admin, "v1").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(UTF_8);
+        String secondBatch = batchIdOf(second);
+        commit(admin, secondBatch, false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.batchStatus").value("PARTIAL"))
+                .andExpect(jsonPath("$.data.items[0].status").value("CONFLICT"))
+                .andExpect(jsonPath("$.data.items[0].errorCode").value(40906));
+
+        // PARTIAL 未释放槽位：新的准备请求被单活跃批次约束拒绝
+        prepareBatch(admin, "v1").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42218));
+
+        // 重试同一批次并覆盖：版本升一级，槽位释放
+        commit(admin, secondBatch, true).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.batchStatus").value("COMMITTED"))
+                .andExpect(jsonPath("$.data.items[0].status").value("UPDATED"))
+                .andExpect(jsonPath("$.data.items[0].skill.revision").value(2));
 
         MvcResult page = mockMvc.perform(get("/api/admin/ai/skills").param("keyword", SKILL_NAME)
                         .with(admin.authorize()))
@@ -79,18 +113,86 @@ class SkillImportIT extends IntegrationTestBase {
         mockMvc.perform(delete("/api/admin/ai/skills/" + skillId).with(admin.authorize()))
                 .andExpect(status().isOk());
 
-        upload(admin, false, "v1").andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.created").value(true))
-                .andExpect(jsonPath("$.data.skill.revision").value(1));
+        String third = prepareBatch(admin, "v1").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(UTF_8);
+        commit(admin, batchIdOf(third), false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].status").value("CREATED"))
+                .andExpect(jsonPath("$.data.items[0].skill.revision").value(1));
     }
 
-    private org.springframework.test.web.servlet.ResultActions upload(LoginSession admin, boolean overwrite,
-                                                                      String bodyMarker) throws Exception {
+    @Test
+    void preparingBatchIsListedAndAbandonableWithoutDeletingArchive() throws Exception {
+        LoginSession admin = login(SEED_ADMIN_ACCOUNT, SEED_ADMIN_PASSWORD);
+
+        String prepared = prepareBatch(admin, "v1").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(UTF_8);
+        String batchId = batchIdOf(prepared);
+
+        // 模拟取源 / 扫描尚未结束：接口是同步完成的，构造不出真实的 PREPARING 中间态
+        jdbcTemplate.update("update ai_skill_import_batch set status = 'PREPARING', candidate_total = 0 "
+                + "where batch_id = ?", batchId);
+        jdbcTemplate.update("delete from ai_skill_import_candidate where batch_id = ?", batchId);
+
+        // 挡住新准备的批次必须出现在可继续列表里：否则弹窗给空白表单，点准备才 42218，放弃又无处可点
+        String packageRef = jdbcTemplate.queryForObject(
+                "select package_resource_ref from ai_skill_import_batch where batch_id = ?", String.class, batchId);
+        mockMvc.perform(get("/api/admin/ai/skills/imports").with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.batches.length()").value(1))
+                .andExpect(jsonPath("$.data.batches[0].batchId").value(batchId))
+                .andExpect(jsonPath("$.data.batches[0].status").value("PREPARING"))
+                .andExpect(jsonPath("$.data.batches[0].candidateTotal").value(0));
+
+        mockMvc.perform(delete("/api/admin/ai/skills/imports/" + batchId).with(admin.authorize()))
+                .andExpect(status().isOk());
+
+        // 放弃与原始包资源清理登记同事务，不等待物理资源删除
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from file_resource_cleanup where resource_ref = ?", Integer.class, packageRef))
+                .isEqualTo(1);
+
+        mockMvc.perform(get("/api/admin/ai/skills/imports").with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.batches.length()").value(0));
+
+        // 槽位已释放，可立即重新准备
+        prepareBatch(admin, "v2").andExpect(status().isOk());
+    }
+
+    @Test
+    void legacySingleSkillImportUrisAreOffline() throws Exception {
+        LoginSession admin = login(SEED_ADMIN_ACCOUNT, SEED_ADMIN_PASSWORD);
+        MockMultipartFile file = new MockMultipartFile("file", SKILL_NAME + ".zip", "application/zip",
+                zip("v1"));
+
+        // 旧单技能导入两个 URI 本期下线：映射已移除，应返回 404
+        mockMvc.perform(multipart(HttpMethod.POST, "/api/admin/ai/skills/import")
+                        .file(file)
+                        .param("overwrite", "false")
+                        .with(admin.authorize()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/admin/ai/skills/import/remote")
+                        .contentType("application/json")
+                        .content("{\"url\":\"https://github.com/dayixia/skills\"}")
+                        .with(admin.authorize()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/admin/ai/skills/batches").with(admin.authorize()))
+                .andExpect(status().isNotFound());
+    }
+
+    private ResultActions prepareBatch(LoginSession admin, String bodyMarker) throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", SKILL_NAME + ".zip", "application/zip",
                 zip(bodyMarker));
-        return mockMvc.perform(multipart(HttpMethod.POST, "/api/admin/ai/skills/import")
+        return mockMvc.perform(multipart(HttpMethod.POST, "/api/admin/ai/skills/imports/upload")
                 .file(file)
-                .param("overwrite", Boolean.toString(overwrite))
+                .with(admin.authorize()));
+    }
+
+    private ResultActions commit(LoginSession admin, String batchId, boolean overwrite) throws Exception {
+        String body = "{\"candidateIds\":[\"%s\"],\"overwrite\":%s}".formatted(candidateIdOf(batchId), overwrite);
+        return mockMvc.perform(post("/api/admin/ai/skills/imports/" + batchId + "/commit")
+                .contentType("application/json")
+                .content(body)
                 .with(admin.authorize()));
     }
 }

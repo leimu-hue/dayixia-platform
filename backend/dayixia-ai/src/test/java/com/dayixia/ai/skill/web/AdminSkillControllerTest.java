@@ -1,9 +1,13 @@
 package com.dayixia.ai.skill.web;
 
 import com.dayixia.ai.skill.api.model.*;
+import com.dayixia.ai.skill.domain.SkillSourceCommand;
 import com.dayixia.ai.skill.service.SkillImportService;
 import com.dayixia.ai.skill.service.SkillService;
+import com.dayixia.ai.skill.staging.service.SkillBatchCommitService;
+import com.dayixia.ai.skill.staging.service.SkillStagingService;
 import com.dayixia.common.GlobalExceptionHandler;
+import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.PageResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +27,9 @@ import java.util.Locale;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -32,14 +38,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 管理端技能接口层测试（对应测试计划 2.9）：参数绑定、响应结构与多段路径。
+ *
+ * <p>批次链路只保留「准备 → 勾选 → 提交」三个动作，旧的单次导入接口已下线。
  */
 @ExtendWith(MockitoExtension.class)
 class AdminSkillControllerTest {
+
+    private static final String BATCH_ID = "0123456789abcdef0123456789abcdef";
 
     @Mock
     private SkillService skillService;
     @Mock
     private SkillImportService importService;
+    @Mock
+    private SkillStagingService stagingService;
+    @Mock
+    private SkillBatchCommitService commitService;
+    @Mock
+    private OperatorProvider operatorProvider;
 
     private MockMvc mockMvc;
 
@@ -48,13 +64,24 @@ class AdminSkillControllerTest {
                 "https://github.com/dayixia/skills", 3, 18422, 2, "2026-12-06 10:00:00", "2026-12-06 10:00:00");
     }
 
+    private static SkillBatchVO batchVO() {
+        return new SkillBatchVO(BATCH_ID, "SELECTABLE", "UPLOAD", "skills.zip", "", "", "", "2026-12-07 10:00:00",
+                List.of(new SkillBatchCandidateVO("1", "admin-page-builder", "admin-page-builder", 3, "READY", "",
+                        "NONE", null)),
+                1, 1, 0, List.of());
+    }
+
     @BeforeEach
     void setUp() {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
         Locale.setDefault(Locale.ENGLISH);
-        mockMvc = MockMvcBuilders.standaloneSetup(new AdminSkillController(skillService, importService))
+        // 仅批次链路读取当前操作人，其余用例不触发该桩方法，故不加严格校验
+        lenient().when(operatorProvider.currentUserId()).thenReturn(7L);
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                        new AdminSkillController(skillService, importService, stagingService, commitService,
+                                operatorProvider))
                 .setControllerAdvice(new GlobalExceptionHandler(messageSource))
                 .build();
     }
@@ -94,44 +121,115 @@ class AdminSkillControllerTest {
     }
 
     @Test
-    void importUpload_bindsMultipartAndReturnsResult() throws Exception {
-        when(importService.importUpload(any(), eq("admin-page-builder"), eq(true)))
-                .thenReturn(new SkillImportResultVO(skillVO(), true, true, false, List.of(), List.of()));
-        MockMultipartFile file = new MockMultipartFile("file", "admin-page-builder.zip",
-                "application/zip", "PK".getBytes(UTF_8));
+    void prepareUpload_bindsMultipartAndReturnsBatch() throws Exception {
+        when(stagingService.prepare(any(), eq(7L))).thenReturn(batchVO());
+        MockMultipartFile file = new MockMultipartFile("file", "skills.zip", "application/zip",
+                "PK".getBytes(UTF_8));
 
-        mockMvc.perform(multipart("/api/admin/ai/skills/import")
-                        .file(file)
-                        .param("path", "admin-page-builder")
-                        .param("overwrite", "true"))
+        mockMvc.perform(multipart("/api/admin/ai/skills/imports/upload").file(file))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.created").value(true))
-                .andExpect(jsonPath("$.data.skill.name").value("admin-page-builder"));
+                .andExpect(jsonPath("$.data.batchId").value(BATCH_ID))
+                .andExpect(jsonPath("$.data.status").value("SELECTABLE"))
+                .andExpect(jsonPath("$.data.candidates[0].candidateId").value("1"))
+                .andExpect(jsonPath("$.data.candidates[0].path").value("admin-page-builder"));
+
+        ArgumentCaptor<SkillSourceCommand> captor = ArgumentCaptor.forClass(SkillSourceCommand.class);
+        verify(stagingService).prepare(captor.capture(), eq(7L));
+        assertThat(captor.getValue().file().getOriginalFilename()).isEqualTo("skills.zip");
+        assertThat(captor.getValue().url()).isNull();
     }
 
     @Test
-    void importRemote_bindsBodyAndValidatesUrl() throws Exception {
-        when(importService.importRemote(any())).thenReturn(
-                new SkillImportResultVO(null, false, false, true, List.of(), List.of()));
+    void prepareRemote_bindsBodyAndDelegatesToStaging() throws Exception {
+        when(stagingService.prepare(any(), eq(7L))).thenReturn(batchVO());
 
-        mockMvc.perform(post("/api/admin/ai/skills/import/remote")
+        mockMvc.perform(post("/api/admin/ai/skills/imports/remote")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"url":"https://github.com/dayixia/skills/tree/main/admin-page-builder","overwrite":true}
+                                {"url":"https://github.com/dayixia/skills","ref":"main","path":"skills/react"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.needPath").value(true));
+                .andExpect(jsonPath("$.data.status").value("SELECTABLE"));
 
-        ArgumentCaptor<SkillRemoteImportRequest> captor = ArgumentCaptor.forClass(SkillRemoteImportRequest.class);
-        verify(importService).importRemote(captor.capture());
+        ArgumentCaptor<SkillSourceCommand> captor = ArgumentCaptor.forClass(SkillSourceCommand.class);
+        verify(stagingService).prepare(captor.capture(), eq(7L));
+        assertThat(captor.getValue().file()).isNull();
+        assertThat(captor.getValue().url()).isEqualTo("https://github.com/dayixia/skills");
+        assertThat(captor.getValue().ref()).isEqualTo("main");
+        assertThat(captor.getValue().path()).isEqualTo("skills/react");
+    }
+
+    @Test
+    void prepareRemote_blankUrlIsParamInvalid() throws Exception {
+        mockMvc.perform(post("/api/admin/ai/skills/imports/remote")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
+    void resumableBatches_returnsSummaryList() throws Exception {
+        when(stagingService.listResumable(7L)).thenReturn(List.of(new SkillBatchSummaryVO(BATCH_ID, "PARTIAL",
+                "UPLOAD", "skills.zip", "", "", "", 2, "2026-12-07 10:00:00", "2026-12-06 10:00:00")));
+
+        mockMvc.perform(get("/api/admin/ai/skills/imports"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.batches[0].batchId").value(BATCH_ID))
+                .andExpect(jsonPath("$.data.batches[0].status").value("PARTIAL"))
+                .andExpect(jsonPath("$.data.batches[0].candidateTotal").value(2));
+    }
+
+    @Test
+    void batch_bindsPagingAndReturnsCandidates() throws Exception {
+        when(stagingService.get(eq(BATCH_ID), anyInt(), any(), eq(7L))).thenReturn(batchVO());
+
+        mockMvc.perform(get("/api/admin/ai/skills/imports/" + BATCH_ID)
+                        .param("candidatePage", "2")
+                        .param("candidateSize", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.candidateTotal").value(1))
+                .andExpect(jsonPath("$.data.candidatePage").value(1));
+
+        verify(stagingService).get(BATCH_ID, 2, 20, 7L);
+    }
+
+    @Test
+    void abandonBatch_releasesBatchAndReturnsEmptyData() throws Exception {
+        mockMvc.perform(delete("/api/admin/ai/skills/imports/" + BATCH_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        verify(stagingService).abandon(BATCH_ID, 7L);
+    }
+
+    @Test
+    void commitBatch_bindsPathsAndOverwrite() throws Exception {
+        when(commitService.commit(eq(BATCH_ID), any(), eq(7L))).thenReturn(new SkillBatchCommitResultVO(BATCH_ID,
+                "COMMITTED", 1, 1, 0, List.of(new SkillBatchItemResultVO("1", "admin-page-builder",
+                "admin-page-builder", "CREATED", skillVO(), null, "", List.of()))));
+
+        mockMvc.perform(post("/api/admin/ai/skills/imports/" + BATCH_ID + "/commit")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"candidateIds":["1"],"overwrite":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.batchStatus").value("COMMITTED"))
+                .andExpect(jsonPath("$.data.items[0].status").value("CREATED"))
+                .andExpect(jsonPath("$.data.items[0].skill.name").value("admin-page-builder"));
+
+        ArgumentCaptor<SkillBatchCommitRequest> captor = ArgumentCaptor.forClass(SkillBatchCommitRequest.class);
+        verify(commitService).commit(eq(BATCH_ID), captor.capture(), eq(7L));
+        assertThat(captor.getValue().candidateIds()).containsExactly("1");
         assertThat(captor.getValue().overwrite()).isTrue();
     }
 
     @Test
-    void importRemote_blankUrlIsParamInvalid() throws Exception {
-        mockMvc.perform(post("/api/admin/ai/skills/import/remote")
+    void commitBatch_emptyPathsIsParamInvalid() throws Exception {
+        mockMvc.perform(post("/api/admin/ai/skills/imports/" + BATCH_ID + "/commit")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"url\":\"\"}"))
+                        .content("{\"candidateIds\":[]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
     }
@@ -182,12 +280,12 @@ class AdminSkillControllerTest {
     }
 
     @Test
-    void resync_returnsImportResult() throws Exception {
-        when(importService.resync(1L)).thenReturn(
-                new SkillImportResultVO(skillVO(), false, true, false, List.of(), List.of()));
+    void resync_returnsResyncResult() throws Exception {
+        when(importService.resync(1L)).thenReturn(new SkillResyncResultVO(skillVO(), true, List.of()));
 
         mockMvc.perform(post("/api/admin/ai/skills/1/resync"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.changed").value(true));
+                .andExpect(jsonPath("$.data.changed").value(true))
+                .andExpect(jsonPath("$.data.skill.name").value("admin-page-builder"));
     }
 }

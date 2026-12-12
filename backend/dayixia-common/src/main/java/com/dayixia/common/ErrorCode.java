@@ -161,6 +161,26 @@ public enum ErrorCode {
      */
     SKILL_RESYNC_NAME_MISMATCH(42213, HttpStatus.UNPROCESSABLE_ENTITY),
     /**
+     * 暂存批次不存在或已清理。
+     */
+    SKILL_BATCH_NOT_FOUND(42214, HttpStatus.UNPROCESSABLE_ENTITY),
+    /**
+     * 暂存批次已过期。
+     */
+    SKILL_BATCH_EXPIRED(42215, HttpStatus.UNPROCESSABLE_ENTITY),
+    /**
+     * 暂存批次状态不允许该操作。
+     */
+    SKILL_BATCH_STATE_INVALID(42216, HttpStatus.UNPROCESSABLE_ENTITY),
+    /**
+     * 提交项不合法（不属于本次准备结果或超过提交上限）。
+     */
+    SKILL_BATCH_PATH_INVALID(42217, HttpStatus.UNPROCESSABLE_ENTITY),
+    /**
+     * 已有未完成的准备批次。
+     */
+    SKILL_BATCH_ALREADY_ACTIVE(42218, HttpStatus.UNPROCESSABLE_ENTITY),
+    /**
      * 登录尝试过于频繁。
      */
     LOGIN_TOO_MANY_ATTEMPTS(42901, HttpStatus.TOO_MANY_REQUESTS),
@@ -172,6 +192,10 @@ public enum ErrorCode {
      * 技能文件存储异常。
      */
     SKILL_STORAGE_ERROR(50001, HttpStatus.INTERNAL_SERVER_ERROR),
+    /**
+     * 技能暂存写入失败。
+     */
+    SKILL_STAGING_ERROR(50002, HttpStatus.INTERNAL_SERVER_ERROR),
     /**
      * 技能导入失败（上游错误、网络或 TLS 失败）。
      */

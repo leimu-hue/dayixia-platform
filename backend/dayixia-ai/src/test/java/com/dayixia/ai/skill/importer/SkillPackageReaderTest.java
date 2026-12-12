@@ -3,14 +3,17 @@ package com.dayixia.ai.skill.importer;
 import com.dayixia.ai.modelconfig.support.ExtParamsCodec;
 import com.dayixia.ai.skill.config.SkillImportProperties;
 import com.dayixia.ai.skill.domain.SkillPackage;
-import com.dayixia.ai.skill.importer.exception.SkillPathRequiredException;
 import com.dayixia.ai.skill.support.SkillMetadataCodec;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.fileresource.api.model.ResourceRef;
+import com.dayixia.fileresource.api.ResourceStore;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
@@ -20,50 +23,79 @@ import java.util.zip.ZipOutputStream;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
 
 /**
- * 技能包读取与定位行为测试（对应测试计划 2.1、2.4）。
+ * 技能包选择性物化行为测试（对应测试计划 2.1、2.4）。
+ *
+ * <p>来源在准备阶段已保存为资源，本类只验证按技能根读取：剥单层包装目录、按扫描根裁剪、
+ * 说明文件解析与资源白名单/大小/层级/大小写校验。
  */
 class SkillPackageReaderTest {
 
     private static final SkillImportProperties PROPERTIES = new SkillImportProperties(
-            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
-    private final SkillPackageReader reader = new SkillPackageReader(PROPERTIES,
-            new SkillFrontmatterParser(PROPERTIES,
-                    new SkillMetadataCodec(new ExtParamsCodec(new ObjectMapper()))));
+    private static final ResourceRef PACKAGE_REF = new ResourceRef("0123456789abcdef0123456789abcdef");
+    private ResourceStore resourceStore;
+    private SkillPackageReader reader;
+    private byte[] packageBytes;
 
-    /** 单文件上限调小，避免测试构造 1 MB 正文。 */
-    private static SkillPackageReader readerWithSmallFileLimit(DataSize maxFileSize) {
-        SkillImportProperties properties = new SkillImportProperties(
-                null, null, maxFileSize, null, null, null, null, null, null, null, null, null, null, null, null);
+    @BeforeEach
+    void setUp() {
+        resourceStore = mock(ResourceStore.class);
+        reader = reader(PROPERTIES, resourceStore);
+    }
+
+    private static SkillPackageReader reader(SkillImportProperties properties, ResourceStore store) {
         return new SkillPackageReader(properties,
                 new SkillFrontmatterParser(properties,
-                        new SkillMetadataCodec(new ExtParamsCodec(new ObjectMapper()))));
+                        new SkillMetadataCodec(new ExtParamsCodec(new ObjectMapper()))), store);
+    }
+
+    /** 单文件上限调小，避免测试构造 1 MB 正文。 */
+    private SkillPackageReader readerWithSmallFileLimit(DataSize maxFileSize) {
+        SkillImportProperties properties = new SkillImportProperties(
+                null, null, maxFileSize, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null);
+        return reader(properties, resourceStore);
     }
 
     private static String skillMd(String name) {
         return "---\nname: " + name + "\ndescription: 生成后台管理页面\n---\n\n# 指令\n\n内容\n";
     }
 
-    private static byte[] zip(String... pathsAndContents) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+    private ResourceRef archive(String... pathsAndContents) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(output, UTF_8)) {
             for (int index = 0; index < pathsAndContents.length; index += 2) {
                 zip.putNextEntry(new ZipEntry(pathsAndContents[index]));
                 zip.write(pathsAndContents[index + 1].getBytes(UTF_8));
                 zip.closeEntry();
             }
         }
-        return out.toByteArray();
+        return register(output.toByteArray());
+    }
+
+    private ResourceRef markdown(String content) {
+        return register(content.getBytes(UTF_8));
+    }
+
+    private ResourceRef register(byte[] content) {
+        packageBytes = content;
+        when(resourceStore.openRead(PACKAGE_REF))
+                .thenAnswer(ignored -> new ByteArrayInputStream(content));
+        return PACKAGE_REF;
     }
 
     @Test
     void read_directoryPackageCollectsResourcesRelativeToRoot() throws IOException {
-        byte[] zip = zip("admin-page-builder/SKILL.md", skillMd("admin-page-builder"),
+        ResourceRef archive = archive("admin-page-builder/SKILL.md", skillMd("admin-page-builder"),
                 "admin-page-builder/references/table.md", "# 表格\n");
 
-        SkillPackage pkg = reader.read(zip, "admin-page-builder.zip", "");
+        SkillPackage pkg = reader.read(archive, "admin-page-builder");
 
         assertThat(pkg.frontmatter().name()).isEqualTo("admin-page-builder");
         assertThat(pkg.content()).startsWith("# 指令");
@@ -74,10 +106,10 @@ class SkillPackageReaderTest {
     @Test
     void read_utf8CsvResourceIsKeptAsText() throws IOException {
         String csv = "名称,数量\n中文,3\n";
-        byte[] zip = zip("admin-page-builder/SKILL.md", skillMd("admin-page-builder"),
+        ResourceRef archive = archive("admin-page-builder/SKILL.md", skillMd("admin-page-builder"),
                 "admin-page-builder/data/table.csv", csv);
 
-        SkillPackage pkg = reader.read(zip, "admin-page-builder.zip", "");
+        SkillPackage pkg = reader.read(archive, "admin-page-builder");
 
         assertThat(pkg.files()).extracting("path").containsExactly("data/table.csv");
         assertThat(pkg.files().get(0).content()).isEqualTo(csv);
@@ -86,34 +118,31 @@ class SkillPackageReaderTest {
     }
 
     @Test
-    void read_multiSkillWithoutPathThrowsPathRequiredWithCandidates() throws IOException {
-        byte[] zip = zip("repo-sha/skill-a/SKILL.md", skillMd("skill-a"),
-                "repo-sha/skill-b/SKILL.md", skillMd("skill-b"));
+    void read_multiSkillWithoutRootIsAmbiguous() throws IOException {
+        ResourceRef archive = archive("skill-a/SKILL.md", skillMd("skill-a"),
+                "skill-b/SKILL.md", skillMd("skill-b"));
 
-        assertThatThrownBy(() -> reader.read(zip, "repo.zip", ""))
-                .isInstanceOf(SkillPathRequiredException.class)
-                .satisfies(thrown -> {
-                    SkillPathRequiredException required = (SkillPathRequiredException) thrown;
-                    assertThat(required.candidates()).extracting("path").containsExactly("skill-a", "skill-b");
-                    assertThat(required.candidates()).extracting("name").containsExactly("skill-a", "skill-b");
-                });
+        assertThatThrownBy(() -> reader.read(archive, ""))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
+                        .isEqualTo(ErrorCode.SKILL_PACKAGE_AMBIGUOUS));
     }
 
     @Test
-    void read_multiSkillWithPathLocatesSingleSkill() throws IOException {
-        byte[] zip = zip("repo-sha/skill-a/SKILL.md", skillMd("skill-a"),
-                "repo-sha/skill-b/SKILL.md", skillMd("skill-b"));
+    void read_multiSkillWithRootLocatesSingleSkill() throws IOException {
+        ResourceRef archive = archive("skill-a/SKILL.md", skillMd("skill-a"),
+                "skill-b/SKILL.md", skillMd("skill-b"));
 
-        SkillPackage pkg = reader.read(zip, "repo.zip", "skill-b");
+        SkillPackage pkg = reader.read(archive, "skill-b");
 
         assertThat(pkg.frontmatter().name()).isEqualTo("skill-b");
     }
 
     @Test
-    void read_unknownPathIsAmbiguous() throws IOException {
-        byte[] zip = zip("skill-a/SKILL.md", skillMd("skill-a"));
+    void read_unknownRootIsAmbiguous() throws IOException {
+        ResourceRef archive = archive("skill-a/SKILL.md", skillMd("skill-a"));
 
-        assertThatThrownBy(() -> reader.read(zip, "repo.zip", "missing"))
+        assertThatThrownBy(() -> reader.read(archive, "missing"))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
                         .isEqualTo(ErrorCode.SKILL_PACKAGE_AMBIGUOUS));
@@ -121,9 +150,9 @@ class SkillPackageReaderTest {
 
     @Test
     void read_rejectsPathTraversalEntry() throws IOException {
-        byte[] zip = zip("skill-a/SKILL.md", skillMd("skill-a"), "../evil.md", "x");
+        ResourceRef archive = archive("skill-a/SKILL.md", skillMd("skill-a"), "../evil.md", "x");
 
-        assertThatThrownBy(() -> reader.read(zip, "repo.zip", ""))
+        assertThatThrownBy(() -> reader.read(archive, "skill-a"))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
                         .isEqualTo(ErrorCode.SKILL_PACKAGE_INVALID));
@@ -131,9 +160,9 @@ class SkillPackageReaderTest {
 
     @Test
     void read_skipsUnsupportedFileWithWarning() throws IOException {
-        byte[] zip = zip("skill-a/SKILL.md", skillMd("skill-a"), "skill-a/assets/logo.png", "binary");
+        ResourceRef archive = archive("skill-a/SKILL.md", skillMd("skill-a"), "skill-a/assets/logo.png", "binary");
 
-        SkillPackage pkg = reader.read(zip, "repo.zip", "");
+        SkillPackage pkg = reader.read(archive, "skill-a");
 
         assertThat(pkg.files()).isEmpty();
         assertThat(pkg.warnings()).extracting("code").containsExactly("SKIPPED_FILE");
@@ -141,98 +170,69 @@ class SkillPackageReaderTest {
 
     @Test
     void read_rejectsCaseOnlyDuplicatePath() throws IOException {
-        byte[] zip = zip("skill-a/SKILL.md", skillMd("skill-a"),
+        ResourceRef archive = archive("skill-a/SKILL.md", skillMd("skill-a"),
                 "skill-a/a.md", "x",
                 "skill-a/A.md", "y");
 
-        assertThatThrownBy(() -> reader.read(zip, "repo.zip", ""))
+        assertThatThrownBy(() -> reader.read(archive, "skill-a"))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(thrown -> {
                     BusinessException business = (BusinessException) thrown;
                     assertThat(business.getErrorCode()).isEqualTo(ErrorCode.SKILL_PACKAGE_INVALID);
-                    assertThat(String.valueOf(business.getArgs()[0])).contains("path case conflict");
+                     assertThat(String.valueOf(business.getArgs()[0])).contains("duplicate path");
                 });
     }
 
     @Test
-    void read_singleMarkdownFileUsesFileNameAsSkillName() {
-        SkillPackage pkg = reader.read(skillMd("admin-page-builder").getBytes(UTF_8), "admin-page-builder.md", "");
+    void read_singleMarkdownFileYieldsNoResources() throws IOException {
+        ResourceRef archive = markdown(skillMd("admin-page-builder"));
+
+        SkillPackage pkg = reader.read(archive, "");
 
         assertThat(pkg.frontmatter().name()).isEqualTo("admin-page-builder");
         assertThat(pkg.files()).isEmpty();
     }
 
     @Test
-    void read_singleMarkdownFileNamedSkillMdAcceptsAnySkillName() {
-        // 约定入口名 SKILL.md 是形态约定而不是名称，名称由 frontmatter 决定
-        SkillPackage pkg = reader.read(skillMd("admin-page-builder").getBytes(UTF_8), "SKILL.md", "");
+    void read_singleMarkdownFileWithRootIsAmbiguous() throws IOException {
+        ResourceRef archive = markdown(skillMd("admin-page-builder"));
 
-        assertThat(pkg.frontmatter().name()).isEqualTo("admin-page-builder");
-        assertThat(pkg.files()).isEmpty();
-    }
-
-    @Test
-    void read_singleMarkdownFileWithMismatchedNameIsRejected() {
-        byte[] markdown = skillMd("admin-page-builder").getBytes(UTF_8);
-
-        assertThatThrownBy(() -> reader.read(markdown, "other-skill.md", ""))
+        assertThatThrownBy(() -> reader.read(archive, "skills/foo"))
                 .isInstanceOf(BusinessException.class)
-                .satisfies(thrown -> assertThat(((BusinessException) thrown).getArgs()).containsExactly("name"));
+                .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
+                        .isEqualTo(ErrorCode.SKILL_PACKAGE_AMBIGUOUS));
     }
 
     @Test
     void read_warnsWhenDirectoryNameDiffersFromFrontmatterName() throws IOException {
-        byte[] zip = zip("wrapped-skill/SKILL.md", skillMd("admin-page-builder"));
+        ResourceRef archive = archive("wrapped-skill/SKILL.md", skillMd("admin-page-builder"));
 
-        SkillPackage pkg = reader.read(zip, "repo.zip", "");
+        SkillPackage pkg = reader.read(archive, "wrapped-skill");
 
         assertThat(pkg.warnings()).extracting("code").contains("NAME_DIR_MISMATCH");
     }
 
     @Test
-    void read_githubZipballWithDeepUnrelatedFilesReturnsCandidates() throws IOException {
-        byte[] zip = zip(
-                "vercel-labs-agent-skills-5a37a63/skills/vercel-optimize/SKILL.md",
-                skillMd("vercel-optimize"),
-                "vercel-labs-agent-skills-5a37a63/skills/web-design-guidelines/SKILL.md",
-                skillMd("web-design-guidelines"),
-                "vercel-labs-agent-skills-5a37a63/packages/vercel-optimize-tests/test/fixtures/"
-                        + "real-cli-output/README.md",
-                "# fixture\n");
-
-        assertThatThrownBy(() -> reader.read(zip, "repo.zip", ""))
-                .isInstanceOf(SkillPathRequiredException.class)
-                .satisfies(thrown -> {
-                    SkillPathRequiredException required = (SkillPathRequiredException) thrown;
-                    assertThat(required.candidates()).extracting("path")
-                            .containsExactly("skills/vercel-optimize", "skills/web-design-guidelines");
-                });
-    }
-
-    @Test
-    void read_githubZipballDeepUnrelatedFilesAreWarnedNotRejected() throws IOException {
-        byte[] zip = zip(
+    void read_githubZipballStripsWrapperBeforeScopingRoot() throws IOException {
+        ResourceRef archive = archive(
                 "vercel-labs-agent-skills-5a37a63/skills/vercel-optimize/SKILL.md",
                 skillMd("vercel-optimize"),
                 "vercel-labs-agent-skills-5a37a63/skills/vercel-optimize/references/api.md", "# API\n",
-                "vercel-labs-agent-skills-5a37a63/packages/vercel-optimize-tests/test/fixtures/"
-                        + "real-cli-output/README.md",
-                "# fixture\n");
+                "vercel-labs-agent-skills-5a37a63/packages/tests/fixtures/README.md", "# fixture\n");
 
-        SkillPackage pkg = reader.read(zip, "repo.zip", "skills/vercel-optimize");
+        SkillPackage pkg = reader.read(archive, "skills/vercel-optimize");
 
         assertThat(pkg.frontmatter().name()).isEqualTo("vercel-optimize");
         assertThat(pkg.files()).extracting("path").containsExactly("references/api.md");
-        assertThat(pkg.warnings()).extracting("code").contains("RESOURCE_OUTSIDE_BUNDLE");
     }
 
     @Test
     void read_ignoresDeepDirectoryEntries() throws IOException {
-        byte[] zip = zip(
+        ResourceRef archive = archive(
                 "repo-sha/skills/foo/SKILL.md", skillMd("foo"),
                 "repo-sha/packages/a/b/c/d/e/f/", "");
 
-        SkillPackage pkg = reader.read(zip, "repo.zip", "skills/foo");
+        SkillPackage pkg = reader.read(archive, "skills/foo");
 
         assertThat(pkg.frontmatter().name()).isEqualTo("foo");
         assertThat(pkg.files()).isEmpty();
@@ -240,37 +240,24 @@ class SkillPackageReaderTest {
 
     @Test
     void read_rejectsSkillResourceExceedingConfiguredDepth() throws IOException {
-        byte[] zip = zip(
+        ResourceRef archive = archive(
                 "repo-sha/skills/foo/SKILL.md", skillMd("foo"),
                 "repo-sha/skills/foo/a/b/c/d/e/f.md", "# deep\n");
 
-        assertThatThrownBy(() -> reader.read(zip, "repo.zip", "skills/foo"))
+        assertThatThrownBy(() -> reader.read(archive, "skills/foo"))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getArgs()[0].toString())
                         .contains("path depth"));
     }
 
     @Test
-    void read_unrelatedOversizedFileIsWarnedNotRejected() throws IOException {
-        byte[] zip = zip(
-                "repo-sha/skills/foo/SKILL.md", skillMd("foo"),
-                "repo-sha/packages/fixtures/metrics.json", "x".repeat(200));
-
-        SkillPackage pkg = readerWithSmallFileLimit(DataSize.ofBytes(100))
-                .read(zip, "repo.zip", "skills/foo");
-
-        assertThat(pkg.frontmatter().name()).isEqualTo("foo");
-        assertThat(pkg.warnings()).extracting("code").contains("RESOURCE_OUTSIDE_BUNDLE");
-    }
-
-    @Test
     void read_rejectsOversizedSkillResource() throws IOException {
-        byte[] zip = zip(
+        ResourceRef archive = archive(
                 "repo-sha/skills/foo/SKILL.md", skillMd("foo"),
                 "repo-sha/skills/foo/references/metrics.json", "x".repeat(200));
 
         assertThatThrownBy(() -> readerWithSmallFileLimit(DataSize.ofBytes(100))
-                .read(zip, "repo.zip", "skills/foo"))
+                .read(archive, "skills/foo"))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
                         .isEqualTo(ErrorCode.FILE_SIZE_EXCEEDED));
@@ -278,21 +265,21 @@ class SkillPackageReaderTest {
 
     @Test
     void read_customTextExtensionsTakeEffect() throws IOException {
-        byte[] zip = zip(
+        ResourceRef archive = archive(
                 "repo-sha/skills/foo/SKILL.md", skillMd("foo"),
                 "repo-sha/skills/foo/data.bin", "text\n",
                 "repo-sha/skills/foo/notes.json", "{}\n");
 
         SkillImportProperties properties = new SkillImportProperties(null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, List.of("bin"));
-        SkillPackageReader custom = new SkillPackageReader(properties,
-                new SkillFrontmatterParser(properties,
-                        new SkillMetadataCodec(new ExtParamsCodec(new ObjectMapper()))));
-
-        SkillPackage pkg = custom.read(zip, "repo.zip", "skills/foo");
+                null, null, null, null, null, null, null, null, List.of("bin"), null, null);
+        ResourceStore customStore = mock(ResourceStore.class);
+        when(customStore.openRead(any(ResourceRef.class)))
+                .thenAnswer(ignored -> new ByteArrayInputStream(packageBytes));
+        SkillPackage pkg = reader(properties, customStore).read(archive, "skills/foo");
 
         assertThat(pkg.frontmatter().name()).isEqualTo("foo");
         assertThat(pkg.files()).extracting("path").containsExactly("data.bin");
         assertThat(pkg.warnings()).extracting("code").contains("SKIPPED_FILE");
     }
+
 }

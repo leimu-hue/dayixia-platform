@@ -8,6 +8,12 @@ FROM ai_skill_file;
 DELETE
 FROM ai_skill;
 DELETE
+FROM ai_skill_import_candidate;
+DELETE
+FROM ai_skill_import_batch;
+DELETE
+FROM file_resource_cleanup;
+DELETE
 FROM ai_model;
 DELETE
 FROM ai_channel;

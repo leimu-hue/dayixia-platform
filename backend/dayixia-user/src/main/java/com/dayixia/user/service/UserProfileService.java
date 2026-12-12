@@ -9,6 +9,7 @@ import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserProfileVO;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
+import com.dayixia.user.api.FileStorage;
 import com.dayixia.user.impl.security.token.RefreshTokenService;
 import com.dayixia.user.impl.security.token.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
@@ -20,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Objects;
 /**
  * 当前用户资料查询与维护、密码修改（具体类，不建接口）。
  *
@@ -32,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserProfileService {
 
     private final UserMapper userMapper;
+    private final FileStorage fileStorage;
     private final UserConverter userConverter;
     private final PasswordEncoder passwordEncoder;
     private final TokenRevocationService tokenRevocationService;
@@ -62,9 +65,15 @@ public class UserProfileService {
     @Transactional
     public UserProfileVO updateProfile(Long userId, UpdateProfileRequest request) {
         SysUser user = requireUser(userId);
+        String oldAvatar = user.getAvatar();
         user.setNickname(request.nickname());
         user.setAvatar(request.avatar());
-        userMapper.updateById(user);
+        if (userMapper.updateById(user) == 0) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND, userId);
+        }
+        if (oldAvatar != null && !oldAvatar.isBlank() && !Objects.equals(oldAvatar, request.avatar())) {
+            fileStorage.requestDeleteAvatar(oldAvatar);
+        }
         return userConverter.toProfile(user);
     }
 

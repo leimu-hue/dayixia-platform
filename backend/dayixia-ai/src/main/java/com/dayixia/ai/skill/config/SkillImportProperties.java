@@ -34,7 +34,9 @@ public record SkillImportProperties(
         String githubApiBaseUrl,
         String githubToken,
         String userAgent,
-        List<String> textExtensions) {
+        List<String> textExtensions,
+        Integer maxCandidates,
+        Integer maxBatchSize) {
 
     /**
      * 上传包 / 远程下载总大小上限。
@@ -94,6 +96,18 @@ public record SkillImportProperties(
      */
     private static final List<String> DEFAULT_TEXT_EXTENSIONS = List.of(
             "md", "markdown", "txt", "json", "yaml", "yml", "csv", "tsv", "xml");
+    /**
+     * 候选单页默认上限。
+     */
+    private static final int DEFAULT_MAX_CANDIDATES = 5;
+    /**
+     * 单次提交默认上限。
+     */
+    private static final int DEFAULT_MAX_BATCH_SIZE = 20;
+    /**
+     * 候选单页与提交数量的硬上限，配置超过即截断。
+     */
+    private static final int MAX_LIMIT = 50;
 
     public SkillImportProperties {
         maxPackageSize = positive(maxPackageSize, DEFAULT_MAX_PACKAGE_SIZE);
@@ -111,6 +125,8 @@ public record SkillImportProperties(
         githubToken = blank(githubToken) ? "" : githubToken.trim();
         userAgent = blank(userAgent) ? DEFAULT_USER_AGENT : userAgent.trim();
         textExtensions = extensions(textExtensions);
+        maxCandidates = capped(maxCandidates, DEFAULT_MAX_CANDIDATES);
+        maxBatchSize = capped(maxBatchSize, DEFAULT_MAX_BATCH_SIZE);
     }
 
     /**
@@ -139,6 +155,16 @@ public record SkillImportProperties(
             return DEFAULT_MAX_REDIRECTS;
         }
         return Math.min(value, MAX_REDIRECTS_LIMIT);
+    }
+
+    /**
+     * 数量上限：空值或非正数回落默认值，超过硬上限截断。
+     */
+    private static int capped(Integer value, int fallback) {
+        if (value == null || value <= 0) {
+            return fallback;
+        }
+        return Math.min(value, MAX_LIMIT);
     }
 
     private static List<String> hosts(List<String> hosts) {

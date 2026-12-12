@@ -1,16 +1,13 @@
 import { PlusOutlined } from '@ant-design/icons'
+import { ProFormSelect, ProFormText, QueryFilter } from '@ant-design/pro-components'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Flex, Input, Modal, Select, Typography, message } from 'antd'
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Alert, Button, Card, Modal, Typography, message } from 'antd'
+import { Suspense, lazy, useState } from 'react'
 import { apiErrorMessage } from '@/api/client'
 import { deleteSkill, fetchSkills, resyncSkill, updateSkillStatus } from '@/api/skill'
 import { EnabledStatus } from '@/api/types/common'
 import type { Skill, SkillPageQuery, SkillSourceType } from '@/api/types/skill'
-import {
-  SOURCE_TYPE_OPTIONS,
-  STATUS_OPTIONS,
-  type StatusFilterValue,
-} from '@/components/skill/constants'
+import { SOURCE_TYPE_OPTIONS, STATUS_OPTIONS } from '@/components/skill/constants'
 import { isRemoteSkill } from '@/components/skill/format'
 import SkillTable from '@/components/skill/SkillTable'
 import styles from '@/pages/admin/skill-config/SkillConfigPage.module.css'
@@ -26,6 +23,13 @@ interface SkillQueryState {
   keyword: string
   status: EnabledStatus | undefined
   sourceType: SkillSourceType | undefined
+}
+
+/** 查询区表单字段：与查询状态一一对应，点「查询」时才写回，输入过程中不发请求 */
+interface QueryFormValues {
+  keyword?: string
+  status?: EnabledStatus
+  sourceType?: SkillSourceType
 }
 
 /** 二次确认的目标：停用、删除、重新同步都需要说明后果 */
@@ -84,11 +88,9 @@ function confirmCopy(state: ConfirmState): {
 
 /** 技能管理：导入、审核与启停平台技能；技能目录只向模型暴露名称与描述 */
 export default function SkillConfigPage() {
-  const { page: pageClass, pageHead, toolbar, spacer } = styles
+  const { page: pageClass, pageHead } = styles
   const queryClient = useQueryClient()
   const [query, setQuery] = useState<SkillQueryState>(INITIAL_QUERY)
-  // 输入框与查询关键字分开：输入时只更新输入框，防抖后再发请求
-  const [keywordInput, setKeywordInput] = useState('')
   const [importOpen, setImportOpen] = useState(false)
   const [detailId, setDetailId] = useState<number | null>(null)
   const [editTarget, setEditTarget] = useState<Skill | null>(null)
@@ -148,14 +150,17 @@ export default function SkillConfigPage() {
     },
   })
 
-  // 关键字防抖：连续输入只发一次请求
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const keyword = keywordInput.trim()
-      setQuery((prev) => (prev.keyword === keyword ? prev : { ...prev, keyword, page: 1 }))
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [keywordInput])
+  const handleSearch = (values: QueryFormValues) => {
+    setQuery(
+      (prev): SkillQueryState => ({
+        page: 1,
+        size: prev.size,
+        keyword: values.keyword?.trim() ?? '',
+        status: values.status,
+        sourceType: values.sourceType,
+      }),
+    )
+  }
 
   const handleToggle = (skill: Skill) => {
     if (skill.status === EnabledStatus.Enabled) {
@@ -213,54 +218,38 @@ export default function SkillConfigPage() {
         </Button>
       </div>
 
-      <Card size="small" styles={{ body: { padding: 0 } }}>
-        <Flex className={toolbar} align="center" gap={8} wrap>
-          <Input
-            allowClear
-            aria-label="搜索技能"
-            placeholder="搜索技能名称或描述"
-            value={keywordInput}
-            onChange={(event) => setKeywordInput(event.target.value)}
-            style={{ width: 220 }}
+      {/* 查询区与用户管理同一形态：ProComponents 查询过滤器，右侧「重置」「查询」，提交才发请求 */}
+      <Card size="small" style={{ marginBottom: 16 }} styles={{ body: { padding: 0 } }}>
+        <QueryFilter<QueryFormValues>
+          labelWidth="auto"
+          span={{ xs: 24, sm: 12, md: 8, lg: 6, xl: 6, xxl: 6 }}
+          defaultCollapsed={false}
+          searchText="查询"
+          resetText="重置"
+          onFinish={handleSearch}
+          onReset={() => setQuery(INITIAL_QUERY)}
+        >
+          <ProFormText
+            name="keyword"
+            label="关键字"
+            fieldProps={{ allowClear: true, placeholder: '技能名称或描述' }}
           />
-          <Select<StatusFilterValue>
-            aria-label="按状态筛选"
-            value={query.status ?? 'all'}
+          <ProFormSelect
+            name="status"
+            label="状态"
             options={STATUS_OPTIONS}
-            style={{ width: 120 }}
-            onChange={(value) =>
-              setQuery((prev) => ({
-                ...prev,
-                status: value === 'all' ? undefined : value,
-                page: 1,
-              }))
-            }
+            fieldProps={{ allowClear: true, placeholder: '全部' }}
           />
-          <Select<SkillSourceType | 'all'>
-            aria-label="按来源筛选"
-            value={query.sourceType ?? 'all'}
-            options={[{ label: '全部来源', value: 'all' }, ...SOURCE_TYPE_OPTIONS]}
-            style={{ width: 130 }}
-            onChange={(value) =>
-              setQuery((prev) => ({
-                ...prev,
-                sourceType: value === 'all' ? undefined : value,
-                page: 1,
-              }))
-            }
+          <ProFormSelect
+            name="sourceType"
+            label="来源"
+            options={SOURCE_TYPE_OPTIONS}
+            fieldProps={{ allowClear: true, placeholder: '全部' }}
           />
-          <div className={spacer} />
-          <Button
-            size="small"
-            onClick={() => {
-              setKeywordInput('')
-              setQuery(INITIAL_QUERY)
-            }}
-          >
-            重置
-          </Button>
-        </Flex>
+        </QueryFilter>
+      </Card>
 
+      <Card size="small" styles={{ body: { padding: 0 } }}>
         {skillsQuery.error ? (
           <Alert
             type="error"

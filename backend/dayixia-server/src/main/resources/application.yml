@@ -93,8 +93,15 @@ dayixia:
       # 登录失败计数窗口：写后 15 分钟过期即自动解锁
       auth-login-attempt:
         ttl-seconds: 900
-  storage:
-    local-root: ${STORAGE_LOCAL_ROOT:./data/files}
+  file-resource:
+    store-type: LOCAL
+    local:
+      root: ${FILE_RESOURCE_LOCAL_ROOT:./data/file-resources}
+    cleanup:
+      enabled: ${FILE_RESOURCE_CLEANUP_ENABLED:true}
+      batch-size: 100
+      initial-backoff: 1m
+      max-backoff: 6h
   ai:
     # API Key 加密主密钥：Base64 编码的 32 字节，由环境变量提供；缺失或长度不符时启动失败
     config-secret: ${AI_CONFIG_SECRET:}
@@ -142,6 +149,23 @@ dayixia:
         # 回环 / 内网段校验开关：生产保持 false；本地用系统代理访问 GitHub 时由 application-dev.yml 打开
         allow-local-address: false
         user-agent: dayixia-skill-importer/1.0
+        # 候选技能单页上限：默认 5，硬上限 50，越界回落默认值
+        max-candidates: 5
+        # 单次提交技能数上限：默认 20，硬上限 50，越界回落默认值
+        max-batch-size: 20
+      staging:
+        # 暂存根目录：与正式技能存储根目录隔离，单实例本地目录
+        root: ./data/skill-staging
+        # 批次有效期，兼作已结束批次的索引保留期
+        ttl: 24h
+        # PREPARING 半批次超时阈值：超时置 FAILED 并释放活跃槽位，与 ttl 分开
+        prepare-timeout: 10m
+        # 单批暂存目录实际占用上限（磁盘硬护栏）
+        max-batch-bytes: 200MB
+        # 暂存根目录实际占用上限，达限拒绝新建批次
+        max-total-bytes: 2GB
+        # 清理任务开关：关闭时只累计不回收
+        cleanup-enabled: true
       catalog:
         # 技能目录描述最大长度（3–1000）
         description-max-length: 500

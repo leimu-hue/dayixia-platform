@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 /**
  * 技能表实体（ai_skill）。
  *
- * <p>只保存元数据与文件索引：{@code SKILL.md} 正文与资源内容在技能文件存储中，按 {@code storageKey} 读取。
+ * <p>只保存元数据与文件索引：{@code SKILL.md} 正文与资源内容通过不透明 {@code resourceRef} 读取。
  * 生成列 {@code active_name} 只用于「未删除记录名称唯一」，不映射、不读写。
  */
 @Getter
@@ -81,9 +81,10 @@ public class AiSkill {
     private String packageDigest;
 
     /**
-     * 技能文件目录键，由服务端生成，不对外暴露。
+     * 当前不可变技能版本的通用资源引用。
      */
-    private String storageKey;
+    @TableField("resource_ref")
+    private String resourceRef;
 
     /**
      * 入口文件 {@code SKILL.md} 的 UTF-8 字节数。

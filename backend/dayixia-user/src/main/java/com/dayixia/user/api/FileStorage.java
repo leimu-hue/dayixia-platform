@@ -25,4 +25,9 @@ public interface FileStorage {
      * @throws com.dayixia.common.exception.BusinessException 文件名非法或文件缺失（文件不存在）
      */
     byte[] loadAvatar(String filename);
+
+    /**
+     * 资料不再引用平台头像时登记异步清理；外部头像 URL 不执行清理。
+     */
+    void requestDeleteAvatar(String avatarUrl);
 }

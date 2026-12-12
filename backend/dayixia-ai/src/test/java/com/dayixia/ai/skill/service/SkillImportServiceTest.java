@@ -1,21 +1,21 @@
 package com.dayixia.ai.skill.service;
 
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
-import com.dayixia.ai.skill.api.model.SkillImportCandidateVO;
-import com.dayixia.ai.skill.api.model.SkillImportResultVO;
-import com.dayixia.ai.skill.api.model.SkillRemoteImportRequest;
+import com.dayixia.ai.skill.api.model.SkillResyncResultVO;
 import com.dayixia.ai.skill.domain.SkillFrontmatter;
 import com.dayixia.ai.skill.domain.SkillPackage;
 import com.dayixia.ai.skill.domain.SkillSourcePayload;
+import com.dayixia.ai.skill.domain.SkillWriteResult;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.importer.SkillPackageReader;
-import com.dayixia.ai.skill.importer.SkillSourceTypeResolver;
-import com.dayixia.ai.skill.importer.exception.SkillPathRequiredException;
 import com.dayixia.ai.skill.importer.source.SkillSourceStrategy;
 import com.dayixia.ai.skill.importer.source.SkillSourceStrategyRegistry;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
+import com.dayixia.ai.skill.staging.service.SkillStagingService;
 import com.dayixia.common.ErrorCode;
+import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.fileresource.api.model.ResourceRef;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,30 +24,37 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 /**
- * 导入编排测试（对应测试计划 2.2、2.5）：多技能包、同步限制与改名拒绝。
+ * 重新同步编排测试（对应测试计划 2.2、2.5）：来源可同步判定、改名拒绝与暂存回收。
+ *
+ * <p>导入已改为「准备 → 勾选 → 提交」，本服务只剩单技能重新同步。
  */
 @ExtendWith(MockitoExtension.class)
 class SkillImportServiceTest {
 
+    private static final String BATCH_ID = "0123456789abcdef0123456789abcdef";
+
     @Mock
     private SkillSourceStrategyRegistry strategyRegistry;
     @Mock
-    private SkillSourceTypeResolver sourceTypeResolver;
+    private SkillStagingService stagingService;
     @Mock
     private SkillPackageReader packageReader;
     @Mock
     private SkillPackageWriter packageWriter;
     @Mock
+    private SkillSourceStrategy strategy;
+    @Mock
     private AiSkillMapper skillMapper;
     @Mock
-    private SkillSourceStrategy strategy;
+    private OperatorProvider operatorProvider;
 
     private SkillImportService importService;
 
@@ -62,31 +69,15 @@ class SkillImportServiceTest {
         return skill;
     }
 
-    @BeforeEach
-    void setUp() {
-        importService = new SkillImportService(strategyRegistry, sourceTypeResolver, packageReader, packageWriter,
-                skillMapper);
+    private static SkillPackage renamedPackage() {
+        return new SkillPackage(new SkillFrontmatter("renamed-skill", "d", "", "{}"), "body", List.of(),
+                List.of());
     }
 
-    @Test
-    void importRemote_multiSkillPackageReturnsCandidatesWithoutWriting() {
-        SkillSourcePayload payload = new SkillSourcePayload("PK".getBytes(UTF_8), "skills.zip",
-                SkillSourceType.GITHUB, "https://github.com/dayixia/skills", "main", "");
-        when(sourceTypeResolver.resolve(any(String.class))).thenReturn(SkillSourceType.GITHUB);
-        when(strategyRegistry.get(SkillSourceType.GITHUB)).thenReturn(strategy);
-        when(strategy.fetch(any())).thenReturn(payload);
-        when(packageReader.read(any(), eq("skills.zip"), isNull()))
-                .thenThrow(new SkillPathRequiredException(
-                        List.of(new SkillImportCandidateVO("skill-a", "skill-a")), List.of()));
-
-        SkillImportResultVO result = importService.importRemote(
-                new SkillRemoteImportRequest("https://github.com/dayixia/skills", null, null, false));
-
-        assertThat(result.needPath()).isTrue();
-        assertThat(result.created()).isFalse();
-        assertThat(result.skill()).isNull();
-        assertThat(result.candidates()).extracting("path").containsExactly("skill-a");
-        verify(packageWriter, never()).write(any(), any(), any(Boolean.class));
+    @BeforeEach
+    void setUp() {
+        importService = new SkillImportService(strategyRegistry, stagingService, packageReader, packageWriter,
+                skillMapper, operatorProvider);
     }
 
     @Test
@@ -99,6 +90,7 @@ class SkillImportServiceTest {
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
                         .isEqualTo(ErrorCode.SKILL_SOURCE_NOT_SYNCABLE));
         verify(strategyRegistry, never()).get(any());
+        verifyNoInteractions(stagingService);
     }
 
     @Test
@@ -112,21 +104,81 @@ class SkillImportServiceTest {
     }
 
     @Test
-    void resync_renamedContentIsRejected() {
+    void resync_strategyWithoutResyncSupportIsRejected() {
+        AiSkill skill = skill(SkillSourceType.URL, "https://example.com/skills.zip");
+        when(skillMapper.selectDetailById(1L)).thenReturn(skill);
+        when(strategyRegistry.get(SkillSourceType.URL)).thenReturn(strategy);
+        when(strategy.supportsResync()).thenReturn(false);
+
+        assertThatThrownBy(() -> importService.resync(1L))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
+                        .isEqualTo(ErrorCode.SKILL_SOURCE_NOT_SYNCABLE));
+        verifyNoInteractions(stagingService);
+    }
+
+    @Test
+    void resync_renamedContentIsRejectedAndStagingDiscarded() {
         AiSkill skill = skill(SkillSourceType.GITHUB, "https://github.com/dayixia/skills/tree/main/admin");
+        ResourceRef ref = new ResourceRef("a".repeat(32));
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(strategyRegistry.get(SkillSourceType.GITHUB)).thenReturn(strategy);
         when(strategy.supportsResync()).thenReturn(true);
-        when(strategy.resync(skill)).thenReturn(new SkillSourcePayload("PK".getBytes(UTF_8), "skills.zip",
-                SkillSourceType.GITHUB, skill.getSourceUrl(), "main", "admin"));
-        when(packageReader.read(any(), any(), any()))
-                .thenReturn(new SkillPackage(new SkillFrontmatter("renamed-skill", "d", "", "{}"), "body",
-                        List.of(), List.of()));
+        when(operatorProvider.currentUserId()).thenReturn(7L);
+        when(stagingService.stageResync(skill, 7L)).thenReturn(new SkillStagingService.StagedSource(BATCH_ID,
+                ref, new SkillSourcePayload(SkillSourceType.GITHUB, skill.getSourceUrl(), "main", "admin"),
+                "skills.zip"));
+        when(packageReader.read(ref, "admin")).thenReturn(renamedPackage());
 
         assertThatThrownBy(() -> importService.resync(1L))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
                         .isEqualTo(ErrorCode.SKILL_RESYNC_NAME_MISMATCH));
-        verify(packageWriter, never()).write(any(), any(), any(Boolean.class));
+        verify(packageWriter, never()).write(any(), any(), anyString(), anyBoolean());
+        verify(stagingService).discardResync(BATCH_ID);
+    }
+
+    @Test
+    void resync_writesWithSourcePathAndReleasesStaging() {
+        AiSkill skill = skill(SkillSourceType.GITHUB, "https://github.com/dayixia/skills/tree/main/admin");
+        ResourceRef ref = new ResourceRef("a".repeat(32));
+        SkillSourcePayload payload = new SkillSourcePayload(SkillSourceType.GITHUB, skill.getSourceUrl(), "main",
+                "admin");
+        SkillPackage pkg = new SkillPackage(new SkillFrontmatter("admin-page-builder", "d", "", "{}"), "body",
+                List.of(), List.of());
+        SkillWriteResult written = new SkillWriteResult(null, false, true, List.of());
+        when(skillMapper.selectDetailById(1L)).thenReturn(skill);
+        when(strategyRegistry.get(SkillSourceType.GITHUB)).thenReturn(strategy);
+        when(strategy.supportsResync()).thenReturn(true);
+        when(operatorProvider.currentUserId()).thenReturn(7L);
+        when(stagingService.stageResync(skill, 7L))
+                .thenReturn(new SkillStagingService.StagedSource(BATCH_ID, ref, payload, "skills.zip"));
+        when(packageReader.read(ref, "admin")).thenReturn(pkg);
+        when(packageWriter.write(pkg, payload, "admin", true)).thenReturn(written);
+
+        SkillResyncResultVO result = importService.resync(1L);
+
+        assertThat(result.changed()).isTrue();
+        verify(stagingService).discardResync(BATCH_ID);
+    }
+
+    @Test
+    void resync_readFailureStillDiscardsStaging() {
+        AiSkill skill = skill(SkillSourceType.GITHUB, "https://github.com/dayixia/skills/tree/main/admin");
+        ResourceRef ref = new ResourceRef("a".repeat(32));
+        when(skillMapper.selectDetailById(1L)).thenReturn(skill);
+        when(strategyRegistry.get(SkillSourceType.GITHUB)).thenReturn(strategy);
+        when(strategy.supportsResync()).thenReturn(true);
+        when(operatorProvider.currentUserId()).thenReturn(7L);
+        when(stagingService.stageResync(skill, 7L)).thenReturn(new SkillStagingService.StagedSource(BATCH_ID,
+                ref, new SkillSourcePayload(SkillSourceType.GITHUB, skill.getSourceUrl(), "main", "admin"),
+                "skills.zip"));
+        when(packageReader.read(ref, "admin"))
+                .thenThrow(new BusinessException(ErrorCode.SKILL_PACKAGE_AMBIGUOUS));
+
+        assertThatThrownBy(() -> importService.resync(1L))
+                .isInstanceOf(BusinessException.class);
+        verify(stagingService).discardResync(BATCH_ID);
+        verify(packageWriter, never()).write(any(), any(), anyString(), anyBoolean());
     }
 }

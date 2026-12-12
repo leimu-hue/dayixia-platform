@@ -18,12 +18,12 @@ dayixia:
       # 缩短连通性超时，让超时用例在秒级完成
       timeout: 1s
     skill:
-      storage:
-        # 指向模块构建目录，避免技能文件污染工作目录
-        root: target/it-skill-storage
-  storage:
-    # 指向模块构建目录，避免污染工作目录
-    local-root: target/it-storage
+      staging:
+        # 仅用于取源期间的临时流式落盘，避免污染工作目录
+        root: target/it-skill-staging
+  file-resource:
+    local:
+      root: target/it-file-resources
 
 logging:
   level:

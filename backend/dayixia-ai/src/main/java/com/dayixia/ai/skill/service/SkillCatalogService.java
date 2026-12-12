@@ -8,7 +8,7 @@ import com.dayixia.ai.skill.entity.AiSkillFile;
 import com.dayixia.ai.skill.importer.SkillPackageReader;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
-import com.dayixia.ai.skill.storage.SkillStorage;
+import com.dayixia.ai.skill.storage.ResourceSkillStorage;
 import com.dayixia.ai.skill.support.SkillDigest;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
@@ -47,7 +47,7 @@ public class SkillCatalogService {
 
     private final AiSkillMapper skillMapper;
     private final AiSkillFileMapper fileMapper;
-    private final SkillStorage storage;
+    private final ResourceSkillStorage storage;
     private final SkillConverter converter;
     private final SkillContentRenderer renderer;
 
@@ -167,7 +167,7 @@ public class SkillCatalogService {
                 .filter(file -> relativePath.equals(file.getPath()))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.SKILL_NOT_FOUND, relativePath));
-        byte[] bytes = storage.read(definition.skill().getStorageKey(), relativePath);
+        byte[] bytes = storage.read(definition.skill().getResourceRef(), relativePath);
         verify(bytes, matched.getSize(), matched.getSha256(), relativePath);
         return new String(bytes, StandardCharsets.UTF_8);
     }
@@ -179,7 +179,7 @@ public class SkillCatalogService {
      * @return 正文文本
      */
     public String readEntry(AiSkill skill) {
-        byte[] bytes = storage.read(skill.getStorageKey(), SkillPackageReader.ENTRY_FILE);
+        byte[] bytes = storage.read(skill.getResourceRef(), SkillPackageReader.ENTRY_FILE);
         verify(bytes, skill.getEntrySize(), skill.getEntrySha256(), SkillPackageReader.ENTRY_FILE);
         return new String(bytes, StandardCharsets.UTF_8);
     }

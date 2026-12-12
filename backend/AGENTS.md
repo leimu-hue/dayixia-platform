@@ -4,8 +4,8 @@
 
 ## 1. 模块边界
 
-- 依赖方向是 `server → ai / user → common`。`cache` 由业务模块按需引入，当前只有 `user`，不许反向。
-- 跨模块只走 `api` 契约。`server` 不直接依赖任何 `impl` 包，`impl` 靠启动类的组件扫描进来。
+- 依赖方向是 `server → ai / user / file-resource`、`ai / user → common + file-resource 的 api 契约`、`file-resource → common`。`cache` 由业务模块按需引入，当前只有 `user`，不许反向。
+- 跨模块只走 `api` 契约。`ai`、`user` 只依赖 `dayixia-file-resource` 的 `api` 包；`server` 不直接依赖任何 `impl` 包，`impl` 靠启动类的组件扫描进来。
 - 配置值只放 `server` 的 `application.yml`，模块不带 yml 片段。`@ConfigurationProperties` 类跟模块走。
 - 多模块的装配和全局基础设施（分页拦截器等）放 `server`。模块的 `persistence` 只放本模块 Mapper 扫描和 `MetaObjectHandler`。
 - 包按职责归：契约进 `api`；实现了 `api` 接口的进 `impl`，框架契约可再分层到 `impl/{security,storage}/{关注点}`；没有接口的具体类进 `service`。不要 `impl/support`、`impl/tool`，支撑件只留一层。

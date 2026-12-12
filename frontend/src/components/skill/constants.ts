@@ -1,5 +1,10 @@
 import { EnabledStatus } from '@/api/types/common'
-import { SkillSourceType } from '@/api/types/skill'
+import {
+  SkillBatchItemStatus,
+  SkillBatchStatus,
+  SkillCandidateStatus,
+  SkillSourceType,
+} from '@/api/types/skill'
 
 /**
  * 技能管理的展示口径：枚举值到中文文案的唯一映射，列表、详情与导入弹窗共用。
@@ -19,11 +24,8 @@ export const SOURCE_TYPE_OPTIONS = Object.values(SkillSourceType).map((value) =>
   label: SOURCE_TYPE_LABELS[value],
 }))
 
-/** 状态筛选的取值：`all` 表示不按状态过滤（UI 本地哨兵，不参与接口入参） */
-export type StatusFilterValue = EnabledStatus | 'all'
-
-export const STATUS_OPTIONS: { label: string; value: StatusFilterValue }[] = [
-  { label: '全部状态', value: 'all' },
+/** 状态筛选项：与接口取值同源；「全部」由下拉的清除表示，不设哨兵值 */
+export const STATUS_OPTIONS: { label: string; value: EnabledStatus }[] = [
   { label: '已启用', value: EnabledStatus.Enabled },
   { label: '已停用', value: EnabledStatus.Disabled },
 ]
@@ -33,8 +35,66 @@ export const IMPORT_WARNING_LABELS: Record<string, string> = {
   SKIPPED_FILE: '跳过了不支持的文件类型',
   IGNORED_SYSTEM_FILE: '忽略了系统文件',
   NAME_DIR_MISMATCH: '目录名与 frontmatter 中的 name 不一致',
-  RESOURCE_OUTSIDE_BUNDLE: '资源引用超出技能包范围',
+  NESTED_SKILL: '存在被上层技能目录覆盖的嵌套技能',
+  MISSING_ANCHOR: '目录内没有 SKILL.md',
+  SCAN_ROOT_EMPTY: '扫描根在来源内没有命中文件',
 }
+
+/** 批次状态文案（与后端 7 态枚举同源）：状态标签与继续卡片共用 */
+export const BATCH_STATUS_LABELS: Record<SkillBatchStatus, string> = {
+  [SkillBatchStatus.Preparing]: '准备中',
+  [SkillBatchStatus.Selectable]: '待勾选',
+  [SkillBatchStatus.Partial]: '部分成功',
+  [SkillBatchStatus.Committed]: '已提交',
+  [SkillBatchStatus.Expired]: '已过期',
+  [SkillBatchStatus.Abandoned]: '已放弃',
+  [SkillBatchStatus.Failed]: '准备失败',
+}
+
+/** 批次状态标签色：语义色取自 antd Tag 预设 */
+export const BATCH_STATUS_COLORS: Record<SkillBatchStatus, string> = {
+  [SkillBatchStatus.Preparing]: 'processing',
+  [SkillBatchStatus.Selectable]: 'default',
+  [SkillBatchStatus.Partial]: 'warning',
+  [SkillBatchStatus.Committed]: 'success',
+  [SkillBatchStatus.Expired]: 'default',
+  [SkillBatchStatus.Abandoned]: 'default',
+  [SkillBatchStatus.Failed]: 'error',
+}
+
+/** 候选解析状态文案：`INVALID` 表示说明文件无法解析，不可勾选 */
+export const CANDIDATE_STATUS_LABELS: Record<SkillCandidateStatus, string> = {
+  [SkillCandidateStatus.Ready]: '可提交',
+  [SkillCandidateStatus.Invalid]: '说明文件无法解析',
+}
+
+/** 逐项提交结果文案：空串表示从未提交，与后端 `NONE("")` 对应 */
+export const ITEM_STATUS_LABELS: Record<SkillBatchItemStatus, string> = {
+  [SkillBatchItemStatus.None]: '未提交',
+  [SkillBatchItemStatus.Created]: '新建',
+  [SkillBatchItemStatus.Updated]: '已覆盖',
+  [SkillBatchItemStatus.Unchanged]: '无变化',
+  [SkillBatchItemStatus.Conflict]: '同名冲突',
+  [SkillBatchItemStatus.Failed]: '失败',
+}
+
+/** 逐项结果标签色 */
+export const ITEM_STATUS_COLORS: Record<SkillBatchItemStatus, string> = {
+  [SkillBatchItemStatus.None]: 'default',
+  [SkillBatchItemStatus.Created]: 'success',
+  [SkillBatchItemStatus.Updated]: 'success',
+  [SkillBatchItemStatus.Unchanged]: 'default',
+  [SkillBatchItemStatus.Conflict]: 'warning',
+  [SkillBatchItemStatus.Failed]: 'error',
+}
+
+/** 逐项结果的失败定位：`CONFLICT` / `FAILED` 属于需要重试的项 */
+export function isItemRetryable(status: SkillBatchItemStatus): boolean {
+  return status === SkillBatchItemStatus.Conflict || status === SkillBatchItemStatus.Failed
+}
+
+/** 候选单页上限：与后端 `max-candidates` 默认值一致，仅用于文案提示 */
+export const CANDIDATE_PAGE_SIZE = 5
 
 /** 导入允许的文件：与后端 40002 的校验口径一致 */
 export const IMPORT_ACCEPT = '.zip,.md,.markdown'

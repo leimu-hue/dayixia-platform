@@ -228,7 +228,6 @@ curl http://localhost:8080/actuator/health/readiness
 | `SQLITE_DB_PATH` | `/app/data/db/dayixia.db` | SQLite 单机编排的数据库文件路径，须位于 `app-db` 数据卷内 |
 | `AI_CONFIG_SECRET` | （无） | 模型配置 API Key 的加密主密钥（Base64 编码的 32 字节），缺失或长度不符时启动失败 |
 | `JWT_SECRET` | （无） | 登录令牌签名密钥（不少于 32 字符），缺失时启动失败 |
-| `STORAGE_LOCAL_ROOT` | `./data/files` | 头像等文件的本地存储根目录 |
 | `GITHUB_TOKEN` | （无） | 技能导入读取 GitHub 用的 PAT；留空为匿名配额（60 次/小时），配置后 5000 次/小时 |
 | `LOG_PATH` | `logs` | 日志根目录；滚动文件按天与 50MB 双条件滚动，保留 7 天、总量 1GB |
 | `SPRING_PROFILES_ACTIVE` | 空 | 本地留空；容器内为 `prod`（生产画像，差异配置集中在此）；用系统级代理访问 GitHub 时设 `dev`（放开回环地址校验） |

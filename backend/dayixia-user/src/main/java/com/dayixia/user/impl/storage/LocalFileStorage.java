@@ -2,43 +2,36 @@ package com.dayixia.user.impl.storage;
 
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.fileresource.api.enums.CleanupReason;
+import com.dayixia.fileresource.api.model.ResourceMetadata;
+import com.dayixia.fileresource.api.model.ResourceRef;
+import com.dayixia.fileresource.api.ResourceStore;
 import com.dayixia.user.api.FileStorage;
-import com.dayixia.user.config.StorageProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
+import java.io.InputStream;
 import java.util.Locale;
 import java.util.Set;
-import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 本地磁盘头像存储实现。
- *
- * <p>文件名由服务端生成（UUID + 后缀），原始文件名不参与落盘路径；
- * 读取时文件名走白名单校验，防路径穿越与探测。
+ * 头像适配器：只理解头像 URL 与类型，不接触具体存储位置。
  */
 @Component
 @RequiredArgsConstructor
 public class LocalFileStorage implements FileStorage {
 
-    /**
-     * 头像存储子目录与访问 URL 前缀。
-     */
-    private static final String AVATAR_DIR = "avatars";
     private static final String AVATAR_URL_PREFIX = "/api/files/avatars/";
-
-    /**
-     * 后缀与文件名白名单。
-     */
     private static final Set<String> ALLOWED_SUFFIXES = Set.of("jpg", "jpeg", "png", "webp");
-    private static final Pattern AVATAR_FILENAME = Pattern.compile("[A-Za-z0-9]+\\.(jpg|jpeg|png|webp)");
+    private static final Pattern AVATAR_FILENAME =
+            Pattern.compile("([A-Za-z0-9_-]{22,64})\\.(jpg|jpeg|png|webp)");
+    private static final int MAX_AVATAR_SIZE = 2 * 1024 * 1024;
 
-    private final StorageProperties storageProperties;
+    private final ResourceStore resourceStore;
 
     @Override
     public String storeAvatar(String suffix, byte[] content) {
@@ -46,33 +39,53 @@ public class LocalFileStorage implements FileStorage {
         if (!ALLOWED_SUFFIXES.contains(normalized)) {
             throw new BusinessException(ErrorCode.FILE_TYPE_NOT_SUPPORTED);
         }
-        String filename = UUID.randomUUID().toString().replace("-", "") + "." + normalized;
-        Path dir = avatarDir();
-        try {
-            Files.createDirectories(dir);
-            Files.write(dir.resolve(filename), content);
+        if (content == null || content.length == 0 || content.length > MAX_AVATAR_SIZE) {
+            throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
+        }
+        try (InputStream input = new ByteArrayInputStream(content)) {
+            ResourceRef ref = resourceStore.save(input,
+                    new ResourceMetadata(contentType(normalized), (long) content.length));
+            return AVATAR_URL_PREFIX + ref.value() + "." + normalized;
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);
         }
-        return AVATAR_URL_PREFIX + filename;
     }
 
     @Override
     public byte[] loadAvatar(String filename) {
-        if (filename == null || !AVATAR_FILENAME.matcher(filename).matches()) {
-            // 文件名非法与缺失统一按文件不存在处理，不区分原因
+        Matcher matcher = filename == null ? null : AVATAR_FILENAME.matcher(filename);
+        if (matcher == null || !matcher.matches()) {
             throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
         }
-        try {
-            return Files.readAllBytes(avatarDir().resolve(filename));
-        } catch (NoSuchFileException e) {
-            throw new BusinessException(ErrorCode.FILE_NOT_FOUND, e);
+        ResourceRef ref = ResourceRef.fromString(matcher.group(1));
+        try (InputStream input = resourceStore.openRead(ref)) {
+            byte[] content = input.readNBytes(MAX_AVATAR_SIZE + 1);
+            if (content.length > MAX_AVATAR_SIZE) {
+                throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
+            }
+            return content;
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);
         }
     }
 
-    private Path avatarDir() {
-        return Path.of(storageProperties.localRoot()).resolve(AVATAR_DIR);
+    @Override
+    public void requestDeleteAvatar(String avatarUrl) {
+        if (avatarUrl == null || !avatarUrl.startsWith(AVATAR_URL_PREFIX)) {
+            return;
+        }
+        Matcher matcher = AVATAR_FILENAME.matcher(avatarUrl.substring(AVATAR_URL_PREFIX.length()));
+        if (!matcher.matches()) {
+            return;
+        }
+        resourceStore.requestDelete(ResourceRef.fromString(matcher.group(1)), CleanupReason.USER_AVATAR);
+    }
+
+    private static String contentType(String suffix) {
+        return switch (suffix) {
+            case "png" -> "image/png";
+            case "webp" -> "image/webp";
+            default -> "image/jpeg";
+        };
     }
 }
