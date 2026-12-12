@@ -87,7 +87,7 @@ public class SkillStagingCleaner {
     }
 
     /**
-     * 过期标记：仍占用槽位的批次置 {@code EXPIRED} 并释放槽位，保留期内仍可查询并返回 42215。
+     * 过期标记：仍占用槽位的批次置 {@code EXPIRED} 并释放槽位，保留期内仍可查询并返回 42230。
      */
     private int markExpired(LocalDateTime now) {
         int expired = 0;

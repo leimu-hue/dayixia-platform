@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Empty, Flex, Input, Modal, Select, Spin, Typography, message } from 'antd'
+import { Alert, App, Button, Card, Empty, Flex, Input, Modal, Select, Spin, Typography } from 'antd'
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import {
   deleteModel,
@@ -75,6 +75,7 @@ function toPageQuery(channelId: number, query: ModelQueryState): ModelPageQuery 
 export default function ModelConfigPage() {
   const { page, pageHead, workspace, channelCard, toolbar, spacer } = styles
   const queryClient = useQueryClient()
+  const { message } = App.useApp()
   const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null)
   const [query, setQuery] = useState<ModelQueryState>(INITIAL_QUERY)
   // 输入框与查询关键字分开：输入时只更新输入框，防抖后再发请求

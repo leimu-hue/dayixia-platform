@@ -1,5 +1,5 @@
 import { Sender } from '@ant-design/x'
-import { message, Segmented } from 'antd'
+import { App, Segmented } from 'antd'
 import { useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import { useAuthAction } from '@/context/useAuthAction'
@@ -18,6 +18,7 @@ export default function HomePage() {
   const { runWithLogin } = useAuthAction()
   const [prompt, setPrompt] = useState('')
   const [appType, setAppType] = useState('网页')
+  const { message } = App.useApp()
 
   const displayName = user ? user.nickname || user.username : ''
   const greetingText = user ? `你好，${displayName}` : '你好，访客'

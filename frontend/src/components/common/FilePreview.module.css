@@ -1,9 +1,13 @@
+/*
+ * 源码态与 Markdown 排版：使用 antd token 和项目语义变量，随主题切换。
+ */
+
 /* 源码态：与改造前的 <pre> 完全一致，是「切回源码」的回归基线 */
 .source {
   margin: 0;
   padding: 12px;
-  background: rgba(0, 0, 0, 0.02);
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: var(--ant-color-fill-quaternary);
+  border: 1px solid var(--ant-color-split);
   border-radius: 8px;
   max-height: 54vh;
   overflow: auto;
@@ -16,7 +20,7 @@
 
 /* 渲染态外框：内容可能很长，滚动交给这个固定高度的容器 */
 .pane {
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid var(--ant-color-split);
   border-radius: 8px;
   max-height: 54vh;
   overflow: auto;
@@ -28,7 +32,7 @@
 
 .codePane {
   padding: 0;
-  background: rgba(0, 0, 0, 0.02);
+  background: var(--ant-color-fill-quaternary);
 }
 
 /* ---------------- Markdown 正文排版 ---------------- */
@@ -36,7 +40,7 @@
 .markdown {
   font-size: 14px;
   line-height: 1.75;
-  color: rgba(0, 0, 0, 0.88);
+  color: var(--ant-color-text);
 }
 
 /* scroll-margin 让锚点跳转后的标题不贴住容器上沿 */
@@ -49,7 +53,7 @@
   margin: 24px 0 12px;
   font-weight: 600;
   line-height: 1.35;
-  color: rgba(0, 0, 0, 0.88);
+  color: var(--ant-color-text);
   scroll-margin-top: 8px;
 }
 
@@ -60,7 +64,7 @@
 .markdown h2 {
   font-size: 19px;
   padding-bottom: 6px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid var(--ant-color-split);
 }
 
 .markdown h3 {
@@ -74,7 +78,7 @@
 .markdown h5,
 .markdown h6 {
   font-size: 14px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--ant-color-text-secondary);
 }
 
 .markdown > :first-child {
@@ -86,7 +90,7 @@
 }
 
 .markdown a {
-  color: #2e5bff;
+  color: var(--ant-color-primary);
   text-decoration: none;
 }
 
@@ -97,19 +101,19 @@
 .markdown blockquote {
   margin: 12px 0;
   padding: 4px 12px;
-  border-left: 3px solid rgba(0, 0, 0, 0.12);
-  background: rgba(0, 0, 0, 0.02);
-  color: rgba(0, 0, 0, 0.65);
+  border-left: 3px solid var(--app-border);
+  background: var(--ant-color-fill-quaternary);
+  color: var(--ant-color-text-secondary);
 }
 
 /* 默认样式被关掉后表格只剩内边距，补上单元格边框才看得清行列 */
 .markdown table th,
 .markdown table td {
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--app-border);
 }
 
 .markdown table th {
-  background: rgba(0, 0, 0, 0.02);
+  background: var(--ant-color-fill-quaternary);
 }
 
 /* ---------------- 代码 ---------------- */
@@ -118,7 +122,7 @@
   padding: 1px 5px;
   margin: 0 2px;
   border-radius: 4px;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--app-code-inline-bg);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12.5px;
   white-space: pre-wrap;
@@ -129,9 +133,9 @@
 .codeBlock {
   margin: 12px 0;
   padding: 12px 14px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid var(--ant-color-split);
   border-radius: 8px;
-  background: rgba(0, 0, 0, 0.03);
+  background: var(--app-code-bg);
   overflow: auto;
   white-space: pre;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -153,9 +157,9 @@
 .imagePlaceholder {
   display: inline-flex;
   padding: 2px 8px;
-  border: 1px dashed rgba(0, 0, 0, 0.15);
+  border: 1px dashed var(--ant-color-fill);
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.02);
-  color: rgba(0, 0, 0, 0.45);
+  background: var(--ant-color-fill-quaternary);
+  color: var(--ant-color-text-tertiary);
   font-size: 12.5px;
 }

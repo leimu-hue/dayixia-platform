@@ -129,7 +129,7 @@ class RemoteSkillFetcherTest {
     }
 
     @Test
-    void 空ref取默认分支并下载zipball() throws IOException {
+    void downloadZipballWithDefaultBranchIfRefEmpty() throws IOException {
         serveRepository();
         respond("/repos/vercel-labs/agent-skills/zipball/trunk", 200, PACKAGE_BYTES);
 
@@ -146,7 +146,7 @@ class RemoteSkillFetcherTest {
     }
 
     @Test
-    void 显式ref直接下载对应zipball() {
+    void downloadZipballDirectlyForExplicitRef() {
         serveRepository();
         respond("/repos/vercel-labs/agent-skills/zipball/main", 200, PACKAGE_BYTES);
 
@@ -158,7 +158,7 @@ class RemoteSkillFetcherTest {
     }
 
     @Test
-    void 仓库不存在映射为导入失败() {
+    void treatMissingRepoAsImportFailure() {
         respond("/repos/vercel-labs/agent-skills", 404, new byte[0]);
 
         assertThatThrownBy(() -> fetcher.fetchTo("https://github.com/vercel-labs/agent-skills", null, "",
@@ -169,7 +169,7 @@ class RemoteSkillFetcherTest {
     }
 
     @Test
-    void 超过大小上限立即中止() throws IOException {
+    void abortOnSizeLimitExceeded() throws IOException {
         fetcher = fetcher(DataSize.ofBytes(4));
         serveRepository();
         respond("/repos/vercel-labs/agent-skills/zipball/main", 200, PACKAGE_BYTES);

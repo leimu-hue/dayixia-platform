@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react'
-import { message } from 'antd'
+import { App as AntdApp } from 'antd'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { UserRole } from '@/api/types/user'
 import ErrorBoundary from '@/components/common/ErrorBoundary'
@@ -13,13 +13,14 @@ const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
 
 /** 跳转并提示：用于无权限等需要带说明的重定向 */
 function RedirectWithNotice({ to, notice }: { to: string; notice: string }) {
+  const { message } = AntdApp.useApp()
   // StrictMode 会重复执行 effect，用 ref 保证提示只弹一次
   const shown = useRef(false)
   useEffect(() => {
     if (shown.current) return
     shown.current = true
     message.warning(notice)
-  }, [notice])
+  }, [notice, message])
   return <Navigate to={to} replace />
 }
 

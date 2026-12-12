@@ -94,8 +94,8 @@ class SkillImportIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.items[0].errorCode").value(40906));
 
         // PARTIAL 未释放槽位：新的准备请求被单活跃批次约束拒绝
-        prepareBatch(admin, "v1").andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value(42218));
+        prepareBatch(admin, "v1").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value(42233));
 
         // 重试同一批次并覆盖：版本升一级，槽位释放
         commit(admin, secondBatch, true).andExpect(status().isOk())
@@ -133,7 +133,7 @@ class SkillImportIT extends IntegrationTestBase {
                 + "where batch_id = ?", batchId);
         jdbcTemplate.update("delete from ai_skill_import_candidate where batch_id = ?", batchId);
 
-        // 挡住新准备的批次必须出现在可继续列表里：否则弹窗给空白表单，点准备才 42218，放弃又无处可点
+        // 挡住新准备的批次必须出现在可继续列表里：否则弹窗给空白表单，点准备才 42233，放弃又无处可点
         String packageRef = jdbcTemplate.queryForObject(
                 "select package_resource_ref from ai_skill_import_batch where batch_id = ?", String.class, batchId);
         mockMvc.perform(get("/api/admin/ai/skills/imports").with(admin.authorize()))

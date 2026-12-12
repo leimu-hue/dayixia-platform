@@ -45,7 +45,7 @@ export function fetchSkill(id: number): Promise<SkillDetail> {
 /**
  * 上传技能包创建暂存批次。
  *
- * <p>只建立暂存批次并扫描候选，不写入正式技能库；同一管理员已有未完成批次时返回 42218。
+ * <p>只建立暂存批次并扫描候选，不写入正式技能库；同一管理员已有未完成批次时返回 42233。
  */
 export function prepareSkillBatchUpload(file: File): Promise<SkillBatch> {
   const form = new FormData()

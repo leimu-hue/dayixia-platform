@@ -73,14 +73,14 @@ class SkillImportConfigTest {
     }
 
     @Test
-    void 配置token后按Authorization头访问() throws IOException {
+    void accessViaAuthorizationHeaderAfterTokenConfigured() throws IOException {
         github("ghp_test_token").getRepository("vercel-labs/agent-skills");
 
         assertThat(authorization.get()).isEqualTo("token ghp_test_token");
     }
 
     @Test
-    void 未配置token时匿名访问() throws IOException {
+    void anonymousAccessWhenNoToken() throws IOException {
         github(null).getRepository("vercel-labs/agent-skills");
 
         assertThat(authorization.get()).isNull();

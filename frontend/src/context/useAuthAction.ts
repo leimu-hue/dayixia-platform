@@ -1,4 +1,4 @@
-import { message } from 'antd'
+import { App } from 'antd'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '@/context/AuthContext'
 
@@ -10,6 +10,7 @@ export function useAuthAction() {
   const { status } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const { message } = App.useApp()
 
   /** 包一层需要登录的操作；匿名用户会被带去登录页 */
   const runWithLogin = (action: () => void, hint = '登录后才能继续操作') => {

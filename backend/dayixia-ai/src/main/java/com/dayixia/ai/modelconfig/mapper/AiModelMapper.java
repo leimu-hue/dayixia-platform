@@ -8,6 +8,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.dayixia.ai.modelconfig.entity.AiModel;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.enums.YesNo;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -119,6 +121,15 @@ public interface AiModelMapper extends BaseMapper<AiModel> {
                 .eq(AiModel::getChannelId, channelId)
                 .eq(AiModel::getIsDefault, YesNo.YES));
     }
+
+    /**
+     * 锁定模型行（无害更新，MySQL 取行锁、SQLite 取写锁）。
+     *
+     * @param id 模型 ID
+     * @return 受影响行数；不存在或已删除返回 0
+     */
+    @Update("UPDATE ai_model SET sort = sort WHERE id = #{id} AND is_deleted = 0")
+    int lockById(@Param("id") Long id);
 
     /**
      * 判断同通道下模型标识是否已被占用。

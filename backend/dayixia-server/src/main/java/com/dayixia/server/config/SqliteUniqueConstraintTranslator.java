@@ -1,5 +1,6 @@
 package com.dayixia.server.config;
 
+import org.jspecify.annotations.NonNull;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.support.SQLExceptionTranslator;
@@ -37,7 +38,7 @@ public class SqliteUniqueConstraintTranslator implements SQLExceptionTranslator 
      * @return 唯一冲突对应的异常；非唯一冲突返回 {@code null}，由默认链继续翻译
      */
     @Override
-    public DataAccessException translate(String task, String sql, SQLException ex) {
+    public DataAccessException translate(@NonNull String task, String sql, SQLException ex) {
         if (ex.getErrorCode() != CONSTRAINT_VIOLATION) {
             return null;
         }

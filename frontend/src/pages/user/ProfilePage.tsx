@@ -1,5 +1,5 @@
 import { ProForm, ProFormText, type ProFormRef } from '@ant-design/pro-components'
-import { Card, message, Modal } from 'antd'
+import { App, Card } from 'antd'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { apiErrorMessage, ApiError } from '@/api/client'
@@ -24,6 +24,7 @@ export default function ProfilePage() {
   const navigate = useNavigate()
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar ?? '')
   const passwordFormRef = useRef<ProFormRef<PasswordFormValues> | undefined>(undefined)
+  const { message, modal } = App.useApp()
 
   if (!user) return null
 
@@ -43,7 +44,7 @@ export default function ProfilePage() {
     try {
       await changePassword(values.oldPassword, values.newPassword)
       passwordFormRef.current?.resetFields()
-      Modal.confirm({
+      modal.confirm({
         title: '密码修改成功',
         content: '为了账号安全，请使用新密码重新登录。',
         okText: '重新登录',

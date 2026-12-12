@@ -15,7 +15,7 @@ import {
 import type { AiModel, Modality } from '@/api/types/ai'
 import { EnabledStatus } from '@/api/types/common'
 import { MODALITY_LABELS, MONO_FONT_FAMILY } from '@/components/ai/constants'
-import { countExtParams } from '@/components/ai/extParams'
+import { countExtParams } from '@/components/common/extParams'
 import { formatMaxTokens, hasTextOutput } from '@/components/ai/modelRules'
 
 /** 行内「更多」菜单的动作 */

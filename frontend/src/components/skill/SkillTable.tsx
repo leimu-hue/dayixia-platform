@@ -54,7 +54,7 @@ export default function SkillTable({
           <Tooltip title={record.description}>
             <div
               style={{
-                color: 'rgba(0, 0, 0, 0.45)',
+                color: 'var(--ant-color-text-secondary)',
                 fontSize: 12.5,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -87,7 +87,7 @@ export default function SkillTable({
             <Tooltip title={record.sourceUrl}>
               <div
                 style={{
-                  color: 'rgba(0, 0, 0, 0.45)',
+                  color: 'var(--ant-color-text-secondary)',
                   fontFamily: MONO_FONT_FAMILY,
                   fontSize: 12,
                   overflow: 'hidden',
@@ -125,7 +125,7 @@ export default function SkillTable({
             onChange={() => onToggle(record)}
             aria-label={`切换技能「${record.name}」状态`}
           />
-          <span style={{ color: 'rgba(0, 0, 0, 0.45)', fontSize: 12 }}>
+          <span style={{ color: 'var(--ant-color-text-secondary)', fontSize: 12 }}>
             {record.status === EnabledStatus.Enabled ? '启用' : '停用'}
           </span>
         </Flex>

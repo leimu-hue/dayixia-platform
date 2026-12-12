@@ -2,7 +2,7 @@ import { Button, Flex, Popconfirm, Space, Typography } from 'antd'
 import type { AiChannel } from '@/api/types/ai'
 import { EnabledStatus } from '@/api/types/common'
 import { PROTOCOL_LABELS } from '@/components/ai/constants'
-import { countExtParams } from '@/components/ai/extParams'
+import { countExtParams } from '@/components/common/extParams'
 import styles from '@/components/ai/ChannelSummary.module.css'
 
 interface ChannelSummaryProps {

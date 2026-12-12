@@ -75,7 +75,7 @@ class DayixiaCacheAutoConfigurationTest {
 
     @Test
     void cacheManager_withoutAutoConfiguration_absent() {
-        new ApplicationContextRunner().run(context -> assertThatNoCacheManager(context));
+        new ApplicationContextRunner().run(DayixiaCacheAutoConfigurationTest::assertThatNoCacheManager);
     }
 
     @Configuration(proxyBeanMethods = false)

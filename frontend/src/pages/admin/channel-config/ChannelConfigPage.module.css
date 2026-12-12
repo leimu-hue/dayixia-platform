@@ -1,0 +1,26 @@
+/*
+ * 渠道管理页的版面样式：只负责页面骨架（留白、页头）。
+ * 查询表单、表格、抽屉与弹窗都跟随 ProTable / antd 的默认间距与 token。
+ */
+.page {
+  box-sizing: border-box;
+  padding: 24px;
+}
+
+.pageHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 16px;
+  }
+
+  .pageHead {
+    flex-direction: column;
+  }
+}

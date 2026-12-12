@@ -1,6 +1,6 @@
 import { ProTable, type ProColumns, type ProFormInstance } from '@ant-design/pro-components'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Avatar, Button, message, Popconfirm, Tag, theme } from 'antd'
+import { Alert, App, Avatar, Button, Popconfirm, Tag, theme } from 'antd'
 import { useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import { fetchUsers, updateUserStatus } from '@/api/admin'
@@ -98,6 +98,7 @@ export default function AdminUsersPage() {
   const query = readQuery(searchParams)
   const searchFormRef = useRef<ProFormInstance | undefined>(undefined)
   const queryClient = useQueryClient()
+  const { message } = App.useApp()
 
   /** 写回 URL：调用方只关心新的查询条件，序列化交给 toSearchParams */
   const applyQuery = (next: QueryState) => {

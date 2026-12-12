@@ -3,7 +3,7 @@ package com.dayixia.ai.modelconfig.converter;
 import com.dayixia.ai.modelconfig.api.enums.Modality;
 import com.dayixia.ai.modelconfig.api.model.ModelVO;
 import com.dayixia.ai.modelconfig.entity.AiModel;
-import com.dayixia.ai.modelconfig.support.ExtParamsCodec;
+import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.enums.YesNo;
 import org.mapstruct.*;

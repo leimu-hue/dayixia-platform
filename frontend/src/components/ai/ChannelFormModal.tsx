@@ -5,15 +5,15 @@ import {
   ProFormText,
   type ProFormRef,
 } from '@ant-design/pro-components'
-import { message } from 'antd'
+import { App } from 'antd'
 import { useRef, useState } from 'react'
 import { createChannel, updateChannel } from '@/api/ai'
 import { ApiError, apiErrorMessage } from '@/api/client'
 import { ModelProtocol, type AiChannel, type ChannelUpdatePayload } from '@/api/types/ai'
 import { trimText } from '@/components/common/formValues'
 import { PROTOCOL_OPTIONS } from '@/components/ai/constants'
-import ExtParamsField from '@/components/ai/ExtParamsField'
-import { formatExtParams, validateExtParams } from '@/components/ai/extParams'
+import ExtParamsField from '@/components/common/ExtParamsField'
+import { formatExtParams, validateExtParams } from '@/components/common/extParams'
 
 /** Base URL 校验：http(s) 开头且不含空白；正则提到模块级避免每次渲染重建 */
 const BASE_URL_PATTERN = /^\s*https?:\/\/\S+\s*$/
@@ -39,6 +39,7 @@ interface ChannelFormModalProps {
 /** 新增 / 编辑接入通道；编辑时 API Key 留空保持原密钥不变 */
 export default function ChannelFormModal({ channel, onClose, onSaved }: ChannelFormModalProps) {
   const formRef = useRef<ProFormRef<ChannelFormValues> | undefined>(undefined)
+  const { message } = App.useApp()
   const [submitting, setSubmitting] = useState(false)
 
   const initialValues: ChannelFormValues = channel
@@ -62,7 +63,7 @@ export default function ChannelFormModal({ channel, onClose, onSaved }: ChannelF
       }
 
   const handleFinish = async (values: ChannelFormValues) => {
-    const check = validateExtParams(values.extParamsText, 'channel')
+    const check = validateExtParams(values.extParamsText, 'aiChannel')
     if (!check.ok) {
       message.error(check.reason)
       return false
@@ -174,7 +175,7 @@ export default function ChannelFormModal({ channel, onClose, onSaved }: ChannelF
               ]
         }
       />
-      <ExtParamsField scope="channel" />
+      <ExtParamsField scope="aiChannel" />
       <ProFormDigit
         name="sort"
         label="排序"

@@ -29,6 +29,14 @@ public enum ErrorCode {
      */
     FILE_SIZE_EXCEEDED(40003, HttpStatus.BAD_REQUEST),
     /**
+     * 渠道类型不支持。
+     */
+    CHANNEL_TYPE_INVALID(40010, HttpStatus.BAD_REQUEST),
+    /**
+     * 渠道凭证不合法。
+     */
+    CHANNEL_CREDENTIAL_INVALID(40011, HttpStatus.BAD_REQUEST),
+    /**
      * 未登录或登录凭证无效。
      */
     NOT_LOGGED_IN(40101, HttpStatus.UNAUTHORIZED),
@@ -61,6 +69,10 @@ public enum ErrorCode {
      */
     CANNOT_OPERATE_SELF(40302, HttpStatus.FORBIDDEN),
     /**
+     * 请求的接口不存在（URI 未映射：已下线接口或拼错路径）。
+     */
+    API_NOT_FOUND(40400, HttpStatus.NOT_FOUND),
+    /**
      * 用户不存在。
      */
     USER_NOT_FOUND(40401, HttpStatus.NOT_FOUND),
@@ -81,9 +93,13 @@ public enum ErrorCode {
      */
     SKILL_NOT_FOUND(40405, HttpStatus.NOT_FOUND),
     /**
-     * 请求的接口不存在（URI 未映射：已下线接口或拼错路径）。
+     * 智能体不存在。
      */
-    API_NOT_FOUND(40400, HttpStatus.NOT_FOUND),
+    AGENT_NOT_FOUND(40406, HttpStatus.NOT_FOUND),
+    /**
+     * 渠道账号不存在。
+     */
+    CHANNEL_ACCOUNT_NOT_FOUND(40409, HttpStatus.NOT_FOUND),
     /**
      * 数据已存在（唯一约束冲突的通用兜底，不区分具体字段）。
      */
@@ -113,77 +129,105 @@ public enum ErrorCode {
      */
     SKILL_NAME_EXISTS(40906, HttpStatus.CONFLICT),
     /**
+     * 渠道账号绑定冲突。
+     */
+    AGENT_BINDING_CONFLICT(40908, HttpStatus.CONFLICT),
+    /**
+     * 同类型下渠道账号标识已存在。
+     */
+    CHANNEL_ACCOUNT_KEY_EXISTS(40909, HttpStatus.CONFLICT),
+    /**
      * 原密码错误。
      */
-    OLD_PASSWORD_WRONG(42201, HttpStatus.UNPROCESSABLE_ENTITY),
+    OLD_PASSWORD_WRONG(42201, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 默认模型不能停用或删除。
      */
-    AI_DEFAULT_MODEL_PROTECTED(42202, HttpStatus.UNPROCESSABLE_ENTITY),
+    AI_DEFAULT_MODEL_PROTECTED(42202, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 通道下存在默认模型，请先切换默认模型。
      */
-    AI_CHANNEL_HAS_DEFAULT_MODEL(42203, HttpStatus.UNPROCESSABLE_ENTITY),
+    AI_CHANNEL_HAS_DEFAULT_MODEL(42203, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 默认模型必须支持文本输出。
      */
-    AI_MODEL_OUTPUT_TEXT_REQUIRED(42204, HttpStatus.UNPROCESSABLE_ENTITY),
+    AI_MODEL_OUTPUT_TEXT_REQUIRED(42204, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 仅支持文本输出的模型可以连通性测试。
      */
-    AI_MODEL_NOT_TESTABLE(42205, HttpStatus.UNPROCESSABLE_ENTITY),
+    AI_MODEL_NOT_TESTABLE(42205, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 模型或所属通道未启用。
      */
-    AI_MODEL_NOT_AVAILABLE(42206, HttpStatus.UNPROCESSABLE_ENTITY),
+    AI_MODEL_NOT_AVAILABLE(42206, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 技能包不合法（frontmatter / 文件结构 / 路径）。
      */
-    SKILL_PACKAGE_INVALID(42207, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_PACKAGE_INVALID(42207, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 技能包内存在多个技能，需指定 path。
      */
-    SKILL_PACKAGE_AMBIGUOUS(42208, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_PACKAGE_AMBIGUOUS(42208, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 不支持的技能来源。
      */
-    SKILL_SOURCE_UNSUPPORTED(42209, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_SOURCE_UNSUPPORTED(42209, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 技能来源不允许访问（主机不在允许列表或指向内网地址）。
      */
-    SKILL_SOURCE_FORBIDDEN(42210, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_SOURCE_FORBIDDEN(42210, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 技能未启用。
      */
-    SKILL_NOT_AVAILABLE(42211, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_NOT_AVAILABLE(42211, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 该技能来源不支持重新同步。
      */
-    SKILL_SOURCE_NOT_SYNCABLE(42212, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_SOURCE_NOT_SYNCABLE(42212, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 同步内容与当前技能名不一致。
      */
-    SKILL_RESYNC_NAME_MISMATCH(42213, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_RESYNC_NAME_MISMATCH(42213, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 智能体未启用。
+     */
+    AGENT_NOT_AVAILABLE(42214, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 渠道账号未启用。
+     */
+    CHANNEL_ACCOUNT_NOT_AVAILABLE(42215, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 智能体绑定的模型不可用。
+     */
+    AGENT_MODEL_UNAVAILABLE(42216, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 渠道账号已被智能体绑定。
+     */
+    CHANNEL_ACCOUNT_BOUND(42227, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 平台内置账号只读。
+     */
+    CHANNEL_ACCOUNT_BUILT_IN_PROTECTED(42228, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 暂存批次不存在或已清理。
      */
-    SKILL_BATCH_NOT_FOUND(42214, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_BATCH_NOT_FOUND(42229, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 暂存批次已过期。
      */
-    SKILL_BATCH_EXPIRED(42215, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_BATCH_EXPIRED(42230, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 暂存批次状态不允许该操作。
      */
-    SKILL_BATCH_STATE_INVALID(42216, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_BATCH_STATE_INVALID(42231, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 提交项不合法（不属于本次准备结果或超过提交上限）。
      */
-    SKILL_BATCH_PATH_INVALID(42217, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_BATCH_PATH_INVALID(42232, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 已有未完成的准备批次。
      */
-    SKILL_BATCH_ALREADY_ACTIVE(42218, HttpStatus.UNPROCESSABLE_ENTITY),
+    SKILL_BATCH_ALREADY_ACTIVE(42233, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 登录尝试过于频繁。
      */
@@ -200,6 +244,10 @@ public enum ErrorCode {
      * 技能暂存写入失败。
      */
     SKILL_STAGING_ERROR(50002, HttpStatus.INTERNAL_SERVER_ERROR),
+    /**
+     * 渠道凭证加解密失败。
+     */
+    CHANNEL_CREDENTIAL_CIPHER_ERROR(50003, HttpStatus.INTERNAL_SERVER_ERROR),
     /**
      * 技能导入失败（上游错误、网络或 TLS 失败）。
      */

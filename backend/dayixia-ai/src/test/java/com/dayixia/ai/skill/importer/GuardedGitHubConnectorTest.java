@@ -15,6 +15,7 @@ import org.kohsuke.github.GitHubRateLimitHandler;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -92,7 +93,7 @@ class GuardedGitHubConnectorTest {
     }
 
     @Test
-    void 跳转目标重新校验后才下载() throws IOException {
+    void verifyRedirectTargetBeforeDownload() throws IOException {
         server.createContext("/repos/vercel-labs/agent-skills/zipball/main", exchange -> {
             exchange.getResponseHeaders().add("Location", endpoint() + "/archive");
             exchange.sendResponseHeaders(302, -1);
@@ -101,7 +102,7 @@ class GuardedGitHubConnectorTest {
         server.createContext("/archive", exchange -> write(exchange, 200, PACKAGE_BYTES));
 
         byte[] packageBytes = github.getRepository("vercel-labs/agent-skills")
-                .readZip(stream -> stream.readAllBytes(), "main");
+                .readZip(InputStream::readAllBytes, "main");
 
         assertThat(packageBytes).isEqualTo(PACKAGE_BYTES);
         verify(guard, times(3)).validate(any(URI.class));
@@ -112,7 +113,7 @@ class GuardedGitHubConnectorTest {
     }
 
     @Test
-    void gzip响应体先解压再交给客户端解析() throws IOException {
+    void decompressGzipBodyBeforeClientParsing() throws IOException {
         // github-api 无条件发 Accept-Encoding: gzip，GitHub 真实响应带 Content-Encoding: gzip。
         AtomicReference<String> acceptEncoding = new AtomicReference<>();
         server.removeContext("/repos/vercel-labs/agent-skills");
@@ -137,7 +138,7 @@ class GuardedGitHubConnectorTest {
     }
 
     @Test
-    void 校验不通过时不发起请求() {
+    void skipRequestIfValidationFails() {
         doThrow(new BusinessException(ErrorCode.SKILL_SOURCE_FORBIDDEN, "host")).when(guard).validate(any(URI.class));
 
         assertThatThrownBy(() -> github.getRepository("vercel-labs/agent-skills"))

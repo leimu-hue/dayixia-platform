@@ -24,7 +24,7 @@ class RemoteUrlGuardTest {
     }
 
     @Test
-    void 回环地址默认被拒绝() {
+    void loopbackAddressRejectedByDefault() {
         RemoteUrlGuard guard = new RemoteUrlGuard(properties(List.of("127.0.0.1"), false));
 
         assertThatThrownBy(() -> guard.validate(LOOPBACK_ZIP))
@@ -34,14 +34,14 @@ class RemoteUrlGuardTest {
     }
 
     @Test
-    void 开发画像放行回环地址() {
+    void permitLoopbackAddressForDevProfile() {
         RemoteUrlGuard guard = new RemoteUrlGuard(properties(List.of("127.0.0.1"), true));
 
         assertThatCode(() -> guard.validate(LOOPBACK_ZIP)).doesNotThrowAnyException();
     }
 
     @Test
-    void 放行回环地址后主机允许列表仍然生效() {
+    void hostAllowlistRemainsEnforcedWhenLoopbackAllowed() {
         RemoteUrlGuard guard = new RemoteUrlGuard(properties(List.of("127.0.0.1"), true));
 
         assertThatThrownBy(() -> guard.validate(URI.create("https://evil.example.com/a.zip")))

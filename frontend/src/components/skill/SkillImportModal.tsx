@@ -1,6 +1,7 @@
 import { InboxOutlined } from '@ant-design/icons'
 import {
   Alert,
+  App,
   Button,
   Checkbox,
   Descriptions,
@@ -14,7 +15,6 @@ import {
   Tag,
   Typography,
   Upload,
-  message,
   type UploadFile,
 } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -95,6 +95,7 @@ function candidateLabel(candidate: SkillBatchCandidate): string {
  * 不做浏览器持久化。候选分页按 `candidatePage` 从服务端取回，勾选状态只在前端记录。
  */
 export default function SkillImportModal({ onClose, onImported, onOpenDetail }: SkillImportModalProps) {
+  const { message } = App.useApp()
   const queryClient = useQueryClient()
   const [form] = Form.useForm<PrepareFormValues>()
   const [tab, setTab] = useState<PrepareTab>('upload')
@@ -125,7 +126,7 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
 
   /** 批次类错误统一处理：过期与已清理一律回到准备表单，并刷新可继续列表 */
   const handleBatchError = (caught: unknown) => {
-    if (caught instanceof ApiError && (caught.code === 42214 || caught.code === 42215)) {
+    if (caught instanceof ApiError && (caught.code === 42229 || caught.code === 42230)) {
       clearBatch()
       refreshResumable()
     }
@@ -154,8 +155,8 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
       refreshResumable()
     },
     onError: (caught) => {
-      // 42218：已有未完成批次，刷新列表让「继续上次准备」卡片出现
-      if (caught instanceof ApiError && caught.code === 42218) refreshResumable()
+      // 42233：已有未完成批次，刷新列表让「继续上次准备」卡片出现
+      if (caught instanceof ApiError && caught.code === 42233) refreshResumable()
       setError(apiErrorMessage(caught))
     },
   })
@@ -292,13 +293,19 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
                     return true
                   }}
                 >
-                  <p style={{ margin: '0 0 4px', fontSize: 22, color: 'rgba(0, 0, 0, 0.45)' }}>
+                  <p
+                    style={{
+                      margin: '0 0 4px',
+                      fontSize: 22,
+                      color: 'var(--ant-color-text-secondary)',
+                    }}
+                  >
                     <InboxOutlined />
                   </p>
                   <p style={{ margin: 0, fontWeight: 600 }}>
                     拖拽 ZIP / Markdown 到这里，或点击选择文件
                   </p>
-                  <p style={{ margin: 0, color: 'rgba(0, 0, 0, 0.45)', fontSize: 12 }}>
+                  <p style={{ margin: 0, color: 'var(--ant-color-text-secondary)', fontSize: 12 }}>
                     支持 .zip / .md / .markdown，单文件不超过 10 MB；平台会先扫描出可勾选的技能
                   </p>
                 </Upload.Dragger>
@@ -439,7 +446,11 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
                     align="center"
                     justify="space-between"
                     gap={12}
-                    style={{ background: 'rgba(0, 0, 0, 0.02)', borderRadius: 6, padding: '6px 10px' }}
+                    style={{
+                      background: 'var(--ant-color-fill-quaternary)',
+                      borderRadius: 6,
+                      padding: '6px 10px',
+                    }}
                   >
                     <Checkbox
                       checked={checked}
@@ -522,7 +533,7 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
       vertical
       gap={4}
       style={{
-        background: 'rgba(0, 0, 0, 0.02)',
+        background: 'var(--ant-color-fill-quaternary)',
         borderRadius: 6,
         padding: '6px 10px',
       }}

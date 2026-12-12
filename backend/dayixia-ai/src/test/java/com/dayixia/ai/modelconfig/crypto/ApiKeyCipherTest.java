@@ -1,6 +1,7 @@
 package com.dayixia.ai.modelconfig.crypto;
 
-import com.dayixia.ai.modelconfig.config.AiConfigProperties;
+import com.dayixia.ai.support.crypto.SecretCipher;
+import com.dayixia.ai.support.crypto.SecretCipherProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +25,7 @@ class ApiKeyCipherTest {
 
     @BeforeEach
     void setUp() {
-        cipher = new ApiKeyCipher(new AiConfigProperties(SECRET));
+        cipher = new ApiKeyCipher(new SecretCipher(new SecretCipherProperties(SECRET)));
     }
 
     @Test
@@ -84,7 +85,7 @@ class ApiKeyCipherTest {
     @Test
     void decryptWithWrongMasterKeyFails() {
         String cipherText = cipher.encrypt("sk-abcdef1234563f9a");
-        ApiKeyCipher other = new ApiKeyCipher(new AiConfigProperties(OTHER_SECRET));
+        ApiKeyCipher other = new ApiKeyCipher(new SecretCipher(new SecretCipherProperties(OTHER_SECRET)));
 
         assertThatThrownBy(() -> other.decrypt(cipherText))
                 .isInstanceOf(IllegalStateException.class);

@@ -1,4 +1,4 @@
-import { Alert, message } from 'antd'
+import { Alert, App } from 'antd'
 import { ModalForm, ProFormDigit, ProFormTextArea } from '@ant-design/pro-components'
 import { useState } from 'react'
 import { apiErrorMessage } from '@/api/client'
@@ -22,6 +22,7 @@ interface SkillEditModalProps {
 /** 编辑技能元数据：名称、正文、资源与来源只读，只能通过重新导入更新 */
 export default function SkillEditModal({ skill, onClose, onSaved }: SkillEditModalProps) {
   const [submitting, setSubmitting] = useState(false)
+  const { message } = App.useApp()
 
   const handleFinish = async (values: SkillFormValues) => {
     setSubmitting(true)

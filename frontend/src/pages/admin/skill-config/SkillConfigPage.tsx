@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons'
 import { ProFormSelect, ProFormText, QueryFilter } from '@ant-design/pro-components'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Modal, Typography, message } from 'antd'
+import { Alert, App, Button, Card, Modal, Typography } from 'antd'
 import { Suspense, lazy, useState } from 'react'
 import { apiErrorMessage } from '@/api/client'
 import { deleteSkill, fetchSkills, resyncSkill, updateSkillStatus } from '@/api/skill'
@@ -90,6 +90,7 @@ function confirmCopy(state: ConfirmState): {
 export default function SkillConfigPage() {
   const { page: pageClass, pageHead } = styles
   const queryClient = useQueryClient()
+  const { message } = App.useApp()
   const [query, setQuery] = useState<SkillQueryState>(INITIAL_QUERY)
   const [importOpen, setImportOpen] = useState(false)
   const [detailId, setDetailId] = useState<number | null>(null)

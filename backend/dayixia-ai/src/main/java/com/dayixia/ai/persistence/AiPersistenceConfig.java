@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration
 @MapperScan({"com.dayixia.ai.modelconfig.mapper", "com.dayixia.ai.skill.mapper",
-        "com.dayixia.ai.skill.staging.mapper"})
+        "com.dayixia.ai.skill.staging.mapper", "com.dayixia.ai.channel.mapper",
+        "com.dayixia.ai.agent.mapper"})
 public class AiPersistenceConfig {
 }

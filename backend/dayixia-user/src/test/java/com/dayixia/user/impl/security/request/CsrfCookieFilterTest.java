@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CsrfCookieFilterTest {
 
     private static final String SECRET = "test-secret-key-with-at-least-32-characters!!";
+    private static final String COOKIE_NAME = "XSRF-TOKEN";
 
     private final AtomicBoolean chainInvoked = new AtomicBoolean();
 
@@ -36,7 +37,7 @@ class CsrfCookieFilterTest {
         servletContext.setMajorVersion(5);
         MockHttpServletRequest request = new MockHttpServletRequest(servletContext, method, uri);
         if (cookieValue != null) {
-            request.setCookies(new Cookie(CsrfTokenCookie.COOKIE_NAME, cookieValue));
+            request.setCookies(new Cookie(COOKIE_NAME, cookieValue));
         }
         if (headerValue != null) {
             request.addHeader(CsrfTokenCookie.HEADER_NAME, headerValue);

@@ -41,4 +41,4 @@ export const CONNECTIVITY_LABELS: Record<ConnectivityCategory, string> = {
 }
 
 /** 等宽字体：模型标识、密钥、Base URL 等机器可读内容统一用它 */
-export const MONO_FONT_FAMILY = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+export { MONO_FONT_FAMILY } from '@/components/common/constants'

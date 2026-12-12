@@ -60,11 +60,9 @@ class AiModelConfigIT extends IntegrationTestBase {
             current.awaitDelay();
             byte[] body = current.body().getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
-            try {
+            try (exchange) {
                 exchange.sendResponseHeaders(current.status(), body.length);
                 exchange.getResponseBody().write(body);
-            } finally {
-                exchange.close();
             }
         });
         stub.start();

@@ -1,6 +1,7 @@
 package com.dayixia.user.impl.security.token;
 
 import com.dayixia.common.ErrorCode;
+import com.dayixia.common.crypto.Sha256;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.user.api.enums.AuthTokenStatus;
 import com.dayixia.user.api.enums.RevokeReason;
@@ -16,14 +17,10 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.UUID;
 
 /**
@@ -94,12 +91,7 @@ public class RefreshTokenService {
      * @return 摘要
      */
     static String digest(String rawToken) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 algorithm must be available", e);
-        }
+        return Sha256.hex(rawToken);
     }
 
     private static String truncate(String value, int maxLength) {
