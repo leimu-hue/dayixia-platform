@@ -68,6 +68,8 @@ public class AuthServiceImpl implements AuthService {
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(Role.USER);
         user.setStatus(EnabledStatus.ENABLED);
+        // 注册即登录：最近登录时间由应用写入，避免落到数据库默认值（库时区与 JVM 不一致时差 8 小时）
+        user.setLastLoginTime(LocalDateTime.now());
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException e) {

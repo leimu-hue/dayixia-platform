@@ -7,7 +7,9 @@ spring:
 
   datasource:
     # 连接地址只决定连到哪个库，运行期行为由 dayixia.db.dialect 派生；两者不一致时启动失败
-    url: ${DB_JDBC_URL:jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:dayixia}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    # connectionTimeZone + forceConnectionTimeZoneToSession：把会话时区固定为 Asia/Shanghai，
+    # 让迁移脚本/种子数据里的 CURRENT_TIMESTAMP 与应用写入的 LocalDateTime 使用同一套本地时间。
+    url: ${DB_JDBC_URL:jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:dayixia}?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&useSSL=false&allowPublicKeyRetrieval=true}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:123456}
     # 驱动由框架按连接地址推断，不再固定为某一数据库

@@ -105,6 +105,8 @@ class AuthServiceImplTest {
         assertThat(inserted.getPassword()).isNotEqualTo(RAW_PASSWORD);
         assertThat(inserted.getRole()).isEqualTo(Role.USER);
         assertThat(inserted.getStatus()).isEqualTo(EnabledStatus.ENABLED);
+        assertThat(inserted.getLastLoginTime()).isNotNull();
+        assertThat(inserted.getLastLoginTime()).isBeforeOrEqualTo(LocalDateTime.now());
     }
 
     @Test
