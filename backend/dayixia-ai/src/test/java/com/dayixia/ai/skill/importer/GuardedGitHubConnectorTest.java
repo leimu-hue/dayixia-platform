@@ -27,11 +27,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockingDetails;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.*;
 
 /**
  * GitHub 连接器测试：重定向逐跳校验与拒绝即失败。
@@ -49,6 +45,14 @@ class GuardedGitHubConnectorTest {
     private HttpServer server;
     private RemoteUrlGuard guard;
     private GitHub github;
+
+    private static byte[] gzip(byte[] source) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (GZIPOutputStream gzipOut = new GZIPOutputStream(out)) {
+            gzipOut.write(source);
+        }
+        return out.toByteArray();
+    }
 
     @BeforeEach
     void setUp() throws IOException {
@@ -127,14 +131,6 @@ class GuardedGitHubConnectorTest {
 
         assertThat(acceptEncoding.get()).isEqualTo("gzip");
         assertThat(branch).isEqualTo("main");
-    }
-
-    private static byte[] gzip(byte[] source) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (GZIPOutputStream gzipOut = new GZIPOutputStream(out)) {
-            gzipOut.write(source);
-        }
-        return out.toByteArray();
     }
 
     @Test

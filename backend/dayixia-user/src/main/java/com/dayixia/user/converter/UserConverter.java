@@ -36,6 +36,7 @@ public interface UserConverter {
      * @return 资料对象；入参为 null 返回 null
      */
     @Mapping(target = "role", source = "role", qualifiedByName = "roleCode")
+    @Mapping(target = "avatar", source = "avatarResourceId", qualifiedByName = "avatarUrl")
     UserProfileVO toProfile(SysUser user);
 
     /**
@@ -45,6 +46,7 @@ public interface UserConverter {
      * @return 概要对象；入参为 null 返回 null
      */
     @Mapping(target = "role", source = "role", qualifiedByName = "roleCode")
+    @Mapping(target = "avatar", source = "avatarResourceId", qualifiedByName = "avatarUrl")
     @Mapping(target = "status", source = "status", qualifiedByName = "statusCode")
     @Mapping(target = "lastLoginTime", source = "lastLoginTime", qualifiedByName = "formatTime")
     @Mapping(target = "createTime", source = "createTime", qualifiedByName = "formatTime")
@@ -75,5 +77,10 @@ public interface UserConverter {
     @Named("statusCode")
     default Integer statusCode(EnabledStatus status) {
         return status == null ? null : status.code();
+    }
+
+    @Named("avatarUrl")
+    default String avatarUrl(Long resourceId) {
+        return resourceId == null || resourceId <= 0 ? "" : "/api/files/avatars/" + resourceId;
     }
 }

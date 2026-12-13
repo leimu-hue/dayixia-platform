@@ -5,10 +5,8 @@ import com.dayixia.ai.skill.config.SkillStagingProperties;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportBatch;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportBatchMapper;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
-import com.dayixia.ai.skill.staging.storage.LocalStagingStorage;
-import com.dayixia.fileresource.api.enums.CleanupReason;
-import com.dayixia.fileresource.api.model.ResourceRef;
 import com.dayixia.fileresource.api.ResourceStore;
+import com.dayixia.fileresource.api.enums.CleanupReason;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -46,7 +44,6 @@ public class SkillStagingCleaner {
     private final SkillStagingProperties properties;
     private final TransactionTemplate transactionTemplate;
     private final ResourceStore resourceStore;
-    private final LocalStagingStorage storage;
 
     /**
      * 执行一轮回收：可重复调用，资源清理登记由基础模块保证幂等。
@@ -124,9 +121,6 @@ public class SkillStagingCleaner {
             if (!ENDED.contains(batch.getStatus())) {
                 continue;
             }
-            if (!deleteTemporaryArchive(batch)) {
-                continue;
-            }
             if (!requestResourceCleanup(batch)) {
                 continue;
             }
@@ -136,16 +130,6 @@ public class SkillStagingCleaner {
             }
         }
         return deleted;
-    }
-
-    private boolean deleteTemporaryArchive(AiSkillImportBatch batch) {
-        try {
-            storage.deleteBatch(batch.getBatchId());
-            return true;
-        } catch (RuntimeException e) {
-            log.warn("Failed to delete temporary skill package batchId={}", batch.getBatchId(), e);
-            return false;
-        }
     }
 
     private boolean deleteRows(String batchId) {
@@ -163,12 +147,12 @@ public class SkillStagingCleaner {
     }
 
     private boolean requestResourceCleanup(AiSkillImportBatch batch) {
-        String ref = batch.getPackageResourceRef();
-        if (ref == null || ref.isBlank()) {
+        Long resourceId = batch.getPackageResourceId();
+        if (resourceId == null || resourceId <= 0) {
             return true;
         }
         try {
-            resourceStore.requestDelete(ResourceRef.fromString(ref), CleanupReason.SKILL_PACKAGE);
+            resourceStore.delete(resourceId, CleanupReason.SKILL_PACKAGE);
             return true;
         } catch (RuntimeException e) {
             log.warn("Failed to register staged skill package cleanup batchId={}", batch.getBatchId(), e);

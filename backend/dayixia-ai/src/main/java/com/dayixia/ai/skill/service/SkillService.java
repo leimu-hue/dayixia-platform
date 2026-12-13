@@ -121,7 +121,7 @@ public class SkillService {
                 .filter(file -> file.getPath().equals(relativePath))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.SKILL_NOT_FOUND, relativePath));
-        byte[] bytes = storage.read(skill.getResourceRef(), relativePath);
+        byte[] bytes = storage.read(skill.getResourceId(), relativePath);
         verify(bytes, matched.getSize(), matched.getSha256(), relativePath);
         return new SkillResourceVO(relativePath, new String(bytes, StandardCharsets.UTF_8), bytes.length);
     }
@@ -186,7 +186,7 @@ public class SkillService {
             throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, id);
         }
         fileMapper.deleteBySkillId(id);
-        storageCleaner.requestDelete(skill.getResourceRef());
+        storageCleaner.requestDelete(skill.getResourceId());
         log.info("Skill deleted skillId={} name={}", id, skill.getName());
     }
 
@@ -199,7 +199,7 @@ public class SkillService {
     }
 
     private String readEntry(AiSkill skill) {
-        byte[] bytes = storage.read(skill.getResourceRef(), SkillPackageReader.ENTRY_FILE);
+        byte[] bytes = storage.read(skill.getResourceId(), SkillPackageReader.ENTRY_FILE);
         verify(bytes, skill.getEntrySize(), skill.getEntrySha256(), SkillPackageReader.ENTRY_FILE);
         return new String(bytes, StandardCharsets.UTF_8);
     }

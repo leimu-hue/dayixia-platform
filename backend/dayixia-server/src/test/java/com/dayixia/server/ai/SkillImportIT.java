@@ -46,11 +46,6 @@ class SkillImportIT extends IntegrationTestBase {
         return body.substring(start, end);
     }
 
-    private String candidateIdOf(String batchId) {
-        return jdbcTemplate.queryForObject(
-                "select id from ai_skill_import_candidate where batch_id = ?", String.class, batchId);
-    }
-
     private static byte[] zip(String bodyMarker) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(out)) {
@@ -65,6 +60,11 @@ class SkillImportIT extends IntegrationTestBase {
         zip.putNextEntry(new ZipEntry(path));
         zip.write(content.getBytes(UTF_8));
         zip.closeEntry();
+    }
+
+    private String candidateIdOf(String batchId) {
+        return jdbcTemplate.queryForObject(
+                "select id from ai_skill_import_candidate where batch_id = ?", String.class, batchId);
     }
 
     @Test
@@ -134,8 +134,8 @@ class SkillImportIT extends IntegrationTestBase {
         jdbcTemplate.update("delete from ai_skill_import_candidate where batch_id = ?", batchId);
 
         // 挡住新准备的批次必须出现在可继续列表里：否则弹窗给空白表单，点准备才 42233，放弃又无处可点
-        String packageRef = jdbcTemplate.queryForObject(
-                "select package_resource_ref from ai_skill_import_batch where batch_id = ?", String.class, batchId);
+        Long packageResourceId = jdbcTemplate.queryForObject(
+                "select package_resource_id from ai_skill_import_batch where batch_id = ?", Long.class, batchId);
         mockMvc.perform(get("/api/admin/ai/skills/imports").with(admin.authorize()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.batches.length()").value(1))
@@ -148,8 +148,8 @@ class SkillImportIT extends IntegrationTestBase {
 
         // 放弃与原始包资源清理登记同事务，不等待物理资源删除
         assertThat(jdbcTemplate.queryForObject(
-                "select count(*) from file_resource_cleanup where resource_ref = ?", Integer.class, packageRef))
-                .isEqualTo(1);
+                "select count(*) from file_resource where id = ? and status = 'PENDING_DELETE'",
+                Integer.class, packageResourceId)).isEqualTo(1);
 
         mockMvc.perform(get("/api/admin/ai/skills/imports").with(admin.authorize()))
                 .andExpect(status().isOk())

@@ -8,7 +8,7 @@ import com.dayixia.ai.skill.importer.RemoteSkillFetcher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.nio.file.Path;
+import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -38,12 +38,12 @@ public class RemoteSkillSourceStrategy implements SkillSourceStrategy {
     }
 
     @Override
-    public SkillSourceDownload fetch(SkillSourceCommand command, Path target) {
+    public SkillSourceDownload fetch(SkillSourceCommand command, OutputStream target) {
         return fetcher.fetchTo(command.url(), command.ref(), command.path(), target);
     }
 
     @Override
-    public SkillSourceDownload resync(AiSkill skill, Path target) {
+    public SkillSourceDownload resync(AiSkill skill, OutputStream target) {
         return fetcher.fetchTo(skill.getSourceUrl(), skill.getSourceRef(), null, target);
     }
 }

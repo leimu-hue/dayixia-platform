@@ -22,7 +22,7 @@ FROM ai_agent_model;
 DELETE
 FROM ai_agent;
 DELETE
-FROM file_resource_cleanup;
+FROM file_resource;
 DELETE
 FROM ai_model;
 DELETE

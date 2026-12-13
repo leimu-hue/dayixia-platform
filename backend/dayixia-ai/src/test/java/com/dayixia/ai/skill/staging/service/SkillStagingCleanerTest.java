@@ -5,10 +5,8 @@ import com.dayixia.ai.skill.config.SkillStagingProperties;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportBatch;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportBatchMapper;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
-import com.dayixia.ai.skill.staging.storage.LocalStagingStorage;
-import com.dayixia.fileresource.api.enums.CleanupReason;
-import com.dayixia.fileresource.api.model.ResourceRef;
 import com.dayixia.fileresource.api.ResourceStore;
+import com.dayixia.fileresource.api.enums.CleanupReason;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,13 +21,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 /**
  * 暂存回收测试（对应测试计划 2.7）：{@code PREPARING} 超时回收、过期标记与保留期删除。
@@ -45,9 +38,6 @@ class SkillStagingCleanerTest {
     private AiSkillImportCandidateMapper candidateMapper;
     @Mock
     private ResourceStore resourceStore;
-    @Mock
-    private LocalStagingStorage storage;
-
     private SkillStagingCleaner cleaner;
 
     private static AiSkillImportBatch batch(String batchId, SkillBatchStatus status, LocalDateTime updateTime,
@@ -77,15 +67,14 @@ class SkillStagingCleanerTest {
     @BeforeEach
     void setUp() {
         cleaner = new SkillStagingCleaner(batchMapper, candidateMapper,
-                new SkillStagingProperties(null, null, Duration.ofMinutes(10), null, null, null),
-                transactionTemplate(), resourceStore, storage);
+                new SkillStagingProperties(null, Duration.ofMinutes(10), null, null, null),
+                transactionTemplate(), resourceStore);
     }
 
     @Test
     void cleanExpired_isNoOpWhenDisabled() {
         SkillStagingCleaner disabled = new SkillStagingCleaner(batchMapper, candidateMapper,
-                new SkillStagingProperties(null, null, null, null, null, false), transactionTemplate(),
-                resourceStore, storage);
+                new SkillStagingProperties(null, null, null, null, false), transactionTemplate(), resourceStore);
 
         assertThat(disabled.cleanExpired()).isZero();
         verify(batchMapper, never()).selectPreparing();
@@ -110,7 +99,7 @@ class SkillStagingCleanerTest {
         verify(batchMapper).markState(eq("aaa"), eq(SkillBatchStatus.FAILED),
                 eq(SkillStagingService.releasedSlot("aaa")), eq(java.util.Set.of(SkillBatchStatus.PREPARING)),
                 any(), anyLong());
-        verify(resourceStore, never()).requestDelete(any(), any());
+        verify(resourceStore, never()).delete(any(), any());
     }
 
     @Test
@@ -130,7 +119,7 @@ class SkillStagingCleanerTest {
 
         assertThat(expiredCount).isEqualTo(1);
         // 过期标记只改状态；清理任务单独登记终态批次资源
-        verify(resourceStore, never()).requestDelete(any(), any());
+        verify(resourceStore, never()).delete(any(), any());
     }
 
     @Test
@@ -138,8 +127,8 @@ class SkillStagingCleanerTest {
         LocalDateTime now = LocalDateTime.now();
         AiSkillImportBatch old = batch("aaa", SkillBatchStatus.COMMITTED, now.minusHours(30), now);
         AiSkillImportBatch recent = batch("bbb", SkillBatchStatus.COMMITTED, now.minusHours(1), now);
-        old.setPackageResourceRef("a".repeat(32));
-        recent.setPackageResourceRef("b".repeat(32));
+        old.setPackageResourceId(17L);
+        recent.setPackageResourceId(18L);
         when(batchMapper.selectPreparing()).thenReturn(List.of());
         when(batchMapper.selectActive()).thenReturn(List.of());
         when(batchMapper.selectEnded()).thenReturn(List.of(old, recent));
@@ -150,8 +139,8 @@ class SkillStagingCleanerTest {
         verify(candidateMapper).deleteByBatchId("aaa");
         verify(batchMapper).deleteById("aaa");
         // 原始资源异步登记；批次索引仍按 ttl 保留
-        verify(resourceStore).requestDelete(new ResourceRef("a".repeat(32)), CleanupReason.SKILL_PACKAGE);
-        verify(resourceStore).requestDelete(new ResourceRef("b".repeat(32)), CleanupReason.SKILL_PACKAGE);
+        verify(resourceStore).delete(17L, CleanupReason.SKILL_PACKAGE);
+        verify(resourceStore).delete(18L, CleanupReason.SKILL_PACKAGE);
         verify(candidateMapper, never()).deleteByBatchId("bbb");
     }
 
@@ -175,33 +164,17 @@ class SkillStagingCleanerTest {
     void deleteEnded_keepsRowWhenResourceCleanupCannotBeRegistered() {
         LocalDateTime now = LocalDateTime.now();
         AiSkillImportBatch old = batch("aaa", SkillBatchStatus.EXPIRED, now.minusHours(30), now);
-        old.setPackageResourceRef("a".repeat(32));
+        old.setPackageResourceId(17L);
         when(batchMapper.selectPreparing()).thenReturn(List.of());
         when(batchMapper.selectActive()).thenReturn(List.of());
         when(batchMapper.selectEnded()).thenReturn(List.of(old));
         org.mockito.Mockito.doThrow(new IllegalStateException("queue unavailable")).when(resourceStore)
-                .requestDelete(new ResourceRef("a".repeat(32)), CleanupReason.SKILL_PACKAGE);
+                .delete(17L, CleanupReason.SKILL_PACKAGE);
 
         int deleted = cleaner.cleanExpired();
 
         assertThat(deleted).isZero();
         // 清理任务入队失败时保留索引记录，下轮重试
-        verify(candidateMapper, never()).deleteByBatchId("aaa");
-        verify(batchMapper, never()).deleteById("aaa");
-    }
-
-    @Test
-    void deleteEnded_keepsRowWhenTemporaryArchiveCannotBeDeleted() {
-        LocalDateTime now = LocalDateTime.now();
-        AiSkillImportBatch old = batch("aaa", SkillBatchStatus.EXPIRED, now.minusHours(30), now);
-        when(batchMapper.selectPreparing()).thenReturn(List.of());
-        when(batchMapper.selectActive()).thenReturn(List.of());
-        when(batchMapper.selectEnded()).thenReturn(List.of(old));
-        org.mockito.Mockito.doThrow(new IllegalStateException("disk unavailable"))
-                .when(storage).deleteBatch("aaa");
-
-        assertThat(cleaner.cleanExpired()).isZero();
-        verify(resourceStore, never()).requestDelete(any(), any());
         verify(candidateMapper, never()).deleteByBatchId("aaa");
         verify(batchMapper, never()).deleteById("aaa");
     }
@@ -216,6 +189,6 @@ class SkillStagingCleanerTest {
 
         assertThat(cleaner.cleanExpired()).isZero();
         verify(batchMapper, never()).deleteById(anyString());
-        verify(resourceStore, never()).requestDelete(any(), any());
+        verify(resourceStore, never()).delete(any(), any());
     }
 }

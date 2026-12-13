@@ -304,7 +304,7 @@ class AuthServiceImplTest {
         user.setEmail("dayixia@example.com");
         user.setPassword(ENCODED_PASSWORD);
         user.setNickname("");
-        user.setAvatar("");
+        user.setAvatarResourceId(0L);
         user.setRole(Role.USER);
         user.setStatus(EnabledStatus.ENABLED);
         return user;

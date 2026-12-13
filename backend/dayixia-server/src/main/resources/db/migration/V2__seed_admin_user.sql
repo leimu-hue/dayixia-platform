@@ -9,5 +9,4 @@ SELECT 'admin01',
        '${seedAdminPasswordHash}',
        '管理员',
        'admin',
-       1
-WHERE '${seedAdminEnabled}' = 'true';
+       1 WHERE '${seedAdminEnabled}' = 'true';

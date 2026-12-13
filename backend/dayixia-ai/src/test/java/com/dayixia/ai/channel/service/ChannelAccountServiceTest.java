@@ -4,20 +4,14 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dayixia.ai.channel.api.ChannelAccountBindingCommand;
 import com.dayixia.ai.channel.api.ChannelAccountBindingLookup;
 import com.dayixia.ai.channel.api.ChannelAccountReferenceChecker;
-import com.dayixia.ai.channel.api.model.BoundAgentSummary;
-import com.dayixia.ai.channel.api.model.ChannelAccountBindingRequest;
-import com.dayixia.ai.channel.api.model.ChannelAccountCreateRequest;
-import com.dayixia.ai.channel.api.model.ChannelAccountPageQuery;
-import com.dayixia.ai.channel.api.model.ChannelAccountUpdateRequest;
-import com.dayixia.ai.channel.api.model.ChannelAccountVO;
-import com.dayixia.ai.channel.api.model.ChannelTypeDescriptor;
+import com.dayixia.ai.channel.api.enums.ChannelType;
+import com.dayixia.ai.channel.api.model.*;
 import com.dayixia.ai.channel.converter.ChannelAccountConverter;
 import com.dayixia.ai.channel.entity.AiChannelAccount;
 import com.dayixia.ai.channel.mapper.AiChannelAccountMapper;
 import com.dayixia.ai.channel.support.ChannelCredentialCodec;
-import com.dayixia.ai.support.ExtParamsCodec;
-import com.dayixia.ai.channel.api.enums.ChannelType;
 import com.dayixia.ai.channel.support.ChannelTypeCatalog;
+import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.ai.support.crypto.SecretCipher;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageResult;
@@ -45,6 +39,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ChannelAccountServiceTest {
 
+    private final ChannelTypeCatalog typeCatalog = new ChannelTypeCatalog();
     @Mock
     private AiChannelAccountMapper accountMapper;
     @Mock
@@ -61,8 +56,6 @@ class ChannelAccountServiceTest {
     private ChannelAccountBindingLookup bindingLookup;
     @Mock
     private ChannelAccountBindingCommand bindingCommand;
-
-    private final ChannelTypeCatalog typeCatalog = new ChannelTypeCatalog();
     private ChannelAccountService service;
 
     @BeforeEach

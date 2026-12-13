@@ -17,7 +17,7 @@ public interface UserMapper extends BaseMapper<SysUser> {
     private static LambdaQueryWrapper<SysUser> profileWrapper() {
         return new LambdaQueryWrapper<SysUser>()
                 .select(SysUser::getId, SysUser::getUsername, SysUser::getEmail, SysUser::getNickname,
-                        SysUser::getAvatar, SysUser::getRole, SysUser::getStatus,
+                        SysUser::getAvatarResourceId, SysUser::getRole, SysUser::getStatus,
                         SysUser::getLastLoginTime, SysUser::getCreateTime);
     }
 

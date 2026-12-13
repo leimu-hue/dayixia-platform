@@ -21,15 +21,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 
 /**
  * 远程技能下载：允许列表、逐跳重定向校验、大小与超时控制。
  *
  * <p>GitHub 来源的仓库读取（默认分支、zipball）交给 github-api，通用 HTTPS 直链由本类手动下载；
- * 两者都按固定缓冲区流式写入暂存文件，不再把响应读成字节数组。重定向必须手动跟随：
+ * 两者都按固定缓冲区流式写入资源草稿，不再把响应读成字节数组。重定向必须手动跟随：
  * JDK 的自动跟随会跳过 host / scheme / IP 校验。不发送 {@code Accept-Encoding: gzip}，
  * 避免压缩响应绕过大小限制；不重试，一次准备最多下载一次。
  */
@@ -79,16 +76,16 @@ public class RemoteSkillFetcher {
     }
 
     /**
-     * 下载远程技能包并写入暂存文件。
+     * 下载远程技能包并写入资源草稿。
      *
      * @param url    远程地址
      * @param ref    分支 / 标签 / 提交，可为空
      * @param path   来源内子目录（GITHUB 为仓库内子目录，URL 直链为包内子目录），可为空
-     * @param target 暂存区来源包目标路径
+     * @param target 资源草稿输出流，由调用方关闭
      * @return 取源结果
      * @throws BusinessException 来源不允许、下载失败、超时或超过大小上限
      */
-    public SkillSourceDownload fetchTo(String url, String ref, String path, Path target) {
+    public SkillSourceDownload fetchTo(String url, String ref, String path, OutputStream target) {
         SkillSourceLocation location = locator.locate(url, ref, path);
         if (location.sourceType() == SkillSourceType.GITHUB) {
             return fetchGithub(location, target);
@@ -99,7 +96,7 @@ public class RemoteSkillFetcher {
                 location.filename(), bytes);
     }
 
-    private SkillSourceDownload fetchGithub(SkillSourceLocation location, Path target) {
+    private SkillSourceDownload fetchGithub(SkillSourceLocation location, OutputStream target) {
         String name = location.owner() + "/" + location.repo();
         GHRepository repository = repository(name);
         String resolvedRef = location.ref().isBlank() ? defaultBranch(repository, name) : location.ref();
@@ -130,7 +127,7 @@ public class RemoteSkillFetcher {
     /**
      * zipball 直接落盘，读取时即执行大小上限。
      */
-    private long zipball(GHRepository repository, String ref, Path target, String name) {
+    private long zipball(GHRepository repository, String ref, OutputStream target, String name) {
         try {
             return repository.readZip(input -> copyLimited(input, target), ref);
         } catch (IOException e) {
@@ -149,7 +146,7 @@ public class RemoteSkillFetcher {
         return new BusinessException(ErrorCode.SKILL_IMPORT_FAILED, cause, name);
     }
 
-    private long download(String url, Path target) {
+    private long download(String url, OutputStream target) {
         URI current = toUri(url);
         for (int hop = 0; hop <= properties.maxRedirects(); hop++) {
             guard.validate(current);
@@ -193,20 +190,17 @@ public class RemoteSkillFetcher {
         throw new BusinessException(ErrorCode.SKILL_SOURCE_FORBIDDEN, "redirects");
     }
 
-    private long copyLimited(InputStream body, Path target) throws IOException {
+    private long copyLimited(InputStream body, OutputStream output) throws IOException {
         long limit = properties.maxPackageSize().toBytes();
         long total = 0;
         byte[] buffer = new byte[BUFFER_SIZE];
-        try (OutputStream output = Files.newOutputStream(target, StandardOpenOption.CREATE,
-                StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
-            int read;
-            while ((read = body.read(buffer)) > 0) {
-                total += read;
-                if (total > limit) {
-                    throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
-                }
-                output.write(buffer, 0, read);
+        int read;
+        while ((read = body.read(buffer)) > 0) {
+            total += read;
+            if (total > limit) {
+                throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
             }
+            output.write(buffer, 0, read);
         }
         return total;
     }

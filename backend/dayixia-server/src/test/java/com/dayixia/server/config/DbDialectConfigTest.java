@@ -36,6 +36,16 @@ class DbDialectConfigTest {
 
     private final DbDialectConfig config = new DbDialectConfig();
 
+    /**
+     * 构造指向临时目录的 SQLite 环境：地址用正斜杠拼接，与配置文件中的写法一致。
+     */
+    private static MockEnvironment sqliteEnvironment(Path dbFile) {
+        String path = dbFile.toAbsolutePath().toString().replace('\\', '/');
+        return new MockEnvironment()
+                .withProperty(DIALECT_PROPERTY, "sqlite")
+                .withProperty(URL_PROPERTY, "jdbc:sqlite:" + path + "?busy_timeout=5000&journal_mode=WAL");
+    }
+
     @ParameterizedTest
     @CsvSource({"mysql, MYSQL", "MySQL, MYSQL", "'  MySQL  ', MYSQL", "sqlite, SQLITE", "SQLITE, SQLITE"})
     void parsesConfiguredValueCaseInsensitively(String value, DbDialect expected) {
@@ -191,15 +201,5 @@ class DbDialectConfigTest {
         config.flywayMigrationStrategy(config.dbDialect(environment), environment).migrate(flyway);
 
         verify(flyway).migrate();
-    }
-
-    /**
-     * 构造指向临时目录的 SQLite 环境：地址用正斜杠拼接，与配置文件中的写法一致。
-     */
-    private static MockEnvironment sqliteEnvironment(Path dbFile) {
-        String path = dbFile.toAbsolutePath().toString().replace('\\', '/');
-        return new MockEnvironment()
-                .withProperty(DIALECT_PROPERTY, "sqlite")
-                .withProperty(URL_PROPERTY, "jdbc:sqlite:" + path + "?busy_timeout=5000&journal_mode=WAL");
     }
 }

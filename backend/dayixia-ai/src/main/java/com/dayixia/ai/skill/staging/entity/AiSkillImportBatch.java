@@ -1,10 +1,6 @@
 package com.dayixia.ai.skill.staging.entity;
 
-import com.baomidou.mybatisplus.annotation.FieldFill;
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.*;
 import com.dayixia.ai.skill.api.enums.SkillBatchPurpose;
 import com.dayixia.ai.skill.api.enums.SkillBatchStatus;
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
@@ -67,9 +63,9 @@ public class AiSkillImportBatch {
     private String sourceFileName;
 
     /**
-     * 原始包资源的不透明引用。
+     * 原始包资源 ID；0 表示尚未落盘。
      */
-    private String packageResourceRef;
+    private Long packageResourceId;
 
     /**
      * 活跃槽位：{@code owner:<用户ID>} 占用，{@code released:<批次ID>} / {@code resync:<批次ID>} 不占槽。

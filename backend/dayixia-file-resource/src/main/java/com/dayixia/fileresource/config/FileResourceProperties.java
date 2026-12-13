@@ -9,12 +9,15 @@ import java.time.Duration;
 public record FileResourceProperties(
         String storeType,
         Local local,
-        Cleanup cleanup) {
+        Cleanup cleanup,
+        Duration writingTimeout) {
 
     public FileResourceProperties {
         storeType = storeType == null || storeType.isBlank() ? "LOCAL" : storeType.trim().toUpperCase();
         local = local == null ? new Local(null) : local;
         cleanup = cleanup == null ? new Cleanup(null, null, null, null) : cleanup;
+        writingTimeout = writingTimeout == null || writingTimeout.isZero() || writingTimeout.isNegative()
+                ? Duration.ofMinutes(10) : writingTimeout;
         if (!"LOCAL".equals(storeType)) {
             throw new IllegalArgumentException("Only LOCAL file resource storage is supported");
         }

@@ -129,15 +129,6 @@ public record SkillImportProperties(
         maxBatchSize = capped(maxBatchSize, DEFAULT_MAX_BATCH_SIZE);
     }
 
-    /**
-     * 只列出排查需要的字段，并把 token 打码：record 默认实现会把敏感明文带进日志。
-     */
-    @Override
-    public String toString() {
-        return "SkillImportProperties[githubApiBaseUrl=" + githubApiBaseUrl + ", githubToken="
-                + (githubToken.isEmpty() ? "<empty>" : "***") + ", userAgent=" + userAgent + "]";
-    }
-
     private static DataSize positive(DataSize value, DataSize fallback) {
         return value == null || value.toBytes() <= 0 ? fallback : value;
     }
@@ -216,5 +207,14 @@ public record SkillImportProperties(
 
     private static boolean blank(String value) {
         return value == null || value.isBlank();
+    }
+
+    /**
+     * 只列出排查需要的字段，并把 token 打码：record 默认实现会把敏感明文带进日志。
+     */
+    @Override
+    public String toString() {
+        return "SkillImportProperties[githubApiBaseUrl=" + githubApiBaseUrl + ", githubToken="
+                + (githubToken.isEmpty() ? "<empty>" : "***") + ", userAgent=" + userAgent + "]";
     }
 }

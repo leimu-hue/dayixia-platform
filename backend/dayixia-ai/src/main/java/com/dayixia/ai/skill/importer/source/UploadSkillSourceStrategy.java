@@ -16,13 +16,11 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Set;
 
 /**
- * 本地上传来源：校验后缀与声明大小后按固定缓冲区写入暂存文件。
+ * 本地上传来源：校验后缀与声明大小后按固定缓冲区写入资源草稿。
  *
  * <p>上传来源没有来源地址，批次只保存清洗后的文件名用于展示；不支持重新同步。
  */
@@ -46,18 +44,16 @@ public class UploadSkillSourceStrategy implements SkillSourceStrategy {
         return index < 0 ? "" : filename.substring(index + 1).toLowerCase(Locale.ROOT);
     }
 
-    private static long copyLimited(InputStream input, Path target, long limit) throws IOException {
+    private static long copyLimited(InputStream input, OutputStream output, long limit) throws IOException {
         long total = 0;
         byte[] buffer = new byte[BUFFER_SIZE];
-        try (OutputStream output = Files.newOutputStream(target)) {
-            int read;
-            while ((read = input.read(buffer)) > 0) {
-                total += read;
-                if (total > limit) {
-                    throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
-                }
-                output.write(buffer, 0, read);
+        int read;
+        while ((read = input.read(buffer)) > 0) {
+            total += read;
+            if (total > limit) {
+                throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
             }
+            output.write(buffer, 0, read);
         }
         return total;
     }
@@ -73,7 +69,7 @@ public class UploadSkillSourceStrategy implements SkillSourceStrategy {
     }
 
     @Override
-    public SkillSourceDownload fetch(SkillSourceCommand command, Path target) {
+    public SkillSourceDownload fetch(SkillSourceCommand command, OutputStream target) {
         MultipartFile file = command.file();
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "file");
@@ -95,7 +91,7 @@ public class UploadSkillSourceStrategy implements SkillSourceStrategy {
     }
 
     @Override
-    public SkillSourceDownload resync(AiSkill skill, Path target) {
+    public SkillSourceDownload resync(AiSkill skill, OutputStream target) {
         throw new BusinessException(ErrorCode.SKILL_SOURCE_NOT_SYNCABLE);
     }
 }

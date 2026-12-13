@@ -17,7 +17,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -47,6 +47,7 @@ public class SkillPackageWriter {
     private final ResourceSkillStorage storage;
     private final SkillStorageCleaner storageCleaner;
     private final SkillConverter converter;
+    private final TransactionTemplate transactionTemplate;
 
     private static void applyPackageFields(AiSkill skill, SkillPackage pkg, String digest, String entryText,
                                            StoredPackage stored, int revision) {
@@ -54,7 +55,7 @@ public class SkillPackageWriter {
         skill.setWhenToUse(pkg.frontmatter().whenToUse());
         skill.setMetadata(pkg.frontmatter().metadataJson());
         skill.setPackageDigest(digest);
-        skill.setResourceRef(stored.resourceRef());
+        skill.setResourceId(stored.resourceId());
         skill.setEntrySize(entryText.getBytes(StandardCharsets.UTF_8).length);
         skill.setEntrySha256(SkillDigest.sha256(entryText));
         skill.setFileCount(stored.fileCount());
@@ -90,7 +91,6 @@ public class SkillPackageWriter {
      * @return 单项写入结果（新建 / 覆盖 / 无变化 + 警告）
      * @throws BusinessException 名称冲突、技能不存在或文件写入失败
      */
-    @Transactional
     public SkillWriteResult write(SkillPackage pkg, SkillSourcePayload source, String sourcePath,
                                   boolean overwrite) {
         SkillFrontmatter frontmatter = pkg.frontmatter();
@@ -101,30 +101,37 @@ public class SkillPackageWriter {
         }
         String digest = SkillDigest.compute(pkg);
         if (existing != null && digest.equals(existing.getPackageDigest())) {
-            return syncEditableFields(existing, pkg);
+            return transactionTemplate.execute(status -> syncEditableFields(existing, pkg));
         }
         int revision = existing == null ? 1 : existing.getRevision() + 1;
         String entryText = pkg.content();
         StoredPackage stored = storage.store(name, revision, toFiles(entryText, pkg.files()));
         try {
-            Long skillId;
-            if (existing == null) {
-                skillId = insertSkill(pkg, source, sourcePath, digest, entryText, stored, revision);
-            } else {
-                skillId = replaceSkill(existing, pkg, source, sourcePath, digest, entryText, stored, revision);
-            }
-            replaceFiles(skillId, pkg.files());
-            if (existing != null) {
-                storageCleaner.requestDelete(existing.getResourceRef());
-            }
-            AiSkill latest = skillMapper.selectDetailById(skillId);
-            log.info("Skill written name={} created={} revision={} files={} bytes={}", name, existing == null,
-                    revision, stored.fileCount(), stored.totalSize());
-            return new SkillWriteResult(converter.toVO(latest), existing == null, true, pkg.warnings());
+            return transactionTemplate.execute(status -> persistPackage(pkg, source, sourcePath, digest, entryText,
+                    stored, revision, existing));
         } catch (RuntimeException e) {
-            storageCleaner.deleteAfterRollback(stored.resourceRef());
+            storageCleaner.deleteAfterRollback(stored.resourceId());
             throw e;
         }
+    }
+
+    private SkillWriteResult persistPackage(SkillPackage pkg, SkillSourcePayload source, String sourcePath,
+                                            String digest, String entryText, StoredPackage stored, int revision,
+                                            AiSkill existing) {
+        Long skillId;
+        if (existing == null) {
+            skillId = insertSkill(pkg, source, sourcePath, digest, entryText, stored, revision);
+        } else {
+            skillId = replaceSkill(existing, pkg, source, sourcePath, digest, entryText, stored, revision);
+        }
+        replaceFiles(skillId, pkg.files());
+        if (existing != null) {
+            storageCleaner.requestDelete(existing.getResourceId());
+        }
+        AiSkill latest = skillMapper.selectDetailById(skillId);
+        log.info("Skill written name={} created={} revision={} files={} bytes={}", pkg.frontmatter().name(),
+                existing == null, revision, stored.fileCount(), stored.totalSize());
+        return new SkillWriteResult(converter.toVO(latest), existing == null, true, pkg.warnings());
     }
 
     private SkillWriteResult syncEditableFields(AiSkill existing, SkillPackage pkg) {

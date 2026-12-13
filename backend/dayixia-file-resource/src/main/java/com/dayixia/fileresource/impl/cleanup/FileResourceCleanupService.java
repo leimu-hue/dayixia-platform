@@ -1,12 +1,10 @@
 package com.dayixia.fileresource.impl.cleanup;
 
 import com.dayixia.fileresource.api.ResourceCleanupRunner;
-import com.dayixia.fileresource.api.enums.CleanupStatus;
-import com.dayixia.fileresource.api.model.ResourceRef;
 import com.dayixia.fileresource.config.FileResourceProperties;
-import com.dayixia.fileresource.entity.FileResourceCleanup;
-import com.dayixia.fileresource.impl.storage.LocalResourceStore;
-import com.dayixia.fileresource.mapper.FileResourceCleanupMapper;
+import com.dayixia.fileresource.entity.FileResource;
+import com.dayixia.fileresource.impl.storage.ResourceBackend;
+import com.dayixia.fileresource.mapper.FileResourceMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -16,58 +14,67 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * 按资源行记录的存储类型清理文件，并对失败任务执行退避重试。
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class FileResourceCleanupService implements ResourceCleanupRunner {
 
-    private final FileResourceCleanupMapper cleanupMapper;
-    private final LocalResourceStore resourceStore;
+    private final FileResourceMapper resourceMapper;
+    private final List<ResourceBackend> resourceBackends;
     private final FileResourceProperties properties;
     private final TransactionTemplate transactionTemplate;
 
     @Override
-    public synchronized int cleanOneRound() {
+    public int cleanOneRound() {
         if (!properties.cleanup().enabled()) {
             return 0;
         }
-        List<FileResourceCleanup> due = cleanupMapper.selectDue(LocalDateTime.now(), properties.cleanup().batchSize());
+        LocalDateTime now = LocalDateTime.now();
+        resourceMapper.expireWriting(now.minus(properties.writingTimeout()), now);
+        List<FileResource> due = resourceMapper.selectDue(now, properties.cleanup().batchSize());
         int completed = 0;
-        for (FileResourceCleanup task : due) {
+        for (FileResource resource : due) {
             try {
-                resourceStore.delete(ResourceRef.fromString(task.getResourceRef()));
-                markDone(task);
+                backend(resource.getStoreType().code()).delete(resource.getStorageKey());
+                markPurged(resource);
                 completed++;
             } catch (RuntimeException e) {
-                markRetry(task, e);
+                log.warn("File resource cleanup failed resourceId={} storeType={} errorType={}",
+                        resource.getId(), resource.getStoreType(), e.getClass().getSimpleName());
+                markRetry(resource, e);
             }
         }
         return completed;
     }
 
-    private void markDone(FileResourceCleanup task) {
-        transactionTemplate.executeWithoutResult(status -> {
-            task.setStatus(CleanupStatus.DONE);
-            task.setLastError("");
-            task.setUpdateTime(LocalDateTime.now());
-            cleanupMapper.updateById(task);
-        });
+    private void markPurged(FileResource resource) {
+        transactionTemplate.executeWithoutResult(status ->
+                resourceMapper.markPurged(resource.getId(), LocalDateTime.now()));
     }
 
-    private void markRetry(FileResourceCleanup task, RuntimeException cause) {
+    private void markRetry(FileResource resource, RuntimeException cause) {
         try {
             transactionTemplate.executeWithoutResult(status -> {
-                int attempts = task.getAttempts() == null ? 1 : task.getAttempts() + 1;
-                task.setAttempts(attempts);
-                task.setStatus(CleanupStatus.RETRY);
-                task.setNextAttemptAt(LocalDateTime.now().plus(backoff(attempts)));
-                task.setLastError(cause.getClass().getSimpleName());
-                task.setUpdateTime(LocalDateTime.now());
-                cleanupMapper.updateById(task);
+                int attempts = resource.getAttempts() == null ? 1 : resource.getAttempts() + 1;
+                LocalDateTime now = LocalDateTime.now();
+                resourceMapper.markRetry(resource.getId(), attempts, now.plus(backoff(attempts)),
+                        cause.getClass().getSimpleName(), now);
             });
         } catch (RuntimeException updateError) {
-            log.error("Failed to update file resource cleanup taskId={}", task.getId(), updateError);
+            log.error("Failed to update file resource cleanup state resourceId={}", resource.getId(), updateError);
         }
+    }
+
+    private ResourceBackend backend(String type) {
+        for (ResourceBackend backend : resourceBackends) {
+            if (backend.type().equals(type)) {
+                return backend;
+            }
+        }
+        throw new IllegalStateException("File resource backend is not configured");
     }
 
     private Duration backoff(int attempts) {

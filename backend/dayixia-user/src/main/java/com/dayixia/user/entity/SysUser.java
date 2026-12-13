@@ -46,9 +46,9 @@ public class SysUser {
     private String nickname;
 
     /**
-     * 头像 URL，空串表示未设置。
+     * 头像资源 ID，0 表示未设置。
      */
-    private String avatar;
+    private Long avatarResourceId;
 
     /**
      * 角色：user-普通用户，admin-管理员。

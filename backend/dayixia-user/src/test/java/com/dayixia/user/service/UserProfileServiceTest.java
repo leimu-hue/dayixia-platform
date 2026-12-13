@@ -3,9 +3,9 @@ package com.dayixia.user.service;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.FileStorage;
 import com.dayixia.user.api.enums.RevokeReason;
 import com.dayixia.user.api.enums.Role;
-import com.dayixia.user.api.FileStorage;
 import com.dayixia.user.api.model.ChangePasswordRequest;
 import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserProfileVO;
@@ -78,31 +78,60 @@ class UserProfileServiceTest {
 
     @Test
     void updateProfile_updatesAndReturnsLatestProfile() {
-        when(userMapper.selectProfileById(1L)).thenReturn(existingUser());
+        SysUser existing = existingUser();
+        existing.setAvatarResourceId(11L);
+        when(userMapper.selectProfileById(1L)).thenReturn(existing);
+        when(fileStorage.contentType(22L)).thenReturn("image/png");
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
 
         UserProfileVO profile = userProfileService.updateProfile(1L,
-                new UpdateProfileRequest("新昵称", "/api/files/avatars/a.png"));
+                new UpdateProfileRequest("新昵称", 22L));
 
         assertThat(profile.nickname()).isEqualTo("新昵称");
-        assertThat(profile.avatar()).isEqualTo("/api/files/avatars/a.png");
+        assertThat(profile.avatar()).isEqualTo("/api/files/avatars/22");
         ArgumentCaptor<SysUser> captor = ArgumentCaptor.forClass(SysUser.class);
         verify(userMapper).updateById(captor.capture());
         assertThat(captor.getValue().getNickname()).isEqualTo("新昵称");
-        verify(fileStorage, never()).requestDeleteAvatar(any());
+        assertThat(captor.getValue().getAvatarResourceId()).isEqualTo(22L);
+        verify(fileStorage).requestDeleteAvatar(11L);
     }
 
     @Test
-    void updateProfile_avatarBlank_clearsAvatar() {
+    void updateProfile_zeroAvatarResourceId_clearsAndSchedulesOldAvatar() {
         SysUser existing = existingUser();
-        existing.setAvatar("/api/files/avatars/" + "a".repeat(32) + ".png");
+        existing.setAvatarResourceId(11L);
         when(userMapper.selectProfileById(1L)).thenReturn(existing);
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
 
-        UserProfileVO profile = userProfileService.updateProfile(1L, new UpdateProfileRequest("小搭", ""));
+        UserProfileVO profile = userProfileService.updateProfile(1L, new UpdateProfileRequest("小搭", 0L));
 
         assertThat(profile.avatar()).isEmpty();
-        verify(fileStorage).requestDeleteAvatar("/api/files/avatars/" + "a".repeat(32) + ".png");
+        verify(fileStorage).requestDeleteAvatar(11L);
+    }
+
+    @Test
+    void updateProfile_nullAvatarResourceId_doesNotModifyExistingAvatar() {
+        SysUser existing = existingUser();
+        existing.setAvatarResourceId(11L);
+        when(userMapper.selectProfileById(1L)).thenReturn(existing);
+        when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
+
+        UserProfileVO profile = userProfileService.updateProfile(1L, new UpdateProfileRequest("小搭", null));
+
+        assertThat(profile.avatar()).isEqualTo("/api/files/avatars/11");
+        verify(fileStorage, never()).requestDeleteAvatar(any());
+        verify(fileStorage, never()).contentType(any());
+    }
+
+    @Test
+    void updateProfile_nonImageResource_isRejectedBeforeUpdate() {
+        when(userMapper.selectProfileById(1L)).thenReturn(existingUser());
+        when(fileStorage.contentType(22L)).thenReturn("application/octet-stream");
+
+        assertThatThrownBy(() -> userProfileService.updateProfile(1L, new UpdateProfileRequest("小搭", 22L)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+        verify(userMapper, never()).updateById(any(SysUser.class));
     }
 
     @Test
@@ -155,7 +184,7 @@ class UserProfileServiceTest {
         user.setEmail("dayixia@example.com");
         user.setPassword(HASH);
         user.setNickname("小搭");
-        user.setAvatar("");
+        user.setAvatarResourceId(0L);
         user.setRole(Role.USER);
         user.setStatus(EnabledStatus.ENABLED);
         return user;

@@ -1,16 +1,12 @@
 package com.dayixia.ai.channel.converter;
 
+import com.dayixia.ai.channel.api.enums.ChannelType;
 import com.dayixia.ai.channel.api.model.BoundAgentSummary;
 import com.dayixia.ai.channel.api.model.ChannelAccountVO;
 import com.dayixia.ai.channel.api.model.ChannelTypeDescriptor;
 import com.dayixia.ai.channel.entity.AiChannelAccount;
-import com.dayixia.ai.channel.api.enums.ChannelType;
 import com.dayixia.common.enums.EnabledStatus;
-import org.mapstruct.InjectionStrategy;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.Named;
-import org.mapstruct.ReportingPolicy;
+import org.mapstruct.*;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;

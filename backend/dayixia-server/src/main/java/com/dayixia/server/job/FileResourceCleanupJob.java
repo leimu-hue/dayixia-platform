@@ -24,7 +24,7 @@ public class FileResourceCleanupJob {
         run("startup");
     }
 
-    @Scheduled(fixedDelay = CLEANUP_PERIOD_MINUTES, timeUnit = TimeUnit.MINUTES)
+    @Scheduled(fixedDelay = CLEANUP_PERIOD_MINUTES, timeUnit = TimeUnit.MINUTES, initialDelay = CLEANUP_PERIOD_MINUTES)
     public void scheduledClean() {
         run("scheduled");
     }

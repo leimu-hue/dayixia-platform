@@ -1,9 +1,9 @@
 package com.dayixia.ai.skill.importer;
 
-import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.ai.skill.config.SkillImportProperties;
 import com.dayixia.ai.skill.domain.SkillDocument;
 import com.dayixia.ai.skill.support.SkillMetadataCodec;
+import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import org.junit.jupiter.api.Test;

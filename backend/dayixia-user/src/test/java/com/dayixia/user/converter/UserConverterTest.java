@@ -30,7 +30,7 @@ class UserConverterTest {
         assertThat(profile.username()).isEqualTo("dayixia_001");
         assertThat(profile.email()).isEqualTo("dayixia@example.com");
         assertThat(profile.nickname()).isEqualTo("小搭");
-        assertThat(profile.avatar()).isEqualTo("/api/files/avatars/a.png");
+        assertThat(profile.avatar()).isEqualTo("/api/files/avatars/21");
         // 角色枚举输出库值，不是枚举名
         assertThat(profile.role()).isEqualTo("user");
     }
@@ -81,7 +81,7 @@ class UserConverterTest {
         user.setEmail("dayixia@example.com");
         user.setPassword("$2a$10$hash");
         user.setNickname("小搭");
-        user.setAvatar("/api/files/avatars/a.png");
+        user.setAvatarResourceId(21L);
         user.setRole(Role.USER);
         user.setStatus(EnabledStatus.ENABLED);
         user.setLastLoginTime(LocalDateTime.of(2026, 12, 3, 10, 0, 0));

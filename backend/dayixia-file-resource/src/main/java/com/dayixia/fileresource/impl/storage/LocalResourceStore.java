@@ -1,170 +1,241 @@
 package com.dayixia.fileresource.impl.storage;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.fileresource.api.ResourceStore;
 import com.dayixia.fileresource.api.enums.CleanupReason;
-import com.dayixia.fileresource.api.enums.CleanupStatus;
+import com.dayixia.fileresource.api.enums.ResourceStatus;
+import com.dayixia.fileresource.api.enums.StoreType;
+import com.dayixia.fileresource.api.model.ResourceDraft;
+import com.dayixia.fileresource.api.model.ResourceLocation;
 import com.dayixia.fileresource.api.model.ResourceMetadata;
-import com.dayixia.fileresource.api.model.ResourceRef;
 import com.dayixia.fileresource.config.FileResourceProperties;
-import com.dayixia.fileresource.entity.FileResourceCleanup;
-import com.dayixia.fileresource.mapper.FileResourceCleanupMapper;
-import lombok.RequiredArgsConstructor;
+import com.dayixia.fileresource.entity.FileResource;
+import com.dayixia.fileresource.mapper.FileResourceMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.UUID;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
 
+/**
+ * 文件资源登记、状态流转与存储后端分派。
+ */
 @Component
-@RequiredArgsConstructor
 @Slf4j
 public class LocalResourceStore implements ResourceStore {
 
-    private static final int BUFFER_SIZE = 8192;
-    private static final String STORE_TYPE = "LOCAL";
+    private static final DateTimeFormatter DATE_PATH = DateTimeFormatter.ofPattern("yyyy/MM/dd");
+    private static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
 
     private final FileResourceProperties properties;
-    private final FileResourceCleanupMapper cleanupMapper;
+    private final FileResourceMapper resourceMapper;
+    private final Map<String, ResourceBackend> resourceBackends;
+    private final TransactionTemplate transactionTemplate;
+
+    public LocalResourceStore(FileResourceProperties properties, FileResourceMapper resourceMapper,
+                              List<ResourceBackend> resourceBackends,
+                              TransactionTemplate transactionTemplate) {
+        this.properties = properties;
+        this.resourceMapper = resourceMapper;
+        this.resourceBackends = indexBackends(resourceBackends);
+        this.transactionTemplate = transactionTemplate;
+    }
+
+    private static String normalizeContentType(String contentType) {
+        return contentType == null || contentType.isBlank() ? DEFAULT_CONTENT_TYPE : contentType.trim();
+    }
+
+    private static Map<String, ResourceBackend> indexBackends(List<ResourceBackend> backends) {
+        Map<String, ResourceBackend> indexed = new HashMap<>();
+        for (ResourceBackend backend : backends) {
+            if (indexed.putIfAbsent(backend.type(), backend) != null) {
+                throw new IllegalStateException("Duplicate file resource backend type: " + backend.type());
+            }
+        }
+        return indexed;
+    }
 
     @Override
-    public ResourceRef save(InputStream content, ResourceMetadata metadata) {
-        if (content == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "content");
+    public ResourceDraft begin(ResourceLocation location, ResourceMetadata metadata) {
+        if (location == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "location");
         }
         ResourceMetadata actualMetadata = metadata == null ? ResourceMetadata.empty() : metadata;
-        Path root = properties.local().rootPath();
-        ResourceRef ref = new ResourceRef(UUID.randomUUID().toString().replace("-", ""));
-        Path temporary = root.resolve("." + UUID.randomUUID() + ".tmp");
-        Path target = pathOf(root, ref);
+        FileResource resource = transactionTemplate.execute(status -> register(location, actualMetadata));
+        if (resource == null) {
+            throw new BusinessException(ErrorCode.SYSTEM_BUSY);
+        }
+        String storageKey = resource.getStorageKey();
         try {
-            Files.createDirectories(root);
-            long copied = copy(content, temporary);
-            if (actualMetadata.contentLength() != null && copied != actualMetadata.contentLength()) {
-                throw new IOException("Resource length does not match metadata");
-            }
-            moveIntoPlace(temporary, target);
-            return ref;
-        } catch (IOException e) {
-            deleteTemporary(temporary, e);
-            throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);
+            OutputStream output = backend(resource.getStoreType()).openWrite(storageKey);
+            return new LocalResourceDraft(resource.getId(), actualMetadata, output);
         } catch (RuntimeException e) {
-            deleteTemporary(temporary, e);
+            markDeletedSafely(resource.getId(), CleanupReason.COMPENSATION, e);
             throw e;
         }
     }
 
     @Override
-    public InputStream openRead(ResourceRef resourceRef) {
-        Path target = pathOf(resourceRef);
-        if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
+    public Long commit(ResourceDraft resourceDraft) {
+        LocalResourceDraft draft = requireDraft(resourceDraft);
+        if (!draft.isClosed()) {
+            abort(draft);
+            throw new BusinessException(ErrorCode.SYSTEM_BUSY);
+        }
+        FileResource resource = resourceMapper.selectById(draft.resourceId());
+        if (resource == null || resource.getStatus() != ResourceStatus.WRITING) {
+            abort(draft);
             throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
         }
         try {
-            return Files.newInputStream(target);
-        } catch (IOException e) {
-            throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);
+            long actualSize = backend(resource.getStoreType()).size(resource.getStorageKey());
+            Long declaredLength = draft.metadata().contentLength();
+            if (declaredLength != null && declaredLength != actualSize) {
+                throw new BusinessException(ErrorCode.SYSTEM_BUSY);
+            }
+            int updated = transactionTemplate.execute(status ->
+                    resourceMapper.markActive(resource.getId(), actualSize, LocalDateTime.now()));
+            if (updated == 0) {
+                throw new BusinessException(ErrorCode.SYSTEM_BUSY);
+            }
+            return resource.getId();
+        } catch (RuntimeException e) {
+            abort(draft);
+            throw e;
         }
     }
 
     @Override
-    @Transactional
-    public void requestDelete(ResourceRef resourceRef, CleanupReason reason) {
-        if (resourceRef == null || reason == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "resource");
-        }
-        FileResourceCleanup existing = cleanupMapper.selectOne(Wrappers.<FileResourceCleanup>lambdaQuery()
-                .eq(FileResourceCleanup::getStoreType, STORE_TYPE)
-                .eq(FileResourceCleanup::getResourceRef, resourceRef.value()));
-        if (existing != null) {
+    public void abort(ResourceDraft resourceDraft) {
+        if (!(resourceDraft instanceof LocalResourceDraft draft)) {
             return;
         }
-        FileResourceCleanup task = new FileResourceCleanup();
-        task.setResourceRef(resourceRef.value());
-        task.setStoreType(STORE_TYPE);
-        task.setReason(reason.name());
-        task.setStatus(CleanupStatus.PENDING);
-        task.setAttempts(0);
-        task.setNextAttemptAt(java.time.LocalDateTime.now());
-        task.setLastError("");
-        task.setDeleted(0);
         try {
-            cleanupMapper.insert(task);
-        } catch (DuplicateKeyException e) {
-            FileResourceCleanup duplicate = cleanupMapper.selectOne(Wrappers.<FileResourceCleanup>lambdaQuery()
-                    .eq(FileResourceCleanup::getStoreType, STORE_TYPE)
-                    .eq(FileResourceCleanup::getResourceRef, resourceRef.value()));
-            if (duplicate == null) {
-                throw e;
+            draft.closeOutput();
+        } catch (IOException | RuntimeException e) {
+            log.warn("Failed to close file resource draft resourceId={}", draft.resourceId(), e);
+        }
+        try {
+            FileResource resource = resourceMapper.selectById(draft.resourceId());
+            if (resource == null || resource.getStatus() != ResourceStatus.WRITING
+                    || resource.getStorageKey() == null || resource.getStorageKey().isBlank()) {
+                return;
             }
-            log.debug("File resource cleanup already registered ref={}", resourceRef);
+            backend(resource.getStoreType()).delete(resource.getStorageKey());
+            markDeleted(draft.resourceId(), CleanupReason.COMPENSATION);
+        } catch (RuntimeException e) {
+            log.warn("Failed to remove aborted file resource resourceId={}", draft.resourceId(), e);
         }
     }
 
-    public void delete(ResourceRef resourceRef) {
-        Path target = pathOf(resourceRef);
+    @Override
+    public InputStream openRead(Long resourceId) {
+        FileResource resource = requireActive(resourceId);
+        return backend(resource.getStoreType()).open(resource.getStorageKey());
+    }
+
+    @Override
+    public ResourceMetadata metadata(Long resourceId) {
+        return metadata(resourceId, null);
+    }
+
+    @Override
+    public ResourceMetadata metadata(Long resourceId, ResourceLocation expectedLocation) {
+        FileResource resource = requireActive(resourceId, expectedLocation);
+        return new ResourceMetadata(resource.getContentType(), resource.getSizeBytes());
+    }
+
+    @Override
+    public long sumSize(ResourceLocation location) {
+        if (location == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "location");
+        }
+        return resourceMapper.sumSizeByRelativePath(location.relativePath());
+    }
+
+    @Override
+    public void delete(Long resourceId, CleanupReason reason) {
+        if (resourceId == null || resourceId <= 0 || reason == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "resource");
+        }
+        markDeleted(resourceId, reason);
+    }
+
+    private FileResource register(ResourceLocation location, ResourceMetadata metadata) {
+        FileResource resource = new FileResource();
+        resource.setRelativePath(location.relativePath());
+        resource.setStoreType(StoreType.ofCode(properties.storeType()));
+        resource.setStorageKey(".pending/" + UUID.randomUUID());
+        resource.setContentType(normalizeContentType(metadata.contentType()));
+        resource.setSizeBytes(0L);
+        resource.setStatus(ResourceStatus.WRITING);
+        resource.setReason(CleanupReason.OTHER);
+        resource.setAttempts(0);
+        resource.setNextAttemptAt(LocalDateTime.now());
+        resource.setLastError("");
+        resource.setDeleted(0);
+        if (resourceMapper.insert(resource) != 1 || resource.getId() == null) {
+            throw new BusinessException(ErrorCode.SYSTEM_BUSY);
+        }
+        String storageKey = location.relativePath() + "/" + DATE_PATH.format(LocalDate.now()) + "/" + resource.getId();
+        resource.setStorageKey(storageKey);
+        if (resourceMapper.updateById(resource) != 1) {
+            throw new BusinessException(ErrorCode.SYSTEM_BUSY);
+        }
+        return resource;
+    }
+
+    private LocalResourceDraft requireDraft(ResourceDraft draft) {
+        if (!(draft instanceof LocalResourceDraft resourceDraft)) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "draft");
+        }
+        return resourceDraft;
+    }
+
+    private FileResource requireActive(Long resourceId) {
+        return requireActive(resourceId, null);
+    }
+
+    private FileResource requireActive(Long resourceId, ResourceLocation expectedLocation) {
+        if (resourceId == null || resourceId <= 0) {
+            throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
+        }
+        FileResource resource = resourceMapper.selectActive(resourceId);
+        if (resource == null || (expectedLocation != null
+                && !expectedLocation.relativePath().equals(resource.getRelativePath()))) {
+            throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
+        }
+        return resource;
+    }
+
+    private ResourceBackend backend(StoreType storeType) {
+        if (storeType == null) {
+            throw new BusinessException(ErrorCode.SYSTEM_BUSY);
+        }
+        return Optional.ofNullable(resourceBackends.get(storeType.code()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.SYSTEM_BUSY));
+    }
+
+    private void markDeleted(Long resourceId, CleanupReason reason) {
+        resourceMapper.markDeleted(resourceId, reason, LocalDateTime.now());
+    }
+
+    private void markDeletedSafely(Long resourceId, CleanupReason reason, RuntimeException original) {
         try {
-            Files.deleteIfExists(target);
-        } catch (IOException e) {
-            throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);
-        }
-    }
-
-    private static long copy(InputStream input, Path target) throws IOException {
-        long total = 0;
-        byte[] buffer = new byte[BUFFER_SIZE];
-        try (OutputStream output = Files.newOutputStream(target)) {
-            int read;
-            while ((read = input.read(buffer)) != -1) {
-                if (read == 0) {
-                    continue;
-                }
-                total += read;
-                output.write(buffer, 0, read);
+            markDeleted(resourceId, reason);
+        } catch (RuntimeException e) {
+            if (original != null) {
+                original.addSuppressed(e);
             }
-        }
-        return total;
-    }
-
-    private static void moveIntoPlace(Path source, Path target) throws IOException {
-        try {
-            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException e) {
-            Files.move(source, target);
+            log.warn("Failed to mark file resource for cleanup resourceId={}", resourceId, e);
         }
     }
 
-    private static Path pathOf(Path root, ResourceRef resourceRef) {
-        if (resourceRef == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "resourceRef");
-        }
-        Path target = root.resolve(resourceRef.value()).normalize();
-        if (!target.startsWith(root) || target.equals(root)) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "resourceRef");
-        }
-        return target;
-    }
-
-    private Path pathOf(ResourceRef resourceRef) {
-        return pathOf(properties.local().rootPath(), resourceRef);
-    }
-
-    private static void deleteTemporary(Path temporary, Exception original) {
-        try {
-            Files.deleteIfExists(temporary);
-        } catch (IOException cleanupError) {
-            original.addSuppressed(cleanupError);
-        }
-    }
 }

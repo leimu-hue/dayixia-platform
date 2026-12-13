@@ -179,7 +179,7 @@ docker compose up -d --build
 curl http://localhost:8080/actuator/health/readiness   # 就绪后访问 http://localhost
 ```
 
-启动顺序由编排声明：数据库健康 → 后端完成迁移与装配 → 就绪探针通过 → 前端接流量。日志写入 `app-logs` 卷，上传文件写入 `app-files` 卷；容器内画像为 `prod`。
+启动顺序由编排声明：数据库健康 → 后端完成迁移与装配 → 就绪探针通过 → 前端接流量。日志写入 `app-logs` 卷，所有文件资源写入 `app-file-resources` 卷；容器内画像为 `prod`。
 
 不带容器时仍可按「快速开始」的本地流程运行，容器化不强制替换现有部署。
 
@@ -193,7 +193,7 @@ docker compose -f docker-compose.sqlite.yml up -d --build
 curl http://localhost:8080/actuator/health/readiness
 ```
 
-数据文件落在独立数据卷 `app-db`（容器内 `/app/data/db/dayixia.db`），与日志、上传文件、技能文件各自独立挂载。
+数据文件落在独立数据卷 `app-db`（容器内 `/app/data/db/dayixia.db`）；头像、技能版本包与暂存包统一落在 `app-file-resources` 卷。
 
 已知限制（SQLite 官方约束，不是本项目的取舍）：
 

@@ -49,6 +49,37 @@ public class DbDialectConfig {
     private static final String[] NON_FILE_TARGET_PREFIXES = {":memory:", "file:"};
 
     /**
+     * 按连接地址创建 SQLite 数据库文件的上级目录；目录已存在时视为成功。
+     *
+     * @param url 连接地址，已由方言校验确认指向 SQLite
+     * @throws UncheckedIOException 目录创建失败
+     */
+    private static void createSqliteParentDirectory(String url) {
+        String path = url.substring(SQLITE_URL_PREFIX.length());
+        int queryStart = path.indexOf('?');
+        if (queryStart >= 0) {
+            path = path.substring(0, queryStart);
+        }
+        if (path.isBlank()) {
+            return;
+        }
+        for (String prefix : NON_FILE_TARGET_PREFIXES) {
+            if (path.startsWith(prefix)) {
+                return;
+            }
+        }
+        Path parent = Path.of(path).toAbsolutePath().getParent();
+        if (parent == null) {
+            return;
+        }
+        try {
+            Files.createDirectories(parent);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to create SQLite database directory: " + parent, e);
+        }
+    }
+
+    /**
      * 声明方言 Bean：解析配置值，并校验与连接地址推断结果一致。
      *
      * @param environment 运行环境
@@ -100,36 +131,5 @@ public class DbDialectConfig {
             }
             flyway.migrate();
         };
-    }
-
-    /**
-     * 按连接地址创建 SQLite 数据库文件的上级目录；目录已存在时视为成功。
-     *
-     * @param url 连接地址，已由方言校验确认指向 SQLite
-     * @throws UncheckedIOException 目录创建失败
-     */
-    private static void createSqliteParentDirectory(String url) {
-        String path = url.substring(SQLITE_URL_PREFIX.length());
-        int queryStart = path.indexOf('?');
-        if (queryStart >= 0) {
-            path = path.substring(0, queryStart);
-        }
-        if (path.isBlank()) {
-            return;
-        }
-        for (String prefix : NON_FILE_TARGET_PREFIXES) {
-            if (path.startsWith(prefix)) {
-                return;
-            }
-        }
-        Path parent = Path.of(path).toAbsolutePath().getParent();
-        if (parent == null) {
-            return;
-        }
-        try {
-            Files.createDirectories(parent);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Failed to create SQLite database directory: " + parent, e);
-        }
     }
 }

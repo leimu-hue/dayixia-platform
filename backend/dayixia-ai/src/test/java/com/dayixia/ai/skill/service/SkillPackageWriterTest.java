@@ -18,23 +18,22 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyMap;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class SkillPackageWriterTest {
 
     private static final String SKILL_NAME = "sample-skill";
-    private static final String NEW_RESOURCE_REF = "a".repeat(32);
+    private static final Long NEW_RESOURCE_ID = 17L;
 
     @Mock
     private AiSkillMapper skillMapper;
@@ -44,13 +43,18 @@ class SkillPackageWriterTest {
     private ResourceSkillStorage storage;
     @Mock
     private SkillConverter converter;
+    @Mock
+    private TransactionTemplate transactionTemplate;
 
     private SkillPackageWriter writer;
 
     @BeforeEach
     void setUp() {
         writer = new SkillPackageWriter(skillMapper, fileMapper, storage,
-                new SkillStorageCleaner(storage), converter);
+                new SkillStorageCleaner(storage), converter, transactionTemplate);
+        doAnswer(invocation -> ((TransactionCallback<?>) invocation.getArgument(0))
+                .doInTransaction(mock(TransactionStatus.class)))
+                .when(transactionTemplate).execute(any(TransactionCallback.class));
     }
 
     @Test
@@ -60,7 +64,7 @@ class SkillPackageWriterTest {
         existing.setName(SKILL_NAME);
         existing.setRevision(4);
         existing.setPackageDigest("previous-digest");
-        existing.setResourceRef("b".repeat(32));
+        existing.setResourceId(18L);
 
         SkillPackage skillPackage = new SkillPackage(
                 new SkillFrontmatter(SKILL_NAME, "description", "", "{}"), "body", List.of(), List.of());
@@ -68,7 +72,7 @@ class SkillPackageWriterTest {
                 "");
         when(skillMapper.selectByName(SKILL_NAME)).thenReturn(existing);
         when(storage.store(eq(SKILL_NAME), eq(5), anyMap()))
-                .thenReturn(new StoredPackage(NEW_RESOURCE_REF, 0, 4));
+                .thenReturn(new StoredPackage(NEW_RESOURCE_ID, 0, 4));
         when(skillMapper.updatePackageIfRevisionMatches(any(AiSkill.class), eq(4))).thenReturn(0);
 
         assertThatThrownBy(() -> writer.write(skillPackage, source, "", true))
@@ -77,7 +81,7 @@ class SkillPackageWriterTest {
                         .isEqualTo(ErrorCode.DATA_CONFLICT));
 
         verify(skillMapper).updatePackageIfRevisionMatches(any(AiSkill.class), eq(4));
-        verify(storage).delete(NEW_RESOURCE_REF);
+        verify(storage).delete(NEW_RESOURCE_ID);
         verifyNoInteractions(fileMapper);
     }
 }

@@ -3,13 +3,13 @@ package com.dayixia.user.service;
 import com.dayixia.cache.CacheNames;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.user.api.FileStorage;
 import com.dayixia.user.api.enums.RevokeReason;
 import com.dayixia.user.api.model.ChangePasswordRequest;
 import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserProfileVO;
 import com.dayixia.user.converter.UserConverter;
 import com.dayixia.user.entity.SysUser;
-import com.dayixia.user.api.FileStorage;
 import com.dayixia.user.impl.security.token.RefreshTokenService;
 import com.dayixia.user.impl.security.token.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
@@ -21,7 +21,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Objects;
 /**
  * 当前用户资料查询与维护、密码修改（具体类，不建接口）。
  *
@@ -65,14 +64,29 @@ public class UserProfileService {
     @Transactional
     public UserProfileVO updateProfile(Long userId, UpdateProfileRequest request) {
         SysUser user = requireUser(userId);
-        String oldAvatar = user.getAvatar();
+        Long oldAvatarResourceId = user.getAvatarResourceId();
+        Long requestedAvatarResourceId = request.avatarResourceId();
+        Long newAvatarResourceId = requestedAvatarResourceId == null
+                ? oldAvatarResourceId : requestedAvatarResourceId;
+        if (requestedAvatarResourceId != null && requestedAvatarResourceId > 0) {
+            String contentType;
+            try {
+                contentType = fileStorage.contentType(requestedAvatarResourceId);
+            } catch (BusinessException e) {
+                throw new BusinessException(ErrorCode.PARAM_INVALID, e, "avatarResourceId");
+            }
+            if (contentType == null || !contentType.startsWith("image/")) {
+                throw new BusinessException(ErrorCode.PARAM_INVALID, "avatarResourceId");
+            }
+        }
         user.setNickname(request.nickname());
-        user.setAvatar(request.avatar());
+        user.setAvatarResourceId(newAvatarResourceId);
         if (userMapper.updateById(user) == 0) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND, userId);
         }
-        if (oldAvatar != null && !oldAvatar.isBlank() && !Objects.equals(oldAvatar, request.avatar())) {
-            fileStorage.requestDeleteAvatar(oldAvatar);
+        if (oldAvatarResourceId != null && oldAvatarResourceId > 0
+                && !oldAvatarResourceId.equals(newAvatarResourceId)) {
+            fileStorage.requestDeleteAvatar(oldAvatarResourceId);
         }
         return userConverter.toProfile(user);
     }

@@ -10,26 +10,17 @@ import com.dayixia.ai.skill.importer.model.SkillArchiveScan;
 import com.dayixia.ai.skill.importer.model.SkillArchiveStripped;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
-import com.dayixia.fileresource.api.model.ResourceRef;
 import com.dayixia.fileresource.api.ResourceStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.PushbackInputStream;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -87,10 +78,10 @@ public class SkillPackageReader {
     /**
      * Reads a candidate directly from the persisted resource stream; no local archive path is exposed.
      */
-    public SkillPackage read(ResourceRef packageRef, String root) {
+    public SkillPackage read(Long packageResourceId, String root) {
         String requestedRoot = SkillPaths.normalizeRelative(root);
         SkillArchiveScan scan;
-        try (InputStream input = resourceStore.openRead(packageRef);
+        try (InputStream input = resourceStore.openRead(packageResourceId);
              PushbackInputStream source = new PushbackInputStream(input, 4)) {
             if (!SkillArchive.isZip(source)) {
                 if (!requestedRoot.isEmpty()) {
@@ -102,17 +93,17 @@ public class SkillPackageReader {
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.SKILL_PACKAGE_INVALID, e, "package");
         }
-        return readZip(packageRef, requestedRoot, scan);
+        return readZip(packageResourceId, requestedRoot, scan);
     }
 
-    private SkillPackage readZip(ResourceRef packageRef, String root, SkillArchiveScan scan) {
+    private SkillPackage readZip(Long packageResourceId, String root, SkillArchiveScan scan) {
         SkillArchiveStripped stripped = SkillArchive.stripWrapper(scan.entries());
         List<SkillArchiveEntry> scoped = SkillArchive.under(stripped.entries(), root);
         SkillArchiveEntry anchor = scoped.stream()
                 .filter(entry -> entry.path().equalsIgnoreCase(ENTRY_FILE))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.SKILL_PACKAGE_AMBIGUOUS));
-        Map<String, String> contents = readSelectedEntries(packageRef, scan, scoped);
+        Map<String, String> contents = readSelectedEntries(packageResourceId, scan, scoped);
         String entryText = contents.get(anchor.entryName());
         if (entryText == null) {
             throw invalid("missing " + ENTRY_FILE);
@@ -144,8 +135,8 @@ public class SkillPackageReader {
                 List.copyOf(warnings));
     }
 
-    private Map<String, String> readSelectedEntries(ResourceRef packageRef, SkillArchiveScan scan,
-                                                     List<SkillArchiveEntry> scoped) {
+    private Map<String, String> readSelectedEntries(Long packageResourceId, SkillArchiveScan scan,
+                                                    List<SkillArchiveEntry> scoped) {
         Map<String, SkillArchiveEntry> selected = new HashMap<>();
         for (SkillArchiveEntry entry : scoped) {
             selected.put(entry.entryName(), entry);
@@ -155,7 +146,7 @@ public class SkillPackageReader {
         long totalSize = 0;
         int fileEntries = 0;
         byte[] buffer = new byte[8192];
-        try (InputStream input = resourceStore.openRead(packageRef);
+        try (InputStream input = resourceStore.openRead(packageResourceId);
              ZipInputStream zip = new ZipInputStream(input, StandardCharsets.UTF_8)) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
@@ -173,7 +164,7 @@ public class SkillPackageReader {
                 SkillArchiveEntry selectedEntry = selected.get(entry.getName());
                 long fileLimit = selectedEntry == null ? Long.MAX_VALUE
                         : SkillArchive.isAnchor(selectedEntry.path())
-                        ? properties.maxContentSize().toBytes() : properties.maxFileSize().toBytes();
+                          ? properties.maxContentSize().toBytes() : properties.maxFileSize().toBytes();
                 ByteArrayOutputStream selectedBytes = selectedEntry == null ? null : new ByteArrayOutputStream();
                 long entrySize = 0;
                 int read;

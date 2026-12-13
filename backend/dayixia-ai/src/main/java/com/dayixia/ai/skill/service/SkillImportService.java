@@ -55,7 +55,7 @@ public class SkillImportService {
         }
         SkillStagingService.StagedSource staged = stagingService.stageResync(skill, operatorProvider.currentUserId());
         try {
-            SkillPackage pkg = packageReader.read(staged.packageRef(), skill.getSourcePath());
+            SkillPackage pkg = packageReader.read(staged.packageResourceId(), skill.getSourcePath());
             if (!pkg.frontmatter().name().equals(skill.getName())) {
                 throw new BusinessException(ErrorCode.SKILL_RESYNC_NAME_MISMATCH);
             }

@@ -8,18 +8,18 @@ import jakarta.validation.constraints.Size;
 /**
  * 修改个人资料请求。
  *
- * <p>昵称 1–32 字符；头像 URL 不超过 255 字符，空串表示清空。
+ * <p>昵称 1–32 字符；头像资源 ID 为 null 时不修改，0 时清空。
  */
 public record UpdateProfileRequest(
         @NotBlank @Size(min = 1, max = 32) String nickname,
-        @Size(max = 255) String avatar) {
+        Long avatarResourceId) {
 
     public UpdateProfileRequest {
         if (nickname == null || nickname.isBlank() || nickname.length() > 32) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "nickname");
         }
-        if (avatar == null || avatar.length() > 255) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "avatar");
+        if (avatarResourceId != null && avatarResourceId < 0) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "avatarResourceId");
         }
     }
 }

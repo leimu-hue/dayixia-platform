@@ -1,9 +1,9 @@
 package com.dayixia.ai.channel.impl;
 
+import com.dayixia.ai.channel.api.enums.ChannelType;
 import com.dayixia.ai.channel.api.model.ChannelAccountAvailability;
 import com.dayixia.ai.channel.entity.AiChannelAccount;
 import com.dayixia.ai.channel.mapper.AiChannelAccountMapper;
-import com.dayixia.ai.channel.api.enums.ChannelType;
 import com.dayixia.ai.channel.support.ChannelTypeCatalog;
 import com.dayixia.common.enums.EnabledStatus;
 import org.junit.jupiter.api.BeforeEach;

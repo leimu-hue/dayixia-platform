@@ -1,14 +1,13 @@
 package com.dayixia.ai.skill.importer;
 
-import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.ai.skill.api.enums.SkillCandidateStatus;
 import com.dayixia.ai.skill.config.SkillImportProperties;
 import com.dayixia.ai.skill.importer.model.SkillAnchor;
 import com.dayixia.ai.skill.importer.model.SkillAnchorIndex;
 import com.dayixia.ai.skill.support.SkillMetadataCodec;
+import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
-import com.dayixia.fileresource.api.model.ResourceRef;
 import com.dayixia.fileresource.api.ResourceStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,18 +37,10 @@ class SkillAnchorScannerTest {
     private static final SkillImportProperties PROPERTIES = new SkillImportProperties(
             null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
-    private static final ResourceRef PACKAGE_REF = new ResourceRef("0123456789abcdef0123456789abcdef");
+    private static final Long PACKAGE_REF = 17L;
     private ResourceStore resourceStore;
     private SkillAnchorScanner scanner;
     private byte[] packageBytes;
-
-    @BeforeEach
-    void setUp() {
-        resourceStore = mock(ResourceStore.class);
-        scanner = scanner(PROPERTIES, resourceStore);
-        when(resourceStore.openRead(any(ResourceRef.class)))
-                .thenAnswer(ignored -> new ByteArrayInputStream(packageBytes));
-    }
 
     private static SkillAnchorScanner scanner(SkillImportProperties properties, ResourceStore store) {
         return new SkillAnchorScanner(properties,
@@ -69,7 +60,21 @@ class SkillAnchorScannerTest {
         return index.warnings().stream().map(warning -> warning.code()).toList();
     }
 
-    private ResourceRef archive(String... pathsAndContents) throws IOException {
+    private static void put(ZipOutputStream zip, String name, String content) throws IOException {
+        zip.putNextEntry(new ZipEntry(name));
+        zip.write(content.getBytes(UTF_8));
+        zip.closeEntry();
+    }
+
+    @BeforeEach
+    void setUp() {
+        resourceStore = mock(ResourceStore.class);
+        scanner = scanner(PROPERTIES, resourceStore);
+        when(resourceStore.openRead(any(Long.class)))
+                .thenAnswer(ignored -> new ByteArrayInputStream(packageBytes));
+    }
+
+    private Long archive(String... pathsAndContents) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(output, UTF_8)) {
             for (int index = 0; index < pathsAndContents.length; index += 2) {
@@ -82,7 +87,7 @@ class SkillAnchorScannerTest {
     /**
      * 多技能仓库包：单层包装目录 + 多个技能目录，条目总数超过旧的 2 倍 maxFiles 口径。
      */
-    private ResourceRef repositoryArchive(int skills, int filesPerSkill) throws IOException {
+    private Long repositoryArchive(int skills, int filesPerSkill) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(output, UTF_8)) {
             put(zip, "repo-5a37a63/", "");
@@ -99,7 +104,7 @@ class SkillAnchorScannerTest {
         return register(output.toByteArray());
     }
 
-    private ResourceRef flatArchive(int fileEntries) throws IOException {
+    private Long flatArchive(int fileEntries) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(output, UTF_8)) {
             for (int index = 0; index < fileEntries; index++) {
@@ -109,24 +114,18 @@ class SkillAnchorScannerTest {
         return register(output.toByteArray());
     }
 
-    private static void put(ZipOutputStream zip, String name, String content) throws IOException {
-        zip.putNextEntry(new ZipEntry(name));
-        zip.write(content.getBytes(UTF_8));
-        zip.closeEntry();
-    }
-
-    private ResourceRef markdown(String content) {
+    private Long markdown(String content) {
         return register(content.getBytes(UTF_8));
     }
 
-    private ResourceRef register(byte[] content) {
+    private Long register(byte[] content) {
         packageBytes = content;
         return PACKAGE_REF;
     }
 
     @Test
     void scan_rootAnchorMakesWholePackageSingleSkill() throws IOException {
-        ResourceRef archive = archive("SKILL.md", skillMd("admin-page-builder"), "references/table.md", "# 表格\n");
+        Long archive = archive("SKILL.md", skillMd("admin-page-builder"), "references/table.md", "# 表格\n");
 
         SkillAnchorIndex index = scanner.scan(archive, "");
 
@@ -141,7 +140,7 @@ class SkillAnchorScannerTest {
 
     @Test
     void scan_singleSkillDirectoryIsNotStrippedAsWrapper() throws IOException {
-        ResourceRef archive = archive("admin-page-builder/SKILL.md", skillMd("admin-page-builder"),
+        Long archive = archive("admin-page-builder/SKILL.md", skillMd("admin-page-builder"),
                 "admin-page-builder/references/table.md", "# 表格\n");
 
         SkillAnchorIndex index = scanner.scan(archive, "");
@@ -154,7 +153,7 @@ class SkillAnchorScannerTest {
 
     @Test
     void scan_githubZipballStripsTopLevelShaSegment() throws IOException {
-        ResourceRef archive = archive(
+        Long archive = archive(
                 "vercel-labs-agent-skills-5a37a63/skills/vercel-optimize/SKILL.md", skillMd("vercel-optimize"),
                 "vercel-labs-agent-skills-5a37a63/skills/web-design/SKILL.md", skillMd("web-design"),
                 "vercel-labs-agent-skills-5a37a63/packages/tests/README.md", "# fixture\n");
@@ -169,7 +168,7 @@ class SkillAnchorScannerTest {
 
     @Test
     void scan_scanRootCropsBeforeNamingCandidatesAndKeepsSourcePath() throws IOException {
-        ResourceRef archive = archive(
+        Long archive = archive(
                 "repo-sha/skills/vercel-optimize/SKILL.md", skillMd("vercel-optimize"),
                 "repo-sha/skills/web-design/SKILL.md", skillMd("web-design"),
                 "repo-sha/other/SKILL.md", skillMd("other"));
@@ -184,7 +183,7 @@ class SkillAnchorScannerTest {
     @Test
     void scan_nestedAnchorsCollapseIntoAncestorWithWarning() throws IOException {
         // 第二个首段不同的条目用于阻止单层包装剥离，确保技能根保持完整路径
-        ResourceRef archive = archive(
+        Long archive = archive(
                 "skills/parent/SKILL.md", skillMd("parent"),
                 "skills/parent/nested/SKILL.md", skillMd("nested"),
                 "docs/README.md", "# 说明\n");
@@ -198,7 +197,7 @@ class SkillAnchorScannerTest {
 
     @Test
     void scan_unparsableAnchorBecomesInvalidCandidate() throws IOException {
-        ResourceRef archive = archive("broken/SKILL.md", "# 缺少 frontmatter\n", "broken/a.md", "x\n");
+        Long archive = archive("broken/SKILL.md", "# 缺少 frontmatter\n", "broken/a.md", "x\n");
 
         SkillAnchorIndex index = scanner.scan(archive, "");
 
@@ -210,7 +209,7 @@ class SkillAnchorScannerTest {
 
     @Test
     void scan_noAnchorYieldsNoCandidateAndWarning() throws IOException {
-        ResourceRef archive = archive("docs/readme.md", "# 说明\n");
+        Long archive = archive("docs/readme.md", "# 说明\n");
 
         SkillAnchorIndex index = scanner.scan(archive, "");
 
@@ -220,7 +219,7 @@ class SkillAnchorScannerTest {
 
     @Test
     void scan_emptyScanRootIsWarned() throws IOException {
-        ResourceRef archive = archive("skills/a/SKILL.md", skillMd("a"));
+        Long archive = archive("skills/a/SKILL.md", skillMd("a"));
 
         SkillAnchorIndex index = scanner.scan(archive, "missing-root");
 
@@ -230,7 +229,7 @@ class SkillAnchorScannerTest {
 
     @Test
     void scan_systemFilesAreIgnoredAndCounted() throws IOException {
-        ResourceRef archive = archive("skills/a/SKILL.md", skillMd("a"), "skills/a/.DS_Store", "junk");
+        Long archive = archive("skills/a/SKILL.md", skillMd("a"), "skills/a/.DS_Store", "junk");
 
         SkillAnchorIndex index = scanner.scan(archive, "");
 
@@ -240,7 +239,7 @@ class SkillAnchorScannerTest {
 
     @Test
     void scan_directoryNameMismatchIsPerCandidateWarning() throws IOException {
-        ResourceRef archive = archive("skills/wrapped/SKILL.md", skillMd("admin-page-builder"));
+        Long archive = archive("skills/wrapped/SKILL.md", skillMd("admin-page-builder"));
 
         SkillAnchorIndex index = scanner.scan(archive, "");
 
@@ -250,7 +249,7 @@ class SkillAnchorScannerTest {
 
     @Test
     void scan_singleMarkdownFileIsOneRootCandidate() throws IOException {
-        ResourceRef archive = markdown(skillMd("admin-page-builder"));
+        Long archive = markdown(skillMd("admin-page-builder"));
 
         SkillAnchorIndex index = scanner.scan(archive, "");
 
@@ -263,7 +262,7 @@ class SkillAnchorScannerTest {
     @Test
     void scan_repositoryPackageWithManyEntriesIsNotRejectedByEntryCount() throws IOException {
         // 480 条的仓库包真实存在：整包条目数是各技能之和，不能按单个技能的 maxFiles 折算拒绝
-        ResourceRef archive = repositoryArchive(9, 40);
+        Long archive = repositoryArchive(9, 40);
 
         SkillAnchorIndex index = scanner.scan(archive, "");
 
@@ -278,7 +277,7 @@ class SkillAnchorScannerTest {
 
     @Test
     void scan_rejectsArchiveOverEntryLimit() throws IOException {
-        ResourceRef archive = flatArchive(SkillArchive.MAX_ARCHIVE_ENTRIES + 1);
+        Long archive = flatArchive(SkillArchive.MAX_ARCHIVE_ENTRIES + 1);
 
         assertThatThrownBy(() -> scanner.scan(archive, ""))
                 .isInstanceOf(BusinessException.class)

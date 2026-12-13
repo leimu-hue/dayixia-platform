@@ -1,25 +1,12 @@
 package com.dayixia.ai.channel.web;
 
-import com.dayixia.ai.channel.api.model.ChannelAccountBindingRequest;
-import com.dayixia.ai.channel.api.model.ChannelAccountCreateRequest;
-import com.dayixia.ai.channel.api.model.ChannelAccountPageQuery;
-import com.dayixia.ai.channel.api.model.ChannelAccountStatusRequest;
-import com.dayixia.ai.channel.api.model.ChannelAccountUpdateRequest;
-import com.dayixia.ai.channel.api.model.ChannelAccountVO;
+import com.dayixia.ai.channel.api.model.*;
 import com.dayixia.ai.channel.service.ChannelAccountService;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.Result;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 管理端渠道账号接口。

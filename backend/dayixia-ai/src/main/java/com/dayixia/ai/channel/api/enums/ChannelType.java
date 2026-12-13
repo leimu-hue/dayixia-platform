@@ -27,15 +27,6 @@ public enum ChannelType {
     }
 
     /**
-     * 库值。
-     *
-     * @return 渠道类型编码
-     */
-    public String code() {
-        return code;
-    }
-
-    /**
      * 按库值解析渠道类型。
      *
      * @param code 库值，可为 null
@@ -51,5 +42,14 @@ public enum ChannelType {
             }
         }
         return null;
+    }
+
+    /**
+     * 库值。
+     *
+     * @return 渠道类型编码
+     */
+    public String code() {
+        return code;
     }
 }

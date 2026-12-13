@@ -23,6 +23,21 @@ import java.net.http.HttpClient;
 @Configuration
 public class SkillImportConfig {
 
+    /**
+     * 包内可见：token 是否真的进了请求头，由装配测试直接断言。
+     */
+    static GitHubBuilder githubBuilder(SkillImportProperties properties, RemoteUrlGuard guard) {
+        GitHubBuilder builder = new GitHubBuilder()
+                .withEndpoint(properties.githubApiBaseUrl())
+                .withRateLimitHandler(GitHubRateLimitHandler.FAIL)
+                .withAbuseLimitHandler(GitHubAbuseLimitHandler.FAIL)
+                .withConnector(new GuardedGitHubConnector(properties, guard));
+        if (!properties.githubToken().isEmpty()) {
+            builder.withOAuthToken(properties.githubToken());
+        }
+        return builder;
+    }
+
     @Bean
     public HttpClient skillImportHttpClient(SkillImportProperties properties) {
         return HttpClient.newBuilder()
@@ -45,20 +60,5 @@ public class SkillImportConfig {
                     properties.allowedHosts());
         }
         return githubBuilder(properties, guard).build();
-    }
-
-    /**
-     * 包内可见：token 是否真的进了请求头，由装配测试直接断言。
-     */
-    static GitHubBuilder githubBuilder(SkillImportProperties properties, RemoteUrlGuard guard) {
-        GitHubBuilder builder = new GitHubBuilder()
-                .withEndpoint(properties.githubApiBaseUrl())
-                .withRateLimitHandler(GitHubRateLimitHandler.FAIL)
-                .withAbuseLimitHandler(GitHubAbuseLimitHandler.FAIL)
-                .withConnector(new GuardedGitHubConnector(properties, guard));
-        if (!properties.githubToken().isEmpty()) {
-            builder.withOAuthToken(properties.githubToken());
-        }
-        return builder;
     }
 }

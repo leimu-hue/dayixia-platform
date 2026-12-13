@@ -94,6 +94,7 @@ dayixia:
     store-type: LOCAL
     local:
       root: ${FILE_RESOURCE_LOCAL_ROOT:./data/file-resources}
+    writing-timeout: 10m
     cleanup:
       enabled: ${FILE_RESOURCE_CLEANUP_ENABLED:true}
       batch-size: 100
@@ -151,15 +152,13 @@ dayixia:
         # 单次提交技能数上限：默认 20，硬上限 50，越界回落默认值
         max-batch-size: 20
       staging:
-        # 暂存根目录：与正式技能存储根目录隔离，单实例本地目录
-        root: ./data/skill-staging
         # 批次有效期，兼作已结束批次的索引保留期
         ttl: 24h
         # PREPARING 半批次超时阈值：超时置 FAILED 并释放活跃槽位，与 ttl 分开
         prepare-timeout: 10m
-        # 单批暂存目录实际占用上限（磁盘硬护栏）
+        # 单批暂存来源包大小上限
         max-batch-bytes: 200MB
-        # 暂存根目录实际占用上限，达限拒绝新建批次
+        # 暂存资源总占用上限，达限拒绝新建批次
         max-total-bytes: 2GB
         # 清理任务开关：关闭时只累计不回收
         cleanup-enabled: true
@@ -167,5 +166,9 @@ dayixia:
         # 技能目录描述最大长度（3–1000）
         description-max-length: 500
       storage:
-        # 技能文件根目录：SKILL.md 与资源文件；数据库只存索引，容器部署挂独立数据卷
-        root: ${SKILL_STORAGE_ROOT:./data/skills}
+        # 统一文件资源中的技能业务相对位置
+        relative-path: skill
+  user:
+    file:
+      # 统一文件资源中的用户业务相对位置
+      relative-path: user

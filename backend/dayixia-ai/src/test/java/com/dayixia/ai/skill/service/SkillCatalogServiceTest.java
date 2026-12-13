@@ -49,7 +49,7 @@ class SkillCatalogServiceTest {
         skill.setId(1L);
         skill.setName("admin-page-builder");
         skill.setDescription("desc");
-        skill.setResourceRef("a".repeat(32));
+        skill.setResourceId(17L);
         skill.setStatus(status);
         return skill;
     }
@@ -110,7 +110,7 @@ class SkillCatalogServiceTest {
         skill.setEntrySha256(SkillDigest.sha256(content));
         when(skillMapper.selectByName("admin-page-builder")).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.read("a".repeat(32), "SKILL.md")).thenReturn(content);
+        when(storage.read(17L, "SKILL.md")).thenReturn(content);
         when(renderer.renderSkillContent(any())).thenReturn("<skill_content/>");
 
         String rendered = catalogService.renderForNames(
@@ -138,13 +138,13 @@ class SkillCatalogServiceTest {
         skill.setEntrySha256(SkillDigest.sha256(content));
         when(skillMapper.selectByName("admin-page-builder")).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.read("a".repeat(32), "SKILL.md")).thenReturn(content);
+        when(storage.read(17L, "SKILL.md")).thenReturn(content);
 
         assertThatThrownBy(() -> catalogService.readResource("admin-page-builder", "../secret.md",
                 Set.of("admin-page-builder")))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
                         .isEqualTo(ErrorCode.SKILL_NOT_FOUND));
-        verify(storage, never()).read("a".repeat(32), "../secret.md");
+        verify(storage, never()).read(17L, "../secret.md");
     }
 }

@@ -1,5 +1,7 @@
 package com.dayixia.user.api;
 
+import com.dayixia.user.api.model.AvatarContent;
+
 /**
  * 文件存储契约（真实扩展点：本地磁盘实现可整体替换为对象存储）。
  *
@@ -10,24 +12,26 @@ public interface FileStorage {
     /**
      * 保存头像文件。
      *
-     * @param suffix  文件后缀（jpg / jpeg / png / webp）
-     * @param content 文件字节内容
-     * @return 可访问 URL（形如 /api/files/avatars/{生成文件名}）
+     * @param originalFilename 上传文件名，仅用于校验允许的图片后缀
+     * @param content          文件字节内容
+     * @return 头像资源 ID
      * @throws com.dayixia.common.exception.BusinessException 存储写入失败（系统繁忙）
      */
-    String storeAvatar(String suffix, byte[] content);
+    Long storeAvatar(String originalFilename, byte[] content);
 
     /**
      * 读取头像文件。
      *
-     * @param filename 上传接口返回 URL 的末段文件名
-     * @return 图片字节内容
-     * @throws com.dayixia.common.exception.BusinessException 文件名非法或文件缺失（文件不存在）
+     * @param resourceId 头像资源 ID
+     * @return 图片字节内容与登记内容类型
+     * @throws com.dayixia.common.exception.BusinessException 资源不存在
      */
-    byte[] loadAvatar(String filename);
+    AvatarContent loadAvatar(Long resourceId);
+
+    String contentType(Long resourceId);
 
     /**
-     * 资料不再引用平台头像时登记异步清理；外部头像 URL 不执行清理。
+     * 资料不再引用头像资源时登记异步清理。
      */
-    void requestDeleteAvatar(String avatarUrl);
+    void requestDeleteAvatar(Long resourceId);
 }

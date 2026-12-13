@@ -30,6 +30,11 @@ class SkillImportConfigTest {
     private HttpServer server;
     private AtomicReference<String> authorization;
 
+    private static SkillImportProperties properties(String token) {
+        return new SkillImportProperties(null, null, null, null, null, null, null, null, null, null, null, null,
+                token, null, null, null, null);
+    }
+
     @BeforeEach
     void setUp() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -48,11 +53,6 @@ class SkillImportConfigTest {
 
     private String endpoint() {
         return "http://127.0.0.1:" + server.getAddress().getPort();
-    }
-
-    private static SkillImportProperties properties(String token) {
-        return new SkillImportProperties(null, null, null, null, null, null, null, null, null, null, null, null,
-                token, null, null, null, null);
     }
 
     private void write(HttpExchange exchange, byte[] body) throws IOException {

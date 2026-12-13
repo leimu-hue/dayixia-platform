@@ -8,22 +8,16 @@ import com.dayixia.ai.skill.importer.model.SkillArchiveStripped;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.PushbackInputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -41,6 +35,14 @@ public final class SkillArchive {
      */
     public static final String ENTRY_FILE = "SKILL.md";
     /**
+     * 归档级文件条目硬上限：只挡超大中央目录带来的遍历与元数据内存开销，不是内容策略。
+     *
+     * <p>不能按 {@code maxFiles} 折算：那是单个技能保留的资源数上限，而多技能仓库包（直链 GitHub
+     * zipball）里所有技能的条目加起来必然超过它，按倍数卡会把合法包整批拒掉。单个技能的范围由
+     * 裁剪后的技能根单独校验。
+     */
+    static final int MAX_ARCHIVE_ENTRIES = 10_000;
+    /**
      * ZIP 本地文件头魔数。
      */
     private static final byte[] ZIP_MAGIC = {0x50, 0x4B, 0x03, 0x04};
@@ -52,14 +54,6 @@ public final class SkillArchive {
      * 系统生成目录前缀。
      */
     private static final String SYSTEM_DIR_PREFIX = "__MACOSX/";
-    /**
-     * 归档级文件条目硬上限：只挡超大中央目录带来的遍历与元数据内存开销，不是内容策略。
-     *
-     * <p>不能按 {@code maxFiles} 折算：那是单个技能保留的资源数上限，而多技能仓库包（直链 GitHub
-     * zipball）里所有技能的条目加起来必然超过它，按倍数卡会把合法包整批拒掉。单个技能的范围由
-     * 裁剪后的技能根单独校验。
-     */
-    static final int MAX_ARCHIVE_ENTRIES = 10_000;
 
     private SkillArchive() {
     }
@@ -184,7 +178,7 @@ public final class SkillArchive {
     /**
      * 按扫描根裁剪条目并去掉前缀。
      *
-     * @param entries 剥包装后的条目
+     * @param entries  剥包装后的条目
      * @param scanRoot 扫描根，空串表示来源根
      * @return 裁剪后的条目；扫描根无命中时为空列表
      */

@@ -97,7 +97,7 @@ public interface AiSkillImportBatchMapper extends BaseMapper<AiSkillImportBatch>
                 .set(AiSkillImportBatch::getSourceUrl, batch.getSourceUrl())
                 .set(AiSkillImportBatch::getSourceRef, batch.getSourceRef())
                 .set(AiSkillImportBatch::getScanRoot, batch.getScanRoot())
-                .set(AiSkillImportBatch::getPackageResourceRef, batch.getPackageResourceRef())
+                .set(AiSkillImportBatch::getPackageResourceId, batch.getPackageResourceId())
                 .set(AiSkillImportBatch::getArchiveBytes, batch.getArchiveBytes())
                 .set(AiSkillImportBatch::getCandidateTotal, batch.getCandidateTotal())
                 .set(AiSkillImportBatch::getWarnings, batch.getWarnings())
@@ -110,12 +110,12 @@ public interface AiSkillImportBatchMapper extends BaseMapper<AiSkillImportBatch>
     /**
      * 条件流转批次状态，同一条更新把活跃槽位改成目标值。
      *
-     * @param batchId     批次标识
-     * @param target      目标状态
-     * @param activeSlot  目标槽位值
-     * @param from        允许的起始状态
-     * @param now         更新时间
-     * @param userId      更新人
+     * @param batchId    批次标识
+     * @param target     目标状态
+     * @param activeSlot 目标槽位值
+     * @param from       允许的起始状态
+     * @param now        更新时间
+     * @param userId     更新人
      * @return 受影响行数；0 表示状态已变化或批次不存在
      */
     default int markState(String batchId, SkillBatchStatus target, String activeSlot,

@@ -55,7 +55,7 @@ class SkillServiceTest {
         AiSkill skill = new AiSkill();
         skill.setId(1L);
         skill.setName("admin-page-builder");
-        skill.setResourceRef("a".repeat(32));
+        skill.setResourceId(17L);
         skill.setEntrySize(entryContent.length);
         skill.setEntrySha256(SkillDigest.sha256(entryContent));
         skill.setStatus(EnabledStatus.ENABLED);
@@ -112,7 +112,7 @@ class SkillServiceTest {
         AiSkill skill = skill(content);
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.read("a".repeat(32), "SKILL.md")).thenReturn(content);
+        when(storage.read(17L, "SKILL.md")).thenReturn(content);
 
         skillService.detail(1L);
 
@@ -125,7 +125,7 @@ class SkillServiceTest {
         AiSkill skill = skill(content);
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.read("a".repeat(32), "SKILL.md")).thenReturn("tampered".getBytes(UTF_8));
+        when(storage.read(17L, "SKILL.md")).thenReturn("tampered".getBytes(UTF_8));
 
         assertThatThrownBy(() -> skillService.detail(1L))
                 .isInstanceOf(BusinessException.class)
@@ -143,7 +143,7 @@ class SkillServiceTest {
         file.setSha256(SkillDigest.sha256(content));
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of(file));
-        when(storage.read("a".repeat(32), "references/table.md")).thenReturn(content);
+        when(storage.read(17L, "references/table.md")).thenReturn(content);
 
         SkillResourceVO vo = skillService.readResource(1L, "/references/table.md");
 
@@ -170,7 +170,7 @@ class SkillServiceTest {
         skillService.delete(1L);
 
         verify(fileMapper).deleteBySkillId(1L);
-        verify(storageCleaner).requestDelete("a".repeat(32));
+        verify(storageCleaner).requestDelete(17L);
     }
 
     @Test

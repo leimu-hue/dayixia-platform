@@ -178,7 +178,7 @@ class UserAdminServiceTest {
         user.setUsername("dayixia_001");
         user.setEmail("dayixia@example.com");
         user.setNickname("小搭");
-        user.setAvatar("");
+        user.setAvatarResourceId(0L);
         user.setRole(Role.USER);
         user.setStatus(EnabledStatus.ENABLED);
         user.setLastLoginTime(LocalDateTime.of(2026, 12, 3, 10, 0, 0));

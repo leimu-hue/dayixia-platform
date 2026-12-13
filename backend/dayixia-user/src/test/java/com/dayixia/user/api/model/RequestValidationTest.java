@@ -50,27 +50,28 @@ class RequestValidationTest {
 
     @Test
     void nickname_lengthBoundary() {
-        assertThatCode(() -> new UpdateProfileRequest("小", "")).doesNotThrowAnyException();
-        assertThatCode(() -> new UpdateProfileRequest("a".repeat(32), "")).doesNotThrowAnyException();
+        assertThatCode(() -> new UpdateProfileRequest("小", null)).doesNotThrowAnyException();
+        assertThatCode(() -> new UpdateProfileRequest("a".repeat(32), null)).doesNotThrowAnyException();
 
-        assertParamInvalid(() -> new UpdateProfileRequest("", ""));
-        assertParamInvalid(() -> new UpdateProfileRequest("a".repeat(33), ""));
+        assertParamInvalid(() -> new UpdateProfileRequest("", null));
+        assertParamInvalid(() -> new UpdateProfileRequest("a".repeat(33), null));
     }
 
     @Test
-    void avatar_lengthBoundary() {
-        assertThatCode(() -> new UpdateProfileRequest("小搭", "a".repeat(255))).doesNotThrowAnyException();
+    void avatarResourceId_supportsUnchangedClearedAndPositiveValues() {
+        assertThatCode(() -> new UpdateProfileRequest("小搭", null)).doesNotThrowAnyException();
+        assertThatCode(() -> new UpdateProfileRequest("小搭", 0L)).doesNotThrowAnyException();
+        assertThatCode(() -> new UpdateProfileRequest("小搭", 42L)).doesNotThrowAnyException();
 
-        assertParamInvalid(() -> new UpdateProfileRequest("小搭", "a".repeat(256)));
-        assertParamInvalid(() -> new UpdateProfileRequest("小搭", null));
+        assertParamInvalid(() -> new UpdateProfileRequest("小搭", -1L));
     }
 
     @Test
-    void avatar_blankPassesBeanValidation() {
+    void avatarResourceIdIsOptionalForBeanValidation() {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
-        assertThat(validator.validate(new UpdateProfileRequest("小搭", ""))).isEmpty();
-        assertThat(validator.validate(new UpdateProfileRequest("小搭", "a".repeat(255)))).isEmpty();
+        assertThat(validator.validate(new UpdateProfileRequest("小搭", null))).isEmpty();
+        assertThat(validator.validate(new UpdateProfileRequest("小搭", 42L))).isEmpty();
     }
 
     @Test

@@ -1,26 +1,37 @@
 package com.dayixia.fileresource.impl.storage;
 
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
 import com.dayixia.fileresource.api.enums.CleanupReason;
+import com.dayixia.fileresource.api.enums.ResourceStatus;
+import com.dayixia.fileresource.api.enums.StoreType;
+import com.dayixia.fileresource.api.model.ResourceDraft;
+import com.dayixia.fileresource.api.model.ResourceLocation;
 import com.dayixia.fileresource.api.model.ResourceMetadata;
-import com.dayixia.fileresource.api.model.ResourceRef;
 import com.dayixia.fileresource.config.FileResourceProperties;
-import com.dayixia.fileresource.entity.FileResourceCleanup;
-import com.dayixia.fileresource.mapper.FileResourceCleanupMapper;
+import com.dayixia.fileresource.entity.FileResource;
+import com.dayixia.fileresource.mapper.FileResourceMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class LocalResourceStoreTest {
@@ -29,58 +40,227 @@ class LocalResourceStoreTest {
     Path tempDir;
 
     @Mock
-    private FileResourceCleanupMapper cleanupMapper;
+    private FileResourceMapper resourceMapper;
+    @Mock
+    private TransactionTemplate transactionTemplate;
+
+    private FileResourceProperties properties;
+    private FileResource resource;
+    private LocalResourceStore store;
+    private LocalResourceBackend backend;
+
+    @BeforeEach
+    void setUp() {
+        properties = new FileResourceProperties("LOCAL", new FileResourceProperties.Local(tempDir.toString()),
+                new FileResourceProperties.Cleanup(true, 10, null, null), Duration.ofMinutes(10));
+        backend = new LocalResourceBackend(properties);
+        store = new LocalResourceStore(properties, resourceMapper, List.of(backend), transactionTemplate);
+    }
+
+    private void stubTransactions() {
+        doAnswer(invocation -> {
+            TransactionCallback<?> callback = invocation.getArgument(0);
+            return callback.doInTransaction(new SimpleTransactionStatus());
+        }).when(transactionTemplate).execute(any(TransactionCallback.class));
+    }
+
+    private void stubRegister() {
+        when(resourceMapper.insert(any(FileResource.class))).thenAnswer(invocation -> {
+            resource = invocation.getArgument(0);
+            resource.setId(17L);
+            return 1;
+        });
+        when(resourceMapper.updateById(any(FileResource.class))).thenAnswer(invocation -> {
+            resource = invocation.getArgument(0);
+            return 1;
+        });
+    }
+
+    private void stubLoadedResource() {
+        when(resourceMapper.selectById(17L)).thenAnswer(invocation -> resource);
+    }
+
+    private void stubWriting() {
+        stubRegister();
+        stubLoadedResource();
+    }
+
+    private void stubMarkDeleted() {
+        when(resourceMapper.markDeleted(eq(17L), any(CleanupReason.class), any())).thenAnswer(invocation -> {
+            resource.setStatus(ResourceStatus.PENDING_DELETE);
+            resource.setReason(invocation.getArgument(1));
+            return 1;
+        });
+    }
+
+    private void stubCommit() {
+        when(resourceMapper.markActive(eq(17L), any(Long.class), any())).thenAnswer(invocation -> {
+            resource.setStatus(ResourceStatus.ACTIVE);
+            resource.setSizeBytes(invocation.getArgument(1));
+            return 1;
+        });
+    }
 
     @Test
-    void save_thenOpenRead_preservesBytesAndReturnsOpaqueReference() throws Exception {
-        LocalResourceStore store = store();
+    void save_thenOpenRead_returnsGeneratedIdAndPreservesContent() throws Exception {
+        stubTransactions();
+        stubWriting();
+        stubCommit();
         byte[] expected = {0, 1, 2, (byte) 255};
 
-        ResourceRef ref = store.save(new ByteArrayInputStream(expected),
-                new ResourceMetadata("application/octet-stream", (long) expected.length));
+        Long resourceId = store.save(new ResourceLocation("skill/version"),
+                new ByteArrayInputStream(expected), new ResourceMetadata("application/octet-stream", 4L));
 
-        assertThat(ref.value()).matches("[A-Za-z0-9_-]{22,64}");
-        try (var input = store.openRead(ref)) {
+        assertThat(resourceId).isEqualTo(17L);
+        assertThat(resource.getRelativePath()).isEqualTo("skill/version");
+        assertThat(resource.getStoreType()).isEqualTo(StoreType.LOCAL);
+        assertThat(resource.getStorageKey()).matches("skill/version/\\d{4}/\\d{2}/\\d{2}/17");
+        assertThat(resource.getStatus()).isEqualTo(ResourceStatus.ACTIVE);
+        assertThat(resource.getSizeBytes()).isEqualTo(4L);
+        verify(transactionTemplate, org.mockito.Mockito.times(2)).execute(any(TransactionCallback.class));
+        when(resourceMapper.selectActive(17L)).thenReturn(resource);
+        try (var input = store.openRead(17L)) {
             assertThat(input.readAllBytes()).containsExactly(expected);
         }
-        try (var files = Files.list(tempDir)) {
-            assertThat(files.count()).isEqualTo(1);
+        assertThat(store.metadata(17L)).isEqualTo(new ResourceMetadata("application/octet-stream", 4L));
+    }
+
+    @Test
+    void save_lengthMismatch_marksResourceForCleanupAndRemovesPartialFile() throws Exception {
+        stubTransactions();
+        stubWriting();
+        stubMarkDeleted();
+        assertThatThrownBy(() -> store.save(new ResourceLocation("skill/version"),
+                new ByteArrayInputStream(new byte[]{1, 2}), new ResourceMetadata("", 3L)))
+                .isInstanceOf(BusinessException.class);
+
+        assertThat(resource.getStatus()).isEqualTo(ResourceStatus.PENDING_DELETE);
+        try (var files = Files.walk(tempDir)) {
+            assertThat(files.filter(Files::isRegularFile)).isEmpty();
         }
     }
 
     @Test
-    void save_lengthMismatch_doesNotLeavePartialResource() throws Exception {
-        LocalResourceStore store = store();
+    void delete_activeResource_marksItPendingAndNoLongerReadable() {
+        stubTransactions();
+        stubWriting();
+        stubCommit();
+        stubMarkDeleted();
+        store.save(new ResourceLocation("user/avatar"), new ByteArrayInputStream(new byte[]{1}),
+                new ResourceMetadata("image/png", 1L));
 
-        assertThatThrownBy(() -> store.save(new ByteArrayInputStream(new byte[]{1, 2}),
-                new ResourceMetadata("", 3L))).isInstanceOf(RuntimeException.class);
+        store.delete(17L, CleanupReason.USER_AVATAR);
 
-        try (var files = Files.list(tempDir)) {
-            assertThat(files.count()).isZero();
-        }
+        verify(resourceMapper).markDeleted(eq(17L), eq(CleanupReason.USER_AVATAR), any());
+        assertThat(resource.getStatus()).isEqualTo(ResourceStatus.PENDING_DELETE);
     }
 
     @Test
-    void requestDelete_validReference_insertsCleanupTask() {
-        LocalResourceStore store = store();
-        ResourceRef ref = new ResourceRef("a".repeat(32));
-
-        store.requestDelete(ref, CleanupReason.OTHER);
-
-        verify(cleanupMapper).insert(any(FileResourceCleanup.class));
-    }
-
-    @Test
-    void openRead_invalidReference_isRejectedBeforeFilesystemAccess() {
-        LocalResourceStore store = store();
-
-        assertThatThrownBy(() -> store.openRead(new ResourceRef("a".repeat(32) + "../outside")))
+    void begin_pathTraversalLocation_isRejectedBeforeDatabaseAccess() {
+        assertThatThrownBy(() -> new ResourceLocation("../outside"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    private LocalResourceStore store() {
-        var local = new FileResourceProperties.Local(tempDir.toString());
-        var cleanup = new FileResourceProperties.Cleanup(true, 10, null, null);
-        return new LocalResourceStore(new FileResourceProperties("LOCAL", local, cleanup), cleanupMapper);
+    @Test
+    void localBackend_pathTraversalStorageKey_isRejected() {
+        assertThatThrownBy(() -> backend.openWrite("../outside"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+    }
+
+    @Test
+    void openRead_nonPositiveId_isReportedAsNotFound() {
+        assertThatThrownBy(() -> store.openRead(0L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.FILE_NOT_FOUND));
+    }
+
+    @Test
+    void metadata_wrongBusinessLocation_isReportedAsNotFound() {
+        stubTransactions();
+        stubWriting();
+        stubCommit();
+        Long resourceId = store.save(new ResourceLocation("skill/version"),
+                new ByteArrayInputStream(new byte[]{1}), new ResourceMetadata("application/zip", 1L));
+        when(resourceMapper.selectActive(resourceId)).thenReturn(resource);
+
+        assertThatThrownBy(() -> store.metadata(resourceId, new ResourceLocation("user/avatar")))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.FILE_NOT_FOUND));
+    }
+
+    @Test
+    void begin_openWriteFailure_marksResourcePendingDeleteAndRethrows() {
+        stubTransactions();
+        stubRegister();
+        stubMarkDeleted();
+        BusinessException failure = new BusinessException(ErrorCode.SYSTEM_BUSY);
+        ResourceBackend failingBackend = mock(ResourceBackend.class);
+        when(failingBackend.type()).thenReturn(StoreType.LOCAL.code());
+        when(failingBackend.openWrite(any())).thenThrow(failure);
+        LocalResourceStore failingStore =
+                new LocalResourceStore(properties, resourceMapper, List.of(failingBackend), transactionTemplate);
+
+        assertThatThrownBy(() -> failingStore.begin(new ResourceLocation("skill/version"), ResourceMetadata.empty()))
+                .isSameAs(failure);
+        assertThat(resource.getStatus()).isEqualTo(ResourceStatus.PENDING_DELETE);
+    }
+
+    @Test
+    void commit_streamNotClosed_abortsDraftAndRejects() throws Exception {
+        stubTransactions();
+        stubRegister();
+        stubLoadedResource();
+        stubMarkDeleted();
+        ResourceDraft draft = store.begin(new ResourceLocation("skill/version"), ResourceMetadata.empty());
+        draft.content().write(new byte[]{1, 2});
+
+        assertThatThrownBy(() -> store.commit(draft))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.SYSTEM_BUSY));
+        assertThat(resource.getStatus()).isEqualTo(ResourceStatus.PENDING_DELETE);
+        try (var files = Files.walk(tempDir)) {
+            assertThat(files.filter(Files::isRegularFile)).isEmpty();
+        }
+    }
+
+    @Test
+    void commit_resourceNoLongerWriting_isReportedAsNotFoundAndLeavesFileForCleanup() throws Exception {
+        stubTransactions();
+        stubRegister();
+        stubLoadedResource();
+        ResourceDraft draft = store.begin(new ResourceLocation("skill/version"), ResourceMetadata.empty());
+        draft.content().close();
+        resource.setStatus(ResourceStatus.PENDING_DELETE);
+
+        assertThatThrownBy(() -> store.commit(draft))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.FILE_NOT_FOUND));
+        assertThat(resource.getStatus()).isEqualTo(ResourceStatus.PENDING_DELETE);
+        try (var files = Files.walk(tempDir)) {
+            assertThat(files.filter(Files::isRegularFile)).hasSize(1);
+        }
+    }
+
+    @Test
+    void abort_afterCommit_keepsResourceReadable() throws Exception {
+        stubTransactions();
+        stubRegister();
+        stubLoadedResource();
+        stubCommit();
+        ResourceDraft draft = store.begin(new ResourceLocation("skill/version"),
+                new ResourceMetadata("application/zip", 1L));
+        try (var output = draft.content()) {
+            output.write(1);
+        }
+        Long resourceId = store.commit(draft);
+
+        store.abort(draft);
+
+        assertThat(resourceId).isEqualTo(17L);
+        assertThat(resource.getStatus()).isEqualTo(ResourceStatus.ACTIVE);
+        try (var files = Files.walk(tempDir)) {
+            assertThat(files.filter(Files::isRegularFile)).hasSize(1);
+        }
     }
 }

@@ -5,7 +5,7 @@ import com.dayixia.ai.skill.domain.SkillSourceCommand;
 import com.dayixia.ai.skill.domain.SkillSourceDownload;
 import com.dayixia.ai.skill.entity.AiSkill;
 
-import java.nio.file.Path;
+import java.io.OutputStream;
 import java.util.Set;
 
 /**
@@ -31,20 +31,20 @@ public interface SkillSourceStrategy {
     boolean supportsResync();
 
     /**
-     * 首次导入取源，内容写入给定暂存文件。
+     * 首次导入取源，内容写入统一资源草稿。
      *
      * @param command 取源入参
-     * @param target  暂存区来源包目标路径
+     * @param target  资源草稿输出流，由调用方关闭
      * @return 取源结果
      */
-    SkillSourceDownload fetch(SkillSourceCommand command, Path target);
+    SkillSourceDownload fetch(SkillSourceCommand command, OutputStream target);
 
     /**
-     * 按库内来源信息重新拉取，内容写入给定暂存文件。
+     * 按库内来源信息重新拉取，内容写入统一资源草稿。
      *
      * @param skill  已保存的远程技能
-     * @param target 暂存区来源包目标路径
+     * @param target 资源草稿输出流，由调用方关闭
      * @return 取源结果
      */
-    SkillSourceDownload resync(AiSkill skill, Path target);
+    SkillSourceDownload resync(AiSkill skill, OutputStream target);
 }

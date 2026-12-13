@@ -34,21 +34,23 @@ services:
         condition: service_healthy
     environment:
       DB_HOST: mysql
+      DB_DIALECT: mysql
       DB_PORT: 3306
       DB_NAME: ${DB_NAME:-dayixia}
       DB_USERNAME: ${DB_USERNAME:-root}
       DB_PASSWORD: "${DB_PASSWORD:?缺少 DB_PASSWORD，请在 .env 中填写}"
       JWT_SECRET: "${JWT_SECRET:?缺少 JWT_SECRET，请在 .env 中填写}"
       AI_CONFIG_SECRET: "${AI_CONFIG_SECRET:?缺少 AI_CONFIG_SECRET，请在 .env 中填写}"
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      FILE_RESOURCE_LOCAL_ROOT: ${FILE_RESOURCE_LOCAL_ROOT:-/app/data/file-resources}
+      FILE_RESOURCE_CLEANUP_ENABLED: ${FILE_RESOURCE_CLEANUP_ENABLED:-true}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      SKILL_STORAGE_ROOT: /app/data/skills
       LOG_PATH: /app/logs
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75}
     volumes:
       - app-logs:/app/logs
-      - app-files:/app/data/files
-      # 技能文件必须落独立数据卷：落在容器可写层会在重启后丢失，数据库索引随之指向不存在的文件
-      - app-skill-files:/app/data/skills
+      # 所有头像、技能版本与暂存资源共用此持久化卷
+      - app-file-resources:/app/data/file-resources
     ports:
       - "8080:8080"
     # 就绪探针通过后才接流量，避免半初始化服务对外提供能力
@@ -72,5 +74,4 @@ services:
 volumes:
   mysql-data:
   app-logs:
-  app-files:
-  app-skill-files:
+  app-file-resources:

@@ -43,7 +43,7 @@ class OpsEndpointIT extends IntegrationTestBase {
     @Test
     void avatarPathIsAnonymous() throws Exception {
         // 匿名可进入控制器；文件不存在是业务结果，不是鉴权拦截
-        mockMvc.perform(get("/api/files/avatars/1001.png"))
+        mockMvc.perform(get("/api/files/avatars/1001"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(40402));
     }

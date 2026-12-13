@@ -16,7 +16,6 @@ import com.dayixia.ai.skill.staging.entity.AiSkillImportCandidate;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
-import com.dayixia.fileresource.api.model.ResourceRef;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
@@ -24,11 +23,7 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -106,11 +101,11 @@ public class SkillBatchCommitService {
             throw new BusinessException(ErrorCode.SKILL_BATCH_PATH_INVALID);
         }
         Map<Long, AiSkillImportCandidate> candidates = candidates(batchId, candidateIds);
-        ResourceRef packageRef = stagingService.packageRefOf(batch);
+        Long packageResourceId = stagingService.packageResourceIdOf(batch);
         SkillSourcePayload source = stagingService.payloadOf(batch);
         List<SkillBatchItemResultVO> items = new ArrayList<>(candidateIds.size());
         for (Long candidateId : candidateIds) {
-            SkillBatchItemResultVO item = commitOne(packageRef, source, candidates.get(candidateId), overwrite);
+            SkillBatchItemResultVO item = commitOne(packageResourceId, source, candidates.get(candidateId), overwrite);
             items.add(item);
             writeBack(batchId, item);
         }
@@ -137,13 +132,13 @@ public class SkillBatchCommitService {
     /**
      * 单项写入：物化 → 写入正式存储与索引，只捕获业务异常作为该项结果。
      */
-    private SkillBatchItemResultVO commitOne(ResourceRef packageRef, SkillSourcePayload source,
+    private SkillBatchItemResultVO commitOne(Long packageResourceId, SkillSourcePayload source,
                                              AiSkillImportCandidate candidate, boolean overwrite) {
         String path = candidate.getRootPath();
         String candidateId = String.valueOf(candidate.getId());
         try {
             // 物化按来源内完整路径裁剪，与重新同步同一坐标：批次扫描根与剥包装步骤都不影响它
-            SkillPackage pkg = packageReader.read(packageRef, candidate.getSourcePath());
+            SkillPackage pkg = packageReader.read(packageResourceId, candidate.getSourcePath());
             SkillWriteResult result = packageWriter.write(pkg, source, candidate.getSourcePath(), overwrite);
             return new SkillBatchItemResultVO(candidateId, path, pkg.frontmatter().name(), result.itemStatus().code(),
                     result.skill(), 0, "", result.warnings());

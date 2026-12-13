@@ -15,7 +15,6 @@ import com.dayixia.ai.skill.staging.service.SkillStagingService;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.exception.BusinessException;
-import com.dayixia.fileresource.api.model.ResourceRef;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,9 +25,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
@@ -120,7 +117,7 @@ class SkillImportServiceTest {
     @Test
     void resync_renamedContentIsRejectedAndStagingDiscarded() {
         AiSkill skill = skill(SkillSourceType.GITHUB, "https://github.com/dayixia/skills/tree/main/admin");
-        ResourceRef ref = new ResourceRef("a".repeat(32));
+        Long ref = 17L;
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(strategyRegistry.get(SkillSourceType.GITHUB)).thenReturn(strategy);
         when(strategy.supportsResync()).thenReturn(true);
@@ -141,7 +138,7 @@ class SkillImportServiceTest {
     @Test
     void resync_writesWithSourcePathAndReleasesStaging() {
         AiSkill skill = skill(SkillSourceType.GITHUB, "https://github.com/dayixia/skills/tree/main/admin");
-        ResourceRef ref = new ResourceRef("a".repeat(32));
+        Long ref = 17L;
         SkillSourcePayload payload = new SkillSourcePayload(SkillSourceType.GITHUB, skill.getSourceUrl(), "main",
                 "admin");
         SkillPackage pkg = new SkillPackage(new SkillFrontmatter("admin-page-builder", "d", "", "{}"), "body",
@@ -165,7 +162,7 @@ class SkillImportServiceTest {
     @Test
     void resync_readFailureStillDiscardsStaging() {
         AiSkill skill = skill(SkillSourceType.GITHUB, "https://github.com/dayixia/skills/tree/main/admin");
-        ResourceRef ref = new ResourceRef("a".repeat(32));
+        Long ref = 17L;
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(strategyRegistry.get(SkillSourceType.GITHUB)).thenReturn(strategy);
         when(strategy.supportsResync()).thenReturn(true);

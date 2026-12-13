@@ -5,12 +5,7 @@ import com.dayixia.ai.channel.api.model.ChannelCredentialField;
 import com.dayixia.ai.channel.api.model.ChannelTypeDescriptor;
 import org.springframework.stereotype.Component;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.regex.Pattern;
 
 /**

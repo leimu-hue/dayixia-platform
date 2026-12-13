@@ -24,18 +24,20 @@ services:
       # 连接池上限由部署方按目标库注入：单写锁下多连接只会放大忙等待
       DB_POOL_SIZE: 1
       DB_MIN_IDLE: 1
+      FILE_RESOURCE_LOCAL_ROOT: ${FILE_RESOURCE_LOCAL_ROOT:-/app/data/file-resources}
+      FILE_RESOURCE_CLEANUP_ENABLED: ${FILE_RESOURCE_CLEANUP_ENABLED:-true}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       JWT_SECRET: "${JWT_SECRET:?缺少 JWT_SECRET，请在 .env 中填写}"
       AI_CONFIG_SECRET: "${AI_CONFIG_SECRET:?缺少 AI_CONFIG_SECRET，请在 .env 中填写}"
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
-      SKILL_STORAGE_ROOT: /app/data/skills
       LOG_PATH: /app/logs
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75}
     volumes:
       # 数据库文件必须落独立数据卷：写入镜像可写层会在重启后丢失
       - app-db:/app/data/db
       - app-logs:/app/logs
-      - app-files:/app/data/files
-      - app-skill-files:/app/data/skills
+      # 所有头像、技能版本与暂存资源共用此持久化卷
+      - app-file-resources:/app/data/file-resources
     ports:
       - "8080:8080"
     # 就绪探针通过后才接流量：迁移在启动期完成，探针通过前不对外提供能力
@@ -59,5 +61,4 @@ services:
 volumes:
   app-db:
   app-logs:
-  app-files:
-  app-skill-files:
+  app-file-resources:

@@ -4,16 +4,9 @@ import com.dayixia.ai.skill.api.enums.SkillCandidateStatus;
 import com.dayixia.ai.skill.api.model.SkillImportWarningVO;
 import com.dayixia.ai.skill.config.SkillImportProperties;
 import com.dayixia.ai.skill.domain.SkillDocument;
-import com.dayixia.ai.skill.importer.model.ParsedSkillAnchor;
-import com.dayixia.ai.skill.importer.model.SkillArchiveAnchorContent;
-import com.dayixia.ai.skill.importer.model.SkillArchiveEntry;
-import com.dayixia.ai.skill.importer.model.SkillArchiveScan;
-import com.dayixia.ai.skill.importer.model.SkillArchiveStripped;
-import com.dayixia.ai.skill.importer.model.SkillAnchor;
-import com.dayixia.ai.skill.importer.model.SkillAnchorIndex;
+import com.dayixia.ai.skill.importer.model.*;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
-import com.dayixia.fileresource.api.model.ResourceRef;
 import com.dayixia.fileresource.api.ResourceStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -22,13 +15,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.PushbackInputStream;
 import java.nio.charset.CharacterCodingException;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.*;
 
 /**
  * 锚点扫描：以技能说明文件为唯一锚点，从已保存的包资源中产出候选技能。
@@ -69,12 +56,33 @@ public class SkillAnchorScanner {
     private final SkillFrontmatterParser frontmatterParser;
     private final ResourceStore resourceStore;
 
+    private static SkillAnchor invalid(String message) {
+        return new SkillAnchor("", "", "", 0, SkillCandidateStatus.INVALID, message, List.of());
+    }
+
+    private static String detailOf(BusinessException e) {
+        for (Object arg : e.getArgs()) {
+            if (arg instanceof String text && !text.isBlank()) {
+                return text;
+            }
+        }
+        return e.getErrorCode().name();
+    }
+
+    private static int depth(String path) {
+        return path.isEmpty() ? 0 : path.split("/").length;
+    }
+
+    private static SkillImportWarningVO warning(String code, String path, String message) {
+        return new SkillImportWarningVO(code, path, message);
+    }
+
     /**
      * Scans an already persisted package through the storage-independent resource API.
      */
-    public SkillAnchorIndex scan(ResourceRef packageRef, String scanRoot) {
+    public SkillAnchorIndex scan(Long packageResourceId, String scanRoot) {
         String root = SkillPaths.normalizeRelative(scanRoot);
-        try (InputStream input = resourceStore.openRead(packageRef);
+        try (InputStream input = resourceStore.openRead(packageResourceId);
              PushbackInputStream source = new PushbackInputStream(input, 4)) {
             if (!SkillArchive.isZip(source)) {
                 byte[] content = source.readNBytes((int) properties.maxContentSize().toBytes() + 1);
@@ -264,26 +272,5 @@ public class SkillAnchorScanner {
             }
         }
         return result;
-    }
-
-    private static SkillAnchor invalid(String message) {
-        return new SkillAnchor("", "", "", 0, SkillCandidateStatus.INVALID, message, List.of());
-    }
-
-    private static String detailOf(BusinessException e) {
-        for (Object arg : e.getArgs()) {
-            if (arg instanceof String text && !text.isBlank()) {
-                return text;
-            }
-        }
-        return e.getErrorCode().name();
-    }
-
-    private static int depth(String path) {
-        return path.isEmpty() ? 0 : path.split("/").length;
-    }
-
-    private static SkillImportWarningVO warning(String code, String path, String message) {
-        return new SkillImportWarningVO(code, path, message);
     }
 }

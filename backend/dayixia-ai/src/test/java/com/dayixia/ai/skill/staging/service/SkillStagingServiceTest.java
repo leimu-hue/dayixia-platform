@@ -7,9 +7,9 @@ import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.api.model.SkillBatchVO;
 import com.dayixia.ai.skill.config.SkillImportProperties;
 import com.dayixia.ai.skill.config.SkillStagingProperties;
+import com.dayixia.ai.skill.config.SkillStorageProperties;
 import com.dayixia.ai.skill.domain.SkillSourceCommand;
 import com.dayixia.ai.skill.domain.SkillSourceDownload;
-import com.dayixia.ai.skill.domain.SkillSourceLocation;
 import com.dayixia.ai.skill.domain.SkillSourcePayload;
 import com.dayixia.ai.skill.importer.SkillAnchorScanner;
 import com.dayixia.ai.skill.importer.SkillSourceLocator;
@@ -21,25 +21,24 @@ import com.dayixia.ai.skill.staging.entity.AiSkillImportBatch;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportCandidate;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportBatchMapper;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
-import com.dayixia.ai.skill.staging.storage.LocalStagingStorage;
 import com.dayixia.ai.skill.support.SkillWarningCodec;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
-import com.dayixia.fileresource.api.model.ResourceMetadata;
-import com.dayixia.fileresource.api.model.ResourceRef;
 import com.dayixia.fileresource.api.ResourceStore;
+import com.dayixia.fileresource.api.model.ResourceDraft;
+import com.dayixia.fileresource.api.model.ResourceLocation;
+import com.dayixia.fileresource.api.model.ResourceMetadata;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -49,15 +48,8 @@ import java.util.zip.ZipOutputStream;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 /**
  * 暂存批次生命周期测试（对应测试计划 2.6、2.7）：单活跃批次裁决、过期与状态前置校验、半批次回收。
@@ -82,7 +74,7 @@ class SkillStagingServiceTest {
     @Mock
     private SkillAnchorScanner anchorScanner;
     @Mock
-    private LocalStagingStorage storage;
+    private SkillStagingQuota stagingQuota;
     @Mock
     private SkillSourceStrategy strategy;
     @Mock
@@ -90,10 +82,9 @@ class SkillStagingServiceTest {
     @Mock
     private ResourceStore resourceStore;
 
-    @TempDir
-    private Path tempDir;
-
     private SkillStagingService stagingService;
+    private ByteArrayOutputStream draftContent;
+    private ResourceDraft draft;
 
     private static AiSkillImportBatch batch(SkillBatchStatus status, LocalDateTime expiresAt) {
         AiSkillImportBatch batch = new AiSkillImportBatch();
@@ -126,32 +117,50 @@ class SkillStagingServiceTest {
         assertThat(((BusinessException) thrown).getErrorCode()).isEqualTo(expected);
     }
 
+    private static com.dayixia.ai.skill.entity.AiSkill resyncTarget() {
+        com.dayixia.ai.skill.entity.AiSkill skill = new com.dayixia.ai.skill.entity.AiSkill();
+        skill.setId(1L);
+        skill.setName("a");
+        skill.setSourceType(SkillSourceType.GITHUB);
+        skill.setSourceUrl("https://github.com/a/b");
+        skill.setSourceRef("main");
+        skill.setSourcePath("a");
+        return skill;
+    }
+
     @BeforeEach
     void setUp() {
         stagingService = new SkillStagingService(batchMapper, candidateMapper, strategyRegistry, locator,
-                anchorScanner, storage, new SkillImportProperties(null, null, null, null, null, null, null, null,
+                anchorScanner, stagingQuota, new SkillStorageProperties("skill"),
+                new SkillImportProperties(null, null, null, null, null, null, null, null,
                         null, null, null, null, null, null, null, null, null),
-                new SkillStagingProperties(null, null, null, null, null, null), warningCodec, resourceStore);
+                new SkillStagingProperties(null, null, null, null, null), warningCodec, resourceStore);
         lenient().when(warningCodec.encode(any())).thenReturn("[]");
         lenient().when(warningCodec.decode(any())).thenReturn(List.of());
-        lenient().when(resourceStore.save(any(), any())).thenReturn(new ResourceRef("a".repeat(32)));
+        lenient().when(stagingQuota.maxBatchBytes()).thenReturn(200L * 1024 * 1024);
+        draftContent = new ByteArrayOutputStream();
+        draft = org.mockito.Mockito.mock(ResourceDraft.class);
+        lenient().when(resourceStore.begin(any(ResourceLocation.class), any(ResourceMetadata.class))).thenReturn(draft);
+        lenient().when(draft.resourceId()).thenReturn(17L);
+        lenient().when(draft.content()).thenReturn(draftContent);
+        lenient().when(resourceStore.commit(draft)).thenReturn(17L);
+        lenient().when(resourceStore.openRead(17L))
+                .thenAnswer(invocation -> new ByteArrayInputStream(draftContent.toByteArray()));
         lenient().when(batchMapper.updateById(any(AiSkillImportBatch.class))).thenReturn(1);
     }
 
-    private Path zipArchive() throws IOException {
-        Path archive = tempDir.resolve("source.bin");
-        try (OutputStream output = Files.newOutputStream(archive);
-             ZipOutputStream zip = new ZipOutputStream(output)) {
+    private byte[] zipArchive() throws IOException {
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(archive)) {
             zip.putNextEntry(new ZipEntry("a/SKILL.md"));
             zip.write("---\nname: a\ndescription: d\n---\n\n# 指令\n".getBytes(UTF_8));
             zip.closeEntry();
         }
-        return archive;
+        return archive.toByteArray();
     }
 
-    private void stubResourceRead(Path archive) throws IOException {
-        when(resourceStore.openRead(new ResourceRef("a".repeat(32))))
-                .thenAnswer(invocation -> Files.newInputStream(archive));
+    private void writeSource(OutputStream output, byte[] bytes) throws IOException {
+        output.write(bytes);
     }
 
     @Test
@@ -160,8 +169,7 @@ class SkillStagingServiceTest {
 
         assertThatThrownBy(() -> stagingService.prepare(uploadCommand(), OPERATOR))
                 .satisfies(thrown -> assertErrorCode(thrown, ErrorCode.SKILL_BATCH_ALREADY_ACTIVE));
-        verify(storage, never()).createBatchArchive(anyString());
-        verify(storage).releaseBatchReservation(anyString());
+        verify(stagingQuota).release(anyString());
     }
 
     @Test
@@ -174,7 +182,7 @@ class SkillStagingServiceTest {
     @Test
     void prepare_totalCapacityReachedIsRejected() {
         doThrow(new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED))
-                .when(storage).reserveBatch(anyString(), anyLong());
+                .when(stagingQuota).reserve(anyString(), anyLong());
 
         assertThatThrownBy(() -> stagingService.prepare(uploadCommand(), OPERATOR))
                 .satisfies(thrown -> assertErrorCode(thrown, ErrorCode.FILE_SIZE_EXCEEDED));
@@ -183,44 +191,46 @@ class SkillStagingServiceTest {
 
     @Test
     void prepare_singleFileNotNamedSkillMdIsRejectedAndBatchFailed() throws IOException {
-        Path archive = tempDir.resolve("source.bin");
-        Files.writeString(archive, "# 指令\n", UTF_8);
+        byte[] archive = "# 指令\n".getBytes(UTF_8);
         AtomicReference<AiSkillImportBatch> inserted = new AtomicReference<>();
         when(batchMapper.insert(any(AiSkillImportBatch.class))).thenAnswer(invocation -> {
             inserted.set(invocation.getArgument(0));
             return 1;
         });
-        when(storage.createBatchArchive(anyString())).thenReturn(archive);
-        stubResourceRead(archive);
         when(strategyRegistry.get(SkillSourceType.UPLOAD)).thenReturn(strategy);
-        when(strategy.fetch(any(), eq(archive))).thenReturn(new SkillSourceDownload(
-                new SkillSourcePayload(SkillSourceType.UPLOAD, "", "", ""), "notes.md", 10L));
+        when(strategy.fetch(any(), any(OutputStream.class))).thenAnswer(invocation -> {
+            writeSource(invocation.getArgument(1), archive);
+            return new SkillSourceDownload(
+                    new SkillSourcePayload(SkillSourceType.UPLOAD, "", "", ""), "notes.md", 10L);
+        });
+        when(batchMapper.markState(anyString(), eq(SkillBatchStatus.FAILED), anyString(), any(), any(),
+                eq(OPERATOR))).thenReturn(1);
 
         assertThatThrownBy(() -> stagingService.prepare(uploadCommand(), OPERATOR))
                 .satisfies(thrown -> assertErrorCode(thrown, ErrorCode.SKILL_PACKAGE_INVALID));
         verify(batchMapper).markState(eq(inserted.get().getBatchId()), eq(SkillBatchStatus.FAILED),
                 eq(SkillStagingService.releasedSlot(inserted.get().getBatchId())), any(), any(), eq(OPERATOR));
-        // 临时取源文件在准备结束时删除；扫描不应在文件名校验前启动
-        verify(storage).deleteBatch(inserted.get().getBatchId());
-        verify(anchorScanner, never()).scan(any(ResourceRef.class), anyString());
+        verify(resourceStore).delete(17L, com.dayixia.fileresource.api.enums.CleanupReason.SKILL_PACKAGE);
+        verify(anchorScanner, never()).scan(any(Long.class), anyString());
     }
 
     @Test
     void prepare_writesCandidatesAndReturnsSelectableBatch() throws IOException {
-        Path archive = zipArchive();
+        byte[] archive = zipArchive();
         AtomicReference<AiSkillImportBatch> inserted = new AtomicReference<>();
         when(batchMapper.insert(any(AiSkillImportBatch.class))).thenAnswer(invocation -> {
             inserted.set(invocation.getArgument(0));
             return 1;
         });
-        when(storage.createBatchArchive(anyString())).thenReturn(archive);
-        stubResourceRead(archive);
         when(strategyRegistry.get(SkillSourceType.UPLOAD)).thenReturn(strategy);
-        when(strategy.fetch(any(), eq(archive))).thenReturn(new SkillSourceDownload(
-                new SkillSourcePayload(SkillSourceType.UPLOAD, "", "", ""), "skills.zip", 128L));
-        when(anchorScanner.scan(new ResourceRef("a".repeat(32)), ""))
+        when(strategy.fetch(any(), any(OutputStream.class))).thenAnswer(invocation -> {
+            writeSource(invocation.getArgument(1), archive);
+            return new SkillSourceDownload(
+                    new SkillSourcePayload(SkillSourceType.UPLOAD, "", "", ""), "skills.zip", 128L);
+        });
+        when(anchorScanner.scan(17L, ""))
                 .thenReturn(new SkillAnchorIndex(false, "", List.of(
-                new SkillAnchor("a", "a", "a", 1, SkillCandidateStatus.READY, "", List.of())), List.of()));
+                        new SkillAnchor("a", "a", "a", 1, SkillCandidateStatus.READY, "", List.of())), List.of()));
         // 模拟条件更新：置 SELECTABLE 并把扫描结果写回批次
         when(batchMapper.markSelectable(any(), any(), eq(OPERATOR))).thenAnswer(invocation -> {
             AiSkillImportBatch patch = invocation.getArgument(0);
@@ -252,7 +262,8 @@ class SkillStagingServiceTest {
         assertThat(vo.candidates()).extracting(candidateVO -> candidateVO.path()).containsExactly("a");
         assertThat(vo.sourceFileName()).isEqualTo("skills.zip");
         verify(candidateMapper).insert(any(AiSkillImportCandidate.class));
-        verify(storage).deleteBatch(inserted.get().getBatchId());
+        verify(resourceStore).commit(draft);
+        verify(stagingQuota).release(inserted.get().getBatchId());
     }
 
     @Test
@@ -319,7 +330,6 @@ class SkillStagingServiceTest {
 
         assertThatThrownBy(() -> stagingService.abandon(BATCH_ID, OPERATOR))
                 .satisfies(thrown -> assertErrorCode(thrown, ErrorCode.SKILL_BATCH_STATE_INVALID));
-        verify(storage, never()).deleteBatch(anyString());
     }
 
     @Test
@@ -332,7 +342,6 @@ class SkillStagingServiceTest {
         stagingService.abandon(BATCH_ID, OPERATOR);
 
         // 接口不碰文件系统：删目录是纯 I/O，大包会拉长响应；暂存内容由清理任务按终态回收
-        verify(storage, never()).deleteBatch(anyString());
     }
 
     @Test
@@ -345,7 +354,6 @@ class SkillStagingServiceTest {
         stagingService.abandon(BATCH_ID, OPERATOR);
 
         // 准备中也能放弃：它占着槽位却没有候选，不给放弃就只能等超时回收；目录同样交给清理任务
-        verify(storage, never()).deleteBatch(anyString());
     }
 
     @Test
@@ -388,36 +396,26 @@ class SkillStagingServiceTest {
 
     @Test
     void stageResync_usesResyncSlotAndDoesNotClaimActiveSlot() throws IOException {
-        Path archive = zipArchive();
+        byte[] archive = zipArchive();
         when(batchMapper.insert(any(AiSkillImportBatch.class))).thenReturn(1);
-        when(storage.createBatchArchive(anyString())).thenReturn(archive);
-        stubResourceRead(archive);
         when(strategyRegistry.get(SkillSourceType.GITHUB)).thenReturn(strategy);
-        when(strategy.resync(any(), eq(archive))).thenReturn(new SkillSourceDownload(
-                new SkillSourcePayload(SkillSourceType.GITHUB, "https://github.com/a/b", "main", ""),
-                "b.zip", 64L));
+        when(strategy.resync(any(), any(OutputStream.class))).thenAnswer(invocation -> {
+            writeSource(invocation.getArgument(1), archive);
+            return new SkillSourceDownload(
+                    new SkillSourcePayload(SkillSourceType.GITHUB, "https://github.com/a/b", "main", ""),
+                    "b.zip", 64L);
+        });
 
         var staged = stagingService.stageResync(resyncTarget(), OPERATOR);
 
-        assertThat(staged.packageRef()).isEqualTo(new ResourceRef("a".repeat(32)));
+        assertThat(staged.packageResourceId()).isEqualTo(17L);
         assertThat(staged.fileName()).isEqualTo("b.zip");
-        verify(storage).deleteBatch(staged.batchId());
+        verify(stagingQuota).release(staged.batchId());
         var captor = org.mockito.ArgumentCaptor.forClass(AiSkillImportBatch.class);
         verify(batchMapper).insert(captor.capture());
         assertThat(captor.getValue().getActiveSlot())
                 .isEqualTo(SkillStagingService.SLOT_RESYNC_PREFIX + captor.getValue().getBatchId());
         assertThat(captor.getValue().getPurpose()).isEqualTo(SkillBatchPurpose.RESYNC);
-    }
-
-    private static com.dayixia.ai.skill.entity.AiSkill resyncTarget() {
-        com.dayixia.ai.skill.entity.AiSkill skill = new com.dayixia.ai.skill.entity.AiSkill();
-        skill.setId(1L);
-        skill.setName("a");
-        skill.setSourceType(SkillSourceType.GITHUB);
-        skill.setSourceUrl("https://github.com/a/b");
-        skill.setSourceRef("main");
-        skill.setSourcePath("a");
-        return skill;
     }
 
     @Test
