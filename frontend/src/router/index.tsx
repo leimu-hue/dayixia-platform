@@ -36,9 +36,15 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-/** 需管理员守卫：非管理员跳回首页并提示无权限 */
-function RequireAdmin({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+/** 需管理员守卫：未登录跳登录页并记录目标页，非管理员跳回首页并提示无权限 */
+export function RequireAdmin({ children }: { children: ReactNode }) {
+  const { status, user } = useAuth()
+  const location = useLocation()
+  if (status === 'loading') return <PageLoading />
+  if (status === 'anonymous') {
+    const redirect = `${location.pathname}${location.search}`
+    return <Navigate to={`/login?redirect=${encodeURIComponent(redirect)}`} replace />
+  }
   if (user?.role !== UserRole.Admin) {
     return <RedirectWithNotice to="/" notice="无权限访问该页面" />
   }
