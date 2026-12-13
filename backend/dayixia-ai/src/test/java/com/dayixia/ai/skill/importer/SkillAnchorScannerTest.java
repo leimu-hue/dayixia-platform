@@ -151,6 +151,20 @@ class SkillAnchorScannerTest {
         assertThat(index.anchors().get(0).sourcePath()).isEqualTo("admin-page-builder");
     }
 
+    /**
+     * Windows 自带压缩可能把条目分隔符写成反斜杠；扫描阶段应先归一化再识别技能根。
+     */
+    @Test
+    void scan_windowsSeparatorEntriesAreNormalized() throws IOException {
+        Long archive = archive("admin-page-builder\\SKILL.md", skillMd("admin-page-builder"),
+                "admin-page-builder\\references\\table.md", "# 表格\n");
+
+        SkillAnchorIndex index = scanner.scan(archive, "");
+
+        assertThat(rootPaths(index)).containsExactly("admin-page-builder");
+        assertThat(index.anchors().get(0).fileCount()).isEqualTo(1);
+    }
+
     @Test
     void scan_githubZipballStripsTopLevelShaSegment() throws IOException {
         Long archive = archive(

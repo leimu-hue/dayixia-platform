@@ -264,7 +264,10 @@ public final class SkillArchive {
     }
 
     static String entryPath(String rawName) {
-        String name = rawName == null ? "" : rawName;
+        // Windows 自带压缩（PowerShell Compress-Archive 等）会用反斜杠作条目分隔符。
+        // ZIP 规范要求正斜杠；这里先归一化再校验，让常见的 Windows 包也能导入，
+        // 同时后续的路径穿越、盘符与空段检查仍在归一化后的路径上执行。
+        String name = rawName == null ? "" : rawName.replace('\\', '/');
         String path = name.endsWith("/") ? name.substring(0, name.length() - 1) : name;
         SkillPaths.requireSafe(path);
         return path;

@@ -159,6 +159,19 @@ class SkillPackageReaderTest {
                         .isEqualTo(ErrorCode.SKILL_PACKAGE_INVALID));
     }
 
+    /**
+     * 反斜杠先归一化再校验，不能成为绕过目录穿越检查的入口。
+     */
+    @Test
+    void read_rejectsWindowsSeparatorPathTraversal() throws IOException {
+        Long archive = archive("skill-a\\SKILL.md", skillMd("skill-a"), "..\\evil.md", "x");
+
+        assertThatThrownBy(() -> reader.read(archive, "skill-a"))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
+                        .isEqualTo(ErrorCode.SKILL_PACKAGE_INVALID));
+    }
+
     @Test
     void read_skipsUnsupportedFileWithWarning() throws IOException {
         Long archive = archive("skill-a/SKILL.md", skillMd("skill-a"), "skill-a/assets/logo.png", "binary");
