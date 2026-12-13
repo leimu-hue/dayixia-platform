@@ -105,7 +105,15 @@ function MarkdownCode({ block, lang, children }: ComponentProps) {
     return <pre className={codeBlock}>{code}</pre>
   }
   return (
-    <CodeHighlighter lang={prismLang} header={false} className={codeHighlight}>
+    // 关闭 PrismLight：它会按语言名在运行时 import 一个裸模块路径，Vite 开发态无法解析，
+    // 控制台会报 Failed to resolve module specifier。整包 Prism 由构建期拆到 vendor-syntax，
+    // 只在打开代码预览时加载。
+    <CodeHighlighter
+      lang={prismLang}
+      header={false}
+      prismLightMode={false}
+      className={codeHighlight}
+    >
       {code}
     </CodeHighlighter>
   )
@@ -202,7 +210,7 @@ export default function FilePreview({ path, content }: FilePreviewProps) {
     }
     return (
       <div className={`${pane} ${codePane}`}>
-        <CodeHighlighter lang={target.lang} className={codeFile}>
+        <CodeHighlighter lang={target.lang} prismLightMode={false} className={codeFile}>
           {content}
         </CodeHighlighter>
       </div>
