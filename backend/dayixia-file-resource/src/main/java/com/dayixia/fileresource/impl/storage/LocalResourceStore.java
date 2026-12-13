@@ -22,6 +22,7 @@ import java.io.OutputStream;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
@@ -224,7 +225,8 @@ public class LocalResourceStore implements ResourceStore {
     }
 
     private void markDeleted(Long resourceId, CleanupReason reason) {
-        resourceMapper.markDeleted(resourceId, reason, LocalDateTime.now());
+        // 到期时间列是秒精度：带亚秒的 now 写入 MySQL datetime 会被进位到下一秒，当轮清理查不到
+        resourceMapper.markDeleted(resourceId, reason, LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
     }
 
     private void markDeletedSafely(Long resourceId, CleanupReason reason, RuntimeException original) {

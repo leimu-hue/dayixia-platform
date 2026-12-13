@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.SimpleTransactionStatus;
@@ -25,6 +26,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -151,7 +153,10 @@ class LocalResourceStoreTest {
 
         store.delete(17L, CleanupReason.USER_AVATAR);
 
-        verify(resourceMapper).markDeleted(eq(17L), eq(CleanupReason.USER_AVATAR), any());
+        ArgumentCaptor<LocalDateTime> dueAt = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(resourceMapper).markDeleted(eq(17L), eq(CleanupReason.USER_AVATAR), dueAt.capture());
+        // 到期时间列是秒精度，写入带亚秒的时间会被 MySQL 进位到下一秒，当轮清理查不到
+        assertThat(dueAt.getValue().getNano()).isZero();
         assertThat(resource.getStatus()).isEqualTo(ResourceStatus.PENDING_DELETE);
     }
 

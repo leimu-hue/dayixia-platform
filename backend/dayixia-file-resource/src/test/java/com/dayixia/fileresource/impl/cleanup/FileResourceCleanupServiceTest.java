@@ -8,6 +8,7 @@ import com.dayixia.fileresource.impl.storage.ResourceBackend;
 import com.dayixia.fileresource.mapper.FileResourceMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.TransactionStatus;
@@ -36,13 +37,16 @@ class FileResourceCleanupServiceTest {
     @Test
     void cleanOneRound_successfulDeletion_marksResourcePurged() {
         FileResource resource = dueResource();
-        when(resourceMapper.selectDue(any(), eq(10))).thenReturn(List.of(resource));
+        ArgumentCaptor<LocalDateTime> now = ArgumentCaptor.forClass(LocalDateTime.class);
+        when(resourceMapper.selectDue(now.capture(), eq(10))).thenReturn(List.of(resource));
         executeTransactions();
         FileResourceCleanupService service = service(true);
 
         int completed = service.cleanOneRound();
 
         assertThat(completed).isEqualTo(1);
+        // 到期时间列是秒精度：带亚秒的 now 写入 MySQL datetime 会被进位到下一秒，当轮就查不到自己刚标记的行
+        assertThat(now.getValue().getNano()).isZero();
         verify(resourceBackend).delete("skill/version/2026/12/13/7");
         verify(resourceMapper).expireWriting(any(), any());
         verify(resourceMapper).markPurged(eq(7L), any());

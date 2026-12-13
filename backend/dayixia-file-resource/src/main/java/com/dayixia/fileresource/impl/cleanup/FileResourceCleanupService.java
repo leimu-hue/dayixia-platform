@@ -12,6 +12,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
@@ -32,7 +33,8 @@ public class FileResourceCleanupService implements ResourceCleanupRunner {
         if (!properties.cleanup().enabled()) {
             return 0;
         }
-        LocalDateTime now = LocalDateTime.now();
+        // 到期时间列是秒精度：带亚秒的 now 写入 MySQL datetime 会被进位到下一秒，本轮就查不到了
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         resourceMapper.expireWriting(now.minus(properties.writingTimeout()), now);
         List<FileResource> due = resourceMapper.selectDue(now, properties.cleanup().batchSize());
         int completed = 0;
