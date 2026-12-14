@@ -245,6 +245,8 @@
   .detail-card { padding: 16px; margin-bottom: 14px; }
   .detail-card:last-child { margin-bottom: 0; }
   .detail-card h3, .detail-side h3 { margin: 0 0 8px; font-size: 14px; }
+  .h-count { margin-left: 4px; color: var(--muted); font-size: 12px; font-weight: 500; }
+  #detailSkills .tag, #detailTools .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .detail-side { padding: 16px; position: sticky; top: 20px; }
   .side-list { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px 10px; margin: 0; font-size: 13px; }
   .side-list dt { color: var(--slate); }
@@ -291,7 +293,7 @@
   }
   #confirmModal { z-index: 80; }
   .modal {
-    width: min(600px, 100%); max-height: calc(100vh - 48px); overflow: auto;
+    width: min(600px, 100%); max-width: calc(100vw - 48px); max-height: calc(100vh - 48px); overflow: auto;
     background: var(--panel); border-radius: 12px; box-shadow: var(--shadow-pop);
   }
   .modal-wide { width: min(680px, 100%); }
@@ -371,6 +373,75 @@
   .pick.disabled { opacity: .55; cursor: not-allowed; background: #f7f8fa; }
   .pick-loading { padding: 16px; color: var(--muted); font-size: 12.5px; text-align: center; grid-column: 1 / -1; }
 
+  /* ============ 已选字段（弹窗选择） ============ */
+  .select-field { border: 1px solid var(--mist); border-radius: 8px; background: #fcfdff; overflow: hidden; }
+  .select-field-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 6px 5px 10px; border-bottom: 1px solid var(--mist);
+  }
+  .select-field-head.is-empty { border-bottom: 0; }
+  .select-field-count { color: var(--slate); font-size: 12px; }
+  .select-field-count strong { color: var(--ink); font-weight: 600; }
+  .select-field-ops { display: flex; align-items: center; gap: 4px; }
+  .select-field-body { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; max-height: 132px; overflow: auto; }
+  .select-field-body.is-empty { max-height: none; }
+  .select-empty { color: var(--muted); font-size: 12.5px; }
+  .select-chip {
+    display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0;
+    padding: 1px 2px 1px 8px; border: 1px solid #e0e5f0; border-radius: 999px;
+    background: #f3f6fd; color: #35415c; font-size: 12px; line-height: 20px;
+  }
+  .select-chip.is-off { background: var(--warn-soft); border-color: #f0dcc0; color: #7c4b00; }
+  .select-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .select-chip-x {
+    width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; color: var(--muted); font-size: 14px; line-height: 1;
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .select-chip-x:hover { background: rgba(27, 33, 53, .08); color: var(--ink); }
+
+  /* ============ 选择器弹窗 ============ */
+  #pickerMask { z-index: 85; }
+  .picker-modal {
+    width: min(720px, 100%); max-height: min(720px, calc(100vh - 48px));
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .picker-head-sub { margin-top: 3px; }
+  .picker-toolbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 10px 20px; border-bottom: 1px solid var(--mist);
+  }
+  .picker-toolbar .search { flex: 1; min-width: 180px; width: auto; }
+  .seg { display: inline-flex; padding: 2px; border-radius: 7px; background: #f1f3f8; }
+  .seg button {
+    padding: 3px 10px; border: 0; border-radius: 5px; background: transparent;
+    color: var(--slate); font-size: 12.5px; cursor: pointer; white-space: nowrap;
+  }
+  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--cobalt); font-weight: 600; box-shadow: 0 1px 2px rgba(27, 33, 53, .12); }
+  .picker-list { flex: 1; min-height: 0; overflow: auto; padding: 6px 12px 10px; }
+  .opt {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 9px 10px; border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+    transition: background var(--motion), border-color var(--motion);
+  }
+  .opt + .opt { margin-top: 2px; }
+  .opt:hover { background: #f7f9fe; }
+  .opt:has(input:checked) { background: var(--cobalt-soft); border-color: #d7dffb; }
+  .opt.is-off { opacity: .62; cursor: not-allowed; }
+  .opt.is-off:has(input:checked) { opacity: 1; cursor: pointer; }
+  .opt input { width: 15px; height: 15px; margin: 2px 0 0; flex: none; accent-color: var(--cobalt); }
+  .opt-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .opt-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .opt-title strong { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+  .opt-desc { color: var(--slate); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .opt-meta { flex: none; }
+  .picker-empty { padding: 40px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+  .picker-foot-note { margin-right: auto; color: var(--slate); font-size: 12.5px; }
+  .picker-foot-note strong { color: var(--ink); }
+  .picker-pager { display: flex; align-items: center; gap: 6px; margin-right: 4px; }
+  .picker-pager[hidden] { display: none; }
+  .picker-page { min-width: 76px; text-align: center; color: var(--slate); font-size: 12.5px; }
+
   /* ============ 提示 ============ */
   .toast {
     position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 12px);
@@ -402,6 +473,11 @@
     .card-grid { grid-template-columns: 1fr; padding: 12px; }
     .detail-grid { grid-template-columns: 90px minmax(0, 1fr); }
     .detail-actions { width: 100%; }
+    .picker-toolbar { padding: 10px 14px; }
+    .picker-toolbar .search { flex-basis: 100%; }
+    .picker-list { padding: 6px 8px 10px; }
+    .picker-modal .modal-foot { flex-wrap: wrap; row-gap: 8px; }
+    .picker-foot-note { flex-basis: 100%; margin-right: 0; }
   }
 </style>
 </head>
@@ -543,12 +619,12 @@
           </section>
 
           <section class="panel detail-card">
-            <h3>已挂载技能</h3>
+            <h3>已挂载技能 <span class="h-count" id="detailSkillCount"></span></h3>
             <div class="row-tags" id="detailSkills"></div>
           </section>
 
           <section class="panel detail-card">
-            <h3>已挂载工具</h3>
+            <h3>已挂载工具 <span class="h-count" id="detailToolCount"></span></h3>
             <div class="row-tags" id="detailTools"></div>
           </section>
         </div>
@@ -560,7 +636,7 @@
       </div>
 
       <p class="prototype-note">
-        详情为独立页面；渠道绑定在渠道管理页完成，编辑与删除确认再以抽屉或弹窗承载，避免弹窗套弹窗。
+        详情为独立页面；渠道绑定在渠道管理页完成。编辑在抽屉内完成，技能与工具点「选择」后打开列表弹窗，支持搜索与筛选，确定后回到抽屉再保存本节。
       </p>
     </div>
   </main>
@@ -679,14 +755,32 @@
         <div class="form-row">
           <label>技能</label>
           <div class="control">
-            <div class="picker" id="skillPicker"></div>
+            <div class="select-field">
+              <div class="select-field-head is-empty" id="skillSelectedHead">
+                <span class="select-field-count">已选 <strong id="skillSelectedCount">0</strong> 个</span>
+                <span class="select-field-ops">
+                  <button class="btn btn-ghost btn-sm" id="btnClearSkills" type="button" hidden>清空</button>
+                  <button class="btn btn-sm" id="btnPickSkills" type="button">选择技能</button>
+                </span>
+              </div>
+              <div class="select-field-body is-empty" id="skillSelected"></div>
+            </div>
             <span class="form-hint">只能选择已启用技能；允许不挂载。挂载集合整体替换。</span>
           </div>
         </div>
         <div class="form-row" style="margin-top: 12px;">
           <label>工具</label>
           <div class="control">
-            <div class="picker" id="toolPicker"></div>
+            <div class="select-field">
+              <div class="select-field-head is-empty" id="toolSelectedHead">
+                <span class="select-field-count">已选 <strong id="toolSelectedCount">0</strong> 个</span>
+                <span class="select-field-ops">
+                  <button class="btn btn-ghost btn-sm" id="btnClearTools" type="button" hidden>清空</button>
+                  <button class="btn btn-sm" id="btnPickTools" type="button">选择工具</button>
+                </span>
+              </div>
+              <div class="select-field-body is-empty" id="toolSelected"></div>
+            </div>
             <span class="form-hint">工具目录来自平台内置能力；未知 key 会被后端拒绝。</span>
           </div>
         </div>
@@ -721,18 +815,74 @@
   </div>
 </div>
 
+<!-- ============ 选择技能 / 工具 ============ -->
+<div class="modal-mask" id="pickerMask" hidden>
+  <div class="modal picker-modal" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+    <div class="modal-head">
+      <div>
+        <h3 id="pickerTitle">选择技能</h3>
+        <div class="form-hint picker-head-sub" id="pickerHint">勾选后点确定回到表单；编辑时再点「保存本节」生效。</div>
+      </div>
+      <button class="icon-btn" type="button" data-close-picker aria-label="关闭">×</button>
+    </div>
+    <div class="picker-toolbar">
+      <input class="input search" id="pickerKeyword" type="search" placeholder="搜索名称或说明" aria-label="搜索可选项">
+      <div class="seg" id="pickerScopes" role="group" aria-label="筛选范围">
+        <button type="button" data-scope="all" aria-pressed="true">全部</button>
+        <button type="button" data-scope="selected" aria-pressed="false">已选</button>
+        <button type="button" data-scope="available" aria-pressed="false">可用</button>
+      </div>
+      <button class="btn btn-sm" id="pickerSelectAll" type="button">全选当前</button>
+      <button class="btn btn-sm" id="pickerClear" type="button">清空已选</button>
+    </div>
+    <div class="picker-list" id="pickerList"></div>
+    <div class="modal-foot">
+      <span class="picker-foot-note" id="pickerCount">已选 0 个</span>
+      <div class="picker-pager" id="pickerPager" hidden>
+        <button class="btn btn-sm" type="button" id="pickerPrev">上一页</button>
+        <span class="picker-page" id="pickerPageInfo">第 1 / 1 页</span>
+        <button class="btn btn-sm" type="button" id="pickerNext">下一页</button>
+      </div>
+      <button class="btn" type="button" data-close-picker>取消</button>
+      <button class="btn btn-primary" id="pickerConfirm" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
   // ---------------- 演示数据（与后端文档口径一致） ----------------
-  var TOOL_DIRECTORY = [
-    { key: 'READ_FILE', toolName: 'read_file', description: '读取会话工作区中的文本文件' },
-    { key: 'WRITE_FILE', toolName: 'write_file', description: '写入会话工作区中的文本文件' },
-    { key: 'EDIT_FILE', toolName: 'edit_file', description: '按字面量替换文件内容' },
-    { key: 'FIND_FILES', toolName: 'find_files', description: '按 glob 查找文件' },
-    { key: 'GREP', toolName: 'grep', description: '在文件中搜索文本或正则' },
-    { key: 'LIST_DIR', toolName: 'list_dir', description: '列出目录内容' }
+  // 工具目录：与后端一致，按组名升序返回；组内工具必须整组选择
+  // 沙箱能力未开通：标记 requiresSandbox 的工具只展示、不可选
+  var SANDBOX_ENABLED = false;
+  var TOOL_GROUPS = [
+    { group: 'edit_file', description: '按字面量替换文件内容', tools: [{ name: 'edit_file', description: '按字面量替换文件内容' }] },
+    { group: 'find_files', description: '按 glob 查找文件', tools: [{ name: 'find_files', description: '按 glob 查找文件' }] },
+    { group: 'grep', description: '在文件中搜索文本或正则', tools: [{ name: 'grep', description: '在文件中搜索文本或正则' }] },
+    { group: 'list_dir', description: '列出目录内容', tools: [{ name: 'list_dir', description: '列出目录内容' }] },
+    { group: 'read_file', description: '读取会话工作区中的文本文件', tools: [{ name: 'read_file', description: '读取会话工作区中的文本文件' }] },
+    { group: 'run_command', description: '执行命令（沙箱示例）', requiresSandbox: true, tools: [{ name: 'run_command', description: '在沙箱中执行命令（沙箱未开通，示例）' }] },
+    { group: 'skill', description: '技能', tools: [
+      { name: 'skill', description: '加载已挂载技能的完整指令' },
+      { name: 'skill_resource', description: '读取技能附带的文本资源' }
+    ] },
+    { group: 'write_file', description: '写入会话工作区中的文本文件', tools: [{ name: 'write_file', description: '写入会话工作区中的文本文件' }] }
   ];
+  var TOOL_DIRECTORY = TOOL_GROUPS.reduce(function (acc, group) {
+    group.tools.forEach(function (tool) {
+      acc.push({
+        key: tool.name,
+        toolName: tool.name,
+        description: tool.description,
+        group: group.group,
+        groupSize: group.tools.length,
+        groupDescription: group.description,
+        requiresSandbox: !!group.requiresSandbox
+      });
+    });
+    return acc;
+  }, []);
 
   var state = {
     keyword: '',
@@ -746,7 +896,8 @@
     toolsLoading: true,
     detailId: null,
     editId: null,
-    confirmHandler: null
+    confirmHandler: null,
+    picker: null
   };
 
   state.models = [
@@ -758,11 +909,29 @@
   ];
 
   state.skills = [
-    { id: 1, name: 'admin-page-builder', enabled: true },
-    { id: 2, name: 'react-form-validation', enabled: true },
-    { id: 3, name: 'api-contract-review', enabled: true },
-    { id: 4, name: 'test-case-generator', enabled: true },
-    { id: 5, name: 'legacy-page-skill', enabled: false }
+    { id: 1, name: 'admin-page-builder', description: '生成后台管理页面时使用，覆盖查询、分页、表单与权限。', enabled: true },
+    { id: 2, name: 'react-form-validation', description: '为 React 表单补齐校验规则与错误提示。', enabled: true },
+    { id: 3, name: 'api-contract-review', description: '评审接口契约：命名、错误码、分页与幂等。', enabled: true },
+    { id: 4, name: 'test-case-generator', description: '根据接口或页面结构生成正向、反向与边界用例。', enabled: true },
+    { id: 5, name: 'legacy-page-skill', description: '旧版页面生成规范，仅保留历史项目参考。', enabled: false },
+    { id: 6, name: 'miniapp-scaffold', description: '小程序项目骨架与目录约定，用户手动点名时使用。', enabled: true },
+    { id: 7, name: 'data-table-pattern', description: '数据表格的列配置、空状态与批量操作约定。', enabled: false },
+    { id: 8, name: 'code-review-checklist', description: '按可读性、边界、异常与测试覆盖做代码评审。', enabled: true },
+    { id: 9, name: 'database-migration', description: '编写可回滚的表结构迁移与索引变更。', enabled: true },
+    { id: 10, name: 'api-mock-server', description: '按接口契约生成可直接调用的 Mock 服务。', enabled: true },
+    { id: 11, name: 'e2e-playwright', description: '用 Playwright 编写端到端回归脚本。', enabled: true },
+    { id: 12, name: 'perf-audit', description: '定位首屏、接口与渲染的性能瓶颈并给出优化项。', enabled: true },
+    { id: 13, name: 'accessibility-check', description: '检查键盘可达、语义标签与对比度问题。', enabled: true },
+    { id: 14, name: 'ui-copywriting', description: '统一按钮、提示语与空状态的文案口径。', enabled: true },
+    { id: 15, name: 'git-commit-style', description: '按 Conventional Commits 拆分并撰写提交信息。', enabled: true },
+    { id: 16, name: 'java-spring-service', description: 'Spring Boot 分层、异常处理与事务边界约定。', enabled: true },
+    { id: 17, name: 'mybatis-sql-review', description: '检查 SQL 索引命中、参数绑定与慢查询风险。', enabled: true },
+    { id: 18, name: 'redis-cache-design', description: '设计缓存键、过期策略与击穿兜底方案。', enabled: true },
+    { id: 19, name: 'log-troubleshooting', description: '从日志与链路追踪定位线上异常。', enabled: true },
+    { id: 20, name: 'docker-deploy', description: '编写镜像构建、健康检查与发布脚本。', enabled: true },
+    { id: 21, name: 'openapi-doc-writer', description: '把接口实现整理成可读的 OpenAPI 文档。', enabled: true },
+    { id: 22, name: 'security-review', description: '排查越权、注入、敏感信息与依赖漏洞。', enabled: true },
+    { id: 23, name: 'legacy-jquery-page', description: '旧版 jQuery 页面维护规范，已停止新增。', enabled: false }
   ];
 
   state.agents = [
@@ -774,8 +943,8 @@
       systemPrompt: '你是一个严谨的代码助手。先读取相关文件，再给出修改；不确定时先提问。\n只修改用户点名的文件，保持现有代码风格。',
       modelIds: [1, 2],
       defaultModelId: 1,
-      skillIds: [1, 2],
-      toolKeys: ['READ_FILE', 'WRITE_FILE', 'EDIT_FILE', 'GREP'],
+      skillIds: [1, 2, 8, 9, 10, 11, 12, 13, 15, 16, 17, 20],
+      toolKeys: ['skill', 'skill_resource', 'read_file', 'write_file', 'edit_file', 'grep'],
       welcomeMessage: '你好，我可以帮你读代码、改代码，也可以整理工作区文件。',
       suggestedQuestions: ['帮我读取 README', '搜索工作区里的 TODO', '把这段代码改成 TypeScript'],
       status: 1,
@@ -792,8 +961,8 @@
       systemPrompt: '你是接口契约审核员。先读文档，再按鉴权、请求、响应、错误码、幂等逐项检查，输出问题清单。',
       modelIds: [2],
       defaultModelId: 2,
-      skillIds: [3],
-      toolKeys: ['READ_FILE', 'FIND_FILES', 'GREP'],
+      skillIds: [3, 8, 21],
+      toolKeys: ['read_file', 'find_files', 'grep'],
       welcomeMessage: '把接口文档发给我，我会按检查项逐条评审。',
       suggestedQuestions: ['评审这份 API 文档', '检查错误码是否完整', '看看分页参数是否统一'],
       status: 1,
@@ -810,8 +979,8 @@
       systemPrompt: '你是测试设计助手。先列输入域与状态，再覆盖正向、反向、边界，用例写清前置、步骤、预期。',
       modelIds: [3],
       defaultModelId: 3,
-      skillIds: [4],
-      toolKeys: ['READ_FILE', 'WRITE_FILE'],
+      skillIds: [4, 11, 12],
+      toolKeys: ['read_file', 'write_file'],
       welcomeMessage: '告诉我被测功能，我会输出可执行的测试用例。',
       suggestedQuestions: ['给这个接口生成测试用例', '补并发测试方案', '列一下边界条件'],
       status: 1,
@@ -828,8 +997,8 @@
       systemPrompt: '你是文档整理助手。先列目录，再读目标文件，保留事实，不编造内容。输出前给出改动摘要。',
       modelIds: [1],
       defaultModelId: 1,
-      skillIds: [1],
-      toolKeys: ['READ_FILE', 'WRITE_FILE', 'LIST_DIR'],
+      skillIds: [1, 6, 14],
+      toolKeys: ['read_file', 'write_file', 'list_dir'],
       welcomeMessage: '我可以帮你整理工作区里的文档。',
       suggestedQuestions: ['整理 docs 目录', '给这份文档生成摘要', '找出重复的章节'],
       status: 1,
@@ -864,8 +1033,8 @@
       systemPrompt: '你是数据建模助手。先确认实体与关系，再设计字段、索引和迁移；明确不建外键的理由。',
       modelIds: [2],
       defaultModelId: 2,
-      skillIds: [1, 3],
-      toolKeys: ['READ_FILE', 'GREP'],
+      skillIds: [1, 3, 9, 17],
+      toolKeys: ['read_file', 'grep'],
       welcomeMessage: '把需求或现有表结构发给我，我来补设计。',
       suggestedQuestions: ['设计一张智能体表', '这个索引是否合理', '帮我写迁移脚本'],
       status: 1,
@@ -883,7 +1052,7 @@
       modelIds: [3],
       defaultModelId: 3,
       skillIds: [],
-      toolKeys: ['READ_FILE', 'WRITE_FILE', 'LIST_DIR'],
+      toolKeys: ['read_file', 'write_file', 'list_dir'],
       welcomeMessage: '需要小程序骨架时告诉我。',
       suggestedQuestions: ['搭一个页面骨架', '生成目录结构'],
       status: 0,
@@ -949,11 +1118,6 @@
   function skillName(id) {
     var s = state.skills.filter(function (x) { return x.id === id; })[0];
     return s ? s.name : '已删除';
-  }
-
-  function toolName(key) {
-    var t = TOOL_DIRECTORY.filter(function (x) { return x.key === key; })[0];
-    return t ? t.toolName : key;
   }
 
   function filteredAgents() {
@@ -1195,10 +1359,12 @@
 
     $('detailTools').innerHTML = (agent.toolKeys || []).length
       ? agent.toolKeys.map(function (key) {
-          return '<span class="tag tag-plain mono">' + escapeHtml(key) + ' · ' + escapeHtml(toolName(key)) + '</span>';
+          return '<span class="tag tag-plain mono">' + escapeHtml(key) + '</span>';
         }).join('')
       : '<span class="form-hint">未挂载工具</span>';
 
+    $('detailSkillCount').textContent = (agent.skillIds || []).length + ' 个';
+    $('detailToolCount').textContent = (agent.toolKeys || []).length + ' 个';
     $('btnDetailStatus').textContent = agent.status === 1 ? '停用' : '启用';
     $('btnDetailDelete').disabled = false;
     $('btnDetailStatus').disabled = false;
@@ -1257,8 +1423,8 @@
     $('fieldSort').value = form.sort;
 
     renderModelPicker();
-    renderSkillPicker();
-    renderToolPicker();
+    renderSkillSelection();
+    renderToolSelection();
     Array.prototype.forEach.call(document.querySelectorAll('.section-save'), function (btn) {
       btn.hidden = !editing;
     });
@@ -1320,66 +1486,267 @@
     }).join('');
   }
 
-  function renderSkillPicker() {
-    var box = $('skillPicker');
-    box.innerHTML = state.skills.map(function (s) {
-      var checked = form.skillIds.indexOf(s.id) !== -1;
-      return '<label class="pick' + (s.enabled ? '' : ' disabled') + '">' +
-        '<input type="checkbox" value="' + s.id + '" data-skill="' + s.id + '"' +
-          (checked ? ' checked' : '') + (s.enabled ? '' : ' disabled') + '>' +
-        '<span class="pick-body"><strong>' + escapeHtml(s.name) + '</strong>' +
-          '<span>' + (s.enabled ? '已启用' : '已停用，不可选择') + '</span></span>' +
+  // ---------------- 技能 / 工具：抽屉里只展示已选，选择走列表弹窗 ----------------
+  var PICKER_PAGE_SIZE = 6;
+
+  function findSkill(id) {
+    return state.skills.filter(function (s) { return s.id === id; })[0] || null;
+  }
+
+  function findTool(key) {
+    return state.tools.filter(function (t) { return t.key === key; })[0] || null;
+  }
+
+  function renderSkillSelection() {
+    var box = $('skillSelected');
+    if (!box) return;
+    var count = form.skillIds.length;
+    $('skillSelectedCount').textContent = count;
+    $('btnClearSkills').hidden = count === 0;
+    $('skillSelectedHead').classList.toggle('is-empty', count === 0);
+    box.classList.toggle('is-empty', count === 0);
+
+    if (!count) {
+      box.innerHTML = '<span class="select-empty">未挂载技能</span>';
+      return;
+    }
+    box.innerHTML = form.skillIds.map(function (id) {
+      var skill = findSkill(id);
+      var off = !skill || !skill.enabled;
+      var label = skill ? skill.name : '技能 #' + id;
+      return '<span class="select-chip' + (off ? ' is-off' : '') + '" title="' +
+          escapeHtml(label + (off ? '（已停用）' : '')) + '">' +
+        '<span class="select-chip-name mono">' + escapeHtml(label) + '</span>' +
+        '<button class="select-chip-x" type="button" data-remove-skill="' + id +
+          '" aria-label="移除技能 ' + escapeHtml(label) + '">×</button>' +
+      '</span>';
+    }).join('');
+  }
+
+  function renderToolSelection() {
+    var box = $('toolSelected');
+    if (!box) return;
+    var count = form.toolKeys.length;
+    $('toolSelectedCount').textContent = count;
+    $('btnClearTools').hidden = count === 0;
+    $('toolSelectedHead').classList.toggle('is-empty', count === 0);
+    box.classList.toggle('is-empty', count === 0);
+
+    if (!count) {
+      box.innerHTML = '<span class="select-empty">未挂载工具</span>';
+      return;
+    }
+    box.innerHTML = form.toolKeys.map(function (key) {
+      var tool = findTool(key);
+      var label = tool ? tool.toolName : key;
+      return '<span class="select-chip" title="' +
+          escapeHtml(key + (tool ? ' · ' + tool.description : '（未知工具）')) + '">' +
+        '<span class="select-chip-name mono">' + escapeHtml(label) + '</span>' +
+        '<button class="select-chip-x" type="button" data-remove-tool="' + escapeHtml(key) +
+          '" aria-label="移除工具 ' + escapeHtml(label) + '">×</button>' +
+      '</span>';
+    }).join('');
+  }
+
+  function pickerCatalog() {
+    if (!state.picker) return [];
+    if (state.picker.type === 'skill') {
+      return state.skills.map(function (s) {
+        return {
+          key: String(s.id),
+          title: s.name,
+          desc: s.description || '未填写说明',
+          meta: '#' + s.id,
+          disabled: !s.enabled
+        };
+      });
+    }
+    return state.tools.map(function (t) {
+      return {
+        key: t.key,
+        title: t.toolName,
+        desc: t.description || '未填写说明',
+        meta: t.groupSize > 1 ? '同组 ' + t.groupSize + ' 个' : '',
+        group: t.group,
+        requiresSandbox: !!t.requiresSandbox,
+        disabled: !!t.requiresSandbox && !SANDBOX_ENABLED
+      };
+    });
+  }
+
+  function pickerVisibleItems() {
+    var p = state.picker;
+    if (!p) return [];
+    var keyword = p.keyword.trim().toLowerCase();
+    return pickerCatalog().filter(function (item) {
+      if (p.scope === 'selected' && p.draft.indexOf(item.key) === -1) return false;
+      if (p.scope === 'available' && item.disabled) return false;
+      if (!keyword) return true;
+      return item.title.toLowerCase().indexOf(keyword) !== -1 ||
+        item.desc.toLowerCase().indexOf(keyword) !== -1 ||
+        item.meta.toLowerCase().indexOf(keyword) !== -1;
+    });
+  }
+
+  function pickerPageCount(total) {
+    return Math.max(1, Math.ceil(total / PICKER_PAGE_SIZE));
+  }
+
+  function setPickerDraft(key, checked) {
+    var p = state.picker;
+    if (!p) return;
+    var index = p.draft.indexOf(key);
+    if (checked && index === -1) p.draft.push(key);
+    if (!checked && index !== -1) p.draft.splice(index, 1);
+  }
+
+  function pickerGroupKeys(item) {
+    if (!item.group) return [item.key];
+    return pickerCatalog().filter(function (x) { return x.group === item.group; })
+      .map(function (x) { return x.key; });
+  }
+
+  function pickerPageItems(visible) {
+    var p = state.picker;
+    var pages = pickerPageCount(visible.length);
+    if (p.page > pages) p.page = pages;
+    if (p.page < 1) p.page = 1;
+    var start = (p.page - 1) * PICKER_PAGE_SIZE;
+    return visible.slice(start, start + PICKER_PAGE_SIZE);
+  }
+
+  function updatePickerPager(total) {
+    var p = state.picker;
+    if (!p) return;
+    var pages = pickerPageCount(total);
+    if (p.page > pages) p.page = pages;
+    if (p.page < 1) p.page = 1;
+    var pager = $('pickerPager');
+    pager.hidden = pages <= 1;
+    $('pickerPageInfo').textContent = '第 ' + p.page + ' / ' + pages + ' 页';
+    $('pickerPrev').disabled = p.page <= 1;
+    $('pickerNext').disabled = p.page >= pages;
+  }
+
+  function updatePickerSummary() {
+    var p = state.picker;
+    if (!p) return;
+    var catalog = pickerCatalog();
+    $('pickerCount').innerHTML = '已选 <strong>' + p.draft.length + '</strong> 个 · 共 ' + catalog.length + ' 个';
+    $('pickerConfirm').textContent = p.draft.length ? '确定（' + p.draft.length + '）' : '确定';
+    Array.prototype.forEach.call($('pickerScopes').querySelectorAll('[data-scope]'), function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-scope') === p.scope));
+    });
+  }
+
+  function renderPicker() {
+    var p = state.picker;
+    if (!p) return;
+    var catalog = pickerCatalog();
+    var visible = pickerVisibleItems();
+    var list = $('pickerList');
+
+    $('pickerTitle').textContent = p.type === 'skill' ? '选择技能' : '选择工具';
+    updatePickerSummary();
+    updatePickerPager(visible.length);
+
+    if (p.type === 'tool' && state.toolsLoading) {
+      list.innerHTML = '<div class="picker-empty">正在加载工具目录…</div>';
+      return;
+    }
+
+    if (!visible.length) {
+      var emptyText = '没有匹配的可选项';
+      if (!catalog.length) emptyText = p.type === 'skill' ? '暂无可挂载技能' : '工具目录为空';
+      else if (p.scope === 'selected' && !p.draft.length) emptyText = '还没有选择任何可选项';
+      else if (p.keyword) emptyText = '没有匹配「' + p.keyword + '」的可选项';
+      list.innerHTML = '<div class="picker-empty">' + escapeHtml(emptyText) + '</div>';
+      return;
+    }
+
+    list.innerHTML = pickerPageItems(visible).map(function (item) {
+      var selected = p.draft.indexOf(item.key) !== -1;
+      var selectable = !item.disabled || selected;
+      return '<label class="opt' + (selectable ? '' : ' is-off') + '">' +
+        '<input type="checkbox" data-pick="' + escapeHtml(item.key) + '"' +
+          (item.disabled ? ' data-off="1"' : '') +
+          (selected ? ' checked' : '') + (selectable ? '' : ' disabled') + '>' +
+        '<span class="opt-body">' +
+          '<span class="opt-title"><strong class="mono">' + escapeHtml(item.title) + '</strong>' +
+            (item.requiresSandbox
+              ? '<span class="tag tag-warn">需沙箱</span>'
+              : (item.disabled ? '<span class="tag tag-warn">已停用</span>' : '')) + '</span>' +
+          '<span class="opt-desc">' + escapeHtml(item.desc) + '</span>' +
+        '</span>' +
+        '<span class="opt-meta">' + (item.meta
+          ? '<span class="tag tag-plain mono">' + escapeHtml(item.meta) + '</span>'
+          : '') + '</span>' +
       '</label>';
     }).join('');
 
-    Array.prototype.forEach.call(box.querySelectorAll('[data-skill]'), function (input) {
+    Array.prototype.forEach.call(list.querySelectorAll('[data-pick]'), function (input) {
       input.addEventListener('change', function () {
-        var id = Number(input.getAttribute('data-skill'));
-        if (input.checked) {
-          if (form.skillIds.indexOf(id) === -1) form.skillIds.push(id);
+        var key = input.getAttribute('data-pick');
+        var item = pickerCatalog().filter(function (x) { return x.key === key; })[0];
+        var keys = item ? pickerGroupKeys(item) : [key];
+        keys.forEach(function (k) { setPickerDraft(k, input.checked); });
+        if (keys.length > 1 || p.scope === 'selected' || input.getAttribute('data-off') === '1') {
+          renderPicker();
         } else {
-          form.skillIds = form.skillIds.filter(function (x) { return x !== id; });
+          updatePickerSummary();
         }
       });
     });
+  }
+
+  function openPicker(type) {
+    state.picker = {
+      type: type,
+      draft: type === 'skill'
+        ? form.skillIds.map(function (id) { return String(id); })
+        : form.toolKeys.slice(),
+      keyword: '',
+      scope: 'all',
+      page: 1
+    };
+    $('pickerKeyword').value = '';
+    $('pickerHint').textContent = type === 'skill'
+      ? '只列未删除且已启用的技能；支持搜索与分页，勾选后点确定回到表单。'
+      : '从平台内置工具目录中选择；同组工具会一起勾选，需沙箱的工具在沙箱未开通时不可选。';
+    renderPicker();
+    $('pickerMask').hidden = false;
+    syncBodyLock();
+    setTimeout(function () { $('pickerKeyword').focus(); }, 40);
+  }
+
+  function closePicker() {
+    if ($('pickerMask').hidden && !state.picker) return;
+    $('pickerMask').hidden = true;
+    state.picker = null;
+    syncBodyLock();
+  }
+
+  function commitPicker() {
+    var p = state.picker;
+    if (!p) return;
+    if (p.type === 'skill') {
+      form.skillIds = p.draft.map(function (key) { return Number(key); });
+      renderSkillSelection();
+    } else {
+      form.toolKeys = p.draft.slice();
+      renderToolSelection();
+    }
+    closePicker();
   }
 
   function loadTools() {
     state.toolsLoading = true;
-    renderToolPicker();
     setTimeout(function () {
       state.tools = TOOL_DIRECTORY.slice();
       state.toolsLoading = false;
-      renderToolPicker();
+      if (!$('editMask').hidden) renderToolSelection();
+      if (state.picker && state.picker.type === 'tool') renderPicker();
     }, 160);
-  }
-
-  function renderToolPicker() {
-    var box = $('toolPicker');
-    if (!box) return;
-    if (state.toolsLoading) {
-      box.innerHTML = '<div class="pick-loading">正在加载工具目录…</div>';
-      return;
-    }
-    box.innerHTML = state.tools.map(function (t) {
-      var checked = form.toolKeys.indexOf(t.key) !== -1;
-      return '<label class="pick">' +
-        '<input type="checkbox" value="' + t.key + '" data-tool="' + t.key + '"' + (checked ? ' checked' : '') + '>' +
-        '<span class="pick-body"><strong class="mono">' + escapeHtml(t.toolName) + '</strong>' +
-          '<span>' + escapeHtml(t.description) + '</span></span>' +
-      '</label>';
-    }).join('');
-
-    Array.prototype.forEach.call(box.querySelectorAll('[data-tool]'), function (input) {
-      input.addEventListener('change', function () {
-        var key = input.getAttribute('data-tool');
-        if (input.checked) {
-          if (form.toolKeys.indexOf(key) === -1) form.toolKeys.push(key);
-        } else {
-          form.toolKeys = form.toolKeys.filter(function (x) { return x !== key; });
-        }
-      });
-    });
   }
 
   function readQuestions() {
@@ -1544,7 +1911,7 @@
 
   // ---------------- 交互辅助 ----------------
   function syncBodyLock() {
-    var open = !$('editMask').hidden || !$('confirmModal').hidden;
+    var open = !$('editMask').hidden || !$('confirmModal').hidden || !$('pickerMask').hidden;
     document.body.style.overflow = open ? 'hidden' : '';
   }
 
@@ -1552,7 +1919,7 @@
     btn.addEventListener('click', function () {
       var id = btn.getAttribute('data-close');
       $(id).hidden = true;
-      if (id === 'editMask') state.editId = null;
+      if (id === 'editMask') { closePicker(); state.editId = null; }
       if (id === 'confirmModal') state.confirmHandler = null;
       syncBodyLock();
     });
@@ -1561,8 +1928,9 @@
   Array.prototype.forEach.call(document.querySelectorAll('.drawer-mask, .modal-mask'), function (mask) {
     mask.addEventListener('click', function (e) {
       if (e.target !== mask) return;
+      if (mask.id === 'pickerMask') { closePicker(); return; }
       mask.hidden = true;
-      if (mask.id === 'editMask') state.editId = null;
+      if (mask.id === 'editMask') { closePicker(); state.editId = null; }
       if (mask.id === 'confirmModal') state.confirmHandler = null;
       syncBodyLock();
     });
@@ -1570,9 +1938,98 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (!$('pickerMask').hidden) { closePicker(); return; }
     if (!$('confirmModal').hidden) { $('confirmModal').hidden = true; state.confirmHandler = null; }
     else if (!$('editMask').hidden) { $('editMask').hidden = true; state.editId = null; }
     syncBodyLock();
+  });
+
+  // ---------------- 选择器交互 ----------------
+  $('btnPickSkills').addEventListener('click', function () { openPicker('skill'); });
+  $('btnPickTools').addEventListener('click', function () { openPicker('tool'); });
+
+  $('btnClearSkills').addEventListener('click', function () {
+    form.skillIds = [];
+    renderSkillSelection();
+  });
+  $('btnClearTools').addEventListener('click', function () {
+    form.toolKeys = [];
+    renderToolSelection();
+  });
+
+  $('skillSelected').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-remove-skill]') : null;
+    if (!btn) return;
+    var id = Number(btn.getAttribute('data-remove-skill'));
+    form.skillIds = form.skillIds.filter(function (x) { return x !== id; });
+    renderSkillSelection();
+  });
+  $('toolSelected').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-remove-tool]') : null;
+    if (!btn) return;
+    var key = btn.getAttribute('data-remove-tool');
+    form.toolKeys = form.toolKeys.filter(function (x) { return x !== key; });
+    renderToolSelection();
+  });
+
+  $('pickerKeyword').addEventListener('input', function () {
+    if (!state.picker) return;
+    state.picker.keyword = $('pickerKeyword').value;
+    state.picker.page = 1;
+    renderPicker();
+  });
+
+  $('pickerScopes').addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-scope]') : null;
+    if (!btn || !state.picker) return;
+    state.picker.scope = btn.getAttribute('data-scope');
+    state.picker.page = 1;
+    renderPicker();
+  });
+
+  $('pickerSelectAll').addEventListener('click', function () {
+    var p = state.picker;
+    if (!p) return;
+    var added = 0;
+    var pageItems = pickerPageItems(pickerVisibleItems());
+    var groups = {};
+    pageItems.forEach(function (item) {
+      if (item.disabled) return;
+      groups[item.group || 'single:' + item.key] = true;
+    });
+    pickerCatalog().forEach(function (item) {
+      if (item.disabled) return;
+      if (!groups[item.group || 'single:' + item.key]) return;
+      if (p.draft.indexOf(item.key) !== -1) return;
+      p.draft.push(item.key);
+      added += 1;
+    });
+    renderPicker();
+    if (!added) toast('本页没有可新增的项');
+  });
+
+  $('pickerPrev').addEventListener('click', function () {
+    if (!state.picker) return;
+    state.picker.page -= 1;
+    renderPicker();
+  });
+
+  $('pickerNext').addEventListener('click', function () {
+    if (!state.picker) return;
+    state.picker.page += 1;
+    renderPicker();
+  });
+
+  $('pickerClear').addEventListener('click', function () {
+    if (!state.picker) return;
+    state.picker.draft = [];
+    renderPicker();
+  });
+
+  $('pickerConfirm').addEventListener('click', commitPicker);
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-close-picker]'), function (btn) {
+    btn.addEventListener('click', closePicker);
   });
 
   $('keyword').addEventListener('input', function () {
