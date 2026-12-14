@@ -24,7 +24,9 @@
 - 渠道账号 `channelType` 为 `PLATFORM` 或 `QQ`；平台账号固定 `accountKey = platform-default`，QQ 账号为机器人账号。
 - 一个渠道账号当前最多绑定一个智能体；一个智能体可绑定多个渠道账号。
 - 渠道绑定以渠道账号为唯一主体；切换绑定即把该账号从原智能体改绑到新智能体。
-- 工具 key 为稳定大写字符串：`READ_FILE`、`WRITE_FILE`、`EDIT_FILE`、`FIND_FILES`、`GREP`、`LIST_DIR`。
+- 工具名取自代码中的 `@Tool#name`，全小写下划线：`read_file`、`write_file`、`edit_file`、`find_files`、`grep`、`list_dir`。
+- 工具以「组」为挂载单位：同一组必须整组提交。`skill` 与 `skill_resource` 同组，只提交其中一个返回 40013。
+- 工具可标记「需要沙箱」：目录返回 `requiresSandbox`。本期沙箱未开通，此类工具不可挂载，提交返回 40014。
 
 **接口清单**：
 
@@ -55,6 +57,8 @@
 | 40007 | 400 | 搜索模式不合法 | 修正模式或改字面量 |
 | 40008 | 400 | 待替换文本不能为空 | 提供非空 `old_string` |
 | 40009 | 400 | 智能体必须绑定模型 | 至少选择一个模型 |
+| 40013 | 400 | 工具组未完整选择 | 勾选整组工具，或全部取消 |
+| 40014 | 400 | 工具需要沙箱但沙箱未开通 | 取消选择，或等沙箱能力开通 |
 | 40012 | 400 | 默认模型不在已绑定模型集合内 | 重新选择默认模型 |
 | 40101 | 401 | 未登录或登录凭证无效 | 跳转登录页 |
 | 40102 | 401 | 登录已过期 | 跳转登录页重新登录 |
@@ -92,10 +96,11 @@
 | 42225 | 422 | 待替换文本出现多次 | 开启全量替换或提供更精确文本 |
 | 42226 | 422 | 正则扫描超时 | 缩小范围、简化模式或改字面量 |
 | 50000 | 500 | 系统繁忙，请稍后重试 | 稍后重试 |
-| 50001 | 500 | 技能文件存储异常 | 检查技能文件根目录与完整性 |
-| 50002 | 500 | 工作区操作失败 | 检查磁盘与根目录权限 |
+| 50001 | 500 | 技能资源存取异常 | 检查文件资源存储与技能版本完整性 |
+| 50002 | 500 | 技能暂存写入失败 | 检查文件资源存储后重试 |
+| 50004 | 500 | 工作区操作失败 | 检查磁盘与根目录权限 |
 
-42215 用于渠道账号未启用；42216–42226 为智能体与文件工具新增。
+42215 用于渠道账号未启用；42216–42226 为智能体与文件工具新增；50004 为工作区错误新占用（50002 已归技能暂存写入）。
 
 ## 二、接口定义
 
@@ -236,7 +241,7 @@ GET /api/admin/ai/agents?page=1&size=10&keyword=代码&status=1
 | data.skills | array | 挂载技能 |
 | data.skills[].id | long | 技能 ID |
 | data.skills[].name | string | 技能名称 |
-| data.toolKeys | array[string] | 工具 key 列表 |
+| data.toolKeys | array[string] | 工具名列表，取值见工具目录；同组工具总是成对出现 |
 | data.status | int | 0-停用，1-启用 |
 | data.sort | int | 排序值 |
 | data.bound | boolean | 是否被任一渠道账号绑定 |
@@ -282,7 +287,7 @@ GET /api/admin/ai/agents/1
     "skills": [
       { "id": 2, "name": "admin-page-builder" }
     ],
-    "toolKeys": ["READ_FILE", "WRITE_FILE", "EDIT_FILE", "GREP"],
+    "toolKeys": ["read_file", "write_file", "edit_file", "grep"],
     "status": 1,
     "sort": 0,
     "bound": true,
@@ -317,7 +322,7 @@ GET /api/admin/ai/agents/1
 | modelIds | array[long] | 是 | 模型 ID 列表，至少 1 个；所有模型与通道必须启用且输出含文本 |
 | defaultModelId | long | 是 | 默认模型 ID，必须属于 `modelIds` |
 | skillIds | array[long] | 否 | 技能 ID 列表；只能选未删除且已启用技能；默认空数组 |
-| toolKeys | array[string] | 否 | 工具 key 列表；未知 key 返回 40004；默认空数组 |
+| toolKeys | array[string] | 否 | 工具名列表，取自工具目录；未知名称返回 40004；同组工具必须齐全，否则返回 40013；需沙箱工具未开通返回 40014；默认空数组 |
 | welcomeMessage | string | 否 | 欢迎语，0–2048 字符 |
 | suggestedQuestions | array[string] | 否 | 推荐问题，最多 6 条，每条 0–200 字符 |
 | sort | int | 否 | 排序值 0–9999，默认 0 |
@@ -357,7 +362,7 @@ Content-Type: application/json
   "modelIds": [3, 2],
   "defaultModelId": 3,
   "skillIds": [2],
-  "toolKeys": ["READ_FILE", "WRITE_FILE", "EDIT_FILE", "GREP"],
+  "toolKeys": ["read_file", "write_file", "edit_file", "grep"],
   "welcomeMessage": "你好，我可以帮你整理代码。",
   "suggestedQuestions": ["帮我读取 README", "搜索 TODO"],
   "sort": 0
@@ -503,7 +508,7 @@ PUT /api/admin/ai/agents/1/models
 
 **接口名称**：保存智能体技能与工具挂载
 
-**描述**：整体替换技能与工具挂载；技能只能选未删除且已启用，工具 key 必须来自工具目录；空数组表示清空。其他字段与绑定关系不变。
+**描述**：整体替换技能与工具挂载；技能只能选未删除且已启用，工具名必须出现在工具目录且同组工具齐全；空数组表示清空。其他字段与绑定关系不变。
 
 **URI**：/api/admin/ai/agents/{id}/capabilities
 
@@ -518,7 +523,7 @@ PUT /api/admin/ai/agents/1/models
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | skillIds | array[long] | 否 | 技能 ID 列表；默认空数组 |
-| toolKeys | array[string] | 否 | 工具 key 列表；未知 key 返回 40004；默认空数组 |
+| toolKeys | array[string] | 否 | 工具名列表，取自工具目录；未知名称返回 40004；同组工具必须齐全，否则返回 40013；需沙箱工具未开通返回 40014；默认空数组 |
 
 **返回参数**：同 2.2 详情。
 
@@ -541,7 +546,7 @@ PUT /api/admin/ai/agents/1/capabilities
 ```
 
 ```json
-{ "skillIds": [2], "toolKeys": ["READ_FILE", "WRITE_FILE", "EDIT_FILE", "GREP"] }
+{ "skillIds": [2], "toolKeys": ["read_file", "write_file", "edit_file", "grep"] }
 ```
 
 ### 2.8 启用 / 停用智能体
@@ -657,7 +662,7 @@ DELETE /api/admin/ai/agents/1
 
 **接口名称**：查询工具目录
 
-**描述**：返回平台内置文件工具，供新建 / 编辑智能体时选择。工具目录来自代码枚举，不读数据库。
+**描述**：返回平台内置工具，供新建 / 编辑智能体时选择。目录由启动期扫描代码中的 `@Tool` 生成，不读数据库；`name` 即保存与挂载时使用的稳定值。返回按「组」组织，同组工具必须整组选择。
 
 **URI**：/api/admin/ai/tools
 
@@ -675,10 +680,14 @@ DELETE /api/admin/ai/agents/1
 
 | 属性 | 类型 | 说明 |
 |------|------|------|
-| data | array | 工具列表，顺序固定 |
-| data[].key | string | 工具 key，保存时使用 |
-| data[].toolName | string | 模型侧工具名 |
-| data[].description | string | 工具说明 |
+| data | array | 工具组列表，按组名升序 |
+| data[].group | string | 组标识，仅用于分组展示与校验，不参与保存 |
+| data[].description | string | 组说明 |
+| data[].requiresSandbox | boolean | 组内工具是否需要沙箱；未开通时不可选 |
+| data[].tools | array | 组内工具，勾选即整组保存 |
+| data[].tools[].name | string | 工具名（`@Tool#name`），保存时使用 |
+| data[].tools[].description | string | 工具说明 |
+| data[].tools[].requiresSandbox | boolean | 该工具是否需要沙箱 |
 
 **响应码说明**：
 
@@ -701,12 +710,23 @@ GET /api/admin/ai/tools
   "code": 0,
   "msg": "",
   "data": [
-    { "key": "READ_FILE", "toolName": "read_file", "description": "读取会话工作区中的文本文件" },
-    { "key": "WRITE_FILE", "toolName": "write_file", "description": "写入会话工作区中的文本文件" },
-    { "key": "EDIT_FILE", "toolName": "edit_file", "description": "按字面量替换文件内容" },
-    { "key": "FIND_FILES", "toolName": "find_files", "description": "按 glob 查找文件" },
-    { "key": "GREP", "toolName": "grep", "description": "在文件中搜索文本或正则" },
-    { "key": "LIST_DIR", "toolName": "list_dir", "description": "列出目录内容" }
+    {
+      "group": "read_file",
+      "description": "读取会话工作区中的文本文件",
+      "requiresSandbox": false,
+      "tools": [
+        { "name": "read_file", "description": "读取会话工作区中的文本文件", "requiresSandbox": false }
+      ]
+    },
+    {
+      "group": "skill",
+      "description": "技能",
+      "requiresSandbox": false,
+      "tools": [
+        { "name": "skill", "description": "加载已挂载技能的完整指令", "requiresSandbox": false },
+        { "name": "skill_resource", "description": "读取技能附带的文本资源", "requiresSandbox": false }
+      ]
+    }
   ]
 }
 ```
@@ -724,6 +744,8 @@ GET /api/admin/ai/tools
 | 40008 | `AGENT_TOOL_EDIT_EMPTY_OLD` | old_string must not be empty | 待替换文本不能为空 |
 | 40009 | `AGENT_MODEL_REQUIRED` | Agent model is required | 智能体必须绑定模型 |
 | 40012 | `AGENT_DEFAULT_MODEL_INVALID` | Default model must be one of the bound models | 默认模型必须属于已绑定模型集合 |
+| 40013 | `AGENT_TOOL_GROUP_INCOMPLETE` | Tool group is incomplete: {0} | 工具组未完整选择：{0} |
+| 40014 | `AGENT_TOOL_SANDBOX_UNAVAILABLE` | Tool requires a sandbox that is not enabled: {0} | 工具需要沙箱但沙箱未开通：{0} |
 | 40406 | `AGENT_NOT_FOUND` | Agent not found | 智能体不存在 |
 | 40407 | `AGENT_NOT_BOUND` | No agent bound to the channel account | 渠道账号未绑定智能体 |
 | 40408 | `AGENT_TOOL_FILE_NOT_FOUND` | File not found | 文件不存在 |
@@ -743,9 +765,15 @@ GET /api/admin/ai/tools
 | 42224 | `AGENT_TOOL_EDIT_NO_MATCH` | old_string was not found | 未找到待替换文本 |
 | 42225 | `AGENT_TOOL_EDIT_MULTIPLE_MATCH` | old_string occurs multiple times; enable replace_all or provide a more specific text | 待替换文本出现多次，请开启全量替换或提供更精确的文本 |
 | 42226 | `AGENT_TOOL_REGEX_TIMEOUT` | Regex search timed out | 正则扫描超时 |
-| 50002 | `AGENT_WORKSPACE_ERROR` | Workspace operation failed | 工作区操作失败 |
+| 50004 | `AGENT_WORKSPACE_ERROR` | Workspace operation failed | 工作区操作失败 |
 
 消息 key 与 `ErrorCode` 枚举名一一对应；`{0}` 由服务端填充，列表中的 `: {0}` 只在需要定位具体对象时使用。`CHANNEL_ACCOUNT_NOT_FOUND` 与 `CHANNEL_ACCOUNT_NOT_AVAILABLE` 由渠道管理模块定义，智能体绑定与运行时复用。
+
+响应码分配说明：
+
+- 50004 为智能体文件工具新占用的码：50002 已被 `SKILL_STAGING_ERROR` 使用，50003 已被 `CHANNEL_CREDENTIAL_CIPHER_ERROR` 使用，不得复用。
+- 40004–40009、40012–40014、40407、40408、40907、42217–42226 为本专题新分配，现有 `ErrorCode` 中尚未定义，随代码实现一并加入枚举与两份 `messages*.properties`（`40406`、`40409`、`40908`、`42214`–`42216` 已存在）。
+- `SKILL_STORAGE_ERROR`（50001）现由技能模块通过统一文件资源服务读写技能包版本时返回，语义是「技能资源存取异常」，智能体模块只复用不改写。
 
 ### 3.2 复用错误码
 
@@ -769,7 +797,7 @@ GET /api/admin/ai/tools
 | 42206 | `AI_MODEL_NOT_AVAILABLE` | 模型或所属通道未启用 | 模型不可用 |
 | 42211 | `SKILL_NOT_AVAILABLE` | 技能未启用 | 技能不可用 |
 | 50000 | `SYSTEM_BUSY` | 系统繁忙，请稍后重试 | 未预期异常 |
-| 50001 | `SKILL_STORAGE_ERROR` | 技能文件存储异常 | 技能文件错误 |
+| 50001 | `SKILL_STORAGE_ERROR` | 技能资源存取异常 | 技能版本资源读写失败 |
 
 ### 3.3 工具返回给模型的错误文本
 
@@ -787,7 +815,7 @@ GET /api/admin/ai/tools
 | 42224 | `Error: AGENT_TOOL_EDIT_NO_MATCH old_string was not found` |
 | 42225 | `Error: AGENT_TOOL_EDIT_MULTIPLE_MATCH old_string occurs multiple times` |
 | 42226 | `Error: AGENT_TOOL_REGEX_TIMEOUT regex search timed out` |
-| 50002 | `Error: AGENT_WORKSPACE_ERROR workspace operation failed` |
+| 50004 | `Error: AGENT_WORKSPACE_ERROR workspace operation failed` |
 | 50000 | `Error: SYSTEM_BUSY tool execution failed` |
 
 ## 四、接口与模型使用的对应关系
@@ -796,7 +824,7 @@ GET /api/admin/ai/tools
 |-------------------|----------|----------------|------------------|
 | 分页查询 | `ai_agent` 摘要列、默认模型、关系计数、`ai_agent_binding` 是否存在 | `ModelCatalog.findDisplayNames` | 不写 |
 | 详情 | `ai_agent`、模型 / 技能 / 工具关系、`ai_agent_binding` 是否存在 | `ModelCatalog.findDisplayNames` | 不写 |
-| 新建 | 请求体 | `ModelCatalog.checkAvailable` + `lockForReference`（全部模型 ID 升序）；`SkillAvailabilityChecker.checkByIds` + `lockForReference`；`ToolCatalog.find` | 插入 `ai_agent`、`ai_agent_model`、`ai_agent_skill`、`ai_agent_tool` |
+| 新建 | 请求体 | `ModelCatalog.checkAvailable` + `lockForReference`（全部模型 ID 升序）；`SkillAvailabilityChecker.checkByIds` + `lockForReference`；`ToolRegistry.validateSelection` | 插入 `ai_agent`、`ai_agent_model`、`ai_agent_skill`、`ai_agent_tool` |
 | 保存基本信息 | 请求体 + 现有行 | 先锁智能体行；名称唯一 | 更新 `ai_agent` 基本信息列 |
 | 保存提示词 | 请求体 + 现有行 | 先锁智能体行 | 更新 `ai_agent` 提示词 / 欢迎语 / 推荐问题列 |
 | 保存模型 | 请求体 + 现有行 | 锁智能体行；锁全部模型行；校验默认模型属于集合 | 替换 `ai_agent_model` |
@@ -804,13 +832,13 @@ GET /api/admin/ai/tools
 | 启停 | `ai_agent.status` | 有效渠道绑定保护 | 更新 `ai_agent.status` |
 | 渠道侧绑定 | `ai_agent_binding` | `ModelCatalog.checkAvailable` + `lockForReference`；`ChannelAccountCatalog.lockForReference` + `checkAvailable`；由渠道管理接口调用 | 逻辑删除该账号旧绑定，插入新绑定 |
 | 删除 | `ai_agent` | 有效渠道绑定保护 | 逻辑删除主表与关系表 |
-| 工具目录 | `AgentToolKey` | 无 | 不写 |
-| 按渠道解析 | `ai_agent_binding`、关系表 | `ChannelAccountCatalog.checkAvailable`、`ModelCatalog.checkAvailable`、`SkillCatalog.listEnabled`、`ToolCatalog.resolveKnown` | 只读，产出 `AgentSpec` |
+| 工具目录 | `ToolRegistry.listGroups()`（启动期扫描 `@Tool`） | 无 | 不写 |
+| 按渠道解析 | `ai_agent_binding`、关系表 | `ChannelAccountCatalog.checkAvailable`、`ModelCatalog.checkAvailable`、`SkillCatalog.listEnabled`、`ToolRegistry.findKnown` | 只读，产出 `AgentSpec` |
 | 按 ID 解析 | `ai_agent.id`、关系表 | 同上 | 只读，产出 `AgentSpec` |
 | 模型停用 / 删除 | `ai_model` | `ModelReferenceChecker.countByModelId` | 阻断或更新模型 |
 | 通道停用 | 通道下模型 | `ModelReferenceChecker.countByModelIds` | 阻断或更新通道 |
 | 技能停用 / 删除 | `ai_skill` | `SkillReferenceChecker.countBySkillId` | 阻断或更新技能 |
-| 文件工具调用 | `AgentSpec.toolKeys` | `ToolAssembler`、`WorkspaceResolver`、`ToolProperties` | 只读写 workspace，不写数据库 |
+| 文件工具调用 | `AgentSpec.toolKeys` | `ToolAssembler`、`ToolContexts`、`WorkspaceResolver`、`ToolProperties` | 只读写 workspace，不写数据库；workspace 由工具上下文传入 |
 
 字段映射：
 
