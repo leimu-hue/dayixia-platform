@@ -7,10 +7,12 @@ import com.dayixia.ai.skill.domain.SkillSourceDownload;
 import com.dayixia.ai.skill.domain.SkillSourcePayload;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.importer.SkillPaths;
+import com.dayixia.ai.skill.support.LimitedCopy;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -32,30 +34,12 @@ public class UploadSkillSourceStrategy implements SkillSourceStrategy {
      * 允许的上传后缀。
      */
     private static final Set<String> ALLOWED_SUFFIXES = Set.of("zip", "md", "markdown");
-    /**
-     * 落盘缓冲区大小。
-     */
-    private static final int BUFFER_SIZE = 8 * 1024;
 
     private final SkillImportProperties properties;
 
     private static String extensionOf(String filename) {
-        int index = filename.lastIndexOf('.');
-        return index < 0 ? "" : filename.substring(index + 1).toLowerCase(Locale.ROOT);
-    }
-
-    private static long copyLimited(InputStream input, OutputStream output, long limit) throws IOException {
-        long total = 0;
-        byte[] buffer = new byte[BUFFER_SIZE];
-        int read;
-        while ((read = input.read(buffer)) > 0) {
-            total += read;
-            if (total > limit) {
-                throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
-            }
-            output.write(buffer, 0, read);
-        }
-        return total;
+        String extension = StringUtils.getFilenameExtension(filename);
+        return extension == null ? "" : extension.toLowerCase(Locale.ROOT);
     }
 
     @Override
@@ -83,7 +67,7 @@ public class UploadSkillSourceStrategy implements SkillSourceStrategy {
         }
         long bytes;
         try (InputStream input = file.getInputStream()) {
-            bytes = copyLimited(input, target, properties.maxPackageSize().toBytes());
+            bytes = LimitedCopy.copy(input, target, properties.maxPackageSize().toBytes());
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.SKILL_STAGING_ERROR, e, "upload");
         }

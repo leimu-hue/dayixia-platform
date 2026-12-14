@@ -7,6 +7,7 @@ import com.dayixia.ai.skill.importer.model.SkillArchiveScan;
 import com.dayixia.ai.skill.importer.model.SkillArchiveStripped;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import org.springframework.util.StringUtils;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -232,24 +233,9 @@ public final class SkillArchive {
         return isAnchor(path) || properties.textExtensions().contains(extensionOf(path));
     }
 
-    /**
-     * 稳定去重并保持顺序，供同层目录提示使用。
-     *
-     * @param paths 路径清单
-     * @return 去重后的清单
-     */
-    static List<String> distinct(List<String> paths) {
-        Map<String, String> seen = new LinkedHashMap<>();
-        for (String path : paths) {
-            seen.putIfAbsent(path, path);
-        }
-        return List.copyOf(seen.keySet());
-    }
-
     private static String extensionOf(String path) {
-        String name = SkillPaths.fileNameOf(path);
-        int index = name.lastIndexOf('.');
-        return index < 0 ? "" : name.substring(index + 1).toLowerCase(Locale.ROOT);
+        String extension = StringUtils.getFilenameExtension(path);
+        return extension == null ? "" : extension.toLowerCase(Locale.ROOT);
     }
 
     private static String firstSegment(String path) {

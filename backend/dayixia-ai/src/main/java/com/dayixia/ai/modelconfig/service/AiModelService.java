@@ -52,24 +52,6 @@ public class AiModelService {
     private final ModelConnectivityTester connectivityTester;
 
     /**
-     * 库值转状态枚举。
-     *
-     * @param status 库值（0 / 1），可为 null
-     * @return 对应状态；入参为 null 返回 null
-     * @throws BusinessException 取值不在枚举范围
-     */
-    private static EnabledStatus statusOf(Integer status) {
-        if (status == null) {
-            return null;
-        }
-        EnabledStatus parsed = EnabledStatus.ofCode(status);
-        if (parsed == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
-        }
-        return parsed;
-    }
-
-    /**
      * 分页查询模型，支持通道、关键字与状态筛选；出参带所属通道名。
      *
      * @param query 查询条件（分页口径见 {@link PageParams#normalize(Integer, Integer)}）
@@ -79,7 +61,7 @@ public class AiModelService {
     public PageResult<ModelVO> pageModels(ModelPageQuery query) {
         PageParams params = PageParams.normalize(query.page(), query.size());
         IPage<AiModel> result = modelMapper.selectPageByCondition(new Page<>(params.page(), params.size()),
-                query.channelId(), query.keyword(), statusOf(query.status()));
+                query.channelId(), query.keyword(), EnabledStatus.ofCodeOrThrow(query.status(), "status"));
         Map<Long, String> channelNames = loadChannelNames(result.getRecords());
         List<ModelVO> list = result.getRecords().stream()
                 .map(model -> modelConverter.toVO(model, channelNames.getOrDefault(model.getChannelId(), "")))
@@ -180,7 +162,7 @@ public class AiModelService {
      */
     @Transactional
     public void changeStatus(Long id, Integer status) {
-        EnabledStatus target = statusOf(status);
+        EnabledStatus target = EnabledStatus.ofCodeOrThrow(status, "status");
         if (target == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
         }

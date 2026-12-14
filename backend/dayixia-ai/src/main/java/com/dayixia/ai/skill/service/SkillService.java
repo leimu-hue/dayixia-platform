@@ -7,11 +7,9 @@ import com.dayixia.ai.skill.api.model.*;
 import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillFile;
-import com.dayixia.ai.skill.importer.SkillPackageReader;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
 import com.dayixia.ai.skill.storage.ResourceSkillStorage;
-import com.dayixia.ai.skill.support.SkillDigest;
 import com.dayixia.ai.skill.support.SkillStorageCleaner;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageParams;
@@ -42,27 +40,7 @@ public class SkillService {
     private final SkillConverter converter;
     private final ResourceSkillStorage storage;
     private final SkillStorageCleaner storageCleaner;
-
-    private static void verify(byte[] bytes, Integer expectedSize, String expectedSha256, String path) {
-        boolean sizeMatches = expectedSize != null && expectedSize == bytes.length;
-        boolean digestMatches = expectedSha256 != null && expectedSha256.equals(SkillDigest.sha256(bytes));
-        if (!sizeMatches || !digestMatches) {
-            log.warn("Skill file integrity check failed path={} expectedSize={} actualSize={}", path, expectedSize,
-                    bytes.length);
-            throw new BusinessException(ErrorCode.SKILL_STORAGE_ERROR, path);
-        }
-    }
-
-    private static EnabledStatus statusOf(Integer status) {
-        if (status == null) {
-            return null;
-        }
-        EnabledStatus parsed = EnabledStatus.ofCode(status);
-        if (parsed == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
-        }
-        return parsed;
-    }
+    private final SkillCatalogService catalogService;
 
     private static SkillSourceType sourceTypeOf(String sourceType) {
         if (sourceType == null || sourceType.isBlank()) {
@@ -85,7 +63,8 @@ public class SkillService {
     public PageResult<SkillVO> page(SkillPageQuery query) {
         PageParams params = PageParams.normalize(query.page(), query.size());
         IPage<AiSkill> result = skillMapper.selectPageByCondition(new Page<>(params.page(), params.size()),
-                query.keyword(), statusOf(query.status()), sourceTypeOf(query.sourceType()));
+                query.keyword(), EnabledStatus.ofCodeOrThrow(query.status(), "status"),
+                sourceTypeOf(query.sourceType()));
         List<SkillVO> list = result.getRecords().stream().map(converter::toVO).toList();
         return new PageResult<>(result.getTotal(), params.page(), params.size(), list);
     }
@@ -101,7 +80,7 @@ public class SkillService {
     public SkillDetailVO detail(Long id) {
         AiSkill skill = requireSkill(id);
         List<AiSkillFile> files = fileMapper.selectBySkillId(id);
-        return converter.toDetailVO(skill, readEntry(skill), files);
+        return converter.toDetailVO(skill, catalogService.readEntry(skill), files);
     }
 
     /**
@@ -121,8 +100,8 @@ public class SkillService {
                 .filter(file -> file.getPath().equals(relativePath))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.SKILL_NOT_FOUND, relativePath));
-        byte[] bytes = storage.read(skill.getResourceId(), relativePath);
-        verify(bytes, matched.getSize(), matched.getSha256(), relativePath);
+        byte[] bytes = storage.readVerified(skill.getResourceId(), relativePath,
+                matched.getSize(), matched.getSha256());
         return new SkillResourceVO(relativePath, new String(bytes, StandardCharsets.UTF_8), bytes.length);
     }
 
@@ -159,7 +138,7 @@ public class SkillService {
      */
     @Transactional
     public void changeStatus(Long id, Integer status) {
-        EnabledStatus target = EnabledStatus.ofCode(status);
+        EnabledStatus target = EnabledStatus.ofCodeOrThrow(status, "status");
         if (target == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
         }
@@ -196,11 +175,5 @@ public class SkillService {
             throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, id);
         }
         return skill;
-    }
-
-    private String readEntry(AiSkill skill) {
-        byte[] bytes = storage.read(skill.getResourceId(), SkillPackageReader.ENTRY_FILE);
-        verify(bytes, skill.getEntrySize(), skill.getEntrySha256(), SkillPackageReader.ENTRY_FILE);
-        return new String(bytes, StandardCharsets.UTF_8);
     }
 }

@@ -1,6 +1,6 @@
 package com.dayixia.user.converter;
 
-import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.mapping.MappingSupport;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.RegisterRequest;
@@ -11,9 +11,6 @@ import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 import org.mapstruct.ReportingPolicy;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-
 /**
  * 账号实体与出入参对象转换（MapStruct）。
  *
@@ -22,12 +19,7 @@ import java.time.format.DateTimeFormatter;
  * API 文档返回库值（{@code user}/{@code admin}、{@code 0/1}）。
  */
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
-public interface UserConverter {
-
-    /**
-     * 出参时间格式：yyyy-MM-dd HH:mm:ss。
-     */
-    DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+public interface UserConverter extends MappingSupport {
 
     /**
      * 实体转当前用户资料对象。
@@ -64,19 +56,9 @@ public interface UserConverter {
     @Mapping(target = "lastLoginTime", ignore = true)
     SysUser toEntity(RegisterRequest request);
 
-    @Named("formatTime")
-    default String formatTime(LocalDateTime time) {
-        return time == null ? "" : TIME_FORMATTER.format(time);
-    }
-
     @Named("roleCode")
     default String roleCode(Role role) {
         return role == null ? null : role.code();
-    }
-
-    @Named("statusCode")
-    default Integer statusCode(EnabledStatus status) {
-        return status == null ? null : status.code();
     }
 
     @Named("avatarUrl")

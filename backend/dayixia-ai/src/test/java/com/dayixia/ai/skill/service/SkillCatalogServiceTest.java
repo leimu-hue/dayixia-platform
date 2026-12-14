@@ -23,6 +23,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -110,7 +111,8 @@ class SkillCatalogServiceTest {
         skill.setEntrySha256(SkillDigest.sha256(content));
         when(skillMapper.selectByName("admin-page-builder")).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.read(17L, "SKILL.md")).thenReturn(content);
+        when(storage.readVerified(17L, "SKILL.md", content.length, SkillDigest.sha256(content)))
+                .thenReturn(content);
         when(renderer.renderSkillContent(any())).thenReturn("<skill_content/>");
 
         String rendered = catalogService.renderForNames(
@@ -138,13 +140,14 @@ class SkillCatalogServiceTest {
         skill.setEntrySha256(SkillDigest.sha256(content));
         when(skillMapper.selectByName("admin-page-builder")).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.read(17L, "SKILL.md")).thenReturn(content);
+        when(storage.readVerified(17L, "SKILL.md", content.length, SkillDigest.sha256(content)))
+                .thenReturn(content);
 
         assertThatThrownBy(() -> catalogService.readResource("admin-page-builder", "../secret.md",
                 Set.of("admin-page-builder")))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
                         .isEqualTo(ErrorCode.SKILL_NOT_FOUND));
-        verify(storage, never()).read(17L, "../secret.md");
+        verify(storage, never()).readVerified(eq(17L), eq("../secret.md"), any(), any());
     }
 }

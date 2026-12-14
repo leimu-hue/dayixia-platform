@@ -4,12 +4,10 @@ import com.dayixia.ai.modelconfig.api.enums.Modality;
 import com.dayixia.ai.modelconfig.api.model.ModelVO;
 import com.dayixia.ai.modelconfig.entity.AiModel;
 import com.dayixia.ai.support.ExtParamsCodec;
-import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.enums.YesNo;
+import com.dayixia.common.mapping.MappingSupport;
 import org.mapstruct.*;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -20,12 +18,7 @@ import java.util.List;
  */
 @Mapper(componentModel = "spring", uses = ExtParamsCodec.class,
         injectionStrategy = InjectionStrategy.CONSTRUCTOR, unmappedTargetPolicy = ReportingPolicy.IGNORE)
-public interface AiModelConverter {
-
-    /**
-     * 出参时间格式：yyyy-MM-dd HH:mm:ss。
-     */
-    DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+public interface AiModelConverter extends MappingSupport {
 
     /**
      * 实体转模型出参。
@@ -52,15 +45,5 @@ public interface AiModelConverter {
     @Named("toBoolean")
     default boolean toBoolean(YesNo flag) {
         return flag != null && flag.isYes();
-    }
-
-    @Named("statusCode")
-    default Integer statusCode(EnabledStatus status) {
-        return status == null ? null : status.code();
-    }
-
-    @Named("formatTime")
-    default String formatTime(LocalDateTime time) {
-        return time == null ? "" : TIME_FORMATTER.format(time);
     }
 }

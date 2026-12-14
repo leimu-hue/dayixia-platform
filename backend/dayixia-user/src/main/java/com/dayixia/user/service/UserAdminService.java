@@ -38,24 +38,6 @@ public class UserAdminService {
     private final RefreshTokenService refreshTokenService;
 
     /**
-     * 库值转状态枚举。
-     *
-     * @param status 库值（0 / 1），可为 null
-     * @return 对应状态；入参为 null 返回 null
-     * @throws BusinessException 取值不在枚举范围
-     */
-    private static EnabledStatus statusOf(Integer status) {
-        if (status == null) {
-            return null;
-        }
-        EnabledStatus parsed = EnabledStatus.ofCode(status);
-        if (parsed == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
-        }
-        return parsed;
-    }
-
-    /**
      * 分页查询用户列表（不含密码），按创建时间倒序。
      *
      * @param query 查询条件（分页口径见 {@link PageParams#normalize(Integer, Integer)}）
@@ -65,7 +47,7 @@ public class UserAdminService {
     @Transactional(readOnly = true)
     public PageResult<AdminUserVO> pageUsers(UserPageQuery query) {
         PageParams params = PageParams.normalize(query.page(), query.size());
-        EnabledStatus status = statusOf(query.status());
+        EnabledStatus status = EnabledStatus.ofCodeOrThrow(query.status(), "status");
         IPage<SysUser> result = userMapper.selectPageUsers(new Page<>(params.page(), params.size()),
                 query.keyword(), status);
         List<AdminUserVO> list = result.getRecords().stream().map(userConverter::toAdminUser).toList();
@@ -83,7 +65,7 @@ public class UserAdminService {
     @CacheEvict(cacheNames = CacheNames.USER, key = "'user:' + #userId")
     @Transactional
     public void updateUserStatus(Long operatorId, Long userId, Integer status) {
-        EnabledStatus target = statusOf(status);
+        EnabledStatus target = EnabledStatus.ofCodeOrThrow(status, "status");
         if (target == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
         }

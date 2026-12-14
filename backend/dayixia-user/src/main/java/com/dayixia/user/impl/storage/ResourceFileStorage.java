@@ -10,6 +10,7 @@ import com.dayixia.user.api.model.AvatarContent;
 import com.dayixia.user.config.UserFileProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -39,14 +40,8 @@ public class ResourceFileStorage implements FileStorage {
     }
 
     private static String suffixOf(String originalFilename) {
-        if (originalFilename == null) {
-            return "";
-        }
-        int index = originalFilename.lastIndexOf('.');
-        if (index < 0 || index == originalFilename.length() - 1) {
-            return "";
-        }
-        return originalFilename.substring(index + 1).toLowerCase(Locale.ROOT);
+        String extension = StringUtils.getFilenameExtension(originalFilename);
+        return extension == null ? "" : extension.toLowerCase(Locale.ROOT);
     }
 
     @Override

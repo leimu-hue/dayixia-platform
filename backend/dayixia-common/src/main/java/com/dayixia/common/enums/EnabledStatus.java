@@ -1,6 +1,8 @@
 package com.dayixia.common.enums;
 
 import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
 
 /**
  * 启用状态（多表共用：账号、接入通道、模型）。
@@ -42,6 +44,25 @@ public enum EnabledStatus {
             }
         }
         return null;
+    }
+
+    /**
+     * 按库值解析状态，未识别取值按参数非法抛出。
+     *
+     * @param code  库值（1 / 0），可为 null
+     * @param field 出参字段名，用于构造参数非法提示
+     * @return 对应状态；入参为 null 返回 null，交调用方决定是否必填
+     * @throws BusinessException 取值不在枚举范围
+     */
+    public static EnabledStatus ofCodeOrThrow(Integer code, String field) {
+        if (code == null) {
+            return null;
+        }
+        EnabledStatus status = ofCode(code);
+        if (status == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, field);
+        }
+        return status;
     }
 
     public int code() {

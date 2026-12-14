@@ -48,6 +48,8 @@ class SkillServiceTest {
     private ResourceSkillStorage storage;
     @Mock
     private SkillStorageCleaner storageCleaner;
+    @Mock
+    private SkillCatalogService catalogService;
 
     private SkillService skillService;
 
@@ -65,7 +67,7 @@ class SkillServiceTest {
 
     @BeforeEach
     void setUp() {
-        skillService = new SkillService(skillMapper, fileMapper, converter, storage, storageCleaner);
+        skillService = new SkillService(skillMapper, fileMapper, converter, storage, storageCleaner, catalogService);
     }
 
     @Test
@@ -112,7 +114,7 @@ class SkillServiceTest {
         AiSkill skill = skill(content);
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.read(17L, "SKILL.md")).thenReturn(content);
+        when(catalogService.readEntry(skill)).thenReturn("# 指令");
 
         skillService.detail(1L);
 
@@ -125,7 +127,8 @@ class SkillServiceTest {
         AiSkill skill = skill(content);
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.read(17L, "SKILL.md")).thenReturn("tampered".getBytes(UTF_8));
+        when(catalogService.readEntry(skill))
+                .thenThrow(new BusinessException(ErrorCode.SKILL_STORAGE_ERROR, "SKILL.md"));
 
         assertThatThrownBy(() -> skillService.detail(1L))
                 .isInstanceOf(BusinessException.class)
@@ -143,7 +146,8 @@ class SkillServiceTest {
         file.setSha256(SkillDigest.sha256(content));
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of(file));
-        when(storage.read(17L, "references/table.md")).thenReturn(content);
+        when(storage.readVerified(17L, "references/table.md", content.length, SkillDigest.sha256(content)))
+                .thenReturn(content);
 
         SkillResourceVO vo = skillService.readResource(1L, "/references/table.md");
 

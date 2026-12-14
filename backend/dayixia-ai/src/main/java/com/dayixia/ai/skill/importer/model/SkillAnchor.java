@@ -18,13 +18,4 @@ import java.util.List;
  */
 public record SkillAnchor(String rootPath, String sourcePath, String name, int fileCount,
                           SkillCandidateStatus status, String message, List<SkillImportWarningVO> warnings) {
-
-    /**
-     * 是否可提交。
-     *
-     * @return 说明文件可解析时为 true
-     */
-    public boolean isReady() {
-        return status == SkillCandidateStatus.READY;
-    }
 }

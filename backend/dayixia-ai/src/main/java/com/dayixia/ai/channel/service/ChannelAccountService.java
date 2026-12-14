@@ -67,7 +67,7 @@ public class ChannelAccountService {
     @Transactional(readOnly = true)
     public PageResult<ChannelAccountVO> page(ChannelAccountPageQuery query) {
         PageParams params = PageParams.normalize(query.page(), query.size());
-        EnabledStatus status = parseStatus(query.status());
+        EnabledStatus status = EnabledStatus.ofCodeOrThrow(query.status(), "status");
         ChannelType channelType = null;
         if (query.channelType() != null && !query.channelType().isBlank()) {
             ChannelTypeDescriptor descriptor = requireType(query.channelType());
@@ -198,7 +198,7 @@ public class ChannelAccountService {
      */
     @Transactional
     public void changeStatus(Long id, Integer status) {
-        EnabledStatus target = parseStatus(status);
+        EnabledStatus target = EnabledStatus.ofCodeOrThrow(status, "status");
         if (target == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
         }
@@ -335,17 +335,6 @@ public class ChannelAccountService {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "keyword");
         }
         return normalized;
-    }
-
-    private EnabledStatus parseStatus(Integer status) {
-        if (status == null) {
-            return null;
-        }
-        EnabledStatus parsed = EnabledStatus.ofCode(status);
-        if (parsed == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
-        }
-        return parsed;
     }
 
     private String applyCredential(Map<String, String> credential, ChannelTypeDescriptor descriptor) {

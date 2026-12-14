@@ -9,11 +9,9 @@ import com.dayixia.ai.skill.importer.SkillPackageReader;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
 import com.dayixia.ai.skill.storage.ResourceSkillStorage;
-import com.dayixia.ai.skill.support.SkillDigest;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,7 +25,6 @@ import java.util.regex.Pattern;
  * <p>挂载集合由智能体模块传入，本类只做「已挂载 + 已启用 + 未删除」校验；
  * 不缓存正文，覆盖导入后下一次读取立即生效。
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SkillCatalogService {
@@ -50,16 +47,6 @@ public class SkillCatalogService {
     private final ResourceSkillStorage storage;
     private final SkillConverter converter;
     private final SkillContentRenderer renderer;
-
-    private static void verify(byte[] bytes, Integer expectedSize, String expectedSha256, String path) {
-        boolean sizeMatches = expectedSize != null && expectedSize == bytes.length;
-        boolean digestMatches = expectedSha256 != null && expectedSha256.equals(SkillDigest.sha256(bytes));
-        if (!sizeMatches || !digestMatches) {
-            log.warn("Skill file integrity check failed path={} expectedSize={} actualSize={}", path, expectedSize,
-                    bytes.length);
-            throw new BusinessException(ErrorCode.SKILL_STORAGE_ERROR, path);
-        }
-    }
 
     private static String normalizeResourcePath(String path) {
         if (path == null || path.isBlank() || path.length() > MAX_RESOURCE_PATH_LENGTH) {
@@ -167,8 +154,8 @@ public class SkillCatalogService {
                 .filter(file -> relativePath.equals(file.getPath()))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.SKILL_NOT_FOUND, relativePath));
-        byte[] bytes = storage.read(definition.skill().getResourceId(), relativePath);
-        verify(bytes, matched.getSize(), matched.getSha256(), relativePath);
+        byte[] bytes = storage.readVerified(definition.skill().getResourceId(), relativePath,
+                matched.getSize(), matched.getSha256());
         return new String(bytes, StandardCharsets.UTF_8);
     }
 
@@ -179,8 +166,8 @@ public class SkillCatalogService {
      * @return 正文文本
      */
     public String readEntry(AiSkill skill) {
-        byte[] bytes = storage.read(skill.getResourceId(), SkillPackageReader.ENTRY_FILE);
-        verify(bytes, skill.getEntrySize(), skill.getEntrySha256(), SkillPackageReader.ENTRY_FILE);
+        byte[] bytes = storage.readVerified(skill.getResourceId(), SkillPackageReader.ENTRY_FILE,
+                skill.getEntrySize(), skill.getEntrySha256());
         return new String(bytes, StandardCharsets.UTF_8);
     }
 }

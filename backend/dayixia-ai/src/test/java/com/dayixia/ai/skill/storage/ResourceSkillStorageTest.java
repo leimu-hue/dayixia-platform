@@ -2,6 +2,9 @@ package com.dayixia.ai.skill.storage;
 
 import com.dayixia.ai.skill.config.SkillStorageProperties;
 import com.dayixia.ai.skill.domain.StoredPackage;
+import com.dayixia.ai.skill.support.SkillDigest;
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
 import com.dayixia.fileresource.api.ResourceStore;
 import com.dayixia.fileresource.api.enums.CleanupReason;
 import com.dayixia.fileresource.api.model.ResourceDraft;
@@ -21,6 +24,7 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -104,6 +108,27 @@ class ResourceSkillStorageTest {
 
         assertThat(storage.read(RESOURCE_ID, "references/guide.md"))
                 .isEqualTo("guide".getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void readVerified_returnsContentWhenSizeAndDigestMatch() {
+        byte[] body = "body".getBytes(StandardCharsets.UTF_8);
+        byte[] zipBytes = archive(Map.of("SKILL.md", "body"));
+        when(resourceStore.openRead(RESOURCE_ID)).thenReturn(new ByteArrayInputStream(zipBytes));
+
+        assertThat(storage.readVerified(RESOURCE_ID, "SKILL.md", body.length, SkillDigest.sha256(body)))
+                .isEqualTo(body);
+    }
+
+    @Test
+    void readVerified_rejectsTamperedContent() {
+        byte[] zipBytes = archive(Map.of("SKILL.md", "body"));
+        when(resourceStore.openRead(RESOURCE_ID)).thenReturn(new ByteArrayInputStream(zipBytes));
+
+        assertThatThrownBy(() -> storage.readVerified(RESOURCE_ID, "SKILL.md", 4, SkillDigest.sha256("other")))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
+                        .isEqualTo(ErrorCode.SKILL_STORAGE_ERROR));
     }
 
     @Test

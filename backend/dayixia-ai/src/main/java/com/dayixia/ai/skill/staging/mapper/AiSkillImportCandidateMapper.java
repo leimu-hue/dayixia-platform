@@ -52,18 +52,6 @@ public interface AiSkillImportCandidateMapper extends BaseMapper<AiSkillImportCa
     }
 
     /**
-     * 按批次查询全部候选（重新同步等需要全量判定的场景）。
-     *
-     * @param batchId 批次标识
-     * @return 候选清单，按主键升序
-     */
-    default List<AiSkillImportCandidate> selectAllByBatchId(String batchId) {
-        return selectList(Wrappers.<AiSkillImportCandidate>lambdaQuery()
-                .eq(AiSkillImportCandidate::getBatchId, batchId)
-                .orderByAsc(AiSkillImportCandidate::getId));
-    }
-
-    /**
      * 回写单项提交结果，供部分成功批次刷新页面后定位失败项。
      *
      * @param batchId   批次标识

@@ -8,11 +8,9 @@ import com.dayixia.ai.skill.api.model.SkillVO;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillFile;
 import com.dayixia.ai.skill.support.SkillMetadataCodec;
-import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.mapping.MappingSupport;
 import org.mapstruct.*;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -23,12 +21,7 @@ import java.util.List;
  */
 @Mapper(componentModel = "spring", uses = SkillMetadataCodec.class,
         injectionStrategy = InjectionStrategy.CONSTRUCTOR, unmappedTargetPolicy = ReportingPolicy.IGNORE)
-public interface SkillConverter {
-
-    /**
-     * 出参时间格式：yyyy-MM-dd HH:mm:ss。
-     */
-    DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+public interface SkillConverter extends MappingSupport {
 
     /**
      * 实体转技能摘要。
@@ -75,18 +68,8 @@ public interface SkillConverter {
      */
     SkillCatalogItemVO toCatalogItem(AiSkill skill);
 
-    @Named("statusCode")
-    default Integer statusCode(EnabledStatus status) {
-        return status == null ? null : status.code();
-    }
-
     @Named("sourceCode")
     default String sourceCode(SkillSourceType sourceType) {
         return sourceType == null ? null : sourceType.code();
-    }
-
-    @Named("formatTime")
-    default String formatTime(LocalDateTime time) {
-        return time == null ? "" : TIME_FORMATTER.format(time);
     }
 }

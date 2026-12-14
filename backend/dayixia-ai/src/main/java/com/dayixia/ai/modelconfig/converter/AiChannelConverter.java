@@ -4,11 +4,8 @@ import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
 import com.dayixia.ai.modelconfig.api.model.ChannelVO;
 import com.dayixia.ai.modelconfig.entity.AiChannel;
 import com.dayixia.ai.support.ExtParamsCodec;
-import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.mapping.MappingSupport;
 import org.mapstruct.*;
-
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 
 /**
  * 接入通道实体与出参转换（MapStruct）。
@@ -19,12 +16,7 @@ import java.time.format.DateTimeFormatter;
  */
 @Mapper(componentModel = "spring", uses = ExtParamsCodec.class,
         injectionStrategy = InjectionStrategy.CONSTRUCTOR, unmappedTargetPolicy = ReportingPolicy.IGNORE)
-public interface AiChannelConverter {
-
-    /**
-     * 出参时间格式：yyyy-MM-dd HH:mm:ss。
-     */
-    DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+public interface AiChannelConverter extends MappingSupport {
 
     /**
      * 实体转通道出参。
@@ -45,18 +37,8 @@ public interface AiChannelConverter {
     @Mapping(target = "updateTime", source = "channel.updateTime", qualifiedByName = "formatTime")
     ChannelVO toVO(AiChannel channel, String apiKeyMasked, boolean apiKeyConfigured, int modelCount);
 
-    @Named("formatTime")
-    default String formatTime(LocalDateTime time) {
-        return time == null ? "" : TIME_FORMATTER.format(time);
-    }
-
     @Named("protocolName")
     default String protocolName(ModelProtocol protocol) {
         return protocol == null ? null : protocol.name();
-    }
-
-    @Named("statusCode")
-    default Integer statusCode(EnabledStatus status) {
-        return status == null ? null : status.code();
     }
 }

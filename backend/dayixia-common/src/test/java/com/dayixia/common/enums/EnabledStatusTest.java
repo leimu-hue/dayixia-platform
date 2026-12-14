@@ -1,8 +1,11 @@
 package com.dayixia.common.enums;
 
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 启用状态枚举的库值映射测试。
@@ -33,5 +36,20 @@ class EnabledStatusTest {
     void isEnabled_onlyForEnabled() {
         assertThat(EnabledStatus.ENABLED.isEnabled()).isTrue();
         assertThat(EnabledStatus.DISABLED.isEnabled()).isFalse();
+    }
+
+    @Test
+    void ofCodeOrThrow_keepsNullAndUnknownSemantics() {
+        assertThat(EnabledStatus.ofCodeOrThrow(null, "status")).isNull();
+        assertThat(EnabledStatus.ofCodeOrThrow(1, "status")).isSameAs(EnabledStatus.ENABLED);
+        assertThat(EnabledStatus.ofCodeOrThrow(0, "status")).isSameAs(EnabledStatus.DISABLED);
+    }
+
+    @Test
+    void ofCodeOrThrow_unknownValueIsParamInvalid() {
+        assertThatThrownBy(() -> EnabledStatus.ofCodeOrThrow(2, "status"))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
+                        .isEqualTo(ErrorCode.PARAM_INVALID));
     }
 }

@@ -18,10 +18,6 @@ public record SkillStorageProperties(String relativePath) {
         return new ResourceLocation(relativePath + "/version");
     }
 
-    public ResourceLocation packageLocation() {
-        return new ResourceLocation(relativePath + "/package");
-    }
-
     public ResourceLocation stagingLocation() {
         return new ResourceLocation(relativePath + "/staging");
     }

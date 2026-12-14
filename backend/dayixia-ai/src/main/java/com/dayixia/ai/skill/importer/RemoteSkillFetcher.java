@@ -5,6 +5,7 @@ import com.dayixia.ai.skill.config.SkillImportProperties;
 import com.dayixia.ai.skill.domain.SkillSourceDownload;
 import com.dayixia.ai.skill.domain.SkillSourceLocation;
 import com.dayixia.ai.skill.domain.SkillSourcePayload;
+import com.dayixia.ai.skill.support.LimitedCopy;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
@@ -43,10 +44,6 @@ public class RemoteSkillFetcher {
      * 成功响应码。
      */
     private static final int OK = 200;
-    /**
-     * 落盘缓冲区大小。
-     */
-    private static final int BUFFER_SIZE = 8 * 1024;
 
     private final HttpClient httpClient;
     private final SkillImportProperties properties;
@@ -129,7 +126,8 @@ public class RemoteSkillFetcher {
      */
     private long zipball(GHRepository repository, String ref, OutputStream target, String name) {
         try {
-            return repository.readZip(input -> copyLimited(input, target), ref);
+            return repository.readZip(input -> LimitedCopy.copy(input, target, properties.maxPackageSize().toBytes()),
+                    ref);
         } catch (IOException e) {
             throw failed(e, name);
         }
@@ -176,7 +174,7 @@ public class RemoteSkillFetcher {
                     if (declaredLength > properties.maxPackageSize().toBytes()) {
                         throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
                     }
-                    return copyLimited(body, target);
+                    return LimitedCopy.copy(body, target, properties.maxPackageSize().toBytes());
                 }
             } catch (HttpTimeoutException e) {
                 throw new BusinessException(ErrorCode.SKILL_IMPORT_TIMEOUT, e);
@@ -188,20 +186,5 @@ public class RemoteSkillFetcher {
             }
         }
         throw new BusinessException(ErrorCode.SKILL_SOURCE_FORBIDDEN, "redirects");
-    }
-
-    private long copyLimited(InputStream body, OutputStream output) throws IOException {
-        long limit = properties.maxPackageSize().toBytes();
-        long total = 0;
-        byte[] buffer = new byte[BUFFER_SIZE];
-        int read;
-        while ((read = body.read(buffer)) > 0) {
-            total += read;
-            if (total > limit) {
-                throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
-            }
-            output.write(buffer, 0, read);
-        }
-        return total;
     }
 }

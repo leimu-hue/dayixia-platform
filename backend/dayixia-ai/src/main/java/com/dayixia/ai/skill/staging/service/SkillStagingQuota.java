@@ -30,7 +30,7 @@ public class SkillStagingQuota {
                 || reservations.containsKey(batchId)) {
             throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
         }
-        long committed = resourceStore.sumSize(storageProperties.stagingLocation());
+        long committed = utilizedBytes();
         if (committed > maxTotalBytes) {
             throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
         }

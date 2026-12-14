@@ -5,11 +5,9 @@ import com.dayixia.ai.channel.api.model.BoundAgentSummary;
 import com.dayixia.ai.channel.api.model.ChannelAccountVO;
 import com.dayixia.ai.channel.api.model.ChannelTypeDescriptor;
 import com.dayixia.ai.channel.entity.AiChannelAccount;
-import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.common.mapping.MappingSupport;
 import org.mapstruct.*;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 /**
@@ -19,12 +17,7 @@ import java.util.Map;
  */
 @Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR,
         unmappedTargetPolicy = ReportingPolicy.IGNORE)
-public interface ChannelAccountConverter {
-
-    /**
-     * 出参时间格式：yyyy-MM-dd HH:mm:ss。
-     */
-    DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+public interface ChannelAccountConverter extends MappingSupport {
 
     /**
      * 实体转渠道账号出参。
@@ -52,16 +45,6 @@ public interface ChannelAccountConverter {
     ChannelAccountVO toVO(AiChannelAccount account, ChannelTypeDescriptor descriptor,
                           boolean credentialConfigured, Map<String, Object> extParams,
                           boolean bound, BoundAgentSummary boundAgent);
-
-    @Named("formatTime")
-    default String formatTime(LocalDateTime time) {
-        return time == null ? "" : TIME_FORMATTER.format(time);
-    }
-
-    @Named("statusCode")
-    default Integer statusCode(EnabledStatus status) {
-        return status == null ? null : status.code();
-    }
 
     @Named("channelTypeCode")
     default String channelTypeCode(ChannelType type) {

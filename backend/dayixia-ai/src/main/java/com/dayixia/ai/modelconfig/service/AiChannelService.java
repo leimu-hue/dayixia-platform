@@ -42,24 +42,6 @@ public class AiChannelService {
     private final ExtParamsCodec extParamsCodec;
 
     /**
-     * 库值转状态枚举。
-     *
-     * @param status 库值（0 / 1），可为 null
-     * @return 对应状态；入参为 null 返回 null
-     * @throws BusinessException 取值不在枚举范围
-     */
-    private static EnabledStatus statusOf(Integer status) {
-        if (status == null) {
-            return null;
-        }
-        EnabledStatus parsed = EnabledStatus.ofCode(status);
-        if (parsed == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
-        }
-        return parsed;
-    }
-
-    /**
      * 查询全部通道，按品牌、排序值、ID 升序，含模型数量与脱敏密钥。
      *
      * @return 通道出参列表
@@ -170,7 +152,7 @@ public class AiChannelService {
      */
     @Transactional
     public void changeStatus(Long id, Integer status) {
-        EnabledStatus target = statusOf(status);
+        EnabledStatus target = EnabledStatus.ofCodeOrThrow(status, "status");
         if (target == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
         }
