@@ -2,6 +2,7 @@ package com.dayixia.ai.modelconfig.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.dayixia.ai.modelconfig.api.ModelReferenceChecker;
 import com.dayixia.ai.modelconfig.api.enums.ConnectivityCategory;
 import com.dayixia.ai.modelconfig.api.enums.Modality;
 import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
@@ -51,13 +52,15 @@ class AiModelServiceTest {
     private ExtParamsCodec extParamsCodec;
     @Mock
     private ModelConnectivityTester connectivityTester;
+    @Mock
+    private ModelReferenceChecker modelReferenceChecker;
 
     private AiModelService modelService;
 
     @BeforeEach
     void setUp() {
         modelService = new AiModelService(modelMapper, channelMapper, modelConverter, extParamsCodec,
-                connectivityTester);
+                connectivityTester, modelReferenceChecker);
     }
 
     @Test

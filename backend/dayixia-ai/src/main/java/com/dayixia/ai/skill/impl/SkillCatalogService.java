@@ -1,5 +1,8 @@
-package com.dayixia.ai.skill.service;
+package com.dayixia.ai.skill.impl;
 
+import com.dayixia.ai.skill.api.SkillAvailabilityChecker;
+import com.dayixia.ai.skill.api.SkillCatalog;
+import com.dayixia.ai.skill.api.model.SkillAvailability;
 import com.dayixia.ai.skill.api.model.SkillCatalogItemVO;
 import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.domain.SkillDefinition;
@@ -8,6 +11,7 @@ import com.dayixia.ai.skill.entity.AiSkillFile;
 import com.dayixia.ai.skill.importer.SkillPackageReader;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
+import com.dayixia.ai.skill.service.SkillContentRenderer;
 import com.dayixia.ai.skill.storage.ResourceSkillStorage;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
@@ -17,17 +21,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+
 import java.util.regex.Pattern;
 
 /**
- * 技能运行契约：目录、按名称加载、资源读取、显式点名注入。
+ * 技能运行契约与可用性查询实现：目录、按名称加载、资源读取、显式点名注入与引用锁。
  *
  * <p>挂载集合由智能体模块传入，本类只做「已挂载 + 已启用 + 未删除」校验；
  * 不缓存正文，覆盖导入后下一次读取立即生效。
  */
 @Service
 @RequiredArgsConstructor
-public class SkillCatalogService {
+public class SkillCatalogService implements SkillCatalog, SkillAvailabilityChecker {
 
     /**
      * 技能名称格式：小写 kebab-case。
@@ -70,6 +75,7 @@ public class SkillCatalogService {
      * @param mountedNames 当前智能体的挂载技能名集合
      * @return 目录条目，按排序值、名称升序；挂载集合为空返回空列表
      */
+    @Override
     @Transactional(readOnly = true)
     public List<SkillCatalogItemVO> listEnabled(Collection<String> mountedNames) {
         if (mountedNames == null || mountedNames.isEmpty()) {
@@ -86,6 +92,7 @@ public class SkillCatalogService {
      * @param mountedNames 当前智能体的挂载技能名集合
      * @return 目录文本；无可用技能返回空串
      */
+    @Override
     public String renderCatalog(Collection<String> mountedNames) {
         return renderer.renderCatalog(listEnabled(mountedNames));
     }
@@ -123,6 +130,7 @@ public class SkillCatalogService {
      * @return 拼接后的指令块；空列表返回空串
      * @throws BusinessException 数量超限或任一技能不可用（不静默跳过）
      */
+    @Override
     public String renderForNames(Collection<String> names, Collection<String> mountedNames) {
         if (names == null || names.isEmpty()) {
             return "";
@@ -147,6 +155,7 @@ public class SkillCatalogService {
      * @return 资源文本
      * @throws BusinessException 技能不可用、路径非法、资源不存在或文件校验失败
      */
+    @Override
     public String readResource(String name, String path, Collection<String> mountedNames) {
         SkillDefinition definition = loadEnabled(name, mountedNames);
         String relativePath = normalizeResourcePath(path);
@@ -159,13 +168,39 @@ public class SkillCatalogService {
         return new String(bytes, StandardCharsets.UTF_8);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, SkillAvailability> checkByIds(Collection<Long> skillIds) {
+        if (skillIds == null || skillIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, SkillAvailability> result = new HashMap<>();
+        for (AiSkill skill : skillMapper.selectAvailabilityByIds(skillIds)) {
+            result.put(skill.getId(),
+                    new SkillAvailability(skill.getId(), skill.getName(), skill.isEnabled()));
+        }
+        return result;
+    }
+
+    @Override
+    public void lockForReference(Collection<Long> skillIds) {
+        if (skillIds == null || skillIds.isEmpty()) {
+            return;
+        }
+        skillIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .forEach(skillMapper::lockById);
+    }
+
     /**
      * 读取技能入口正文并校验大小与摘要。
      *
      * @param skill 技能元数据
      * @return 正文文本
      */
-    public String readEntry(AiSkill skill) {
+    private String readEntry(AiSkill skill) {
         byte[] bytes = storage.readVerified(skill.getResourceId(), SkillPackageReader.ENTRY_FILE,
                 skill.getEntrySize(), skill.getEntrySha256());
         return new String(bytes, StandardCharsets.UTF_8);

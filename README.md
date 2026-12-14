@@ -126,7 +126,7 @@ cp .env.example .env
 
 ### 3. 启动后端
 
-要求 JDK 17+、Maven 3.6+。
+要求 JDK 21+、Maven 3.6+。
 
 ```bash
 cd backend

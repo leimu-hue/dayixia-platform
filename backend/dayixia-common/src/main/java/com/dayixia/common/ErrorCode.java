@@ -29,6 +29,30 @@ public enum ErrorCode {
      */
     FILE_SIZE_EXCEEDED(40003, HttpStatus.BAD_REQUEST),
     /**
+     * 智能体工具不存在。
+     */
+    AGENT_TOOL_UNKNOWN(40004, HttpStatus.BAD_REQUEST),
+    /**
+     * 工作区路径不合法。
+     */
+    AGENT_WORKSPACE_PATH_INVALID(40005, HttpStatus.BAD_REQUEST),
+    /**
+     * 文件匹配模式不合法。
+     */
+    AGENT_TOOL_GLOB_INVALID(40006, HttpStatus.BAD_REQUEST),
+    /**
+     * 搜索模式不合法。
+     */
+    AGENT_TOOL_PATTERN_INVALID(40007, HttpStatus.BAD_REQUEST),
+    /**
+     * 待替换文本不能为空。
+     */
+    AGENT_TOOL_EDIT_EMPTY_OLD(40008, HttpStatus.BAD_REQUEST),
+    /**
+     * 智能体必须绑定模型。
+     */
+    AGENT_MODEL_REQUIRED(40009, HttpStatus.BAD_REQUEST),
+    /**
      * 渠道类型不支持。
      */
     CHANNEL_TYPE_INVALID(40010, HttpStatus.BAD_REQUEST),
@@ -36,6 +60,18 @@ public enum ErrorCode {
      * 渠道凭证不合法。
      */
     CHANNEL_CREDENTIAL_INVALID(40011, HttpStatus.BAD_REQUEST),
+    /**
+     * 默认模型必须属于已绑定模型集合。
+     */
+    AGENT_DEFAULT_MODEL_INVALID(40012, HttpStatus.BAD_REQUEST),
+    /**
+     * 工具组未完整选择。
+     */
+    AGENT_TOOL_GROUP_INCOMPLETE(40013, HttpStatus.BAD_REQUEST),
+    /**
+     * 工具需要沙箱但沙箱未开通。
+     */
+    AGENT_TOOL_SANDBOX_UNAVAILABLE(40014, HttpStatus.BAD_REQUEST),
     /**
      * 未登录或登录凭证无效。
      */
@@ -97,6 +133,14 @@ public enum ErrorCode {
      */
     AGENT_NOT_FOUND(40406, HttpStatus.NOT_FOUND),
     /**
+     * 渠道账号未绑定智能体。
+     */
+    AGENT_NOT_BOUND(40407, HttpStatus.NOT_FOUND),
+    /**
+     * 文件不存在。
+     */
+    AGENT_TOOL_FILE_NOT_FOUND(40408, HttpStatus.NOT_FOUND),
+    /**
      * 渠道账号不存在。
      */
     CHANNEL_ACCOUNT_NOT_FOUND(40409, HttpStatus.NOT_FOUND),
@@ -128,6 +172,10 @@ public enum ErrorCode {
      * 技能名称已存在。
      */
     SKILL_NAME_EXISTS(40906, HttpStatus.CONFLICT),
+    /**
+     * 智能体名称已存在。
+     */
+    AGENT_NAME_EXISTS(40907, HttpStatus.CONFLICT),
     /**
      * 渠道账号绑定冲突。
      */
@@ -201,6 +249,46 @@ public enum ErrorCode {
      */
     AGENT_MODEL_UNAVAILABLE(42216, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
+     * 智能体挂载的技能不可用。
+     */
+    AGENT_SKILL_NOT_AVAILABLE(42217, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 智能体挂载的技能全部不可用。
+     */
+    AGENT_SKILL_ALL_UNAVAILABLE(42218, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 被渠道账号绑定的智能体不能停用或删除。
+     */
+    AGENT_CHANNEL_BOUND_PROTECTED(42219, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 模型已被智能体使用，不能停用或删除。
+     */
+    AI_MODEL_IN_USE_BY_AGENT(42220, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 技能已被智能体挂载，不能停用或删除。
+     */
+    SKILL_IN_USE_BY_AGENT(42221, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 文件超过大小限制。
+     */
+    AGENT_TOOL_FILE_TOO_LARGE(42222, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 不支持二进制文件。
+     */
+    AGENT_TOOL_BINARY_UNSUPPORTED(42223, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 未找到待替换文本。
+     */
+    AGENT_TOOL_EDIT_NO_MATCH(42224, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 待替换文本出现多次。
+     */
+    AGENT_TOOL_EDIT_MULTIPLE_MATCH(42225, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 正则扫描超时。
+     */
+    AGENT_TOOL_REGEX_TIMEOUT(42226, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
      * 渠道账号已被智能体绑定。
      */
     CHANNEL_ACCOUNT_BOUND(42227, HttpStatus.UNPROCESSABLE_CONTENT),
@@ -248,6 +336,10 @@ public enum ErrorCode {
      * 渠道凭证加解密失败。
      */
     CHANNEL_CREDENTIAL_CIPHER_ERROR(50003, HttpStatus.INTERNAL_SERVER_ERROR),
+    /**
+     * 工作区操作失败。
+     */
+    AGENT_WORKSPACE_ERROR(50004, HttpStatus.INTERNAL_SERVER_ERROR),
     /**
      * 技能导入失败（上游错误、网络或 TLS 失败）。
      */

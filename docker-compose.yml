@@ -44,6 +44,7 @@ services:
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       FILE_RESOURCE_LOCAL_ROOT: ${FILE_RESOURCE_LOCAL_ROOT:-/app/data/file-resources}
       FILE_RESOURCE_CLEANUP_ENABLED: ${FILE_RESOURCE_CLEANUP_ENABLED:-true}
+      AGENT_WORKSPACE_ROOT: ${AGENT_WORKSPACE_ROOT:-/app/data/workspaces}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       LOG_PATH: /app/logs
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75}
@@ -51,6 +52,8 @@ services:
       - app-logs:/app/logs
       # 所有头像、技能版本与暂存资源共用此持久化卷
       - app-file-resources:/app/data/file-resources
+      # 智能体会话工作区：{root}/{userId}/{sessionId}
+      - app-agent-workspaces:/app/data/workspaces
     ports:
       - "8080:8080"
     # 就绪探针通过后才接流量，避免半初始化服务对外提供能力
@@ -75,3 +78,4 @@ volumes:
   mysql-data:
   app-logs:
   app-file-resources:
+  app-agent-workspaces:

@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  * 智能体模型关系表实体（ai_agent_model）。
  *
  * <p>属于智能体领域：渠道绑定关系本身只存 agentId / channelAccountId，不存模型。
- * 当前最小实现只映射绑定前置校验所需的默认模型查询，完整能力挂载由智能体专题补齐。
+ * 默认模型标记在未删除记录内唯一，由生成列条件唯一约束保证。
  */
 @Getter
 @Setter

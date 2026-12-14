@@ -2,12 +2,14 @@ package com.dayixia.ai.skill.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.dayixia.ai.skill.api.SkillReferenceChecker;
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.api.model.SkillPageQuery;
 import com.dayixia.ai.skill.api.model.SkillResourceVO;
 import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillFile;
+import com.dayixia.ai.skill.importer.SkillPackageReader;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
 import com.dayixia.ai.skill.storage.ResourceSkillStorage;
@@ -49,7 +51,7 @@ class SkillServiceTest {
     @Mock
     private SkillStorageCleaner storageCleaner;
     @Mock
-    private SkillCatalogService catalogService;
+    private SkillReferenceChecker skillReferenceChecker;
 
     private SkillService skillService;
 
@@ -67,7 +69,8 @@ class SkillServiceTest {
 
     @BeforeEach
     void setUp() {
-        skillService = new SkillService(skillMapper, fileMapper, converter, storage, storageCleaner, catalogService);
+        skillService = new SkillService(skillMapper, fileMapper, converter, storage, storageCleaner,
+                skillReferenceChecker);
     }
 
     @Test
@@ -114,7 +117,8 @@ class SkillServiceTest {
         AiSkill skill = skill(content);
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(catalogService.readEntry(skill)).thenReturn("# 指令");
+        when(storage.readVerified(17L, SkillPackageReader.ENTRY_FILE, content.length,
+                SkillDigest.sha256(content))).thenReturn(content);
 
         skillService.detail(1L);
 
@@ -127,7 +131,8 @@ class SkillServiceTest {
         AiSkill skill = skill(content);
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(catalogService.readEntry(skill))
+        when(storage.readVerified(17L, SkillPackageReader.ENTRY_FILE, content.length,
+                SkillDigest.sha256(content)))
                 .thenThrow(new BusinessException(ErrorCode.SKILL_STORAGE_ERROR, "SKILL.md"));
 
         assertThatThrownBy(() -> skillService.detail(1L))

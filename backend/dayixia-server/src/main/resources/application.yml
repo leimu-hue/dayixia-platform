@@ -108,6 +108,25 @@ dayixia:
     connectivity:
       # 单次连通性测试总超时
       timeout: 10s
+    agent:
+      workspace:
+        # 会话工作区根目录：{root}/{userId}/{sessionId}
+        root: ${AGENT_WORKSPACE_ROOT:./data/workspaces}
+    tool:
+      # 单次读写文件上限
+      max-file-size: 1MB
+      # 读取默认 / 最大行数
+      max-read-lines: 400
+      # 单次搜索最多扫描文件数
+      max-search-files: 2000
+      # 单次最多返回结果数
+      max-results: 200
+      # 列目录最大深度
+      max-list-depth: 3
+      # 正则模式最大长度
+      regex-max-length: 200
+      # 单次 grep 扫描截止时间（RE2/J 线性匹配，不需要单次匹配超时线程）
+      regex-timeout: 200ms
     skill:
       import:
         # 上传包 / 远程下载总大小上限

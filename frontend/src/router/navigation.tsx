@@ -3,6 +3,7 @@ import {
   ClusterOutlined,
   DeploymentUnitOutlined,
   HomeOutlined,
+  RobotOutlined,
   TeamOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons'
@@ -30,6 +31,8 @@ const adminUsersPage = lazyPage(() => import('@/pages/admin/AdminUsersPage'))
 const modelConfigPage = lazyPage(() => import('@/pages/admin/model-config/ModelConfigPage'))
 const skillConfigPage = lazyPage(() => import('@/pages/admin/skill-config/SkillConfigPage'))
 const channelConfigPage = lazyPage(() => import('@/pages/admin/channel-config/ChannelConfigPage'))
+const agentConfigPage = lazyPage(() => import('@/pages/admin/agent-config/AgentConfigPage'))
+const agentDetailPage = lazyPage(() => import('@/pages/admin/agent-config/AgentDetailPage'))
 
 /**
  * 导航配置：菜单与路由的唯一事实来源。
@@ -100,6 +103,20 @@ export const NAV_ITEMS: NavItem[] = [
     icon: <ClusterOutlined />,
     ...channelConfigPage,
     roles: [NavRole.Admin],
+  },
+  {
+    path: '/admin/agents',
+    name: '智能体管理',
+    icon: <RobotOutlined />,
+    ...agentConfigPage,
+    roles: [NavRole.Admin],
+  },
+  {
+    path: '/admin/agents/:id',
+    name: '智能体详情',
+    ...agentDetailPage,
+    roles: [NavRole.Admin],
+    hidden: true,
   },
   {
     path: '/projects',

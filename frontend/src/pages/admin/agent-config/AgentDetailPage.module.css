@@ -1,0 +1,66 @@
+/*
+ * 智能体详情的版面样式：标题区、分组卡片与提示词展示。
+ */
+.page {
+  box-sizing: border-box;
+  padding: 24px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.icon {
+  flex: none;
+  font-size: 40px;
+  line-height: 1;
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.subtitle {
+  margin: 6px 0 0;
+}
+
+.section {
+  margin-top: 16px;
+}
+
+.prompt {
+  margin: 0;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--ant-color-fill-quaternary);
+  border-radius: var(--ant-border-radius);
+  font-size: 13px;
+}
+
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 16px;
+  }
+
+  .head {
+    flex-direction: column;
+  }
+}

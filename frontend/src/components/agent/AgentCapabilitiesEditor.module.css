@@ -1,0 +1,16 @@
+/*
+ * 能力挂载：技能与工具分开展示，各自滚动，避免其中一个变多后把表单拉得很长。
+ */
+.pane {
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}

@@ -16,6 +16,47 @@ import java.util.Map;
 public interface AiAgentBindingMapper extends BaseMapper<AiAgentBinding> {
 
     /**
+     * 判断智能体是否存在有效渠道绑定。
+     *
+     * @param agentId 智能体 ID
+     * @return 存在有效绑定返回 true
+     */
+    default boolean existsActiveByAgentId(Long agentId) {
+        return selectCount(new LambdaQueryWrapper<AiAgentBinding>()
+                .eq(AiAgentBinding::getAgentId, agentId)) > 0;
+    }
+
+    /**
+     * 批量查询存在有效绑定的智能体 ID。
+     *
+     * @param agentIds 智能体 ID 集合
+     * @return 存在有效绑定的智能体 ID
+     */
+    default List<Long> selectBoundAgentIds(Collection<Long> agentIds) {
+        if (agentIds == null || agentIds.isEmpty()) {
+            return List.of();
+        }
+        return selectList(new LambdaQueryWrapper<AiAgentBinding>()
+                .select(AiAgentBinding::getAgentId)
+                .in(AiAgentBinding::getAgentId, agentIds)
+                .groupBy(AiAgentBinding::getAgentId))
+                .stream()
+                .map(AiAgentBinding::getAgentId)
+                .toList();
+    }
+
+    /**
+     * 统计智能体的有效渠道绑定数，用于停用 / 删除保护。
+     *
+     * @param agentId 智能体 ID
+     * @return 有效绑定数
+     */
+    default long countActiveByAgentId(Long agentId) {
+        return selectCount(new LambdaQueryWrapper<AiAgentBinding>()
+                .eq(AiAgentBinding::getAgentId, agentId));
+    }
+
+    /**
      * 查询渠道账号的当前有效绑定。
      *
      * @param channelAccountId 渠道账号 ID

@@ -1,5 +1,6 @@
 package com.dayixia.ai.modelconfig.service;
 
+import com.dayixia.ai.modelconfig.api.ModelReferenceChecker;
 import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
 import com.dayixia.ai.modelconfig.api.model.ChannelCreateRequest;
 import com.dayixia.ai.modelconfig.api.model.ChannelUpdateRequest;
@@ -45,13 +46,15 @@ class AiChannelServiceTest {
     private ApiKeyCipher apiKeyCipher;
     @Mock
     private ExtParamsCodec extParamsCodec;
+    @Mock
+    private ModelReferenceChecker modelReferenceChecker;
 
     private AiChannelService channelService;
 
     @BeforeEach
     void setUp() {
         channelService = new AiChannelService(channelMapper, modelMapper, channelConverter, apiKeyCipher,
-                extParamsCodec);
+                extParamsCodec, modelReferenceChecker);
     }
 
     @Test

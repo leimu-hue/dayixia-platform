@@ -23,11 +23,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 安装 JDK 17
+      - name: 安装 JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
           cache: maven
 
       # verify 覆盖单元测试与集成测试（*IT 的 MySQL 分支使用 Testcontainers，由运行环境自带的 Docker 提供）

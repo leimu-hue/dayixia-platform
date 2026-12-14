@@ -1,10 +1,11 @@
-package com.dayixia.ai.skill.service;
+package com.dayixia.ai.skill.impl;
 
 import com.dayixia.ai.skill.api.model.SkillCatalogItemVO;
 import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
+import com.dayixia.ai.skill.service.SkillContentRenderer;
 import com.dayixia.ai.skill.storage.ResourceSkillStorage;
 import com.dayixia.ai.skill.support.SkillDigest;
 import com.dayixia.common.ErrorCode;
@@ -149,5 +150,23 @@ class SkillCatalogServiceTest {
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
                         .isEqualTo(ErrorCode.SKILL_NOT_FOUND));
         verify(storage, never()).readVerified(eq(17L), eq("../secret.md"), any(), any());
+    }
+
+    @Test
+    void checkByIds_returnsEnabledFlag() {
+        AiSkill skill = skill(EnabledStatus.ENABLED);
+        when(skillMapper.selectAvailabilityByIds(List.of(1L))).thenReturn(List.of(skill));
+
+        assertThat(catalogService.checkByIds(List.of(1L)).get(1L).available()).isTrue();
+    }
+
+    @Test
+    void lockForReference_locksInAscendingOrder() {
+        catalogService.lockForReference(List.of(3L, 1L, 2L));
+
+        var inOrder = inOrder(skillMapper);
+        inOrder.verify(skillMapper).lockById(1L);
+        inOrder.verify(skillMapper).lockById(2L);
+        inOrder.verify(skillMapper).lockById(3L);
     }
 }

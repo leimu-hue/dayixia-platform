@@ -60,4 +60,19 @@ public interface AiChannelMapper extends BaseMapper<AiChannel> {
                 .select(AiChannel::getId, AiChannel::getName)
                 .in(AiChannel::getId, ids));
     }
+
+    /**
+     * 按 ID 集合批量查询通道状态（模型可用性判断用）。
+     *
+     * @param ids 通道 ID 集合
+     * @return 仅含 ID 与状态的通道列表
+     */
+    default List<AiChannel> selectStatusByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return selectList(new LambdaQueryWrapper<AiChannel>()
+                .select(AiChannel::getId, AiChannel::getStatus)
+                .in(AiChannel::getId, ids));
+    }
 }

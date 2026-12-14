@@ -10,20 +10,49 @@ import java.time.LocalDateTime;
 /**
  * 智能体主表实体（ai_agent）。
  *
- * <p>当前仅承载渠道绑定需要的标识与状态字段；完整智能体配置由智能体专题补齐。
+ * <p>只保存元数据：模型、技能、工具与渠道绑定关系分别落在关系表；
+ * 生成列 {@code active_name} 只用于「未删除记录名称唯一」，不映射、不读写。
  */
 @Getter
 @Setter
 @TableName("ai_agent")
 public class AiAgent {
 
+    /**
+     * 主键 ID。
+     */
     @TableId(type = IdType.AUTO)
     private Long id;
 
     /**
-     * 智能体名称。
+     * 智能体名称，未删除记录内唯一。
      */
     private String name;
+
+    /**
+     * 简介。
+     */
+    private String description;
+
+    /**
+     * 图标 key 或 emoji，不存上传文件。
+     */
+    private String icon;
+
+    /**
+     * 系统提示词，UTF-8 不超过 16 KB。
+     */
+    private String systemPrompt;
+
+    /**
+     * 欢迎语。
+     */
+    private String welcomeMessage;
+
+    /**
+     * 推荐问题 JSON 数组文本，最多 6 条。
+     */
+    private String suggestedQuestions;
 
     /**
      * 状态：ENABLED-启用，DISABLED-停用。

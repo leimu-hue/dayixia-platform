@@ -7,6 +7,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.common.enums.EnabledStatus;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.Collection;
 import java.util.List;
@@ -114,4 +116,28 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
                 .orderByAsc(AiSkill::getSort)
                 .orderByAsc(AiSkill::getName));
     }
+
+    /**
+     * 按 ID 集合查询未删除技能的 ID、名称与状态。
+     *
+     * @param ids 技能 ID 集合
+     * @return 技能列表；不存在或已删除的 ID 不在结果中
+     */
+    default List<AiSkill> selectAvailabilityByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return selectList(new LambdaQueryWrapper<AiSkill>()
+                .select(AiSkill::getId, AiSkill::getName, AiSkill::getStatus)
+                .in(AiSkill::getId, ids));
+    }
+
+    /**
+     * 锁定技能行（无害更新，MySQL 取行锁、SQLite 取写锁）。
+     *
+     * @param id 技能 ID
+     * @return 受影响行数；不存在或已删除返回 0
+     */
+    @Update("UPDATE ai_skill SET sort = sort WHERE id = #{id} AND is_deleted = 0")
+    int lockById(@Param("id") Long id);
 }

@@ -13,6 +13,7 @@ import org.apache.ibatis.annotations.Update;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -130,6 +131,65 @@ public interface AiModelMapper extends BaseMapper<AiModel> {
      */
     @Update("UPDATE ai_model SET sort = sort WHERE id = #{id} AND is_deleted = 0")
     int lockById(@Param("id") Long id);
+
+    /**
+     * 锁定通道下的全部未删除模型行（无害更新），用于通道停用前的引用检查。
+     *
+     * @param channelId 通道 ID
+     * @return 受影响行数；通道下无模型返回 0
+     */
+    @Update("UPDATE ai_model SET sort = sort WHERE channel_id = #{channelId} AND is_deleted = 0")
+    int lockByChannelId(@Param("channelId") Long channelId);
+
+    /**
+     * 批量查询模型 ID 与展示名。
+     *
+     * @param ids 模型 ID 集合
+     * @return 模型 ID 到展示名的映射；已删除或不存在的模型不在结果中
+     */
+    default Map<Long, String> selectNamesByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> names = new HashMap<>();
+        for (AiModel model : selectList(new LambdaQueryWrapper<AiModel>()
+                .select(AiModel::getId, AiModel::getDisplayName)
+                .in(AiModel::getId, ids))) {
+            names.put(model.getId(), model.getDisplayName());
+        }
+        return names;
+    }
+
+    /**
+     * 批量查询模型可用性所需字段。
+     *
+     * @param ids 模型 ID 集合
+     * @return 模型列表；已删除或不存在的模型不在结果中
+     */
+    default List<AiModel> selectAvailabilityByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return selectList(new LambdaQueryWrapper<AiModel>()
+                .select(AiModel::getId, AiModel::getChannelId, AiModel::getDisplayName,
+                        AiModel::getStatus, AiModel::getOutputModalities)
+                .in(AiModel::getId, ids));
+    }
+
+    /**
+     * 查询通道下全部未删除模型的 ID。
+     *
+     * @param channelId 通道 ID
+     * @return 模型 ID 列表
+     */
+    default List<Long> selectIdsByChannelId(Long channelId) {
+        return selectList(new LambdaQueryWrapper<AiModel>()
+                .select(AiModel::getId)
+                .eq(AiModel::getChannelId, channelId))
+                .stream()
+                .map(AiModel::getId)
+                .toList();
+    }
 
     /**
      * 判断同通道下模型标识是否已被占用。

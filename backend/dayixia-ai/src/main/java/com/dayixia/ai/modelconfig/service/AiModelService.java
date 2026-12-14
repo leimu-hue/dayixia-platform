@@ -2,6 +2,7 @@ package com.dayixia.ai.modelconfig.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.dayixia.ai.modelconfig.api.ModelReferenceChecker;
 import com.dayixia.ai.modelconfig.api.enums.Modality;
 import com.dayixia.ai.modelconfig.api.model.*;
 import com.dayixia.ai.modelconfig.converter.AiModelConverter;
@@ -50,6 +51,7 @@ public class AiModelService {
     private final AiModelConverter modelConverter;
     private final ExtParamsCodec extParamsCodec;
     private final ModelConnectivityTester connectivityTester;
+    private final ModelReferenceChecker modelReferenceChecker;
 
     /**
      * 分页查询模型，支持通道、关键字与状态筛选；出参带所属通道名。
@@ -154,11 +156,11 @@ public class AiModelService {
     }
 
     /**
-     * 启用 / 停用模型；默认模型不允许停用。
+     * 启用 / 停用模型；默认模型不允许停用，被智能体引用时不允许停用。
      *
      * @param id     模型 ID
      * @param status 目标状态：0 停用 / 1 启用
-     * @throws BusinessException 状态非法 / 模型不存在 / 默认模型不可停用
+     * @throws BusinessException 状态非法 / 模型不存在 / 默认模型不可停用 / 模型已被智能体引用
      */
     @Transactional
     public void changeStatus(Long id, Integer status) {
@@ -166,12 +168,17 @@ public class AiModelService {
         if (target == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
         }
+        modelMapper.lockById(id);
         AiModel model = modelMapper.selectById(id);
         if (model == null) {
             throw new BusinessException(ErrorCode.AI_MODEL_NOT_FOUND, id);
         }
         if (!target.isEnabled() && model.isDefaultModel()) {
             throw new BusinessException(ErrorCode.AI_DEFAULT_MODEL_PROTECTED);
+        }
+        if (!target.isEnabled() && modelReferenceChecker.countByModelId(id) > 0) {
+            log.info("AI model disable rejected, referenced by agent modelId={}", id);
+            throw new BusinessException(ErrorCode.AI_MODEL_IN_USE_BY_AGENT);
         }
         AiModel patch = new AiModel();
         patch.setId(id);
@@ -218,19 +225,24 @@ public class AiModelService {
     }
 
     /**
-     * 逻辑删除模型；默认模型不允许删除；模型标识不释放。
+     * 逻辑删除模型；默认模型不允许删除，被智能体引用时不允许删除；模型标识不释放。
      *
      * @param id 模型 ID
-     * @throws BusinessException 模型不存在 / 默认模型不可删除
+     * @throws BusinessException 模型不存在 / 默认模型不可删除 / 模型已被智能体引用
      */
     @Transactional
     public void deleteModel(Long id) {
+        modelMapper.lockById(id);
         AiModel model = modelMapper.selectById(id);
         if (model == null) {
             throw new BusinessException(ErrorCode.AI_MODEL_NOT_FOUND, id);
         }
         if (model.isDefaultModel()) {
             throw new BusinessException(ErrorCode.AI_DEFAULT_MODEL_PROTECTED);
+        }
+        if (modelReferenceChecker.countByModelId(id) > 0) {
+            log.info("AI model delete rejected, referenced by agent modelId={}", id);
+            throw new BusinessException(ErrorCode.AI_MODEL_IN_USE_BY_AGENT);
         }
         if (modelMapper.deleteById(id) == 0) {
             throw new BusinessException(ErrorCode.AI_MODEL_NOT_FOUND, id);

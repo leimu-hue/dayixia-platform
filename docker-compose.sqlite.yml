@@ -26,6 +26,7 @@ services:
       DB_MIN_IDLE: 1
       FILE_RESOURCE_LOCAL_ROOT: ${FILE_RESOURCE_LOCAL_ROOT:-/app/data/file-resources}
       FILE_RESOURCE_CLEANUP_ENABLED: ${FILE_RESOURCE_CLEANUP_ENABLED:-true}
+      AGENT_WORKSPACE_ROOT: ${AGENT_WORKSPACE_ROOT:-/app/data/workspaces}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       JWT_SECRET: "${JWT_SECRET:?缺少 JWT_SECRET，请在 .env 中填写}"
       AI_CONFIG_SECRET: "${AI_CONFIG_SECRET:?缺少 AI_CONFIG_SECRET，请在 .env 中填写}"
@@ -38,6 +39,8 @@ services:
       - app-logs:/app/logs
       # 所有头像、技能版本与暂存资源共用此持久化卷
       - app-file-resources:/app/data/file-resources
+      # 智能体会话工作区：{root}/{userId}/{sessionId}
+      - app-agent-workspaces:/app/data/workspaces
     ports:
       - "8080:8080"
     # 就绪探针通过后才接流量：迁移在启动期完成，探针通过前不对外提供能力
@@ -62,3 +65,4 @@ volumes:
   app-db:
   app-logs:
   app-file-resources:
+  app-agent-workspaces:

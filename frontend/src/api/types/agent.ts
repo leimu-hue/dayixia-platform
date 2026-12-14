@@ -1,7 +1,5 @@
 /**
- * 智能体摘要类型，字段严格对应 docs/hld/智能体管理-后端/05-API文档.md。
- *
- * 渠道管理只消费绑定下拉需要的摘要；完整智能体页面另行实现。
+ * 智能体管理出入参类型，字段严格对应 docs/hld/智能体管理-后端/05-API文档.md。
  */
 
 import type { EnabledStatus } from '@/api/types/common'
@@ -18,6 +16,8 @@ export interface AgentSummary {
   modelId: number
   /** 默认模型展示名；模型已删除时为「已删除」 */
   modelName: string
+  /** 默认模型所属通道名称，用于区分不同提供商的同名模型 */
+  modelChannelName: string
   modelCount: number
   skillCount: number
   toolCount: number
@@ -41,4 +41,95 @@ export interface AgentPageResult {
   page: number
   size: number
   list: AgentSummary[]
+}
+
+/** 已绑定模型（API 文档 2.2） */
+export interface AgentModel {
+  modelId: number
+  modelName: string
+  /** 所属通道名称，用于区分不同提供商的同名模型 */
+  channelName: string
+  isDefault: boolean
+  status: EnabledStatus
+}
+
+/** 表单里使用的模型引用：只保留选择与展示需要的字段 */
+export interface AgentModelRef {
+  modelId: number
+  modelName: string
+  channelName: string
+}
+
+/** 挂载技能（API 文档 2.2） */
+export interface AgentSkill {
+  id: number
+  name: string
+}
+
+/** 智能体详情（API 文档 2.2） */
+export interface AgentDetail extends AgentSummary {
+  systemPrompt: string
+  models: AgentModel[]
+  welcomeMessage: string
+  suggestedQuestions: string[]
+  skills: AgentSkill[]
+  toolKeys: string[]
+  createTime: string
+}
+
+/** 新建智能体入参（API 文档 2.3） */
+export interface AgentCreatePayload {
+  name: string
+  description?: string
+  icon?: string
+  systemPrompt: string
+  modelIds: number[]
+  defaultModelId: number
+  skillIds?: number[]
+  toolKeys?: string[]
+  welcomeMessage?: string
+  suggestedQuestions?: string[]
+  sort?: number
+}
+
+/** 保存基本信息入参（API 文档 2.4） */
+export interface AgentBasicPayload {
+  name: string
+  description?: string
+  icon?: string
+  sort?: number
+}
+
+/** 保存提示词入参（API 文档 2.5） */
+export interface AgentPromptPayload {
+  systemPrompt: string
+  welcomeMessage?: string
+  suggestedQuestions?: string[]
+}
+
+/** 保存模型入参（API 文档 2.6） */
+export interface AgentModelsPayload {
+  modelIds: number[]
+  defaultModelId: number
+}
+
+/** 保存能力挂载入参（API 文档 2.7） */
+export interface AgentCapabilitiesPayload {
+  skillIds?: number[]
+  toolKeys?: string[]
+}
+
+/** 工具目录条目（API 文档 2.10） */
+export interface AgentTool {
+  name: string
+  description: string
+  requiresSandbox: boolean
+}
+
+/** 工具目录分组（API 文档 2.10） */
+export interface AgentToolGroup {
+  group: string
+  description: string
+  requiresSandbox: boolean
+  tools: AgentTool[]
 }

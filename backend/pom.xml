@@ -28,7 +28,7 @@
     </modules>
 
     <properties>
-        <java.version>17</java.version>
+        <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Lombok 需覆盖 Boot 管理的旧版本以支持新 JDK（当前机器 JDK 25 构建） -->
         <lombok.version>1.18.48</lombok.version>
@@ -42,6 +42,8 @@
         <jjwt.version>0.12.6</jjwt.version>
         <!-- GitHub 仓库读取（技能导入取源）；1.330 起改用 PropertyNamingStrategies，兼容 Boot 4 管理的 Jackson 2.21 -->
         <github-api.version>1.330</github-api.version>
+        <!-- RE2/J：线性时间正则引擎，用于智能体 grep 工具 -->
+        <re2j.version>1.8</re2j.version>
     </properties>
 
     <dependencyManagement>

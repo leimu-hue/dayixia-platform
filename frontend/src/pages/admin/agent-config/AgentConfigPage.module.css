@@ -1,0 +1,83 @@
+/*
+ * 智能体列表的版面样式：只负责页头、卡片网格与摘要截断。
+ * 卡片、标签、开关等元素跟随 antd 的默认 token。
+ */
+.page {
+  box-sizing: border-box;
+  padding: 24px;
+}
+
+.pageHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+/* 查询区：与渠道管理里 ProTable 搜索区的底色、间距保持一致 */
+.searchCard {
+  margin-bottom: 16px;
+  background: var(--ant-color-bg-container);
+  border-radius: var(--ant-border-radius-lg);
+}
+
+.card {
+  height: 100%;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+  border-color: var(--ant-color-primary);
+  box-shadow: var(--ant-box-shadow-tertiary);
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.icon {
+  flex: none;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.name {
+  margin: 0;
+  font-size: 16px;
+}
+
+.description {
+  min-height: 40px;
+  margin: 10px 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 16px;
+  }
+
+  .pageHead {
+    flex-direction: column;
+  }
+}

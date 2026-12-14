@@ -2,11 +2,13 @@ package com.dayixia.ai.skill.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.dayixia.ai.skill.api.SkillReferenceChecker;
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.api.model.*;
 import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillFile;
+import com.dayixia.ai.skill.importer.SkillPackageReader;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
 import com.dayixia.ai.skill.storage.ResourceSkillStorage;
@@ -40,7 +42,7 @@ public class SkillService {
     private final SkillConverter converter;
     private final ResourceSkillStorage storage;
     private final SkillStorageCleaner storageCleaner;
-    private final SkillCatalogService catalogService;
+    private final SkillReferenceChecker skillReferenceChecker;
 
     private static SkillSourceType sourceTypeOf(String sourceType) {
         if (sourceType == null || sourceType.isBlank()) {
@@ -80,7 +82,7 @@ public class SkillService {
     public SkillDetailVO detail(Long id) {
         AiSkill skill = requireSkill(id);
         List<AiSkillFile> files = fileMapper.selectBySkillId(id);
-        return converter.toDetailVO(skill, catalogService.readEntry(skill), files);
+        return converter.toDetailVO(skill, readEntry(skill), files);
     }
 
     /**
@@ -130,11 +132,11 @@ public class SkillService {
     }
 
     /**
-     * 启用 / 停用技能。
+     * 启用 / 停用技能；被未删除智能体挂载时不允许停用。
      *
      * @param id     技能 ID
      * @param status 目标状态：0 停用 / 1 启用
-     * @throws BusinessException 状态非法或技能不存在
+     * @throws BusinessException 状态非法 / 技能不存在 / 技能已被智能体挂载
      */
     @Transactional
     public void changeStatus(Long id, Integer status) {
@@ -142,7 +144,12 @@ public class SkillService {
         if (target == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
         }
+        skillMapper.lockById(id);
         requireSkill(id);
+        if (!target.isEnabled() && skillReferenceChecker.countBySkillId(id) > 0) {
+            log.info("Skill disable rejected, mounted by agent skillId={}", id);
+            throw new BusinessException(ErrorCode.SKILL_IN_USE_BY_AGENT);
+        }
         AiSkill patch = new AiSkill();
         patch.setId(id);
         patch.setStatus(target);
@@ -153,20 +160,31 @@ public class SkillService {
     }
 
     /**
-     * 逻辑删除技能；资源索引行同事务物理删除并登记异步资源清理。
+     * 逻辑删除技能；被未删除智能体挂载时不允许删除；资源索引行同事务物理删除并登记异步资源清理。
      *
      * @param id 技能 ID
-     * @throws BusinessException 技能不存在
+     * @throws BusinessException 技能不存在 / 技能已被智能体挂载
      */
     @Transactional
     public void delete(Long id) {
+        skillMapper.lockById(id);
         AiSkill skill = requireSkill(id);
+        if (skillReferenceChecker.countBySkillId(id) > 0) {
+            log.info("Skill delete rejected, mounted by agent skillId={}", id);
+            throw new BusinessException(ErrorCode.SKILL_IN_USE_BY_AGENT);
+        }
         if (skillMapper.deleteById(id) == 0) {
             throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, id);
         }
         fileMapper.deleteBySkillId(id);
         storageCleaner.requestDelete(skill.getResourceId());
         log.info("Skill deleted skillId={} name={}", id, skill.getName());
+    }
+
+    private String readEntry(AiSkill skill) {
+        byte[] bytes = storage.readVerified(skill.getResourceId(), SkillPackageReader.ENTRY_FILE,
+                skill.getEntrySize(), skill.getEntrySha256());
+        return new String(bytes, StandardCharsets.UTF_8);
     }
 
     private AiSkill requireSkill(Long id) {

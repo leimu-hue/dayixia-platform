@@ -1,5 +1,6 @@
 package com.dayixia.ai.modelconfig.service;
 
+import com.dayixia.ai.modelconfig.api.ModelReferenceChecker;
 import com.dayixia.ai.modelconfig.api.model.ChannelCreateRequest;
 import com.dayixia.ai.modelconfig.api.model.ChannelUpdateRequest;
 import com.dayixia.ai.modelconfig.api.model.ChannelVO;
@@ -40,6 +41,7 @@ public class AiChannelService {
     private final AiChannelConverter channelConverter;
     private final ApiKeyCipher apiKeyCipher;
     private final ExtParamsCodec extParamsCodec;
+    private final ModelReferenceChecker modelReferenceChecker;
 
     /**
      * 查询全部通道，按品牌、排序值、ID 升序，含模型数量与脱敏密钥。
@@ -144,11 +146,11 @@ public class AiChannelService {
     }
 
     /**
-     * 启用 / 停用通道；通道下存在默认模型时不允许停用。
+     * 启用 / 停用通道；通道下存在默认模型或被智能体引用的模型时不允许停用。
      *
      * @param id     通道 ID
      * @param status 目标状态：0 停用 / 1 启用
-     * @throws BusinessException 状态非法 / 通道不存在 / 通道下存在默认模型
+     * @throws BusinessException 状态非法 / 通道不存在 / 通道下存在默认模型 / 模型已被智能体引用
      */
     @Transactional
     public void changeStatus(Long id, Integer status) {
@@ -161,6 +163,14 @@ public class AiChannelService {
         }
         if (!target.isEnabled() && modelMapper.countDefaultByChannelId(id) > 0) {
             throw new BusinessException(ErrorCode.AI_CHANNEL_HAS_DEFAULT_MODEL);
+        }
+        if (!target.isEnabled()) {
+            modelMapper.lockByChannelId(id);
+            List<Long> modelIds = modelMapper.selectIdsByChannelId(id);
+            if (!modelIds.isEmpty() && modelReferenceChecker.countByModelIds(modelIds) > 0) {
+                log.info("AI channel disable rejected, models referenced by agent channelId={}", id);
+                throw new BusinessException(ErrorCode.AI_MODEL_IN_USE_BY_AGENT);
+            }
         }
         AiChannel patch = new AiChannel();
         patch.setId(id);
