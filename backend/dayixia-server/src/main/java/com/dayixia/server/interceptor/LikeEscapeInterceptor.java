@@ -57,13 +57,70 @@ public class LikeEscapeInterceptor implements Interceptor {
     private static final String ESCAPE_CLAUSE = " ESCAPE '" + ESCAPE_CHAR + "'";
     private static final Pattern LIKE_PLACEHOLDER = Pattern.compile("(?i)(?<![\\w`])like\\s+\\?");
     private static final Pattern EXISTING_ESCAPE = Pattern.compile("(?i)\\s+escape\\b");
-    private static final Pattern ESCAPED_LIKE_PLACEHOLDER = Pattern.compile(
-            "(?i)(?<![\\w`])like\\s+\\?\\s+escape\\s+'" + ESCAPE_CHAR + "'");
+    private static final Pattern INJECTED_ESCAPE = Pattern.compile(
+            "(?i)\\s+escape\\s+'" + ESCAPE_CHAR + "'");
+
+    /**
+     * 屏蔽字符串字面量、引用标识符与注释，保持长度和字符位置不变。
+     */
+    private static String maskLiteralsAndComments(String sql) {
+        StringBuilder masked = new StringBuilder(sql.length());
+        int index = 0;
+        int length = sql.length();
+        while (index < length) {
+            char current = sql.charAt(index);
+            if (current == '\'' || current == '"' || current == '`') {
+                masked.append(' ');
+                index++;
+                while (index < length) {
+                    char ch = sql.charAt(index);
+                    if (ch == '\\' && current != '`' && index + 1 < length) {
+                        masked.append(' ').append(' ');
+                        index += 2;
+                    } else if (ch == current) {
+                        if (index + 1 < length && sql.charAt(index + 1) == current) {
+                            masked.append(' ').append(' ');
+                            index += 2;
+                        } else {
+                            masked.append(' ');
+                            index++;
+                            break;
+                        }
+                    } else {
+                        masked.append(ch == '\n' ? '\n' : ' ');
+                        index++;
+                    }
+                }
+            } else if (current == '-' && index + 1 < length && sql.charAt(index + 1) == '-') {
+                while (index < length && sql.charAt(index) != '\n') {
+                    masked.append(' ');
+                    index++;
+                }
+            } else if (current == '/' && index + 1 < length && sql.charAt(index + 1) == '*') {
+                masked.append(' ').append(' ');
+                index += 2;
+                while (index < length) {
+                    if (sql.charAt(index) == '*' && index + 1 < length && sql.charAt(index + 1) == '/') {
+                        masked.append(' ').append(' ');
+                        index += 2;
+                        break;
+                    }
+                    masked.append(sql.charAt(index) == '\n' ? '\n' : ' ');
+                    index++;
+                }
+            } else {
+                masked.append(current);
+                index++;
+            }
+        }
+        return masked.toString();
+    }
 
     private static void addEscapeClauses(BoundSql boundSql) {
         String sql = boundSql.getSql();
+        String masked = maskLiteralsAndComments(sql);
         StringBuilder rewritten = new StringBuilder(sql);
-        Matcher matcher = LIKE_PLACEHOLDER.matcher(sql);
+        Matcher matcher = LIKE_PLACEHOLDER.matcher(masked);
         int shift = 0;
         while (matcher.find()) {
             if (EXISTING_ESCAPE.matcher(sql).region(matcher.end(), sql.length()).lookingAt()) {
@@ -79,22 +136,27 @@ public class LikeEscapeInterceptor implements Interceptor {
     }
 
     private static List<Integer> likeOrdinals(String sql) {
-        Matcher matcher = ESCAPED_LIKE_PLACEHOLDER.matcher(sql);
+        String masked = maskLiteralsAndComments(sql);
+        Matcher matcher = LIKE_PLACEHOLDER.matcher(masked);
         List<Integer> ordinals = new ArrayList<>();
         while (matcher.find()) {
-            ordinals.add(countPlaceholders(sql, matcher.end()) - 1);
+            if (!INJECTED_ESCAPE.matcher(sql).region(matcher.end(), sql.length()).lookingAt()) {
+                continue;
+            }
+            ordinals.add(countPlaceholders(masked, matcher.end()) - 1);
         }
         return ordinals;
     }
 
     private static boolean samePlaceholderCount(String sql, int mappingSize) {
-        return countPlaceholders(sql, sql.length()) == mappingSize;
+        String masked = maskLiteralsAndComments(sql);
+        return countPlaceholders(masked, masked.length()) == mappingSize;
     }
 
-    private static int countPlaceholders(String sql, int end) {
+    private static int countPlaceholders(String maskedSql, int end) {
         int count = 0;
         for (int i = 0; i < end; i++) {
-            if (sql.charAt(i) == '?') {
+            if (maskedSql.charAt(i) == '?') {
                 count++;
             }
         }

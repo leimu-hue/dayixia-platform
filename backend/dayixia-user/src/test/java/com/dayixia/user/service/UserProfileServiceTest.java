@@ -82,6 +82,7 @@ class UserProfileServiceTest {
         existing.setAvatarResourceId(11L);
         when(userMapper.selectProfileById(1L)).thenReturn(existing);
         when(fileStorage.contentType(22L)).thenReturn("image/png");
+        when(fileStorage.isAvatarOwnedBy(22L, 1L)).thenReturn(true);
         when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
 
         UserProfileVO profile = userProfileService.updateProfile(1L,
@@ -132,6 +133,19 @@ class UserProfileServiceTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
         verify(userMapper, never()).updateById(any(SysUser.class));
+    }
+
+    @Test
+    void updateProfile_avatarNotOwnedByCurrentUser_isRejectedBeforeUpdate() {
+        when(userMapper.selectProfileById(1L)).thenReturn(existingUser());
+        when(fileStorage.contentType(22L)).thenReturn("image/png");
+        when(fileStorage.isAvatarOwnedBy(22L, 1L)).thenReturn(false);
+
+        assertThatThrownBy(() -> userProfileService.updateProfile(1L, new UpdateProfileRequest("小搭", 22L)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+        verify(userMapper, never()).updateById(any(SysUser.class));
+        verify(fileStorage, never()).requestDeleteAvatar(any());
     }
 
     @Test

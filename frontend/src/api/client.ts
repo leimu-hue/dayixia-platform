@@ -74,7 +74,15 @@ function applyCsrfHeader(headers: Headers, method: string): void {
   if (token) headers.set(CSRF_HEADER_NAME, token)
 }
 
-/** 发出请求并解析统一响应结构；网络与解析异常转为可展示文案 */
+function isTimeoutError(error: unknown): boolean {
+  return error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')
+}
+
+/**
+ * 发出请求并解析统一响应结构；网络、超时与解析异常转为可展示文案。
+ *
+ * <p>标准超时信号覆盖响应头与响应体读取，流式接口不得复用本 JSON 请求出口。
+ */
 async function send<T>(path: string, init?: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS): Promise<ApiResponse<T>> {
   const method = (init?.method ?? 'GET').toUpperCase()
   const headers = new Headers(init?.headers)
@@ -83,8 +91,7 @@ async function send<T>(path: string, init?: RequestInit, timeoutMs = REQUEST_TIM
     headers.set('Content-Type', 'application/json')
   }
 
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const signal = timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined
   let response: Response
   try {
     // 令牌都在 HttpOnly Cookie 中，凭据随同源请求自动携带，页面脚本不接触令牌
@@ -93,20 +100,21 @@ async function send<T>(path: string, init?: RequestInit, timeoutMs = REQUEST_TIM
       method,
       headers,
       credentials: 'include',
-      signal: controller.signal,
+      signal: signal ?? null,
     })
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') {
+    if (isTimeoutError(error)) {
       throw new ApiError(-1, '请求超时，请稍后重试')
     }
     throw new ApiError(-1, '网络异常，请稍后重试')
-  } finally {
-    clearTimeout(timer)
   }
 
   try {
     return (await response.json()) as ApiResponse<T>
-  } catch {
+  } catch (error) {
+    if (isTimeoutError(error)) {
+      throw new ApiError(-1, '请求超时，请稍后重试')
+    }
     throw new ApiError(-1, '服务响应异常，请稍后重试')
   }
 }

@@ -117,6 +117,17 @@ public interface ResourceStore {
     ResourceMetadata metadata(Long resourceId, ResourceLocation expectedLocation);
 
     /**
+     * 校验已提交资源是否由指定用户创建且属于期望的业务位置。
+     *
+     * @param resourceId       资源 id
+     * @param userId           期望的归属用户 id
+     * @param expectedLocation 期望的业务相对位置，为 {@code null} 时不校验位置
+     * @return 资源存在、位置匹配且创建人等于给定用户时为 true
+     * @throws BusinessException 资源不存在、未提交、已删除或不属于该位置
+     */
+    boolean isOwnedBy(Long resourceId, Long userId, ResourceLocation expectedLocation);
+
+    /**
      * 统计某业务位置下占用的字节数，包含写入中、可读和待删除的资源。
      *
      * @param location 业务相对位置，不能为 {@code null}

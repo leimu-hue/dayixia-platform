@@ -3,6 +3,7 @@ package com.dayixia.ai.channel.support;
 import com.dayixia.ai.channel.api.enums.ChannelType;
 import com.dayixia.ai.channel.api.model.ChannelCredentialField;
 import com.dayixia.ai.channel.api.model.ChannelTypeDescriptor;
+import com.dayixia.common.i18n.LocalizedText;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
@@ -12,6 +13,7 @@ import java.util.regex.Pattern;
  * 渠道类型目录：登记支持的类型、内置标记、账号标识规则与凭证字段。
  *
  * <p>描述符只在构造期登记，顺序固定；新增渠道类型只改这里，不改表结构与接口形状。
+ * 描述符的展示名保存为本地化文本消息键，由服务端响应序列化时按请求语言解析，不在代码内硬编码文案。
  */
 @Component
 public class ChannelTypeCatalog {
@@ -24,7 +26,7 @@ public class ChannelTypeCatalog {
         Map<String, ChannelTypeDescriptor> registered = new LinkedHashMap<>();
         register(registered, new ChannelTypeDescriptor(
                 ChannelType.PLATFORM.name(),
-                "平台",
+                LocalizedText.of("channel.type.platform"),
                 true,
                 false,
                 false,
@@ -32,7 +34,7 @@ public class ChannelTypeCatalog {
                 List.of()));
         register(registered, new ChannelTypeDescriptor(
                 ChannelType.QQ.name(),
-                "QQ 机器人",
+                LocalizedText.of("channel.type.qq"),
                 false,
                 true,
                 true,

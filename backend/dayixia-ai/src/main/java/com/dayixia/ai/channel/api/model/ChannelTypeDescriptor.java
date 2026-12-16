@@ -1,5 +1,7 @@
 package com.dayixia.ai.channel.api.model;
 
+import com.dayixia.common.i18n.LocalizedText;
+
 import java.util.List;
 
 /**
@@ -9,7 +11,7 @@ import java.util.List;
  * 表结构与接口形状不变。
  *
  * @param type               类型编码，大写
- * @param displayName        类型展示名
+ * @param displayName        类型展示名消息键；序列化时按请求语言解析
  * @param builtIn            是否内置类型
  * @param manageable         是否允许管理端创建 / 编辑 / 删除
  * @param credentialRequired 是否必须配置凭证
@@ -18,7 +20,7 @@ import java.util.List;
  */
 public record ChannelTypeDescriptor(
         String type,
-        String displayName,
+        LocalizedText displayName,
         boolean builtIn,
         boolean manageable,
         boolean credentialRequired,

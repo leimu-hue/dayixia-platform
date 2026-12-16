@@ -86,4 +86,23 @@ class WorkspaceTest {
 
         assertThat(same.root()).isEqualTo(workspace.root());
     }
+
+    @Test
+    void isSafe_rejectsSiblingSessionPath() throws Exception {
+        Path sibling = root.resolve("8").resolve("session-2");
+        java.nio.file.Files.createDirectories(sibling);
+        Path siblingFile = sibling.resolve("secret.md");
+        java.nio.file.Files.writeString(siblingFile, "secret");
+
+        assertThat(workspace.isSafe(siblingFile)).isFalse();
+    }
+
+    @Test
+    void resolve_acceptsPathInsideSessionRootAfterDirectoryCreated() throws Exception {
+        Path resolved = workspace.resolve("notes/todo.md");
+        java.nio.file.Files.createDirectories(resolved.getParent());
+
+        assertThat(workspace.resolve("notes/todo.md")).isEqualTo(resolved);
+        assertThat(workspace.isSafe(resolved)).isTrue();
+    }
 }

@@ -60,6 +60,7 @@ public class FileController {
                             HttpServletResponse response) throws IOException {
         AvatarContent avatar = fileStorage.loadAvatar(resourceId);
         response.setContentType(avatar.contentType());
+        response.setHeader("X-Content-Type-Options", "nosniff");
         response.setContentLength(avatar.content().length);
         response.getOutputStream().write(avatar.content());
     }

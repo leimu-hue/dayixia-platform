@@ -2,6 +2,7 @@ package com.dayixia.ai.channel.support;
 
 import com.dayixia.ai.channel.api.model.ChannelCredentialField;
 import com.dayixia.ai.channel.api.model.ChannelTypeDescriptor;
+import com.dayixia.common.i18n.LocalizedText;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +26,13 @@ class ChannelTypeCatalogTest {
         assertThat(catalog.find(" qq ")).get()
                 .extracting(ChannelTypeDescriptor::type)
                 .isEqualTo("QQ");
+    }
+
+    @Test
+    void displayNamesUseMessageKeys() {
+        assertThat(catalog.list())
+                .extracting(ChannelTypeDescriptor::displayName)
+                .containsExactly(LocalizedText.of("channel.type.platform"), LocalizedText.of("channel.type.qq"));
     }
 
     @Test

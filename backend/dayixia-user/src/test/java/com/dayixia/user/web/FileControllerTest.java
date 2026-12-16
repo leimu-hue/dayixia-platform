@@ -99,6 +99,7 @@ class FileControllerTest {
         fileController.serveAvatar(101L, response);
 
         assertThat(response.getContentType()).isEqualTo("image/png");
+        assertThat(response.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
         assertThat(response.getContentAsByteArray()).isEqualTo("image-bytes".getBytes(StandardCharsets.UTF_8));
     }
 

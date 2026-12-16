@@ -1,6 +1,7 @@
 package com.dayixia.fileresource.impl.storage;
 
 import com.dayixia.common.ErrorCode;
+import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.fileresource.api.ResourceStore;
 import com.dayixia.fileresource.api.enums.CleanupReason;
@@ -39,14 +40,17 @@ public class LocalResourceStore implements ResourceStore {
     private final FileResourceMapper resourceMapper;
     private final Map<String, ResourceBackend> resourceBackends;
     private final TransactionTemplate transactionTemplate;
+    private final OperatorProvider operatorProvider;
 
     public LocalResourceStore(FileResourceProperties properties, FileResourceMapper resourceMapper,
                               List<ResourceBackend> resourceBackends,
-                              TransactionTemplate transactionTemplate) {
+                              TransactionTemplate transactionTemplate,
+                              OperatorProvider operatorProvider) {
         this.properties = properties;
         this.resourceMapper = resourceMapper;
         this.resourceBackends = indexBackends(resourceBackends);
         this.transactionTemplate = transactionTemplate;
+        this.operatorProvider = operatorProvider;
     }
 
     private static String normalizeContentType(String contentType) {
@@ -154,6 +158,15 @@ public class LocalResourceStore implements ResourceStore {
     }
 
     @Override
+    public boolean isOwnedBy(Long resourceId, Long userId, ResourceLocation expectedLocation) {
+        if (userId == null || userId <= 0) {
+            return false;
+        }
+        FileResource resource = requireActive(resourceId, expectedLocation);
+        return Objects.equals(resource.getCreateUserId(), userId);
+    }
+
+    @Override
     public long sumSize(ResourceLocation location) {
         if (location == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "location");
@@ -182,6 +195,10 @@ public class LocalResourceStore implements ResourceStore {
         resource.setNextAttemptAt(LocalDateTime.now());
         resource.setLastError("");
         resource.setDeleted(0);
+        Long operatorId = operatorProvider.currentUserId();
+        Long ownerId = operatorId == null ? 0L : operatorId;
+        resource.setCreateUserId(ownerId);
+        resource.setUpdateUserId(ownerId);
         if (resourceMapper.insert(resource) != 1 || resource.getId() == null) {
             throw new BusinessException(ErrorCode.SYSTEM_BUSY);
         }

@@ -51,6 +51,7 @@ public final class Workspace {
             throw invalidPath(raw);
         }
         if (raw.isEmpty()) {
+            verifyNoSymlink(root);
             verifyInRoot(root);
             return root;
         }
@@ -124,12 +125,13 @@ public final class Workspace {
     }
 
     private void verifyNoSymlink(Path target) {
-        Path current = root;
-        if (Files.exists(current, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(current)) {
+        Path normalizedTarget = target.normalize();
+        if (!normalizedTarget.startsWith(workspaceRoot)) {
             throw invalidPath(target.toString());
         }
-        Path relative = root.relativize(target);
-        for (Path segment : relative) {
+        // 从全局工作区根逐段检查到目标：覆盖会话目录层级，拒绝任何已存在符号链接
+        Path current = workspaceRoot;
+        for (Path segment : workspaceRoot.relativize(normalizedTarget)) {
             current = current.resolve(segment);
             if (Files.exists(current, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(current)) {
                 throw invalidPath(target.toString());
@@ -139,15 +141,8 @@ public final class Workspace {
 
     private void verifyInRoot(Path target) {
         try {
-            Path base = Files.exists(workspaceRoot) ? workspaceRoot.toRealPath() : workspaceRoot;
-            Path existing = target;
-            while (existing != null && !Files.exists(existing)) {
-                existing = existing.getParent();
-            }
-            if (existing == null) {
-                return;
-            }
-            Path real = existing.toRealPath();
+            Path base = realPath(root);
+            Path real = realPath(target);
             if (!real.startsWith(base)) {
                 throw invalidPath(target.toString());
             }
@@ -155,6 +150,24 @@ public final class Workspace {
             log.error("Failed to resolve workspace path userId={} sessionId={}", userId, sessionId, e);
             throw new BusinessException(ErrorCode.AGENT_WORKSPACE_ERROR, e);
         }
+    }
+
+    /**
+     * 计算路径的真实形态：最近存在的祖先取真实路径，并拼回尚未创建的后缀。
+     */
+    private Path realPath(Path path) throws IOException {
+        Path existing = path;
+        Path suffix = null;
+        while (existing != null && !Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+            Path name = existing.getFileName();
+            suffix = suffix == null ? name : name.resolve(suffix);
+            existing = existing.getParent();
+        }
+        if (existing == null) {
+            return path;
+        }
+        Path real = existing.toRealPath();
+        return suffix == null ? real : real.resolve(suffix);
     }
 
     private BusinessException invalidPath(String path) {

@@ -78,6 +78,15 @@ public class UserProfileService {
             if (contentType == null || !contentType.startsWith("image/")) {
                 throw new BusinessException(ErrorCode.PARAM_INVALID, "avatarResourceId");
             }
+            boolean owned;
+            try {
+                owned = fileStorage.isAvatarOwnedBy(requestedAvatarResourceId, userId);
+            } catch (BusinessException e) {
+                throw new BusinessException(ErrorCode.PARAM_INVALID, e, "avatarResourceId");
+            }
+            if (!owned) {
+                throw new BusinessException(ErrorCode.PARAM_INVALID, "avatarResourceId");
+            }
         }
         user.setNickname(request.nickname());
         user.setAvatarResourceId(newAvatarResourceId);

@@ -1,5 +1,10 @@
 server:
   port: 8080
+  # 生产经 Nginx 反向代理：解析转发头还原真实客户端地址，配合 Nginx 覆盖写入来源头
+  request:
+    header:
+      forwarded:
+        strategy: framework
 
 spring:
   application:
@@ -78,8 +83,8 @@ dayixia:
     refresh-token-expire-seconds: 2592000
     # 同一「账号 + 来源地址」连续登录失败达到该次数即拒绝，登录成功清零
     login-attempt-threshold: 5
-    # Cookie 安全属性：生产 true；本地 http 调试关闭，否则浏览器直接丢弃 Cookie
-    cookie-secure: false
+    # Cookie 安全属性：生产 true（见 application-prod.yml）；本地 http 调试关闭，否则浏览器直接丢弃 Cookie
+    cookie-secure: ${COOKIE_SECURE:false}
   cache:
     max-size: 1000
     ttl-seconds: 300

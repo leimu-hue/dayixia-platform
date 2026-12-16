@@ -230,6 +230,24 @@ class RefreshTokenServiceTest {
     }
 
     @Test
+    void rotate_disabledUser_rejectsAndRevokesFamily() {
+        setUpService();
+        SysAuthToken record = activeRecord();
+        SysUser disabled = user();
+        disabled.setStatus(EnabledStatus.DISABLED);
+        when(authTokenMapper.selectByTokenHash(RefreshTokenService.digest(RAW_TOKEN))).thenReturn(record);
+        when(authTokenMapper.revokeActive(10L, RevokeReason.ROTATE)).thenReturn(1);
+        when(userMapper.selectProfileById(1L)).thenReturn(disabled);
+        when(authTokenMapper.revokeActiveByFamily(record.getFamilyId(), RevokeReason.DISABLED)).thenReturn(1);
+
+        assertThatThrownBy(() -> refreshTokenService.rotate(RAW_TOKEN, "127.0.0.1", "JUnit"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_INVALID));
+        verify(authTokenMapper).revokeActiveByFamily(record.getFamilyId(), RevokeReason.DISABLED);
+        verify(authTokenMapper, never()).insert(any(SysAuthToken.class));
+    }
+
+    @Test
     void revokeByRawToken_hit_revokesWholeFamily() {
         setUpService();
         SysAuthToken record = activeRecord();

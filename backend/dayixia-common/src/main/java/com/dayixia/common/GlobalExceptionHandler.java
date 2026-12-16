@@ -51,8 +51,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ResponseEntity<Result<Void>> handleMethodValidation(HandlerMethodValidationException e, Locale locale) {
-        log.warn("Request method validation failed errorCount={}", e.getAllErrors().size());
-        return build(ErrorCode.PARAM_INVALID, new Object[]{e.getMessage()}, locale);
+        log.warn("Request method validation failed errorCount={} detail={}", e.getAllErrors().size(), e.getMessage());
+        return build(ErrorCode.PARAM_INVALID, new Object[]{"request"}, locale);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -71,8 +71,8 @@ public class GlobalExceptionHandler {
             MethodArgumentTypeMismatchException.class
     })
     public ResponseEntity<Result<Void>> handleMalformedParameter(Exception e, Locale locale) {
-        log.warn("Malformed request parameter type={}", e.getClass().getSimpleName());
-        return build(ErrorCode.PARAM_INVALID, new Object[]{e.getMessage()}, locale);
+        log.warn("Malformed request parameter type={} detail={}", e.getClass().getSimpleName(), e.getMessage());
+        return build(ErrorCode.PARAM_INVALID, new Object[]{"request"}, locale);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

@@ -42,17 +42,17 @@ class ResourceFileStorageTest {
         when(resourceStore.openRead(RESOURCE_ID)).thenAnswer(invocation -> new ByteArrayInputStream(stored));
     }
 
+    private static final byte[] PNG_CONTENT = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2};
+
     @Test
     void storeAvatar_returnsResourceIdAndUsesConfiguredLocation() {
-        byte[] content = "image-bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-
-        Long resourceId = fileStorage.storeAvatar("avatar.png", content);
+        Long resourceId = fileStorage.storeAvatar("avatar.png", PNG_CONTENT);
 
         assertThat(resourceId).isEqualTo(RESOURCE_ID);
-        assertThat(stored).containsExactly(content);
+        assertThat(stored).containsExactly(PNG_CONTENT);
         verify(resourceStore).save(org.mockito.ArgumentMatchers.eq(new ResourceLocation("user/avatar")),
                 any(InputStream.class),
-                org.mockito.ArgumentMatchers.eq(new ResourceMetadata("image/png", (long) content.length)));
+                org.mockito.ArgumentMatchers.eq(new ResourceMetadata("image/png", (long) PNG_CONTENT.length)));
     }
 
     @Test
@@ -60,6 +60,33 @@ class ResourceFileStorageTest {
         assertThatThrownBy(() -> fileStorage.storeAvatar("avatar.gif", new byte[]{1}))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_TYPE_NOT_SUPPORTED));
+    }
+
+    @Test
+    void storeAvatar_spoofedSuffix_rejected() {
+        assertThatThrownBy(() -> fileStorage.storeAvatar("avatar.png",
+                "not-an-image".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_TYPE_NOT_SUPPORTED));
+        verify(resourceStore, never()).save(any(ResourceLocation.class), any(InputStream.class),
+                any(ResourceMetadata.class));
+    }
+
+    @Test
+    void storeAvatar_mismatchedSuffixAndMagic_rejected() {
+        assertThatThrownBy(() -> fileStorage.storeAvatar("avatar.jpg", PNG_CONTENT))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_TYPE_NOT_SUPPORTED));
+        verify(resourceStore, never()).save(any(ResourceLocation.class), any(InputStream.class),
+                any(ResourceMetadata.class));
+    }
+
+    @Test
+    void isAvatarOwnedBy_delegatesToResourceStore() {
+        when(resourceStore.isOwnedBy(RESOURCE_ID, 7L, new ResourceLocation("user/avatar"))).thenReturn(true);
+
+        assertThat(fileStorage.isAvatarOwnedBy(RESOURCE_ID, 7L)).isTrue();
+        assertThat(fileStorage.isAvatarOwnedBy(RESOURCE_ID, 8L)).isFalse();
     }
 
     @Test

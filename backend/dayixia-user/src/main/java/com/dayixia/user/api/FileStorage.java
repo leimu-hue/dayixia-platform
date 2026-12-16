@@ -31,6 +31,15 @@ public interface FileStorage {
     String contentType(Long resourceId);
 
     /**
+     * 校验头像资源是否属于指定用户。
+     *
+     * @param resourceId 头像资源 ID
+     * @param userId     期望归属的用户 ID
+     * @return 资源有效且创建人为该用户时为 true
+     */
+    boolean isAvatarOwnedBy(Long resourceId, Long userId);
+
+    /**
      * 资料不再引用头像资源时登记异步清理。
      */
     void requestDeleteAvatar(Long resourceId);

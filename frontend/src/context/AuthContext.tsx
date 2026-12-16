@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { createContext, useContext, type ReactNode } from 'react'
 import {
   fetchMe,
   login as postLogin,
@@ -9,6 +10,9 @@ import type { UserInfo } from '@/api/types/user'
 
 /** 登录态：loading-启动恢复中，authenticated-已登录，anonymous-未登录 */
 type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
+
+/** 认证当前用户查询键：对应「领域, 资源」组织方式 */
+const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const
 
 interface AuthContextValue {
   user: UserInfo | null
@@ -26,39 +30,24 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<UserInfo | null>(null)
+  const queryClient = useQueryClient()
   // 令牌只存在于 HttpOnly Cookie，无法从脚本判断是否登录，启动时以「查询当前用户」探测
-  const [status, setStatus] = useState<AuthStatus>('loading')
-
-  // 启动恢复：查询当前用户信息，失败视为未登录
-  useEffect(() => {
-    let cancelled = false
-    fetchMe()
-      .then((me) => {
-        if (cancelled) return
-        setUser(me)
-        setStatus('authenticated')
-      })
-      .catch(() => {
-        if (cancelled) return
-        setUser(null)
-        setStatus('anonymous')
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const { data, isPending } = useQuery<UserInfo | null>({
+    queryKey: AUTH_ME_QUERY_KEY,
+    queryFn: fetchMe,
+    retry: false,
+  })
+  const user = data ?? null
+  const status: AuthStatus = isPending ? 'loading' : user ? 'authenticated' : 'anonymous'
 
   const login = async (account: string, password: string) => {
     const result = await postLogin(account, password)
-    setUser(result.user)
-    setStatus('authenticated')
+    queryClient.setQueryData(AUTH_ME_QUERY_KEY, result.user)
   }
 
   const register = async (username: string, email: string, password: string) => {
     const result = await postRegister(username, email, password)
-    setUser(result.user)
-    setStatus('authenticated')
+    queryClient.setQueryData(AUTH_ME_QUERY_KEY, result.user)
   }
 
   const logout = async () => {
@@ -68,13 +57,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 失败不阻断本地登出
       console.warn('logout request failed:', error)
     }
-    setUser(null)
-    setStatus('anonymous')
+    // 清理上一账号的业务查询缓存，保留认证查询并置空，避免切换账号短暂展示旧数据
+    queryClient.removeQueries({
+      predicate: (query) => !(query.queryKey[0] === 'auth' && query.queryKey[1] === 'me'),
+    })
+    queryClient.setQueryData(AUTH_ME_QUERY_KEY, null)
   }
 
   const applyUser = (next: UserInfo) => {
-    setUser(next)
-    setStatus('authenticated')
+    queryClient.setQueryData(AUTH_ME_QUERY_KEY, next)
   }
 
   return (

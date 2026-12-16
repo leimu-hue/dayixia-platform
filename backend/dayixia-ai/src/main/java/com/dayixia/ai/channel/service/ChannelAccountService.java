@@ -16,6 +16,7 @@ import com.dayixia.ai.support.ExtParamsCodec;
 import com.dayixia.ai.support.crypto.SecretCipher;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageParams;
+import com.dayixia.common.i18n.LocalizedText;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
@@ -286,7 +287,7 @@ public class ChannelAccountService {
 
     private ChannelTypeDescriptor descriptorOf(ChannelType channelType) {
         return typeCatalog.find(channelType.code()).orElseGet(() -> new ChannelTypeDescriptor(
-                channelType.code(), channelType.code(), false, false, false, ".*", List.of()));
+                channelType.code(), LocalizedText.of(channelType.code()), false, false, false, ".*", List.of()));
     }
 
     private void assertManageable(AiChannelAccount account, Long id) {

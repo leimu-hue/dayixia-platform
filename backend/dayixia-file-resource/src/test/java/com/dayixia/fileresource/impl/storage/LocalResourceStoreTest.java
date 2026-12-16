@@ -56,7 +56,7 @@ class LocalResourceStoreTest {
         properties = new FileResourceProperties("LOCAL", new FileResourceProperties.Local(tempDir.toString()),
                 new FileResourceProperties.Cleanup(true, 10, null, null), Duration.ofMinutes(10));
         backend = new LocalResourceBackend(properties);
-        store = new LocalResourceStore(properties, resourceMapper, List.of(backend), transactionTemplate);
+        store = new LocalResourceStore(properties, resourceMapper, List.of(backend), transactionTemplate, () -> 7L);
     }
 
     private void stubTransactions() {
@@ -125,6 +125,24 @@ class LocalResourceStoreTest {
             assertThat(input.readAllBytes()).containsExactly(expected);
         }
         assertThat(store.metadata(17L)).isEqualTo(new ResourceMetadata("application/octet-stream", 4L));
+        assertThat(resource.getCreateUserId()).isEqualTo(7L);
+        assertThat(resource.getUpdateUserId()).isEqualTo(7L);
+    }
+
+    @Test
+    void isOwnedBy_comparesResourceCreatorAndLocation() {
+        stubTransactions();
+        stubWriting();
+        stubCommit();
+        Long resourceId = store.save(new ResourceLocation("user/avatar"),
+                new ByteArrayInputStream(new byte[]{1}), new ResourceMetadata("image/png", 1L));
+        when(resourceMapper.selectActive(resourceId)).thenReturn(resource);
+
+        assertThat(store.isOwnedBy(resourceId, 7L, new ResourceLocation("user/avatar"))).isTrue();
+        assertThat(store.isOwnedBy(resourceId, 8L, new ResourceLocation("user/avatar"))).isFalse();
+        assertThatThrownBy(() -> store.isOwnedBy(resourceId, 7L, new ResourceLocation("skill/version")))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.FILE_NOT_FOUND));
     }
 
     @Test
@@ -204,7 +222,7 @@ class LocalResourceStoreTest {
         when(failingBackend.type()).thenReturn(StoreType.LOCAL.code());
         when(failingBackend.openWrite(any())).thenThrow(failure);
         LocalResourceStore failingStore =
-                new LocalResourceStore(properties, resourceMapper, List.of(failingBackend), transactionTemplate);
+                new LocalResourceStore(properties, resourceMapper, List.of(failingBackend), transactionTemplate, () -> 7L);
 
         assertThatThrownBy(() -> failingStore.begin(new ResourceLocation("skill/version"), ResourceMetadata.empty()))
                 .isSameAs(failure);

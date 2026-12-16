@@ -102,6 +102,19 @@ class LikeEscapeInterceptorTest {
     }
 
     @Test
+    void ignoresPlaceholdersAndLikeKeywordsInsideLiteralsAndComments() throws Throwable {
+        String sql = "SELECT '?' AS mark, id FROM ai_skill /* like ? */ WHERE name LIKE ? -- like ?";
+        Map<String, Object> params = new HashMap<>();
+        params.put("keyword", "%a_b%");
+
+        Fixture fixture = bind(sql, List.of("keyword"), params);
+
+        assertThat(fixture.boundSql().getSql()).isEqualTo(
+                "SELECT '?' AS mark, id FROM ai_skill /* like ? */ WHERE name LIKE ? ESCAPE '!' -- like ?");
+        verify(fixture.statement()).setString(1, "%a!_b%");
+    }
+
+    @Test
     void keepsOriginalValueWhenPlaceholderCountDoesNotMatchMappings() throws Throwable {
         Map<String, Object> params = new HashMap<>();
         params.put("keyword", "%a_b%");

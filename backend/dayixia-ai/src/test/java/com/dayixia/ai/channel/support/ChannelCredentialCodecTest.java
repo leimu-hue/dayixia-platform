@@ -85,7 +85,8 @@ class ChannelCredentialCodecTest {
     @Test
     void serializedSizeOverLimitIsRejected() {
         ChannelTypeDescriptor freeForm = new ChannelTypeDescriptor(
-                "CUSTOM", "自定义", false, true, false, "^[A-Za-z0-9_.:-]{1,128}$", java.util.List.of());
+                "CUSTOM", com.dayixia.common.i18n.LocalizedText.of("channel.type.custom"),
+                false, true, false, "^[A-Za-z0-9_.:-]{1,128}$", java.util.List.of());
         Map<String, String> credential = new HashMap<>();
         for (int i = 0; i < 16; i++) {
             credential.put("field" + i, "x".repeat(600));

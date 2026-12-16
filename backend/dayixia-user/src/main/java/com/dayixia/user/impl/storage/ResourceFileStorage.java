@@ -2,6 +2,7 @@ package com.dayixia.user.impl.storage;
 
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.file.ImageFileTypeUtils;
 import com.dayixia.fileresource.api.ResourceStore;
 import com.dayixia.fileresource.api.enums.CleanupReason;
 import com.dayixia.fileresource.api.model.ResourceMetadata;
@@ -16,7 +17,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * 用户头像适配器，只处理头像规则，不接触物理存储位置。
@@ -25,19 +25,10 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ResourceFileStorage implements FileStorage {
 
-    private static final Set<String> ALLOWED_SUFFIXES = Set.of("jpg", "jpeg", "png", "webp");
     private static final int MAX_AVATAR_SIZE = 2 * 1024 * 1024;
 
     private final ResourceStore resourceStore;
     private final UserFileProperties properties;
-
-    private static String contentType(String suffix) {
-        return switch (suffix) {
-            case "png" -> "image/png";
-            case "webp" -> "image/webp";
-            default -> "image/jpeg";
-        };
-    }
 
     private static String suffixOf(String originalFilename) {
         String extension = StringUtils.getFilenameExtension(originalFilename);
@@ -47,14 +38,18 @@ public class ResourceFileStorage implements FileStorage {
     @Override
     public Long storeAvatar(String originalFilename, byte[] content) {
         String normalized = suffixOf(originalFilename);
-        if (!ALLOWED_SUFFIXES.contains(normalized)) {
-            throw new BusinessException(ErrorCode.FILE_TYPE_NOT_SUPPORTED);
-        }
+        String declared = ImageFileTypeUtils.contentTypeForSuffix(normalized)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FILE_TYPE_NOT_SUPPORTED));
         if (content == null || content.length == 0 || content.length > MAX_AVATAR_SIZE) {
             throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
         }
+        String detected = ImageFileTypeUtils.detectContentType(content)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FILE_TYPE_NOT_SUPPORTED));
+        if (!declared.equals(detected)) {
+            throw new BusinessException(ErrorCode.FILE_TYPE_NOT_SUPPORTED);
+        }
         return resourceStore.save(properties.avatarLocation(), new ByteArrayInputStream(content),
-                new ResourceMetadata(contentType(normalized), (long) content.length));
+                new ResourceMetadata(detected, (long) content.length));
     }
 
     @Override
@@ -78,6 +73,11 @@ public class ResourceFileStorage implements FileStorage {
     @Override
     public String contentType(Long resourceId) {
         return resourceStore.metadata(resourceId, properties.avatarLocation()).contentType();
+    }
+
+    @Override
+    public boolean isAvatarOwnedBy(Long resourceId, Long userId) {
+        return resourceStore.isOwnedBy(resourceId, userId, properties.avatarLocation());
     }
 
     @Override

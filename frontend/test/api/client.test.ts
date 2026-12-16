@@ -129,24 +129,37 @@ describe('request', () => {
   })
 
   it('支持按请求覆盖超时时间', async () => {
-    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout')
     const fetchMock = vi.fn(async () => jsonResponse({ code: 0, msg: '', data: {} }))
     vi.stubGlobal('fetch', fetchMock)
     const { request } = await loadClient()
 
     await request('/admin/ai/skills/import/remote', { method: 'POST' }, 180_000)
 
-    expect(timeoutSpy).toHaveBeenCalledWith(expect.any(Function), 180_000)
+    expect(timeoutSpy).toHaveBeenCalledWith(180_000)
   })
 
   it('未指定超时时使用默认值', async () => {
-    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout')
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout')
     const fetchMock = vi.fn(async () => jsonResponse({ code: 0, msg: '', data: {} }))
     vi.stubGlobal('fetch', fetchMock)
     const { request } = await loadClient()
 
     await request('/user/me')
 
-    expect(timeoutSpy).toHaveBeenCalledWith(expect.any(Function), 15_000)
+    expect(timeoutSpy).toHaveBeenCalledWith(15_000)
+  })
+
+  it('超时信号触发时映射为超时错误', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new DOMException('The operation timed out', 'TimeoutError')
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const { request } = await loadClient()
+
+    await expect(request('/user/me')).rejects.toMatchObject({
+      code: -1,
+      message: '请求超时，请稍后重试',
+    })
   })
 })
