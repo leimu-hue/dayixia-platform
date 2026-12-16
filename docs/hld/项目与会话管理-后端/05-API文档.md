@@ -5,6 +5,10 @@
 | 版本 | 日期 | 作者 | 变更内容 |
 |------|------|------|----------|
 | 1.26.1215.104 | 2026-12-15 | leimu-hue | 初始版本 |
+| 1.26.1216.1 | 2026-12-16 | - | 消息接口使用平台类型并补充模型映射口径 |
+| 1.26.1216.2 | 2026-12-16 | - | 纯工具调用消息正文改为空串而非 null |
+| 1.26.1216.3 | 2026-12-16 | - | 消息响应增加平台通知子类型及结构化数据 |
+| 1.26.1216.5 | 2026-12-16 | - | 明确流式消息状态及思考内容不对外返回 |
 
 > 本文自包含：统一响应、鉴权、分页、枚举、错误码与全部接口契约均写在本文，可单独交付前端、测试或联调方，无需阅读其它文档。
 
@@ -47,9 +51,12 @@
 | 项目 `initSource` | `BLANK` / `ZIP` / `GITHUB` | 初始内容来源：空白 / 上传 zip / GitHub 公开仓库 |
 | 项目 `initStatus` | `IMPORTING` / `READY` / `FAILED` | 初始内容状态：导入中 / 已就绪 / 导入失败 |
 | 会话 `status` | `ACTIVE` / `HISTORY` | 进行中（唯一） / 历史只读 |
-| 消息 `role` | `USER` / `ASSISTANT` / `TOOL` | 用户消息 / 助手消息 / 工具结果 |
-| 消息 `status` | `SUCCESS` / `FAILED` | 成功 / 失败（仅助手消息可能出现 FAILED） |
+| 消息 `type` | `USER_INPUT` / `MODEL_OUTPUT` / `TOOL_RESULT` / `PLATFORM_NOTICE` | 用户输入 / 模型输出 / 工具结果 / 平台生成并展示给用户的消息 |
+| 平台通知 `noticeType` | `CHAT_FAILED` / `AGENT_CHANGED` / `DEFAULT_MODEL_CHANGED` 等 | `PLATFORM_NOTICE` 的事件类型；为可扩展代码，客户端应兼容未知值 |
+| 消息 `status` | `STREAMING` / `SUCCESS` / `FAILED` | 模型输出生成中 / 成功 / 失败；失败平台提示使用 `PLATFORM_NOTICE` |
 | 文件 `type` | `FILE` / `DIR` | 文件 / 目录 |
+
+消息 `type` 是平台对持久化消息的统一定义，不代表大模型协议角色。`MODEL_OUTPUT.content` 与 API `content` 仅包含最终用户可见文本；供应商私有思考内容不持久化、不对外返回。`STREAMING` 表示模型输出仍在生成，`content` 可能是最近一次批量刷新的部分正文。平台通知通过 `noticeType` 区分事件，`noticeData` 为对应事件的结构化对象；客户端不应假设通知子类型集合固定。
 
 **状态口径**：
 
@@ -1026,7 +1033,7 @@ DELETE /api/projects/101/sessions/501
 
 **接口名称**：查询会话消息历史
 
-**描述**：按游标分页查询指定会话的消息历史，包含进行中与历史只读会话。消息按时间正序返回本页数据；`beforeId` 传入当前已加载最旧消息的 ID 可继续向更早历史翻页。助手工具调用步骤与工具结果消息均会返回，工具结果正文过长时由服务端截断并标记 `truncated=true`。
+**描述**：按游标分页查询指定会话的消息历史，包含进行中与历史只读会话。消息按时间正序返回本页数据；`beforeId` 传入当前已加载最旧消息的 ID 可继续向更早历史翻页。模型工具调用步骤、工具结果与后端生成的平台消息均会返回；平台消息使用独立类型，工具结果正文过长时由服务端截断并标记 `truncated=true`。
 
 **URI**：/api/projects/{id}/sessions/{sid}/messages
 
@@ -1061,20 +1068,22 @@ DELETE /api/projects/101/sessions/501
 | data | object | 分页数据 |
 | data.list | array | 消息列表，按 ID 升序（时间正序）排列 |
 | data.list[].id | long | 消息 ID，同时是翻页游标 |
-| data.list[].role | string | 角色：USER / ASSISTANT / TOOL |
-| data.list[].content | string / null | 消息正文；助手纯工具调用步骤可为 null |
-| data.list[].status | string | 状态：SUCCESS / FAILED |
-| data.list[].toolName | string | TOOL 消息的工具名；非 TOOL 消息为空串 |
-| data.list[].toolCalls | array | 助手消息的工具调用列表；无工具调用为空数组 |
-| data.list[].toolCalls[].id | string | 工具调用 ID，与对应 TOOL 消息的调用标识对应 |
+| data.list[].type | string | 平台消息类型：USER_INPUT / MODEL_OUTPUT / TOOL_RESULT / PLATFORM_NOTICE |
+| data.list[].noticeType | string | 平台通知子类型；非 `PLATFORM_NOTICE` 消息为空串；未知值应按普通平台通知展示 |
+| data.list[].noticeData | object | 平台通知结构化数据；非通知消息为空对象 |
+| data.list[].content | string | 用户可见消息正文；私有思考内容不返回，纯工具调用的 MODEL_OUTPUT 返回空串 |
+| data.list[].status | string | 状态：STREAMING / SUCCESS / FAILED；当前专题非流式接口正常仅返回终态 |
+| data.list[].toolName | string | TOOL_RESULT 的工具名；其他类型为空串 |
+| data.list[].toolCalls | array | MODEL_OUTPUT 的工具调用列表；无工具调用为空数组 |
+| data.list[].toolCalls[].id | string | 工具调用 ID，与对应 TOOL_RESULT 的调用标识对应 |
 | data.list[].toolCalls[].name | string | 工具名 |
 | data.list[].toolCalls[].arguments | string | 调用参数 JSON 文本 |
-| data.list[].agentName | string | 执行者智能体名称快照；USER 消息为空串 |
-| data.list[].modelName | string | 执行模型名称快照；USER 消息为空串 |
-| data.list[].tokenCount | int | 本条消息 token 数，取不到为 0 |
+| data.list[].agentName | string | 执行者智能体名称快照；USER_INPUT 与 PLATFORM_NOTICE 为空串 |
+| data.list[].modelName | string | 执行模型名称快照；USER_INPUT 与 PLATFORM_NOTICE 为空串 |
+| data.list[].tokenCount | int | 本条最终 MODEL_OUTPUT 的 completion token 数，取不到为 0；不代表会话总用量 |
 | data.list[].errorCode | int | 失败错误码，无失败为 0 |
 | data.list[].errorMessage | string | 失败摘要，脱敏后返回；无失败为空串 |
-| data.list[].truncated | boolean | 正文或工具结果是否因展示上限被截断；仅 TOOL 消息可能为 true |
+| data.list[].truncated | boolean | 正文或工具结果是否因展示上限被截断；仅 TOOL_RESULT 可能为 true |
 | data.list[].createTime | string | 创建时间 |
 | data.hasMore | boolean | 是否还有更早消息 |
 | data.nextBeforeId | long / null | 继续翻页时传给 `beforeId` 的值（本页最旧消息 ID）；`hasMore=false` 时为 null |
@@ -1105,7 +1114,7 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
     "list": [
       {
         "id": 900,
-        "role": "USER",
+        "type": "USER_INPUT",
         "content": "帮我看看项目里的说明文件",
         "status": "SUCCESS",
         "toolName": "",
@@ -1120,7 +1129,7 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
       },
       {
         "id": 901,
-        "role": "ASSISTANT",
+        "type": "MODEL_OUTPUT",
         "content": "",
         "status": "SUCCESS",
         "toolName": "",
@@ -1141,7 +1150,7 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
       },
       {
         "id": 902,
-        "role": "TOOL",
+        "type": "TOOL_RESULT",
         "content": "# 示例项目\n...",
         "status": "SUCCESS",
         "toolName": "file_read",
@@ -1156,7 +1165,7 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
       },
       {
         "id": 903,
-        "role": "ASSISTANT",
+        "type": "MODEL_OUTPUT",
         "content": "这是项目说明的主要结构：……",
         "status": "SUCCESS",
         "toolName": "",
@@ -1180,7 +1189,7 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
 
 **接口名称**：发送消息
 
-**描述**：向指定项目的进行中会话发送一条用户消息，同步完成一轮非流式对话并返回本轮新增的全部消息（用户消息、助手工具调用步骤、工具结果与最终助手回复）。服务端按会话创建时使用的渠道账号当前绑定的智能体执行，用户不能指定智能体；管理员在两次消息之间换绑智能体后，下一轮由新智能体接手并回放历史。同一会话同一时刻只允许一个生成请求；同一用户消息的幂等键在原轮次完成后再次提交时，直接返回原轮次消息，不重复执行模型。生成失败时本轮用户消息保留，并追加一条失败助手消息返回对应错误。调用方请求超时应不小于 120 秒。
+**描述**：向指定项目的进行中会话发送一条用户消息，同步完成一轮非流式对话并返回本轮新增的全部消息（用户输入、模型输出的工具调用步骤、工具结果与最终模型输出）。服务端按会话创建时使用的渠道账号当前绑定的智能体执行，用户不能指定智能体；管理员在两次消息之间换绑智能体后，下一轮由新智能体接手并回放历史。同一会话同一时刻只允许一个生成请求；同一用户消息的幂等键在原轮次完成后再次提交时，直接返回原轮次消息，不重复执行模型。生成失败时保留本轮用户输入，并追加 `type=PLATFORM_NOTICE`、`noticeType=CHAT_FAILED`、`status=FAILED` 的平台消息；该平台消息仅供展示，默认不进入后续模型历史。调用方请求超时应不小于 120 秒。
 
 **URI**：/api/projects/{id}/sessions/{sid}/messages
 
@@ -1222,16 +1231,18 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
 | code | long | 响应码 |
 | msg | string | 提示信息 |
 | data | object | 本轮结果 |
-| data.messages | array | 本轮新增消息列表，按时间正序；首项为本轮用户消息，其后为助手工具调用、工具结果与最终助手回复（幂等回放时为原轮次全部消息） |
+| data.messages | array | 本轮新增消息列表，按时间正序；首项为本轮用户输入，其后为模型输出、工具结果或平台消息（幂等回放时为原轮次全部消息） |
 | data.messages[].id | long | 消息 ID |
-| data.messages[].role | string | 角色：USER / ASSISTANT / TOOL |
-| data.messages[].content | string / null | 消息正文；助手纯工具调用步骤可为 null |
-| data.messages[].status | string | 状态：SUCCESS / FAILED |
-| data.messages[].toolName | string | TOOL 消息工具名；否则为空串 |
-| data.messages[].toolCalls | array | 助手消息工具调用列表；每项含 `id`（string）、`name`（string）、`arguments`（string，JSON 文本）；无调用为空数组 |
-| data.messages[].agentName | string | 执行者智能体名称快照；USER 消息为空串 |
-| data.messages[].modelName | string | 执行模型名称快照；USER 消息为空串 |
-| data.messages[].tokenCount | int | token 数，取值不到为 0 |
+| data.messages[].type | string | 平台消息类型：USER_INPUT / MODEL_OUTPUT / TOOL_RESULT / PLATFORM_NOTICE |
+| data.messages[].noticeType | string | 平台通知子类型；非 `PLATFORM_NOTICE` 消息为空串；未知值应按普通平台通知展示 |
+| data.messages[].noticeData | object | 平台通知结构化数据；非通知消息为空对象 |
+| data.messages[].content | string | 用户可见消息正文；私有思考内容不返回，纯工具调用的 MODEL_OUTPUT 返回空串 |
+| data.messages[].status | string | 状态：STREAMING / SUCCESS / FAILED；当前发送接口为非流式，正常响应仅含终态 |
+| data.messages[].toolName | string | TOOL_RESULT 的工具名；其他类型为空串 |
+| data.messages[].toolCalls | array | MODEL_OUTPUT 的工具调用列表；每项含 `id`（string）、`name`（string）、`arguments`（string，JSON 文本）；无调用为空数组 |
+| data.messages[].agentName | string | 执行者智能体名称快照；USER_INPUT 与 PLATFORM_NOTICE 为空串 |
+| data.messages[].modelName | string | 执行模型名称快照；USER_INPUT 与 PLATFORM_NOTICE 为空串 |
+| data.messages[].tokenCount | int | 本条最终 MODEL_OUTPUT 的 completion token 数，取不到为 0；不代表会话总用量 |
 | data.messages[].errorCode | int | 失败错误码，无失败为 0 |
 | data.messages[].errorMessage | string | 失败摘要，无失败为空串 |
 | data.messages[].truncated | boolean | 工具结果是否因展示上限被截断 |
@@ -1281,7 +1292,7 @@ Content-Type: application/json
     "messages": [
       {
         "id": 900,
-        "role": "USER",
+        "type": "USER_INPUT",
         "content": "帮我看看项目里的说明文件",
         "status": "SUCCESS",
         "toolName": "",
