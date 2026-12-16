@@ -12,51 +12,80 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: 后端编译与测试（${{ matrix.dialect }}）
+  changes:
+    name: 变更范围检测
     runs-on: ubuntu-latest
-    # 双方言并行回归：MySQL 为默认基线，SQLite 验证免容器链路；两者用例数均须大于零
-    strategy:
-      fail-fast: false
-      matrix:
-        dialect: [mysql, sqlite]
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
     steps:
       - uses: actions/checkout@v4
 
+      - id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+            frontend:
+              - 'frontend/**'
+
+  backend:
+    name: 后端编译与测试
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 不在这里开 setup-java 的 cache: maven：它的 key 只跟 pom 哈希走，pom 一改就整份失效、全量重拉
       - name: 安装 JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
 
-      # verify 覆盖单元测试与集成测试（*IT 的 MySQL 分支使用 Testcontainers，由运行环境自带的 Docker 提供）
-      # 方言与地址一律由环境变量注入：mysql 分支不设，走配置默认值，实际连接由容器连接细节覆盖
-      - name: 编译与验证（MySQL 基线）
-        if: matrix.dialect == 'mysql'
-        working-directory: backend
-        run: mvn -B verify
+      # 本地 Maven 仓库缓存：主 key 跟随 pom，restore-keys 兜底复用上一次的缓存，只增量下载
+      - name: 缓存 Maven 本地仓库
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('backend/**/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
 
-      - name: 编译与验证（SQLite 免容器）
-        if: matrix.dialect == 'sqlite'
+      # Maven Central 对同一出口 IP 有频率限制，冷缓存时容易回 429：先带退避把依赖拉齐
+      # 预热失败不直接判死，交给 verify 给出真实错误，避免 go-offline 自身的解析问题误伤流水线
+      - name: 预热依赖（退避重试）
         working-directory: backend
-        env:
-          DB_DIALECT: sqlite
-          DB_JDBC_URL: "jdbc:sqlite:target/it-dayixia.db?busy_timeout=5000&journal_mode=WAL"
-          DB_POOL_SIZE: '1'
-          DB_MIN_IDLE: '1'
+        run: |
+          for attempt in 1 2 3; do
+            if mvn -B -q dependency:go-offline; then
+              exit 0
+            fi
+            echo "第 ${attempt} 次依赖预热失败，$((attempt * 20)) 秒后重试"
+            sleep $((attempt * 20))
+          done
+          echo "::warning::依赖预热未完成，继续执行验证步骤"
+
+      # 只回归 MySQL 基线：方言与地址不注入环境变量，走配置默认值，实际连接由 Testcontainers 的容器覆盖
+      # SQLite 分支不进 CI：它虽免容器，冷启动仍要拉整套依赖，会叠加中央仓库的压力
+      - name: 编译与验证
+        working-directory: backend
         run: mvn -B verify
 
       - name: 失败时归档测试报告
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: backend-reports-${{ matrix.dialect }}
+          name: backend-reports
           path: backend/**/target/*-reports
           if-no-files-found: ignore
 
   frontend:
     name: 前端检查与构建
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
