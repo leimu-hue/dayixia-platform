@@ -1,0 +1,116 @@
+{
+  "exclude": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/target/**",
+    "**/coverage/**",
+    "**/playwright-report/**",
+    "**/test-results/**",
+    "**/.idea/**",
+    "**/.vscode/**",
+    "**/*.d.ts",
+    "**/*.lock",
+    "**/pnpm-lock.yaml",
+    "frontend/test/**",
+    "frontend/e2e/**",
+    "docs/demo/**"
+  ],
+  "rules": [
+    {
+      "path": "frontend/src/api/types/**/*.ts",
+      "rule": "前后端契约类型审查：1) 与后端 api/model、common.enums 字段一一对齐，字段名、可空性、取值范围与后端一致，禁止自行加字段或改大小写；2) 枚举型字段不写 enum，也不写联合字面量，统一用 const 对象 as const 加 (typeof X)[keyof typeof X] 派生联合类型，展示文案用 Record<X, string> 保证漏 key 编译报错；3) 业务代码不出现裸 0/1、'UPLOAD'、=== 1 这类字面量比较，选项值必须从同一对象派生；4) 跨领域共用值放 api/types/common.ts，对齐后端 common.enums，不在各领域重复定义；5) 不用 any，无法确定的字段用 unknown 并在使用处收窄。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "frontend/src/api/**/*.ts",
+      "rule": "前端请求层审查：1) 组件不得直接 fetch 或拼 URL，请求一律经 api/ 目录、由 client.request 统一出口（鉴权、CSRF、静默续期、超时）；2) 令牌只存在 HttpOnly Cookie，前端只读 XSRF-TOKEN，不得把 token 写入 localStorage/sessionStorage；3) 失败一律抛 ApiError，页面展示统一用 apiErrorMessage(error)，不把堆栈、状态码细节或后端内部信息直接渲染；4) 耗时接口显式传 timeoutMs（参考 IMPORT_TIMEOUT_MS），不得无超时等待；5) 不吞异常、不用假数据掩盖失败，续期与重放路径不能递归；6) 新增接口同步 docs/apis 契约。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "frontend/src/**/*.tsx",
+      "rule": "React 组件与页面审查（React 19 + React Compiler + antd 6 + ProComponents）：1) 禁止 dangerouslySetInnerHTML 与 innerHTML，Markdown/富文本只走 @ant-design/x-markdown，不手拼 HTML 字符串；2) 列表 key 用业务唯一值，动态增删或排序的列表不得用 index 作 key；3) 不写 useMemo/useCallback/React.memo，React Compiler 已接管，只有给命令式第三方库传稳定引用时才手写并在注释说明原因；4) 禁止 useEffect 加 setState 拉数据或算派生状态（react-hooks/set-state-in-effect 会报错）：服务端状态走 react-query，queryKey 按 [领域, 资源, ...] 组织，mutation 成功后 invalidate 对应前缀，能派生就直接算、能靠 key 重置就不写 effect；5) useEffect 内订阅、定时器、事件监听必须返回 cleanup，Hooks 不得在条件或循环中调用；6) 交互元素用 antd 组件或语义标签，不用可点 div，图标按钮补 aria-label；7) 全站外壳唯一（App.tsx 的 ProLayout 加 navigation 菜单），页面不自绘导航和主题，颜色间距走 theme token 或 CSS Modules，不写死十六进制色值（暗色主题会失效）；8) 新页面经 router/navigation 的 lazyPage 注册以保持按路由分包，不在页面内绕过懒加载；9) 页面只做编排，请求、表单、表格与业务规则分离，单组件不混合数据请求与复杂计算。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "frontend/src/**/*.ts",
+      "rule": "前端逻辑模块审查：1) 常量与枚举按契约规则用 const 对象派生，不写 enum、不写裸字面量比较；2) 不用 any，外部输入（URL 参数、storage、上传解析结果）先校验再使用，unknown 收窄；3) 模块保持无副作用，不在顶层发请求、读写 storage 或改全局状态；4) 纯函数优先，能直接被 test/ 下的用例覆盖；5) 引用只走 @/ 别名，不写 ../ 或 ./。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/{tool,importer}/**/*.java",
+      "rule": "智能体工具沙箱与远程导入审查（本项目最高风险区）：1) 路径先 resolve 与 normalize，再校验 startsWith 工作区根目录，禁止把模型传入的绝对路径或 ../ 直接拼接；2) 用户 ID、会话 ID 只能由服务端构造（WorkspaceResolver），不得来自模型参数或请求体；3) 远程抓取只走 RemoteUrlGuard：仅 https、端口 443、主机在 allowedHosts 内，解析到回环、内网、链路本地或组播地址一律拒绝，每一跳重定向都要重新校验，allowLocalAddress 生产必须为 false；4) 解压与读取压缩包必须校验条目路径（拒绝绝对路径、..、符号链接）、条目数与解压后总大小，防 zip slip 与 zip bomb；5) 工具失败只返回稳定错误短句（ToolErrors），不向模型或前端暴露堆栈、绝对路径、文件内容；6) 沙箱未开通时报 AGENT_TOOL_SANDBOX_UNAVAILABLE，不静默降级执行；7) 正则走 RE2/J 并保留超时，不引入可回溯爆炸的 Pattern。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/storage/**/*.java",
+      "rule": "文件存储审查：1) 写入先落临时文件再原子移动（参考 AtomicFileWriter），失败不留半截文件或孤儿资源；2) 路径由服务端生成并做包内校验，不接受调用方传入的文件名拼路径；3) 流、Zip 流、InputStream 必须 try-with-resources 关闭；4) 上传校验类型与大小上限并抛对应 ErrorCode（FILE_TYPE_NOT_SUPPORTED、FILE_SIZE_EXCEEDED），不抛裸 RuntimeException；5) 删除走逻辑删除与统一清理任务（fileresource cleanup），不物理删除可能被共享的资源；6) 头像、技能包等通过 ResourceStore 或 api 契约访问，不跨模块直接查表。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/{security,crypto}/**/*.java",
+      "rule": "认证、凭证与加解密审查：1) 令牌只放 HttpOnly Cookie（TokenCookieWriter），不写响应体、不落日志、不进 localStorage；2) JWT 校验签名、签发者与过期时间，并检查撤销状态（TokenRevocationService），身份只从 @CurrentUser 或 SecurityContext 取，不信任请求体、查询参数或请求头里的 userId；3) 密码只用 PasswordEncoder 比对，不存明文、不打印、不回显；4) AES-GCM 等密钥从配置或环境变量注入（@ConfigurationProperties），禁止硬编码密钥、禁止复用 IV、失败不降级成不加密；5) 渠道凭证等密文只在服务端解密，接口出参和日志都不出现明文；6) 写请求必须经过 CSRF 校验链路，新增豁免路径要说明理由；7) 登录失败限流保留（LoginAttemptLimiter），错误响应不区分账号不存在与密码错误。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/config/*Security*.java",
+      "rule": "安全配置审查（SecurityConfig）：1) /api/admin/** 必须保持 hasRole(ADMIN)，放宽拦截或新增 permitAll 要有明确理由并注释；2) 公开路径只列具体 URI 与必要通配，不写大范围 /** 放行；3) CSRF 豁免只给确有需要的路径，写请求默认带校验头；4) Cookie 与会话策略（HttpOnly、SameSite、Secure）不得削弱；5) 认证失败仍走 SecurityErrorWriter 的统一错误结构，不改成 200 或裸文本。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/web/**/*.java",
+      "rule": "接口层审查（web 包）：1) 入参用 api/model 下的 record 加 jakarta validation（@Valid、@NotBlank、@Size），边界校验不留给 Service 兜底；2) Controller 只做绑定与包装，直接返回 Result 或 PageResult，不写业务分支、不 try-catch 后手拼 Result.error，异常交给 GlobalExceptionHandler；3) 当前用户从 @CurrentUser 取，不接受请求体里的 userId；4) 管理端接口必须落在 /api/admin/** 前缀下（按前缀鉴权），不自行判角色；5) 不注入 Mapper、不拼 SQL；6) 出参用 VO，不直接返回 entity，避免密码等内部字段泄漏；7) 分页统一走 PageParams 与 PageResult，不自造分页结构。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/mapper/**/*.java",
+      "rule": "数据访问审查（MyBatis-Plus）：1) 一律用 LambdaQueryWrapper 等条件构造器绑定参数，禁止字符串拼接 SQL、禁止用 last() 或 apply() 拼用户输入；项目没有 XML Mapper，新增 XML 需说明理由；2) 查询显式 select 需要的列，密码等敏感列默认不查（参考 UserMapper 的 profileWrapper）；3) 逻辑删除由 @TableLogic 处理，不手写 is_deleted 条件；4) LIKE 不手拼 %、不手写 replace 转义、不自加 ESCAPE，统一交给 LikeEscapeInterceptor；5) UPDATE 与 DELETE 必须带条件，禁止无 where 的全表操作；6) 循环内不逐条查库，批量用 in 或批量接口，避免 N+1；7) 排序字段走白名单，不允许前端直接传列名；8) 多值或批量操作复用 default 方法，不在 Service 里重复拼条件。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/entity/**/*.java",
+      "rule": "实体审查：1) 表名与列名符合小写下划线，必须带 create_user_id、update_user_id、create_time、update_time、is_deleted，并落在 @TableField(fill) 与 MetaObjectHandler 体系内；2) 枚举列用枚举加 @EnumValue，不写 0/1 或字符串字面量，也不用 STATUS_*、DEFAULT_* 常量；3) 实体只承载本行数据与本行派生判断（如 isDefaultModel），不注入协作者、不碰 I/O、不抛业务异常；4) 展示字段（拼接 URL、格式化时间）不进实体，换算交给 converter；5) 数据库生成列不映射、不读写。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/converter/**/*.java",
+      "rule": "对象转换审查（MapStruct）：1) 实体与出入参转换统一放 converter，不在 Service 里手写逐字段赋值；2) @Mapping 必须显式忽略敏感字段（password 等），出参 VO 不承载内部字段；3) 枚举与基本类型的转换走 code()/ofCode() 具名方法，不散落 if/switch；4) 空值语义写清楚（null 入参返回 null 或默认值），不静默吞掉转换失败。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/{service,impl}/**/*.java",
+      "rule": "业务层审查（service 与 impl 包）：1) 事务边界在 Service，@Transactional 方法内不捕获异常后不重抛，不回滚被吞掉；2) 外部调用（模型渠道、GitHub、文件服务）必须有超时与失败降级，异常翻译成对应 ErrorCode 的 BusinessException；3) 不把 HTTP 关注点（request、response、Servlet 对象）带进业务层；4) 缓存注解与失效成对出现（@Cacheable 配 @CacheEvict，key 与 CacheNames 一致），凭证类查询不走缓存；5) 跨模块只依赖 api 契约，不 import 别的模块 impl，依赖方向不能反向（cache 只允许 user 使用）；6) 先拒绝非法输入再走主流程，不写空 catch、不吞异常；7) 不硬编码账号、密钥、URL 与用户可见中文，文案走 ErrorCode 加 messages。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/api/**/*.java",
+      "rule": "模块契约审查（api 包）：1) api 只放接口、record 出入参与 enums，不依赖 impl，不引入 Web、Mapper 或框架实现细节；2) 对外出入参仍用基本类型，枚举在边界用 code()/ofCode() 转换，跨模块共用枚举进 common.enums，模块专属进 api/enums；3) 请求对象在 record 紧凑构造器里做边界校验并抛 PARAM_INVALID（参考 ChangePasswordRequest），不依赖调用方自觉；4) 出参对象不得包含密码、令牌、密钥等内部字段；5) 改动契约要同步 frontend/src/api/types 与 docs/apis，并在同一提交内完成。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/db/migration*/**/*.sql",
+      "rule": "数据库迁移审查（Flyway 双方言）：1) 表名小写下划线，必须带审计字段与 is_deleted，删除走逻辑删除；2) migration 与 migration-sqlite 两份脚本必须语义一致（列、索引、默认值、约束同步），MigrationParityTest 要能覆盖；3) 索引命名 uk_{表}_{列} 与 idx_{表}_{列}，多列按建索引顺序用下划线连接；4) SQL 用标准语法表达语义，不依赖某个库的隐式默认行为，方言差异交给部署底座；5) 已执行脚本不得修改，变更新增版本号；6) 新增表要在 dayixia-server/src/test/resources/sql/cleanup.sql 追加清理语句；7) 不写 schema.sql、data.sql 这类应用侧初始化脚本，种子数据用占位符开关控制。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/messages*.properties",
+      "rule": "国际化文案审查：1) 新增或修改 ErrorCode 必须同时在 messages.properties（默认语言）与 messages_zh_CN.properties 补同名 key，key 与枚举名严格一致；2) 占位符个数与 BusinessException 传入的 args 个数匹配；3) 文案面向用户、不暴露内部实现，代码里不硬编码用户可见中文。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/src/main/resources/*.yml",
+      "rule": "配置审查：1) 密钥、口令、令牌不得硬编码，必须走 ${ENV:default} 占位符，且默认值不能是可用的真实生产凭据；2) 新增配置项放进对应 @ConfigurationProperties 类并给默认值，不在业务代码里散用 @Value；3) dayixia.db.dialect 必须显式声明，连接地址与方言不一致时应启动失败；4) spring.sql.init.mode 保持 never，不加 schema.sql、data.sql；5) 上传大小、导入包大小、超时等限制要相互一致（multipart 上限不小于业务包上限）；6) 模块不带自己的 yml 片段，配置值只放 server。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "backend/**/*.java",
+      "rule": "后端通用审查：1) 模块依赖方向为 server 指向 ai/user/file-resource，ai/user 指向 common 加 file-resource 的 api，不许反向，也不许直接依赖 impl；2) 异常统一 BusinessException(ErrorCode)，不写空 catch、不 printStackTrace、不吞异常，未知异常交给 GlobalExceptionHandler，对外不暴露堆栈与服务器路径；3) 日志用英文、参数化，异常对象放最后，不记录密码、Token、密钥与完整请求体；4) 枚举列用枚举加 @EnumValue，不写 0/1 或字符串字面量，跨模块枚举进 common.enums；5) 不硬编码账号、密钥、URL，不写死用户可见中文；6) 流与连接用 try-with-resources；7) 新增依赖、抽象层或工具类要有明确需求，标准库与现有依赖够用就不加；8) 包按职责归位：契约进 api，实现 api 接口的进 impl，具体类进 service，不要新增 impl/support、impl/tool 这类兜底层。",
+      "merge_system_rule": true
+    },
+    {
+      "path": "docs/apis/**/*.md",
+      "rule": "接口契约文档审查：只写调用方看得见的契约——URI、请求、响应、错误码、请求头、Cookie；不写 Java 类名、包名、注解、配置项、表名与内部方法；接口变更与文档改动必须同提交，错误码与后端 ErrorCode 及 HTTP 状态保持一致。",
+      "merge_system_rule": true
+    }
+  ]
+}
