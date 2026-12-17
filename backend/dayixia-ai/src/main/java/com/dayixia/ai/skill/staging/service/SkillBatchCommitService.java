@@ -104,8 +104,7 @@ public class SkillBatchCommitService {
         SkillSourcePayload source = stagingService.payloadOf(batch);
         List<SkillBatchItemResultVO> items = new ArrayList<>(candidateIds.size());
         for (Long candidateId : candidateIds) {
-            SkillBatchItemResultVO item = commitOne(packageResourceId, source, candidates.get(candidateId), overwrite,
-                    operatorId);
+            SkillBatchItemResultVO item = commitOne(packageResourceId, source, candidates.get(candidateId), overwrite);
             items.add(item);
             writeBack(batchId, item);
         }
@@ -133,14 +132,13 @@ public class SkillBatchCommitService {
      * 单项写入：物化 → 写入正式存储与索引，只捕获业务异常作为该项结果。
      */
     private SkillBatchItemResultVO commitOne(Long packageResourceId, SkillSourcePayload source,
-                                             AiSkillImportCandidate candidate, boolean overwrite, Long operatorId) {
+                                             AiSkillImportCandidate candidate, boolean overwrite) {
         String path = candidate.getRootPath();
         String candidateId = String.valueOf(candidate.getId());
         try {
             // 物化按来源内完整路径裁剪，与重新同步同一坐标：批次扫描根与剥包装步骤都不影响它
             SkillPackage pkg = packageReader.read(packageResourceId, candidate.getSourcePath());
-            SkillWriteResult result = packageWriter.write(pkg, source, candidate.getSourcePath(), overwrite,
-                    operatorId);
+            SkillWriteResult result = packageWriter.write(pkg, source, candidate.getSourcePath(), overwrite);
             return new SkillBatchItemResultVO(candidateId, path, pkg.frontmatter().name(), result.itemStatus().code(),
                     result.skill(), 0, "", result.warnings());
         } catch (BusinessException e) {

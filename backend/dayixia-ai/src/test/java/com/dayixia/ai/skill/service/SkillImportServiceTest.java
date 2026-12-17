@@ -160,7 +160,7 @@ class SkillImportServiceTest {
         when(stagingService.stageResync(skill, 7L))
                 .thenReturn(new StagedSource(BATCH_ID, ref, payload, "skills.zip"));
         when(packageReader.read(ref, "admin")).thenReturn(pkg);
-        when(packageWriter.write(pkg, payload, "admin", true, 7L)).thenReturn(written);
+        when(packageWriter.write(pkg, payload, "admin", true)).thenReturn(written);
 
         SkillResyncResultVO result = importService.resync(1L);
 
@@ -199,7 +199,7 @@ class SkillImportServiceTest {
         when(stagingService.stageResync(any(AiSkill.class), eq(7L)))
                 .thenReturn(new StagedSource(BATCH_ID, packageResourceId, payload, "skills.zip"));
         when(packageReader.read(packageResourceId, "admin")).thenReturn(pkg);
-        when(packageWriter.write(pkg, payload, "admin", true, 7L))
+        when(packageWriter.write(pkg, payload, "admin", true))
                 .thenReturn(new SkillWriteResult(null, false, false, List.of()));
 
         importService.resync(1L);

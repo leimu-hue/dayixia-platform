@@ -185,7 +185,7 @@ class SkillVersionServiceTest {
         when(versionMapper.update(any(AiSkillVersion.class),
                 ArgumentMatchers.<Wrapper<AiSkillVersion>>any())).thenReturn(1);
 
-        service.discardEditVersion(1L, 7L);
+        service.discardEditVersion(1L);
 
         ArgumentCaptor<AiSkillVersion> patchCaptor = ArgumentCaptor.forClass(AiSkillVersion.class);
         verify(versionMapper).update(patchCaptor.capture(), ArgumentMatchers.<Wrapper<AiSkillVersion>>any());
@@ -242,7 +242,7 @@ class SkillVersionServiceTest {
             return 1;
         }).when(versionMapper).insert(any(AiSkillVersion.class));
 
-        var result = service.ensureEditVersion(1L, null, false, 7L);
+        var result = service.ensureEditVersion(1L, null, false);
 
         assertThat(result.id()).isEqualTo(20L);
         assertThat(result.revision()).isZero();

@@ -205,11 +205,9 @@ public class SkillVersionService implements SkillVersionQuery {
      * @param skillId       技能 ID
      * @param baseVersionId 基础版本 ID；为空时使用当前已发布版本
      * @param overwrite     是否覆盖现有编辑版本
-     * @param operatorId    操作人 ID
      * @return 编辑版本详情
      */
-    public SkillVersionDetailVO ensureEditVersion(Long skillId, Long baseVersionId, boolean overwrite,
-                                                  Long operatorId) {
+    public SkillVersionDetailVO ensureEditVersion(Long skillId, Long baseVersionId, boolean overwrite) {
         return lockTemplate.executeInNewTransaction(skillId, () -> {
             AiSkill skill = requireSkill(skillId);
             AiSkillVersion edit = versionMapper.selectEditBySkill(skillId);
@@ -299,10 +297,9 @@ public class SkillVersionService implements SkillVersionQuery {
     /**
      * 丢弃技能当前编辑版本。
      *
-     * @param skillId    技能 ID
-     * @param operatorId 操作人 ID
+     * @param skillId 技能 ID
      */
-    public void discardEditVersion(Long skillId, Long operatorId) {
+    public void discardEditVersion(Long skillId) {
         lockTemplate.executeInNewTransaction(skillId, () -> {
             requireSkill(skillId);
             AiSkillVersion edit = versionMapper.selectEditBySkill(skillId);
@@ -402,11 +399,10 @@ public class SkillVersionService implements SkillVersionQuery {
      * @param source     来源信息
      * @param sourcePath 来源中的技能路径
      * @param overwrite  是否覆盖已有技能
-     * @param operatorId 操作人 ID
      * @return 写入结果
      */
     public SkillWriteResult writeImportedPackage(SkillPackage pkg, SkillSourcePayload source, String sourcePath,
-                                                 boolean overwrite, Long operatorId) {
+                                                 boolean overwrite) {
         String name = pkg.frontmatter().name();
         AiSkill existing = skillMapper.selectByName(name);
         if (existing != null && !overwrite) {

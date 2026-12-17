@@ -71,8 +71,7 @@ public class SkillImportService {
             if (!pkg.frontmatter().name().equals(skill.getName())) {
                 throw new BusinessException(ErrorCode.SKILL_RESYNC_NAME_MISMATCH);
             }
-            SkillWriteResult result = packageWriter.write(pkg, staged.source(), skill.getSourcePath(), true,
-                    operatorProvider.currentUserId());
+            SkillWriteResult result = packageWriter.write(pkg, staged.source(), skill.getSourcePath(), true);
             log.info("Skill resynced name={} changed={} revision={}", skill.getName(), result.changed(),
                     result.skill() == null ? null : result.skill().revision());
             return new SkillResyncResultVO(result.skill(), result.changed(), result.warnings());

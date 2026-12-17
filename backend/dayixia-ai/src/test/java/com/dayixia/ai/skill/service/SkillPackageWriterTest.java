@@ -25,7 +25,7 @@ class SkillPackageWriterTest {
     private SkillVersionService versionService;
 
     @Test
-    void write_delegatesPackageToVersionServiceWithOperator() {
+    void write_delegatesPackageToVersionService() {
         SkillPackageWriter writer = new SkillPackageWriter(versionService);
         SkillPackage pkg = new SkillPackage(new SkillFrontmatter("sample-skill", "desc", "", "{}"),
                 "# body", List.of(), List.of());
@@ -33,11 +33,11 @@ class SkillPackageWriterTest {
         SkillVO skill = new SkillVO(1L, "sample-skill", "", "", 1, 0, "UPLOAD", "", 0, 0, 0,
                 0L, 3L, "", "");
         SkillWriteResult expected = new SkillWriteResult(skill, true, true, List.of());
-        when(versionService.writeImportedPackage(pkg, source, "", true, 7L)).thenReturn(expected);
+        when(versionService.writeImportedPackage(pkg, source, "", true)).thenReturn(expected);
 
-        SkillWriteResult result = writer.write(pkg, source, "", true, 7L);
+        SkillWriteResult result = writer.write(pkg, source, "", true);
 
         assertThat(result).isSameAs(expected);
-        verify(versionService).writeImportedPackage(pkg, source, "", true, 7L);
+        verify(versionService).writeImportedPackage(pkg, source, "", true);
     }
 }

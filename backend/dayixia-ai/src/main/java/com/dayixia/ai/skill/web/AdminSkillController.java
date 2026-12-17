@@ -174,7 +174,7 @@ public class AdminSkillController {
     public Result<SkillVersionDetailVO> ensureEditVersion(@PathVariable("id") Long id,
                                                           @RequestBody(required = false) SkillEditVersionEnsureRequest request) {
         return Result.ok(versionService.ensureEditVersion(id, request == null ? null : request.baseVersionId(),
-                request != null && Boolean.TRUE.equals(request.overwrite()), operatorId()));
+                request != null && Boolean.TRUE.equals(request.overwrite())));
     }
 
     @PostMapping("/{id:[0-9]+}/edit-version/publish")
@@ -185,7 +185,7 @@ public class AdminSkillController {
 
     @DeleteMapping("/{id:[0-9]+}/edit-version")
     public Result<Void> discardEditVersion(@PathVariable("id") Long id) {
-        versionService.discardEditVersion(id, operatorId());
+        versionService.discardEditVersion(id);
         return Result.ok();
     }
 
