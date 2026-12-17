@@ -13,6 +13,7 @@ import com.dayixia.ai.skill.api.model.SkillResourceVO;
 import com.dayixia.ai.skill.api.model.SkillVO;
 import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
+import com.dayixia.ai.skill.entity.AiSkillFile;
 import com.dayixia.ai.skill.entity.AiSkillVersion;
 import com.dayixia.ai.skill.impl.SkillVersionService;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
@@ -83,7 +84,7 @@ public class SkillService {
             return converter.toDetailVO(skill, "", List.of());
         }
         skill.setEditVersionId(versionMapper.selectEditVersionIds(List.of(id)).getOrDefault(id, 0L));
-        List<com.dayixia.ai.skill.entity.AiSkillFile> files = fileMapper.selectByVersionId(current.getId());
+        List<AiSkillFile> files = fileMapper.selectByVersionId(current.getId());
         String content = versionService.readVersionEntry(id, current.getId());
         return converter.toDetailVO(skill, content, files);
     }

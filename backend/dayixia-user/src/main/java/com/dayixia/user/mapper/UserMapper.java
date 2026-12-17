@@ -5,6 +5,10 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.user.entity.SysUser;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
+
+import java.time.LocalDateTime;
 
 /**
  * 账号表数据访问。
@@ -53,6 +57,23 @@ public interface UserMapper extends BaseMapper<SysUser> {
     default boolean existsByEmail(String email) {
         return exists(new LambdaQueryWrapper<SysUser>().eq(SysUser::getEmail, email));
     }
+
+    /**
+     * 记录登录成功后的最近登录时间。
+     *
+     * <p>登录接口尚未建立登录态，且审计操作人应记账号本人，因此刻意绕开自动填充，
+     * 在同一语句中显式更新 {@code update_time} 与 {@code update_user_id}。
+     *
+     * @param userId 账号 ID
+     * @param now    当前时间
+     * @return 受影响行数
+     */
+    @Update("""
+            UPDATE sys_user
+            SET last_login_time = #{now}, update_time = #{now}, update_user_id = #{userId}
+            WHERE id = #{userId} AND is_deleted = 0
+            """)
+    int updateLastLogin(@Param("userId") Long userId, @Param("now") LocalDateTime now);
 
     /**
      * 按 ID 查询资料（不含密码列）。

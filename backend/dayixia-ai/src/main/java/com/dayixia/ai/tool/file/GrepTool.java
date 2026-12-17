@@ -12,6 +12,7 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -68,7 +69,7 @@ public class GrepTool {
             if (!useRegex && (literal.isBlank() || literal.length() > MAX_LITERAL_LENGTH)) {
                 throw new BusinessException(ErrorCode.AGENT_TOOL_PATTERN_INVALID);
             }
-            java.util.regex.Pattern filePattern = glob == null || glob.isBlank() ? null : GlobMatcher.compile(glob);
+            var filePattern = glob == null || glob.isBlank() ? null : GlobMatcher.compile(glob);
             Path base = workspace.resolve(path == null || path.isBlank() ? "" : path);
             if (!Files.isDirectory(base)) {
                 return "No matches found.";
@@ -112,7 +113,7 @@ public class GrepTool {
                         }
                         matches.add(relative + ":" + (i + 1) + ": " + truncateLine(line));
                     }
-                } catch (java.io.IOException e) {
+                } catch (IOException e) {
                     throw new BusinessException(ErrorCode.AGENT_WORKSPACE_ERROR, e);
                 }
                 return true;

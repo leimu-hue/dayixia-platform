@@ -13,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.chat.model.ToolContext;
 
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -76,7 +77,7 @@ class SkillToolsTest {
 
     @Test
     void skill_missingContextFailsClosed() {
-        assertThat(tools.skill(NAME, new ToolContext(new java.util.HashMap<>(Map.of()))))
+        assertThat(tools.skill(NAME, new ToolContext(new HashMap<>(Map.of()))))
                 .isEqualTo("Error: SYSTEM_BUSY tool execution failed");
         verify(catalog, never()).renderForNames(any(), any());
     }

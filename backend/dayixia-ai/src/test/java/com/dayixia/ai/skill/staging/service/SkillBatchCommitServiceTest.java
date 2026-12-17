@@ -1,5 +1,6 @@
 package com.dayixia.ai.skill.staging.service;
 
+import com.dayixia.ai.skill.api.enums.SkillBatchItemStatus;
 import com.dayixia.ai.skill.api.enums.SkillBatchStatus;
 import com.dayixia.ai.skill.api.enums.SkillCandidateStatus;
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
@@ -188,8 +189,7 @@ class SkillBatchCommitServiceTest {
         verify(stagingService).markCommitResult(any(), eq(false), eq(OPERATOR));
         // 逐项结果回写候选索引，供刷新后定位失败项
         verify(candidateMapper).updateItemResult(eq(BATCH_ID), eq(1L),
-                eq(com.dayixia.ai.skill.api.enums.SkillBatchItemStatus.CONFLICT),
-                eq(ErrorCode.SKILL_NAME_EXISTS.getCode()), any());
+                eq(SkillBatchItemStatus.CONFLICT), eq(ErrorCode.SKILL_NAME_EXISTS.getCode()));
     }
 
     @Test
@@ -220,7 +220,7 @@ class SkillBatchCommitServiceTest {
         assertThatThrownBy(() -> commitService.commit(BATCH_ID, request("1"), OPERATOR))
                 .satisfies(thrown -> assertErrorCode(thrown, ErrorCode.SKILL_STORAGE_ERROR));
 
-        verify(candidateMapper, never()).updateItemResult(anyString(), any(), any(), anyInt(), any());
+        verify(candidateMapper, never()).updateItemResult(anyString(), any(), any(), anyInt());
         verify(stagingService, never()).markCommitResult(any(), anyBoolean(), anyLong());
     }
 

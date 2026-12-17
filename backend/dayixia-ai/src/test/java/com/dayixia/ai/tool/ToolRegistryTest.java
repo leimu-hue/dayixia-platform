@@ -1,5 +1,6 @@
 package com.dayixia.ai.tool;
 
+import com.dayixia.ai.tool.fixture.invalid.InvalidMultiTool;
 import com.dayixia.ai.tool.fixture.valid.FixtureEchoTool;
 import com.dayixia.ai.tool.fixture.valid.FixturePairTool;
 import com.dayixia.ai.tool.fixture.valid.FixtureSandboxTool;
@@ -12,6 +13,7 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.context.support.StaticMessageSource;
 
+import java.util.List;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -75,35 +77,35 @@ class ToolRegistryTest {
 
     @Test
     void validateSelection_rejectsUnknownTool() {
-        assertThatThrownBy(() -> registry.validateSelection(java.util.List.of("unknown_tool")))
+        assertThatThrownBy(() -> registry.validateSelection(List.of("unknown_tool")))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_TOOL_UNKNOWN));
     }
 
     @Test
     void validateSelection_rejectsPartialGroup() {
-        assertThatThrownBy(() -> registry.validateSelection(java.util.List.of("fixture_first")))
+        assertThatThrownBy(() -> registry.validateSelection(List.of("fixture_first")))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_TOOL_GROUP_INCOMPLETE));
     }
 
     @Test
     void validateSelection_rejectsSandboxTool() {
-        assertThatThrownBy(() -> registry.validateSelection(java.util.List.of("fixture_exec")))
+        assertThatThrownBy(() -> registry.validateSelection(List.of("fixture_exec")))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_TOOL_SANDBOX_UNAVAILABLE));
     }
 
     @Test
     void validateSelection_returnsCatalogOrderAndDeduplicates() {
-        assertThat(registry.validateSelection(java.util.List.of("fixture_second", "fixture_first",
+        assertThat(registry.validateSelection(List.of("fixture_second", "fixture_first",
                 "fixture_first", "fixture_echo")))
                 .containsExactly("fixture_echo", "fixture_first", "fixture_second");
     }
 
     @Test
     void toolsOf_dropsIncompleteGroupsAndKeepsDistinctBeans() {
-        var tools = registry.toolsOf(java.util.List.of("fixture_first", "fixture_echo"));
+        var tools = registry.toolsOf(List.of("fixture_first", "fixture_echo"));
 
         assertThat(tools).hasSize(1);
         assertThat(tools.get(0)).isInstanceOf(FixtureEchoTool.class);
@@ -111,7 +113,7 @@ class ToolRegistryTest {
 
     @Test
     void toolsOf_fullGroupReturnsSingleBean() {
-        var tools = registry.toolsOf(java.util.List.of("fixture_first", "fixture_second"));
+        var tools = registry.toolsOf(List.of("fixture_first", "fixture_second"));
 
         assertThat(tools).hasSize(1);
         assertThat(tools.get(0)).isInstanceOf(FixturePairTool.class);
@@ -119,13 +121,13 @@ class ToolRegistryTest {
 
     @Test
     void toolsOf_dropsUnknownAndSandboxTools() {
-        assertThat(registry.toolsOf(java.util.List.of("fixture_exec", "nope"))).isEmpty();
+        assertThat(registry.toolsOf(List.of("fixture_exec", "nope"))).isEmpty();
     }
 
     @Test
     void buildFailsWhenMultiToolClassHasNoGroup() {
         GenericApplicationContext invalid = new GenericApplicationContext();
-        invalid.registerBean(com.dayixia.ai.tool.fixture.invalid.InvalidMultiTool.class);
+        invalid.registerBean(InvalidMultiTool.class);
         invalid.refresh();
         try {
             assertThatThrownBy(() -> new ToolRegistry(invalid, new StaticMessageSource(),

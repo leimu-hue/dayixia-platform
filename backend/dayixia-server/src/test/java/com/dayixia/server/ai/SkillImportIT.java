@@ -78,12 +78,17 @@ class SkillImportIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.candidates[0].status").value("READY"))
                 .andReturn().getResponse().getContentAsString(UTF_8);
         String firstBatch = batchIdOf(first);
+        Long adminId = jdbcTemplate.queryForObject(
+                "SELECT id FROM sys_user WHERE username = ?", Long.class, SEED_ADMIN_ACCOUNT);
 
         commit(admin, firstBatch, false).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.batchStatus").value("COMMITTED"))
                 .andExpect(jsonPath("$.data.items[0].status").value("CREATED"))
                 .andExpect(jsonPath("$.data.items[0].skill.revision").value(0))
                 .andExpect(jsonPath("$.data.items[0].skill.currentVersionId").value(0));
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT update_user_id FROM ai_skill_import_candidate WHERE batch_id = ?", Long.class, firstBatch))
+                .isEqualTo(adminId);
 
         MvcResult initialPage = mockMvc.perform(get("/api/admin/ai/skills").param("keyword", SKILL_NAME)
                         .with(admin.authorize()))
@@ -94,6 +99,13 @@ class SkillImportIT extends IntegrationTestBase {
         publish(admin, skillId).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.revision").value(1))
                 .andExpect(jsonPath("$.data.current").value(true));
+        Long publishedVersionId = jdbcTemplate.queryForObject(
+                "SELECT current_version_id FROM ai_skill WHERE id = ?", Long.class, skillId);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT update_user_id FROM ai_skill WHERE id = ?", Long.class, skillId)).isEqualTo(adminId);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT update_user_id FROM ai_skill_version WHERE id = ?", Long.class, publishedVersionId))
+                .isEqualTo(adminId);
 
         // 同名未覆盖：该项记为冲突，批次停在 PARTIAL 且保持占用
         String second = prepareBatch(admin, "v2").andExpect(status().isOk())

@@ -31,7 +31,6 @@ public interface SkillStagingConverter {
      * @param activeSlot     活跃槽位
      * @param warnings       初始警告 JSON
      * @param expiresAt      有效期截止时间
-     * @param operatorId     操作人 ID
      * @return 新的批次实体
      */
     @BeanMapping(ignoreByDefault = true)
@@ -49,12 +48,10 @@ public interface SkillStagingConverter {
     @Mapping(target = "candidateTotal", constant = "0")
     @Mapping(target = "warnings", source = "warnings")
     @Mapping(target = "expiresAt", source = "expiresAt")
-    @Mapping(target = "createUserId", source = "operatorId")
-    @Mapping(target = "updateUserId", source = "operatorId")
     @Mapping(target = "deleted", constant = "0")
     AiSkillImportBatch newBatch(String batchId, SkillBatchPurpose purpose,
                                 SkillSourcePayload source, String sourceFileName, String activeSlot, String warnings,
-                                LocalDateTime expiresAt, Long operatorId);
+                                LocalDateTime expiresAt);
 
     /**
      * 从扫描锚点创建暂存候选实体。
@@ -84,7 +81,7 @@ public interface SkillStagingConverter {
      * @return 仅包含可选状态更新字段的批次实体
      */
     @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "batchId", source = "batch.batchId")
+    @Mapping(target = "status", constant = "SELECTABLE")
     @Mapping(target = "sourceUrl", source = "source.sourceUrl")
     @Mapping(target = "sourceRef", source = "source.sourceRef")
     @Mapping(target = "scanRoot", source = "source.scanRoot")

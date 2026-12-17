@@ -105,8 +105,9 @@ public class LocalResourceStore implements ResourceStore {
             if (declaredLength != null && declaredLength != actualSize) {
                 throw new BusinessException(ErrorCode.SYSTEM_BUSY);
             }
+            Long operatorId = currentOperatorId();
             int updated = transactionHelper.executeInTransaction(() ->
-                    resourceMapper.markActive(resource.getId(), actualSize, LocalDateTime.now()));
+                    resourceMapper.markActive(resource.getId(), actualSize, LocalDateTime.now(), operatorId));
             if (updated == 0) {
                 throw new BusinessException(ErrorCode.SYSTEM_BUSY);
             }
@@ -195,10 +196,6 @@ public class LocalResourceStore implements ResourceStore {
         resource.setNextAttemptAt(LocalDateTime.now());
         resource.setLastError("");
         resource.setDeleted(0);
-        Long operatorId = operatorProvider.currentUserId();
-        Long ownerId = operatorId == null ? 0L : operatorId;
-        resource.setCreateUserId(ownerId);
-        resource.setUpdateUserId(ownerId);
         if (resourceMapper.insert(resource) != 1 || resource.getId() == null) {
             throw new BusinessException(ErrorCode.SYSTEM_BUSY);
         }
@@ -241,9 +238,15 @@ public class LocalResourceStore implements ResourceStore {
                 .orElseThrow(() -> new BusinessException(ErrorCode.SYSTEM_BUSY));
     }
 
+    private Long currentOperatorId() {
+        Long userId = operatorProvider.currentUserId();
+        return userId == null ? 0L : userId;
+    }
+
     private void markDeleted(Long resourceId, CleanupReason reason) {
         // 到期时间列是秒精度：带亚秒的 now 写入 MySQL datetime 会被进位到下一秒，当轮清理查不到
-        resourceMapper.markDeleted(resourceId, reason, LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
+        resourceMapper.markDeleted(resourceId, reason, LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS),
+                currentOperatorId());
     }
 
     private void markDeletedSafely(Long resourceId, CleanupReason reason, RuntimeException original) {

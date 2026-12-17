@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -33,7 +34,7 @@ class SafeZipExtractorTest {
 
     private static void add(ZipOutputStream output, String name, String content) throws IOException {
         output.putNextEntry(new ZipEntry(name));
-        output.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        output.write(content.getBytes(StandardCharsets.UTF_8));
         output.closeEntry();
     }
 

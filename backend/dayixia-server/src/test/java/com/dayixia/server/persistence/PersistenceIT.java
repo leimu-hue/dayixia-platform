@@ -1,5 +1,6 @@
 package com.dayixia.server.persistence;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.server.support.IntegrationTestBase;
 import com.dayixia.server.support.LoginSession;
@@ -12,6 +13,7 @@ import org.springframework.dao.DuplicateKeyException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -95,6 +97,30 @@ class PersistenceIT extends IntegrationTestBase {
         String persistedNickname = jdbcTemplate.queryForObject(
                 "SELECT nickname FROM sys_user WHERE id = ?", String.class, user.getId());
         assertThat(persistedNickname).isEqualTo("集成测试改名");
+
+        SysUser wrapperPatch = new SysUser();
+        wrapperPatch.setNickname("条件更新改名");
+        userMapper.update(wrapperPatch, Wrappers.<SysUser>lambdaUpdate()
+                .eq(SysUser::getId, user.getId()));
+        assertThat(wrapperPatch.getUpdateTime()).isNotNull();
+        assertThat(wrapperPatch.getUpdateUserId()).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT update_user_id FROM sys_user WHERE id = ?", Long.class, user.getId())).isZero();
+    }
+
+    @Test
+    void loginUpdatesLastLoginAuditFieldsToAccountOwner() throws Exception {
+        String username = uniqueName("it_login_audit_");
+        register(username, emailOf(username), "Passw0rd!");
+        login(username, "Passw0rd!");
+        Long userId = jdbcTemplate.queryForObject(
+                "SELECT id FROM sys_user WHERE username = ?", Long.class, username);
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT last_login_time, update_time, update_user_id FROM sys_user WHERE id = ?", userId);
+
+        assertThat(row.get("last_login_time")).isNotNull();
+        assertThat(row.get("update_time")).isNotNull();
+        assertThat(((Number) row.get("update_user_id")).longValue()).isEqualTo(userId);
     }
 
     @Test

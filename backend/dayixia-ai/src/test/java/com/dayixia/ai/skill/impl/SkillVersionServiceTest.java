@@ -20,6 +20,7 @@ import com.dayixia.ai.skill.mapper.AiSkillMapper;
 import com.dayixia.ai.skill.mapper.AiSkillVersionMapper;
 import com.dayixia.ai.skill.service.SkillVersionDiffService;
 import com.dayixia.ai.skill.storage.ResourceSkillStorage;
+import com.dayixia.ai.skill.support.SkillDigest;
 import com.dayixia.ai.skill.support.SkillLockTemplate;
 import com.dayixia.ai.skill.support.SkillMetadataCodec;
 import com.dayixia.ai.skill.support.SkillStorageCleaner;
@@ -33,11 +34,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import tools.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -124,8 +127,12 @@ class SkillVersionServiceTest {
         service = new SkillVersionService(skillMapper, versionMapper, fileMapper, storage, storageCleaner, converter,
                 versionConverter, lockTemplate, skillPinQuery, metadataCodec, diffService, new SkillVersionProperties(5),
                 eventPublisher, transactionHelper);
-        doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get())
+        lenient().doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get())
                 .when(lockTemplate).executeInNewTransaction(anyLong(), any(Supplier.class));
+        lenient().doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(1)).run();
+            return null;
+        }).when(lockTemplate).executeInNewTransaction(anyLong(), any(Runnable.class));
     }
 
     @Test
@@ -137,8 +144,8 @@ class SkillVersionServiceTest {
         when(versionMapper.selectEditBySkill(1L)).thenReturn(edit);
         when(versionMapper.selectMaxPublishedRevision(1L)).thenReturn(2);
         when(versionMapper.selectById(10L)).thenReturn(current);
-        when(versionMapper.update(isNull(), org.mockito.ArgumentMatchers.<Wrapper<AiSkillVersion>>any()))
-                .thenReturn(1);
+        when(versionMapper.update(any(AiSkillVersion.class),
+                ArgumentMatchers.<Wrapper<AiSkillVersion>>any())).thenReturn(1);
         when(skillMapper.switchCurrentVersion(any(AiSkill.class), eq(10L))).thenReturn(1);
         when(versionMapper.selectPublishedBySkill(1L)).thenReturn(List.of(current));
 
@@ -154,9 +161,39 @@ class SkillVersionServiceTest {
         assertThat(skillCaptor.getValue().getRevision()).isEqualTo(3);
         assertThat(skillCaptor.getValue().getResourceId()).isEqualTo(11L);
         assertThat(skillCaptor.getValue().getDescription()).isEqualTo("new description");
+        assertThat(skillCaptor.getValue().getUpdateUserId()).isNull();
         assertThat(edit.getPublishStatus()).isEqualTo(SkillVersionStatus.PUBLISHED);
         assertThat(edit.getPublishNote()).isEqualTo("release note");
-        verify(versionMapper).update(isNull(), org.mockito.ArgumentMatchers.<Wrapper<AiSkillVersion>>any());
+        ArgumentCaptor<AiSkillVersion> versionPatch = ArgumentCaptor.forClass(AiSkillVersion.class);
+        verify(versionMapper).update(versionPatch.capture(), ArgumentMatchers.<Wrapper<AiSkillVersion>>any());
+        assertThat(versionPatch.getValue().getRevision()).isEqualTo(3);
+        assertThat(versionPatch.getValue().getPublishStatus()).isEqualTo(SkillVersionStatus.PUBLISHED);
+        assertThat(versionPatch.getValue().getPublishedUserId()).isEqualTo(7L);
+        assertThat(versionPatch.getValue().getPublishedTime()).isNotNull();
+        assertThat(versionPatch.getValue().getPublishNote()).isEqualTo("release note");
+        assertThat(versionPatch.getValue().getUpdateUserId()).isNull();
+        assertThat(versionPatch.getValue().getUpdateTime()).isNull();
+    }
+
+    @Test
+    void discardEditVersion_logicallyDeletesEditAndRequestsCleanup() {
+        AiSkill skill = skill(10L);
+        AiSkillVersion edit = version(11L, 0, SkillVersionStatus.EDIT, "new-digest", "new description");
+        edit.setResourceId(21L);
+        when(skillMapper.selectDetailById(1L)).thenReturn(skill);
+        when(versionMapper.selectEditBySkill(1L)).thenReturn(edit);
+        when(versionMapper.update(any(AiSkillVersion.class),
+                ArgumentMatchers.<Wrapper<AiSkillVersion>>any())).thenReturn(1);
+
+        service.discardEditVersion(1L, 7L);
+
+        ArgumentCaptor<AiSkillVersion> patchCaptor = ArgumentCaptor.forClass(AiSkillVersion.class);
+        verify(versionMapper).update(patchCaptor.capture(), ArgumentMatchers.<Wrapper<AiSkillVersion>>any());
+        assertThat(patchCaptor.getValue().getUpdateUserId()).isNull();
+        assertThat(patchCaptor.getValue().getUpdateTime()).isNull();
+        assertThat(patchCaptor.getValue().getDeleted()).isNull();
+        verify(fileMapper).deleteByVersionId(11L);
+        verify(storageCleaner).requestDelete(21L);
     }
 
     @Test
@@ -175,17 +212,17 @@ class SkillVersionServiceTest {
                         .isEqualTo(ErrorCode.SKILL_VERSION_STATE_INVALID));
 
         verify(versionMapper, never())
-                .update(any(AiSkillVersion.class), org.mockito.ArgumentMatchers.<Wrapper<AiSkillVersion>>any());
+                .update(any(AiSkillVersion.class), ArgumentMatchers.<Wrapper<AiSkillVersion>>any());
         verify(skillMapper, never()).switchCurrentVersion(any(), any());
     }
 
     @Test
     void ensureEditVersion_copiesCurrentPublishedSnapshotToNewDraft() {
-        byte[] entry = "# body".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] entry = "# body".getBytes(StandardCharsets.UTF_8);
         AiSkill skill = skill(10L);
         AiSkillVersion current = version(10L, 1, SkillVersionStatus.PUBLISHED, "base-digest", "published");
         current.setEntrySize(entry.length);
-        current.setEntrySha256(com.dayixia.ai.skill.support.SkillDigest.sha256(entry));
+        current.setEntrySha256(SkillDigest.sha256(entry));
         current.setDescriptionSnapshot("published");
         current.setResourceId(10L);
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);

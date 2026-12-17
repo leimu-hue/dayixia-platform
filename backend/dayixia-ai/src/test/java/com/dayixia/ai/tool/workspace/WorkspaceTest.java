@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -90,9 +91,9 @@ class WorkspaceTest {
     @Test
     void isSafe_rejectsSiblingSessionPath() throws Exception {
         Path sibling = root.resolve("8").resolve("session-2");
-        java.nio.file.Files.createDirectories(sibling);
+        Files.createDirectories(sibling);
         Path siblingFile = sibling.resolve("secret.md");
-        java.nio.file.Files.writeString(siblingFile, "secret");
+        Files.writeString(siblingFile, "secret");
 
         assertThat(workspace.isSafe(siblingFile)).isFalse();
     }
@@ -100,7 +101,7 @@ class WorkspaceTest {
     @Test
     void resolve_acceptsPathInsideSessionRootAfterDirectoryCreated() throws Exception {
         Path resolved = workspace.resolve("notes/todo.md");
-        java.nio.file.Files.createDirectories(resolved.getParent());
+        Files.createDirectories(resolved.getParent());
 
         assertThat(workspace.resolve("notes/todo.md")).isEqualTo(resolved);
         assertThat(workspace.isSafe(resolved)).isTrue();

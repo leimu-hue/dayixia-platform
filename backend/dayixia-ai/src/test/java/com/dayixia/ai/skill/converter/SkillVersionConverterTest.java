@@ -30,7 +30,7 @@ class SkillVersionConverterTest {
                 SkillSourceType.GITHUB, "https://github.com/acme/skills", "main", "");
 
         AiSkillVersion version = converter.toNewEdit(7L, pkg, source, "admin-page-builder", "digest",
-                new StoredPackage(13L, 1, 24), 5L, 9L, now);
+                new StoredPackage(13L, 1, 24), 5L, now);
 
         assertThat(version.getSkillId()).isEqualTo(7L);
         assertThat(version.getRevision()).isZero();
@@ -41,8 +41,8 @@ class SkillVersionConverterTest {
         assertThat(version.getSourcePath()).isEqualTo("admin-page-builder");
         assertThat(version.getPublishStatus()).isEqualTo(SkillVersionStatus.EDIT);
         assertThat(version.getBaseVersionId()).isEqualTo(5L);
-        assertThat(version.getCreateUserId()).isEqualTo(9L);
-        assertThat(version.getUpdateUserId()).isEqualTo(9L);
+        assertThat(version.getCreateUserId()).isNull();
+        assertThat(version.getUpdateUserId()).isNull();
         assertThat(version.getPublishedTime()).isEqualTo(now);
     }
 

@@ -40,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -148,7 +149,7 @@ class AuthServiceImplTest {
     void login_issuesTokenPairAndClearsFailureCounter() {
         SysUser user = existingUser();
         when(userMapper.selectFullByAccount("dayixia_001")).thenReturn(user);
-        when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
+        when(userMapper.updateLastLogin(eq(1L), any(LocalDateTime.class))).thenReturn(1);
         when(tokenProvider.generate(any(UserPrincipal.class))).thenReturn("access-2");
         when(refreshTokenService.issue(1L, CLIENT_IP, USER_AGENT)).thenReturn("refresh-2");
 
@@ -162,16 +163,16 @@ class AuthServiceImplTest {
         verify(loginAttemptLimiter).clear("dayixia_001", CLIENT_IP);
         verify(loginAttemptLimiter, never()).recordFailure(anyString(), anyString());
 
-        ArgumentCaptor<SysUser> captor = ArgumentCaptor.forClass(SysUser.class);
-        verify(userMapper).updateById(captor.capture());
-        assertThat(captor.getValue().getId()).isEqualTo(1L);
-        assertThat(captor.getValue().getLastLoginTime()).isBeforeOrEqualTo(LocalDateTime.now());
+        ArgumentCaptor<LocalDateTime> loginTime = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(userMapper).updateLastLogin(eq(1L), loginTime.capture());
+        verify(userMapper, never()).updateById(any(SysUser.class));
+        assertThat(loginTime.getValue()).isBeforeOrEqualTo(LocalDateTime.now());
     }
 
     @Test
     void login_withEmail_succeeds() {
         when(userMapper.selectFullByAccount("dayixia@example.com")).thenReturn(existingUser());
-        when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
+        when(userMapper.updateLastLogin(eq(1L), any(LocalDateTime.class))).thenReturn(1);
         when(tokenProvider.generate(any(UserPrincipal.class))).thenReturn("access-3");
         when(refreshTokenService.issue(1L, CLIENT_IP, USER_AGENT)).thenReturn("refresh-3");
 

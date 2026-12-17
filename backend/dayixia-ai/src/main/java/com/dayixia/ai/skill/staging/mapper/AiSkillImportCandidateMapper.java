@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dayixia.ai.skill.api.enums.SkillBatchItemStatus;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportCandidate;
 
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -58,15 +57,13 @@ public interface AiSkillImportCandidateMapper extends BaseMapper<AiSkillImportCa
      * @param id        候选 ID
      * @param result    本次结果
      * @param errorCode 失败码；成功为 0
-     * @param now       更新时间
      * @return 受影响行数
      */
-    default int updateItemResult(String batchId, Long id, SkillBatchItemStatus result, int errorCode,
-                                 LocalDateTime now) {
-        return update(null, Wrappers.<AiSkillImportCandidate>lambdaUpdate()
-                .set(AiSkillImportCandidate::getLastResult, result)
-                .set(AiSkillImportCandidate::getLastErrorCode, errorCode)
-                .set(AiSkillImportCandidate::getUpdateTime, now)
+    default int updateItemResult(String batchId, Long id, SkillBatchItemStatus result, int errorCode) {
+        AiSkillImportCandidate patch = new AiSkillImportCandidate();
+        patch.setLastResult(result);
+        patch.setLastErrorCode(errorCode);
+        return update(patch, Wrappers.<AiSkillImportCandidate>lambdaUpdate()
                 .eq(AiSkillImportCandidate::getBatchId, batchId)
                 .eq(AiSkillImportCandidate::getId, id));
     }

@@ -135,26 +135,25 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
     int lockById(@Param("id") Long id);
 
     default int switchCurrentVersion(AiSkill skill, Long expectedVersionId) {
-        return update(null, Wrappers.<AiSkill>lambdaUpdate()
+        AiSkill patch = new AiSkill();
+        patch.setCurrentVersionId(skill.getCurrentVersionId());
+        patch.setRevision(skill.getRevision());
+        patch.setResourceId(skill.getResourceId());
+        patch.setPackageDigest(skill.getPackageDigest());
+        patch.setEntrySize(skill.getEntrySize());
+        patch.setEntrySha256(skill.getEntrySha256());
+        patch.setFileCount(skill.getFileCount());
+        patch.setTotalSize(skill.getTotalSize());
+        patch.setDescription(skill.getDescription());
+        patch.setWhenToUse(skill.getWhenToUse());
+        patch.setMetadata(skill.getMetadata());
+        patch.setSourceType(skill.getSourceType());
+        patch.setSourceUrl(skill.getSourceUrl());
+        patch.setSourceRef(skill.getSourceRef());
+        patch.setSourcePath(skill.getSourcePath());
+        return update(patch, Wrappers.<AiSkill>lambdaUpdate()
                 .eq(AiSkill::getId, skill.getId())
-                .eq(AiSkill::getCurrentVersionId, expectedVersionId)
-                .set(AiSkill::getCurrentVersionId, skill.getCurrentVersionId())
-                .set(AiSkill::getRevision, skill.getRevision())
-                .set(AiSkill::getResourceId, skill.getResourceId())
-                .set(AiSkill::getPackageDigest, skill.getPackageDigest())
-                .set(AiSkill::getEntrySize, skill.getEntrySize())
-                .set(AiSkill::getEntrySha256, skill.getEntrySha256())
-                .set(AiSkill::getFileCount, skill.getFileCount())
-                .set(AiSkill::getTotalSize, skill.getTotalSize())
-                .set(AiSkill::getDescription, skill.getDescription())
-                .set(AiSkill::getWhenToUse, skill.getWhenToUse())
-                .set(AiSkill::getMetadata, skill.getMetadata())
-                .set(AiSkill::getSourceType, skill.getSourceType())
-                .set(AiSkill::getSourceUrl, skill.getSourceUrl())
-                .set(AiSkill::getSourceRef, skill.getSourceRef())
-                .set(AiSkill::getSourcePath, skill.getSourcePath())
-                .set(AiSkill::getUpdateUserId, skill.getUpdateUserId())
-                .set(AiSkill::getUpdateTime, java.time.LocalDateTime.now()));
+                .eq(AiSkill::getCurrentVersionId, expectedVersionId));
     }
 
     @Select("""

@@ -33,6 +33,9 @@
 
 - 表名小写下划线。表必须带审计字段：`create_user_id`、`update_user_id`、`create_time`、`update_time`、`is_deleted`。删除走逻辑删除。SQL
   参数化，用 `#{}`。
+- 审计字段默认由 `AuditMetaObjectHandler` 自动填充，业务代码不手写更新时间与操作人。除非必要，不允许绕过
+  `AuditMetaObjectHandler` 去更新用户、时间信息；例外仅限操作人不是当前登录态（如登录记录账号本人、定时任务或系统回收固定记 0）或手写 SQL
+  无法自动填充的场景，且应封装在 Mapper 语义方法中显式写入并注释原因。
 - SQL 用标准语法表达语义，不靠某个数据库的隐式默认行为。方言差异（分页语法、迁移脚本等）由部署底座显式配置。
 - LIKE 关键字交给 `server` 的 `LikeEscapeInterceptor` 统一处理。Mapper 里不手拼 `%`，不手写 `replace` 转义，不自加 `ESCAPE`
   。自己写了 ESCAPE 子句的 LIKE 不参与注入和转义。

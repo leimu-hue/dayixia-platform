@@ -22,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 
+import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
 
@@ -260,7 +261,7 @@ class AiChannelServiceTest {
         assertThatThrownBy(() -> channelService.deleteChannel(1L))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_CHANNEL_NOT_EMPTY));
-        verify(channelMapper, never()).deleteById(any(java.io.Serializable.class));
+        verify(channelMapper, never()).deleteById(any(Serializable.class));
     }
 
     @Test

@@ -22,7 +22,6 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -167,6 +166,6 @@ public class SkillBatchCommitService {
     private void writeBack(String batchId, SkillBatchItemResultVO item) {
         SkillBatchItemStatus status = SkillBatchItemStatus.ofCode(item.status());
         candidateMapper.updateItemResult(batchId, Long.parseLong(item.candidateId()),
-                status == null ? SkillBatchItemStatus.FAILED : status, item.errorCode(), LocalDateTime.now());
+                status == null ? SkillBatchItemStatus.FAILED : status, item.errorCode());
     }
 }

@@ -32,7 +32,7 @@ class SkillStagingQuotaTest {
         assertThatThrownBy(() -> quota.reserve("batch-2", 4))
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.FILE_SIZE_EXCEEDED));
-        verify(resourceStore, org.mockito.Mockito.times(2)).sumSize(new ResourceLocation("skill/staging"));
+        verify(resourceStore, times(2)).sumSize(new ResourceLocation("skill/staging"));
     }
 
     @Test

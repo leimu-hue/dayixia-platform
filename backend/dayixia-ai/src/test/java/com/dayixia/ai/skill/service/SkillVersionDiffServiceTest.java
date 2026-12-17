@@ -3,6 +3,7 @@ package com.dayixia.ai.skill.service;
 import com.dayixia.ai.skill.entity.AiSkillFile;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +40,7 @@ class SkillVersionDiffServiceTest {
 
         assertThat(result.truncated()).isTrue();
         assertThat(result.text()).contains("diff truncated");
-        assertThat(result.text().getBytes(java.nio.charset.StandardCharsets.UTF_8).length).isLessThan(64 * 1024);
+        assertThat(result.text().getBytes(StandardCharsets.UTF_8).length).isLessThan(64 * 1024);
     }
 
     @Test

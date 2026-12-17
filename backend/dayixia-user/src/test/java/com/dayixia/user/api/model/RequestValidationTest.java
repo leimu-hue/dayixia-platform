@@ -4,6 +4,7 @@ import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.*;
@@ -96,7 +97,7 @@ class RequestValidationTest {
         assertParamInvalid(() -> new UserStatusRequest(null));
     }
 
-    private void assertParamInvalid(org.assertj.core.api.ThrowableAssert.ThrowingCallable executable) {
+    private void assertParamInvalid(ThrowingCallable executable) {
         assertThatThrownBy(executable)
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));

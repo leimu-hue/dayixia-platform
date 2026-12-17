@@ -1,6 +1,7 @@
 package com.dayixia.ai.skill.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dayixia.ai.skill.api.SkillPinQuery;
 import com.dayixia.ai.skill.api.SkillVersionQuery;
@@ -38,7 +39,9 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * 管理技能版本的创建、编辑、发布、查询与清理，并实现运行时版本查询契约。
@@ -220,7 +223,7 @@ public class SkillVersionService implements SkillVersionQuery {
             if (edit != null && !overwrite) {
                 throw new BusinessException(ErrorCode.SKILL_VERSION_STATE_INVALID);
             }
-            return replaceEditWithVersion(skill, edit, base, operatorId);
+            return replaceEditWithVersion(skill, edit, base);
         });
     }
 
@@ -252,37 +255,36 @@ public class SkillVersionService implements SkillVersionQuery {
             }
             Long previousVersionId = valueOrZero(skill.getCurrentVersionId());
             int revision = maxRevision + 1;
-            edit.setRevision(revision);
-            edit.setPublishStatus(SkillVersionStatus.PUBLISHED);
-            edit.setPublishedUserId(operatorId == null ? 0L : operatorId);
-            edit.setPublishedTime(java.time.LocalDateTime.now());
-            edit.setPublishNote(note == null ? "" : note);
-            edit.setUpdateUserId(operatorId == null ? 0L : operatorId);
+            long publishedUserId = operatorId == null ? 0L : operatorId;
+            String publishNote = note == null ? "" : note;
+            LocalDateTime publishedTime = LocalDateTime.now();
+            AiSkillVersion patch = new AiSkillVersion();
+            patch.setRevision(revision);
+            patch.setPublishStatus(SkillVersionStatus.PUBLISHED);
+            patch.setPublishedUserId(publishedUserId);
+            patch.setPublishedTime(publishedTime);
+            patch.setPublishNote(publishNote);
             int updated;
             try {
-                updated = versionMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers
-                        .<AiSkillVersion>lambdaUpdate()
+                updated = versionMapper.update(patch, Wrappers.<AiSkillVersion>lambdaUpdate()
                         .eq(AiSkillVersion::getId, edit.getId())
                         .eq(AiSkillVersion::getRevision, 0)
                         .eq(AiSkillVersion::getPublishStatus, SkillVersionStatus.EDIT)
-                        .eq(AiSkillVersion::getDeleted, 0)
-                        .set(AiSkillVersion::getRevision, revision)
-                        .set(AiSkillVersion::getPublishStatus, SkillVersionStatus.PUBLISHED)
-                        .set(AiSkillVersion::getPublishedUserId, edit.getPublishedUserId())
-                        .set(AiSkillVersion::getPublishedTime, edit.getPublishedTime())
-                        .set(AiSkillVersion::getPublishNote, edit.getPublishNote())
-                        .set(AiSkillVersion::getUpdateUserId, edit.getUpdateUserId())
-                        .set(AiSkillVersion::getUpdateTime, edit.getPublishedTime()));
+                        .eq(AiSkillVersion::getDeleted, 0));
             } catch (DuplicateKeyException e) {
                 throw new BusinessException(ErrorCode.DATA_CONFLICT, e);
             }
             if (updated == 0) {
                 throw new BusinessException(ErrorCode.DATA_CONFLICT);
             }
+            edit.setRevision(revision);
+            edit.setPublishStatus(SkillVersionStatus.PUBLISHED);
+            edit.setPublishedUserId(publishedUserId);
+            edit.setPublishedTime(publishedTime);
+            edit.setPublishNote(publishNote);
             versionConverter.applyVersionSnapshot(edit, skill);
             skill.setCurrentVersionId(edit.getId());
             skill.setRevision(revision);
-            skill.setUpdateUserId(operatorId == null ? 0L : operatorId);
             if (skillMapper.switchCurrentVersion(skill, previousVersionId) == 0) {
                 throw new BusinessException(ErrorCode.DATA_CONFLICT);
             }
@@ -307,16 +309,13 @@ public class SkillVersionService implements SkillVersionQuery {
             if (edit == null) {
                 throw new BusinessException(ErrorCode.SKILL_VERSION_NOT_FOUND);
             }
-            edit.setUpdateUserId(operatorId == null ? 0L : operatorId);
-            int discarded = versionMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers
-                    .<AiSkillVersion>lambdaUpdate()
+            AiSkillVersion patch = new AiSkillVersion();
+            int discarded = versionMapper.update(patch, Wrappers.<AiSkillVersion>lambdaUpdate()
                     .eq(AiSkillVersion::getId, edit.getId())
                     .eq(AiSkillVersion::getRevision, 0)
                     .eq(AiSkillVersion::getPublishStatus, SkillVersionStatus.EDIT)
                     .eq(AiSkillVersion::getDeleted, 0)
-                    .set(AiSkillVersion::getDeleted, 1)
-                    .set(AiSkillVersion::getUpdateUserId, edit.getUpdateUserId())
-                    .set(AiSkillVersion::getUpdateTime, java.time.LocalDateTime.now()));
+                    .set(AiSkillVersion::getDeleted, 1));
             if (discarded == 0) {
                 throw new BusinessException(ErrorCode.DATA_CONFLICT);
             }
@@ -346,7 +345,7 @@ public class SkillVersionService implements SkillVersionQuery {
         }
         List<AiSkillVersion> candidates = new ArrayList<>(history.subList(retainedHistoryCount, history.size()));
         Collections.reverse(candidates);
-        Set<Long> candidateIds = candidates.stream().map(AiSkillVersion::getId).collect(java.util.stream.Collectors.toSet());
+        Set<Long> candidateIds = candidates.stream().map(AiSkillVersion::getId).collect(Collectors.toSet());
         Set<Long> pinned = skillPinQuery.findActivePinnedVersionIds(candidateIds);
         List<Long> expired = new ArrayList<>();
         for (AiSkillVersion candidate : candidates) {
@@ -354,13 +353,13 @@ public class SkillVersionService implements SkillVersionQuery {
                 continue;
             }
             candidate.setDeleted(1);
-            if (versionMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers
-                    .<AiSkillVersion>lambdaUpdate()
+            // 版本回收是系统动作，操作人固定记 0，刻意绕开自动填充
+            if (versionMapper.update(null, Wrappers.<AiSkillVersion>lambdaUpdate()
                     .eq(AiSkillVersion::getId, candidate.getId())
                     .eq(AiSkillVersion::getDeleted, 0)
                     .set(AiSkillVersion::getDeleted, 1)
                     .set(AiSkillVersion::getUpdateUserId, 0L)
-                    .set(AiSkillVersion::getUpdateTime, java.time.LocalDateTime.now())) == 0) {
+                    .set(AiSkillVersion::getUpdateTime, LocalDateTime.now())) == 0) {
                 continue;
             }
             fileMapper.deleteByVersionId(candidate.getId());
@@ -381,13 +380,13 @@ public class SkillVersionService implements SkillVersionQuery {
     public void cleanupAllVersions(Long skillId) {
         List<AiSkillVersion> versions = versionMapper.selectActiveBySkill(skillId);
         for (AiSkillVersion version : versions) {
-            int deleted = versionMapper.update(null, com.baomidou.mybatisplus.core.toolkit.Wrappers
-                    .<AiSkillVersion>lambdaUpdate()
+            // 技能清理是系统动作，操作人固定记 0，刻意绕开自动填充
+            int deleted = versionMapper.update(null, Wrappers.<AiSkillVersion>lambdaUpdate()
                     .eq(AiSkillVersion::getId, version.getId())
                     .eq(AiSkillVersion::getDeleted, 0)
                     .set(AiSkillVersion::getDeleted, 1)
                     .set(AiSkillVersion::getUpdateUserId, 0L)
-                    .set(AiSkillVersion::getUpdateTime, java.time.LocalDateTime.now()));
+                    .set(AiSkillVersion::getUpdateTime, LocalDateTime.now()));
             if (deleted == 0) {
                 continue;
             }
@@ -425,8 +424,7 @@ public class SkillVersionService implements SkillVersionQuery {
                     }
                     StoredPackage stored = storage.store(name, 0, packageFiles(pkg));
                     try {
-                        return updateEditFromPackage(existing.getId(), pkg, source, sourcePath, digest, stored,
-                                operatorId);
+                        return updateEditFromPackage(existing.getId(), pkg, source, sourcePath, digest, stored);
                     } catch (RuntimeException e) {
                         storageCleaner.deleteAfterRollback(stored.resourceId());
                         if (e instanceof DuplicateKeyException) {
@@ -440,10 +438,10 @@ public class SkillVersionService implements SkillVersionQuery {
         StoredPackage stored = storage.store(name, 0, packageFiles(pkg));
         try {
             if (existing == null) {
-                return createSkillWithEdit(pkg, source, sourcePath, digest, stored, operatorId);
+                return createSkillWithEdit(pkg, source, sourcePath, digest, stored);
             }
             return lockTemplate.executeInNewTransaction(existing.getId(), () ->
-                    updateEditFromPackage(existing.getId(), pkg, source, sourcePath, digest, stored, operatorId));
+                    updateEditFromPackage(existing.getId(), pkg, source, sourcePath, digest, stored));
         } catch (RuntimeException e) {
             storageCleaner.deleteAfterRollback(stored.resourceId());
             if (e instanceof DuplicateKeyException) {
@@ -498,7 +496,7 @@ public class SkillVersionService implements SkillVersionQuery {
             return List.of();
         }
         Map<Long, AiSkillVersion> versions = versionMapper.selectByIds(versionIds).stream()
-                .collect(java.util.stream.Collectors.toMap(AiSkillVersion::getId, version -> version));
+                .collect(Collectors.toMap(AiSkillVersion::getId, version -> version));
         return skills.stream().map(skill -> {
             AiSkillVersion version = versions.get(skill.getCurrentVersionId());
             if (version == null || version.getPublishStatus() != SkillVersionStatus.PUBLISHED
@@ -559,7 +557,7 @@ public class SkillVersionService implements SkillVersionQuery {
     }
 
     private SkillWriteResult createSkillWithEdit(SkillPackage pkg, SkillSourcePayload source, String sourcePath,
-                                                 String digest, StoredPackage stored, Long operatorId) {
+                                                 String digest, StoredPackage stored) {
         return transactionHelper.executeInNewTransaction(() -> {
             AiSkill skill = converter.toUnpublishedSkill(pkg);
             try {
@@ -568,7 +566,7 @@ public class SkillVersionService implements SkillVersionQuery {
                 throw new BusinessException(ErrorCode.SKILL_NAME_EXISTS, e);
             }
             AiSkillVersion edit = versionConverter.toNewEdit(skill.getId(), pkg, source, sourcePath, digest, stored, 0L,
-                    operatorId, java.time.LocalDateTime.now());
+                    LocalDateTime.now());
             versionMapper.insert(edit);
             insertFiles(skill.getId(), edit.getId(), pkg.files());
             AiSkill latest = skillMapper.selectDetailById(skill.getId());
@@ -578,8 +576,7 @@ public class SkillVersionService implements SkillVersionQuery {
     }
 
     private SkillWriteResult updateEditFromPackage(Long skillId, SkillPackage pkg, SkillSourcePayload source,
-                                                   String sourcePath, String digest, StoredPackage stored,
-                                                   Long operatorId) {
+                                                   String sourcePath, String digest, StoredPackage stored) {
         AiSkill skill = requireSkill(skillId);
         AiSkillVersion edit = versionMapper.selectEditBySkill(skillId);
         if (edit != null && digest.equals(edit.getPackageDigest())) {
@@ -594,11 +591,10 @@ public class SkillVersionService implements SkillVersionQuery {
         Long oldResourceId = edit == null ? null : edit.getResourceId();
         if (edit == null) {
             edit = versionConverter.toNewEdit(skillId, pkg, source, sourcePath, digest, stored, baseVersionId,
-                    operatorId, java.time.LocalDateTime.now());
+                    LocalDateTime.now());
             versionMapper.insert(edit);
         } else {
-            versionConverter.applyImportedPackage(pkg, source, sourcePath, digest, stored, baseVersionId, operatorId,
-                    edit);
+            versionConverter.applyImportedPackage(pkg, source, sourcePath, digest, stored, baseVersionId, edit);
             if (versionMapper.updateById(edit) == 0) {
                 throw new BusinessException(ErrorCode.DATA_CONFLICT);
             }
@@ -612,8 +608,7 @@ public class SkillVersionService implements SkillVersionQuery {
         return new SkillWriteResult(converter.toVO(latest), false, true, pkg.warnings());
     }
 
-    private SkillVersionDetailVO replaceEditWithVersion(AiSkill skill, AiSkillVersion edit, AiSkillVersion base,
-                                                        Long operatorId) {
+    private SkillVersionDetailVO replaceEditWithVersion(AiSkill skill, AiSkillVersion edit, AiSkillVersion base) {
         SkillVersionDefinition definition = definition(skill, base);
         Map<String, String> files = new LinkedHashMap<>();
         files.put(ENTRY_FILE, definition.entryContent());
@@ -624,11 +619,11 @@ public class SkillVersionService implements SkillVersionQuery {
         StoredPackage stored = storage.store(skill.getName(), 0, files);
         try {
             Long oldResourceId = edit == null ? null : edit.getResourceId();
-            java.time.LocalDateTime now = java.time.LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now();
             if (edit == null) {
-                edit = versionConverter.toEditFromVersion(skill.getId(), base, stored, operatorId, now);
+                edit = versionConverter.toEditFromVersion(skill.getId(), base, stored, now);
             } else {
-                versionConverter.applyVersionToEdit(base, stored, operatorId, now, edit);
+                versionConverter.applyVersionToEdit(base, stored, now, edit);
             }
             if (edit.getId() == null) {
                 versionMapper.insert(edit);

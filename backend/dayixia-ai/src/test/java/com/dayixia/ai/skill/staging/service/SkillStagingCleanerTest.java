@@ -13,11 +13,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -107,7 +109,7 @@ class SkillStagingCleanerTest {
 
         assertThat(recovered).isEqualTo(1);
         verify(batchMapper).markState(eq("aaa"), eq(SkillBatchStatus.FAILED),
-                eq(SkillStagingService.releasedSlot("aaa")), eq(java.util.Set.of(SkillBatchStatus.PREPARING)),
+                eq(SkillStagingService.releasedSlot("aaa")), eq(Set.of(SkillBatchStatus.PREPARING)),
                 any(), anyLong());
         verify(resourceStore, never()).delete(any(), any());
     }
@@ -162,7 +164,7 @@ class SkillStagingCleanerTest {
         when(batchMapper.selectActive()).thenReturn(List.of());
         when(batchMapper.selectEnded()).thenReturn(List.of(old));
         when(candidateMapper.deleteByBatchId("aaa"))
-                .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("db down"));
+                .thenThrow(new DataAccessResourceFailureException("db down"));
 
         int deleted = cleaner.cleanExpired();
 
@@ -178,7 +180,7 @@ class SkillStagingCleanerTest {
         when(batchMapper.selectPreparing()).thenReturn(List.of());
         when(batchMapper.selectActive()).thenReturn(List.of());
         when(batchMapper.selectEnded()).thenReturn(List.of(old));
-        org.mockito.Mockito.doThrow(new IllegalStateException("queue unavailable")).when(resourceStore)
+        doThrow(new IllegalStateException("queue unavailable")).when(resourceStore)
                 .delete(17L, CleanupReason.SKILL_PACKAGE);
 
         int deleted = cleaner.cleanExpired();

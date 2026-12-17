@@ -8,6 +8,7 @@ import org.springframework.ai.chat.model.ToolContext;
 
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -45,7 +46,7 @@ public final class ToolContexts {
      */
     public static ToolContext of(Workspace workspace, Collection<String> mountedSkills, Long agentId) {
         Set<String> skills = mountedSkills == null ? Set.of() : new LinkedHashSet<>(mountedSkills);
-        return new ToolContext(java.util.Map.of(
+        return new ToolContext(Map.of(
                 WORKSPACE, workspace,
                 MOUNTED_SKILLS, Set.copyOf(skills),
                 AGENT_ID, agentId == null ? 0L : agentId));

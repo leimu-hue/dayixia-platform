@@ -102,10 +102,7 @@ public class AuthServiceImpl implements AuthService {
         if (user == null) {
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }
-        SysUser loginPatch = new SysUser();
-        loginPatch.setId(user.getId());
-        loginPatch.setLastLoginTime(LocalDateTime.now());
-        userMapper.updateById(loginPatch);
+        userMapper.updateLastLogin(user.getId(), LocalDateTime.now());
         LoginSession session = issueSession(user, clientIp, userAgent);
         loginAttemptLimiter.clear(request.account(), clientIp);
         log.info("User login userId={} username={}", user.getId(), user.getUsername());

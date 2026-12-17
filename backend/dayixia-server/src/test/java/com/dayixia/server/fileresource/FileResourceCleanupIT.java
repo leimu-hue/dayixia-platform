@@ -29,18 +29,22 @@ class FileResourceCleanupIT extends IntegrationTestBase {
         byte[] content = {1, 2, 3, 4};
         Long resourceId = resourceStore.save(new ResourceLocation("test/resource"), new ByteArrayInputStream(content),
                 new ResourceMetadata("application/octet-stream", (long) content.length));
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT create_user_id FROM file_resource WHERE id = ?", Long.class, resourceId)).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT update_user_id FROM file_resource WHERE id = ?", Long.class, resourceId)).isZero();
 
         resourceStore.delete(resourceId, CleanupReason.OTHER);
         resourceStore.delete(resourceId, CleanupReason.OTHER);
 
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM file_resource
-                WHERE id = ? AND status = 'PENDING_DELETE'
+                WHERE id = ? AND status = 'PENDING_DELETE' AND update_user_id = 0
                 """, Integer.class, resourceId)).isEqualTo(1);
         assertThat(cleanupRunner.cleanOneRound()).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM file_resource
-                WHERE id = ? AND status = 'PURGED'
+                WHERE id = ? AND status = 'PURGED' AND update_user_id = 0
                 """, Integer.class, resourceId)).isEqualTo(1);
         assertThatThrownBy(() -> resourceStore.openRead(resourceId))
                 .isInstanceOfSatisfying(BusinessException.class,

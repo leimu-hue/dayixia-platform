@@ -86,24 +86,13 @@ public interface AiSkillImportBatchMapper extends BaseMapper<AiSkillImportBatch>
     /**
      * 扫描完成：写入来源与候选统计并置为 {@code SELECTABLE}，只允许从 {@code PREPARING} 流转。
      *
-     * @param batch  待写入的统计与来源字段
-     * @param now    更新时间
-     * @param userId 更新人
+     * @param batchId 批次标识
+     * @param patch   待写入的状态、统计与来源字段
      * @return 受影响行数
      */
-    default int markSelectable(AiSkillImportBatch batch, LocalDateTime now, Long userId) {
-        return update(null, Wrappers.<AiSkillImportBatch>lambdaUpdate()
-                .set(AiSkillImportBatch::getStatus, SkillBatchStatus.SELECTABLE)
-                .set(AiSkillImportBatch::getSourceUrl, batch.getSourceUrl())
-                .set(AiSkillImportBatch::getSourceRef, batch.getSourceRef())
-                .set(AiSkillImportBatch::getScanRoot, batch.getScanRoot())
-                .set(AiSkillImportBatch::getPackageResourceId, batch.getPackageResourceId())
-                .set(AiSkillImportBatch::getArchiveBytes, batch.getArchiveBytes())
-                .set(AiSkillImportBatch::getCandidateTotal, batch.getCandidateTotal())
-                .set(AiSkillImportBatch::getWarnings, batch.getWarnings())
-                .set(AiSkillImportBatch::getUpdateTime, now)
-                .set(AiSkillImportBatch::getUpdateUserId, userId)
-                .eq(AiSkillImportBatch::getBatchId, batch.getBatchId())
+    default int markSelectable(String batchId, AiSkillImportBatch patch) {
+        return update(patch, Wrappers.<AiSkillImportBatch>lambdaUpdate()
+                .eq(AiSkillImportBatch::getBatchId, batchId)
                 .eq(AiSkillImportBatch::getStatus, SkillBatchStatus.PREPARING));
     }
 

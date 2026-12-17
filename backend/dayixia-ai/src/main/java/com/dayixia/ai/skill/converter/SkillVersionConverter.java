@@ -22,7 +22,7 @@ import java.util.Map;
  * 技能版本实体、领域对象与出参之间的转换。
  */
 @Mapper(componentModel = "spring", imports = {StandardCharsets.class, SkillDigest.class},
-        injectionStrategy = InjectionStrategy.CONSTRUCTOR, unmappedTargetPolicy = org.mapstruct.ReportingPolicy.IGNORE)
+        injectionStrategy = InjectionStrategy.CONSTRUCTOR, unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface SkillVersionConverter extends MappingSupport {
 
     /**
@@ -110,7 +110,6 @@ public interface SkillVersionConverter extends MappingSupport {
      * @param digest        技能包摘要
      * @param stored        已保存的资源包信息
      * @param baseVersionId 基础版本 ID
-     * @param operatorId    操作人 ID
      * @param now           当前时间
      * @return 新的编辑版本实体
      */
@@ -136,11 +135,8 @@ public interface SkillVersionConverter extends MappingSupport {
     @Mapping(target = "publishedUserId", constant = "0L")
     @Mapping(target = "publishedTime", source = "now")
     @Mapping(target = "publishNote", constant = "")
-    @Mapping(target = "createUserId", expression = "java(operatorId == null ? 0L : operatorId)")
-    @Mapping(target = "updateUserId", expression = "java(operatorId == null ? 0L : operatorId)")
     AiSkillVersion toNewEdit(Long skillId, SkillPackage pkg, SkillSourcePayload source, String sourcePath,
-                             String digest, StoredPackage stored, Long baseVersionId, Long operatorId,
-                             LocalDateTime now);
+                             String digest, StoredPackage stored, Long baseVersionId, LocalDateTime now);
 
     /**
      * 用导入包更新现有编辑版本的内容与来源。
@@ -151,7 +147,6 @@ public interface SkillVersionConverter extends MappingSupport {
      * @param digest        技能包摘要
      * @param stored        已保存的资源包信息
      * @param baseVersionId 基础版本 ID
-     * @param operatorId    操作人 ID
      * @param version       待更新的编辑版本
      */
     @BeanMapping(ignoreByDefault = true)
@@ -168,11 +163,9 @@ public interface SkillVersionConverter extends MappingSupport {
     @Mapping(target = "sourceUrl", source = "source.sourceUrl")
     @Mapping(target = "sourceRef", source = "source.sourceRef")
     @Mapping(target = "sourcePath", expression = "java(sourcePath == null ? \"\" : sourcePath)")
-    @Mapping(target = "updateUserId", expression = "java(operatorId == null ? 0L : operatorId)")
     @Mapping(target = "baseVersionId", source = "baseVersionId", qualifiedByName = "zeroIfNull")
     void applyImportedPackage(SkillPackage pkg, SkillSourcePayload source, String sourcePath, String digest,
-                              StoredPackage stored, Long baseVersionId, Long operatorId,
-                              @MappingTarget AiSkillVersion version);
+                              StoredPackage stored, Long baseVersionId, @MappingTarget AiSkillVersion version);
 
     /**
      * 从已发布版本创建新的编辑版本。
@@ -180,7 +173,6 @@ public interface SkillVersionConverter extends MappingSupport {
      * @param skillId    技能 ID
      * @param base       已发布基础版本
      * @param stored     已保存的资源包信息
-     * @param operatorId 操作人 ID
      * @param now        当前时间
      * @return 新的编辑版本实体
      */
@@ -206,17 +198,13 @@ public interface SkillVersionConverter extends MappingSupport {
     @Mapping(target = "publishedUserId", constant = "0L")
     @Mapping(target = "publishedTime", source = "now")
     @Mapping(target = "publishNote", constant = "")
-    @Mapping(target = "createUserId", expression = "java(operatorId == null ? 0L : operatorId)")
-    @Mapping(target = "updateUserId", expression = "java(operatorId == null ? 0L : operatorId)")
-    AiSkillVersion toEditFromVersion(Long skillId, AiSkillVersion base, StoredPackage stored, Long operatorId,
-                                     LocalDateTime now);
+    AiSkillVersion toEditFromVersion(Long skillId, AiSkillVersion base, StoredPackage stored, LocalDateTime now);
 
     /**
      * 将已发布版本内容复制到现有编辑版本。
      *
      * @param base       已发布基础版本
      * @param stored     已保存的资源包信息
-     * @param operatorId 操作人 ID
      * @param now        当前时间
      * @param edit       待更新的编辑版本
      */
@@ -238,8 +226,7 @@ public interface SkillVersionConverter extends MappingSupport {
     @Mapping(target = "publishedUserId", constant = "0L")
     @Mapping(target = "publishedTime", source = "now")
     @Mapping(target = "publishNote", constant = "")
-    @Mapping(target = "updateUserId", expression = "java(operatorId == null ? 0L : operatorId)")
-    void applyVersionToEdit(AiSkillVersion base, StoredPackage stored, Long operatorId, LocalDateTime now,
+    void applyVersionToEdit(AiSkillVersion base, StoredPackage stored, LocalDateTime now,
                             @MappingTarget AiSkillVersion edit);
 
     /**

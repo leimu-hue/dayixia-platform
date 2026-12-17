@@ -46,40 +46,45 @@ public interface FileResourceMapper extends BaseMapper<FileResource> {
 
     @Update("""
             UPDATE file_resource
-            SET status = 'ACTIVE', size_bytes = #{sizeBytes}, update_time = #{now}
+            SET status = 'ACTIVE', size_bytes = #{sizeBytes}, update_time = #{now}, update_user_id = #{userId}
             WHERE id = #{id} AND status = 'WRITING' AND is_deleted = 0
             """)
     int markActive(@Param("id") Long id, @Param("sizeBytes") long sizeBytes,
-                   @Param("now") LocalDateTime now);
+                   @Param("now") LocalDateTime now, @Param("userId") Long userId);
 
     @Update("""
             UPDATE file_resource
-            SET status = 'PENDING_DELETE', reason = #{reason}, next_attempt_at = #{now}, update_time = #{now}
+            SET status = 'PENDING_DELETE', reason = #{reason}, next_attempt_at = #{now},
+                update_time = #{now}, update_user_id = #{userId}
             WHERE id = #{id} AND status IN ('ACTIVE', 'WRITING') AND is_deleted = 0
             """)
     int markDeleted(@Param("id") Long id, @Param("reason") CleanupReason reason,
-                    @Param("now") LocalDateTime now);
+                    @Param("now") LocalDateTime now, @Param("userId") Long userId);
 
+    // 清理任务无登录态，固定记系统操作人 0，刻意不走自动填充
     @Update("""
             UPDATE file_resource
-            SET status = 'PURGED', last_error = '', update_time = #{now}
+            SET status = 'PURGED', last_error = '', update_time = #{now}, update_user_id = 0
             WHERE id = #{id} AND status = 'PENDING_DELETE' AND is_deleted = 0
             """)
     int markPurged(@Param("id") Long id, @Param("now") LocalDateTime now);
 
+    // 清理任务无登录态，固定记系统操作人 0，刻意不走自动填充
     @Update("""
             UPDATE file_resource
             SET attempts = #{attempts}, next_attempt_at = #{nextAttemptAt}, last_error = #{lastError},
-                update_time = #{now}
+                update_time = #{now}, update_user_id = 0
             WHERE id = #{id} AND status = 'PENDING_DELETE' AND is_deleted = 0
             """)
     int markRetry(@Param("id") Long id, @Param("attempts") int attempts,
                   @Param("nextAttemptAt") LocalDateTime nextAttemptAt, @Param("lastError") String lastError,
                   @Param("now") LocalDateTime now);
 
+    // 清理任务无登录态，固定记系统操作人 0，刻意不走自动填充
     @Update("""
             UPDATE file_resource
-            SET status = 'PENDING_DELETE', reason = 'COMPENSATION', next_attempt_at = #{now}, update_time = #{now}
+            SET status = 'PENDING_DELETE', reason = 'COMPENSATION', next_attempt_at = #{now},
+                update_time = #{now}, update_user_id = 0
             WHERE status = 'WRITING' AND create_time <= #{before} AND is_deleted = 0
             """)
     int expireWriting(@Param("before") LocalDateTime before, @Param("now") LocalDateTime now);

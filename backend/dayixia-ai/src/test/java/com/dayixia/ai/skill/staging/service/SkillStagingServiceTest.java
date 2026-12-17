@@ -11,6 +11,7 @@ import com.dayixia.ai.skill.config.SkillStorageProperties;
 import com.dayixia.ai.skill.domain.SkillSourceCommand;
 import com.dayixia.ai.skill.domain.SkillSourceDownload;
 import com.dayixia.ai.skill.domain.SkillSourcePayload;
+import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.importer.SkillAnchorScanner;
 import com.dayixia.ai.skill.importer.SkillSourceLocator;
 import com.dayixia.ai.skill.importer.model.SkillAnchor;
@@ -26,14 +27,17 @@ import com.dayixia.ai.skill.support.SkillWarningCodec;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.fileresource.api.ResourceStore;
+import com.dayixia.fileresource.api.enums.CleanupReason;
 import com.dayixia.fileresource.api.model.ResourceDraft;
 import com.dayixia.fileresource.api.model.ResourceLocation;
 import com.dayixia.fileresource.api.model.ResourceMetadata;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.ByteArrayInputStream;
@@ -118,8 +122,8 @@ class SkillStagingServiceTest {
         assertThat(((BusinessException) thrown).getErrorCode()).isEqualTo(expected);
     }
 
-    private static com.dayixia.ai.skill.entity.AiSkill resyncTarget() {
-        com.dayixia.ai.skill.entity.AiSkill skill = new com.dayixia.ai.skill.entity.AiSkill();
+    private static AiSkill resyncTarget() {
+        AiSkill skill = new AiSkill();
         skill.setId(1L);
         skill.setName("a");
         skill.setSourceType(SkillSourceType.GITHUB);
@@ -140,7 +144,7 @@ class SkillStagingServiceTest {
         lenient().when(warningCodec.decode(any())).thenReturn(List.of());
         lenient().when(stagingQuota.maxBatchBytes()).thenReturn(200L * 1024 * 1024);
         draftContent = new ByteArrayOutputStream();
-        draft = org.mockito.Mockito.mock(ResourceDraft.class);
+        draft = mock(ResourceDraft.class);
         lenient().when(resourceStore.begin(any(ResourceLocation.class), any(ResourceMetadata.class))).thenReturn(draft);
         lenient().when(draft.resourceId()).thenReturn(17L);
         lenient().when(draft.content()).thenReturn(draftContent);
@@ -166,7 +170,7 @@ class SkillStagingServiceTest {
 
     @Test
     void prepare_duplicateActiveSlotMapsToAlreadyActive() {
-        when(batchMapper.insert(any(AiSkillImportBatch.class))).thenThrow(new org.springframework.dao.DuplicateKeyException("slot"));
+        when(batchMapper.insert(any(AiSkillImportBatch.class))).thenThrow(new DuplicateKeyException("slot"));
 
         assertThatThrownBy(() -> stagingService.prepare(uploadCommand(), OPERATOR))
                 .satisfies(thrown -> assertErrorCode(thrown, ErrorCode.SKILL_BATCH_ALREADY_ACTIVE));
@@ -211,7 +215,7 @@ class SkillStagingServiceTest {
                 .satisfies(thrown -> assertErrorCode(thrown, ErrorCode.SKILL_PACKAGE_INVALID));
         verify(batchMapper).markState(eq(inserted.get().getBatchId()), eq(SkillBatchStatus.FAILED),
                 eq(SkillStagingService.releasedSlot(inserted.get().getBatchId())), any(), any(), eq(OPERATOR));
-        verify(resourceStore).delete(17L, com.dayixia.fileresource.api.enums.CleanupReason.SKILL_PACKAGE);
+        verify(resourceStore).delete(17L, CleanupReason.SKILL_PACKAGE);
         verify(anchorScanner, never()).scan(any(Long.class), anyString());
     }
 
@@ -233,8 +237,8 @@ class SkillStagingServiceTest {
                 .thenReturn(new SkillAnchorIndex(false, "", List.of(
                         new SkillAnchor("a", "a", "a", 1, SkillCandidateStatus.READY, "", List.of())), List.of()));
         // 模拟条件更新：置 SELECTABLE 并把扫描结果写回批次
-        when(batchMapper.markSelectable(any(), any(), eq(OPERATOR))).thenAnswer(invocation -> {
-            AiSkillImportBatch patch = invocation.getArgument(0);
+        when(batchMapper.markSelectable(anyString(), any())).thenAnswer(invocation -> {
+            AiSkillImportBatch patch = invocation.getArgument(1);
             AiSkillImportBatch current = inserted.get();
             current.setStatus(SkillBatchStatus.SELECTABLE);
             current.setCandidateTotal(patch.getCandidateTotal());
@@ -412,7 +416,7 @@ class SkillStagingServiceTest {
         assertThat(staged.packageResourceId()).isEqualTo(17L);
         assertThat(staged.fileName()).isEqualTo("b.zip");
         verify(stagingQuota).release(staged.batchId());
-        var captor = org.mockito.ArgumentCaptor.forClass(AiSkillImportBatch.class);
+        var captor = ArgumentCaptor.forClass(AiSkillImportBatch.class);
         verify(batchMapper).insert(captor.capture());
         assertThat(captor.getValue().getActiveSlot())
                 .isEqualTo(SkillStagingService.SLOT_RESYNC_PREFIX + captor.getValue().getBatchId());

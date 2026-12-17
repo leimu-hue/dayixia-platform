@@ -44,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.PushbackInputStream;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -155,7 +156,7 @@ public class SkillStagingService {
         SkillSourcePayload source = sourceOf(command);
         String sourceFileName = command.file() == null ? ""
                 : SkillPaths.sanitizeFileName(command.file().getOriginalFilename());
-        AiSkillImportBatch batch = newBatch(newBatchId(), SkillBatchPurpose.IMPORT, source, operator,
+        AiSkillImportBatch batch = newBatch(newBatchId(), SkillBatchPurpose.IMPORT, source,
                 ownerSlot(operator), sourceFileName);
         stagingQuota.reserve(batch.getBatchId(), importProperties.maxPackageSize().toBytes());
         try {
@@ -171,12 +172,12 @@ public class SkillStagingService {
             persistPackageId(batch, draft.resourceId());
             SkillAnchorIndex index = scan(draft.resourceId(), download, source);
             writeCandidates(batch, index);
-            markSelectable(batch, source, index, download.bytes(), operator);
+            markSelectable(batch, source, index, download.bytes());
             log.info("Skill batch prepared batchId={} source={} candidates={}", batch.getBatchId(),
                     source.sourceType().code(), index.anchors().size());
             return get(batch.getBatchId(), 1, null, operator);
         } catch (RuntimeException e) {
-            failQuietly(batch, e);
+            failQuietly(batch, e, operator);
             throw e;
         } finally {
             stagingQuota.release(batch.getBatchId());
@@ -272,7 +273,7 @@ public class SkillStagingService {
         String batchId = newBatchId();
         SkillSourcePayload source = new SkillSourcePayload(skill.getSourceType(), skill.getSourceUrl(),
                 skill.getSourceRef(), "");
-        AiSkillImportBatch batch = newBatch(batchId, SkillBatchPurpose.RESYNC, source, operator,
+        AiSkillImportBatch batch = newBatch(batchId, SkillBatchPurpose.RESYNC, source,
                 SLOT_RESYNC_PREFIX + batchId, "");
         stagingQuota.reserve(batchId, importProperties.maxPackageSize().toBytes());
         try {
@@ -290,7 +291,7 @@ public class SkillStagingService {
             return new StagedSource(batchId, draft.resourceId(), source,
                     download.fileName());
         } catch (RuntimeException e) {
-            failQuietly(batch, e);
+            failQuietly(batch, e, operator);
             throw e;
         } finally {
             stagingQuota.release(batchId);
@@ -411,7 +412,7 @@ public class SkillStagingService {
      */
     private void requireAnchorNamed(Long packageResourceId, String fileName) {
         try (InputStream input = resourceStore.openRead(packageResourceId);
-             java.io.PushbackInputStream source = new java.io.PushbackInputStream(input, 4)) {
+             PushbackInputStream source = new PushbackInputStream(input, 4)) {
             if (!SkillArchive.isZip(source) && !SkillArchive.ENTRY_FILE.equalsIgnoreCase(fileName)) {
                 throw new BusinessException(ErrorCode.SKILL_PACKAGE_INVALID, "name: " + fileName);
             }
@@ -428,10 +429,10 @@ public class SkillStagingService {
     }
 
     private void markSelectable(AiSkillImportBatch batch, SkillSourcePayload source, SkillAnchorIndex index,
-                                long bytes, Long operatorId) {
+                                long bytes) {
         AiSkillImportBatch patch = converter.toSelectablePatch(batch, source, bytes, index,
                 warningCodec.encode(index.warnings()));
-        if (batchMapper.markSelectable(patch, LocalDateTime.now(), operatorId) == 0) {
+        if (batchMapper.markSelectable(batch.getBatchId(), patch) == 0) {
             throw new BusinessException(ErrorCode.SKILL_BATCH_STATE_INVALID);
         }
     }
@@ -461,9 +462,9 @@ public class SkillStagingService {
     }
 
     private AiSkillImportBatch newBatch(String batchId, SkillBatchPurpose purpose, SkillSourcePayload source,
-                                        Long operatorId, String activeSlot, String sourceFileName) {
+                                        String activeSlot, String sourceFileName) {
         return converter.newBatch(batchId, purpose, source, sourceFileName, activeSlot,
-                warningCodec.encode(List.of()), LocalDateTime.now().plus(stagingProperties.ttl()), operatorId);
+                warningCodec.encode(List.of()), LocalDateTime.now().plus(stagingProperties.ttl()));
     }
 
     private void insert(AiSkillImportBatch batch) {
@@ -475,11 +476,11 @@ public class SkillStagingService {
         }
     }
 
-    private void failQuietly(AiSkillImportBatch batch, RuntimeException cause) {
+    private void failQuietly(AiSkillImportBatch batch, RuntimeException cause, Long operatorId) {
         // 扫描耗时超过有效期时按过期处理，其余按失败处理；索引行保留到保留期结束
         boolean expired = cause instanceof BusinessException business
                 && business.getErrorCode() == ErrorCode.SKILL_BATCH_EXPIRED;
-        if (fail(batch, expired ? SkillBatchStatus.EXPIRED : SkillBatchStatus.FAILED)) {
+        if (fail(batch, expired ? SkillBatchStatus.EXPIRED : SkillBatchStatus.FAILED, operatorId)) {
             try {
                 requestPackageCleanup(batch);
             } catch (RuntimeException e) {
@@ -528,14 +529,15 @@ public class SkillStagingService {
     /**
      * 半批次回收入口：把失败或过期的批次落终态并释放槽位；暂存内容由清理任务按终态回收。
      *
-     * @param batch  批次
-     * @param target 目标状态（{@code FAILED} / {@code EXPIRED}）
+     * @param batch      批次
+     * @param target     目标状态（{@code FAILED} / {@code EXPIRED}）
+     * @param operatorId 当前管理员 ID
      */
-    private boolean fail(AiSkillImportBatch batch, SkillBatchStatus target) {
+    private boolean fail(AiSkillImportBatch batch, SkillBatchStatus target, Long operatorId) {
         try {
             return batchMapper.markState(batch.getBatchId(), target, releasedSlot(batch.getBatchId()),
                     Set.of(SkillBatchStatus.PREPARING, SkillBatchStatus.SELECTABLE, SkillBatchStatus.PARTIAL),
-                    LocalDateTime.now(), batch.getUpdateUserId()) > 0;
+                    LocalDateTime.now(), operatorId) > 0;
         } catch (RuntimeException e) {
             log.warn("Failed to mark skill batch failed batchId={}", batch.getBatchId(), e);
             return false;

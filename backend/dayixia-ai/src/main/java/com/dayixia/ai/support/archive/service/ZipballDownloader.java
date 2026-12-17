@@ -12,10 +12,12 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.util.OptionalLong;
 
 /**
@@ -31,8 +33,8 @@ public class ZipballDownloader {
 
     private static boolean containsTimeout(Throwable throwable) {
         for (Throwable cause = throwable; cause != null; cause = cause.getCause()) {
-            if (cause instanceof java.net.SocketTimeoutException
-                    || cause instanceof java.net.http.HttpTimeoutException) {
+            if (cause instanceof SocketTimeoutException
+                    || cause instanceof HttpTimeoutException) {
                 return true;
             }
         }
@@ -78,7 +80,7 @@ public class ZipballDownloader {
                     }
                     return new ArchiveDownloadResult("", bytes);
                 }
-            } catch (java.net.http.HttpTimeoutException e) {
+            } catch (HttpTimeoutException e) {
                 throw new ArchiveException(Kind.TIMEOUT, "remote download timed out", e);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();

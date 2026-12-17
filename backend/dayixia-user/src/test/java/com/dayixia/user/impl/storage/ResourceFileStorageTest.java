@@ -13,10 +13,12 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class ResourceFileStorageTest {
@@ -48,9 +50,9 @@ class ResourceFileStorageTest {
 
         assertThat(resourceId).isEqualTo(RESOURCE_ID);
         assertThat(stored).containsExactly(PNG_CONTENT);
-        verify(resourceStore).save(org.mockito.ArgumentMatchers.eq(new ResourceLocation("user/avatar")),
+        verify(resourceStore).save(eq(new ResourceLocation("user/avatar")),
                 any(InputStream.class),
-                org.mockito.ArgumentMatchers.eq(new ResourceMetadata("image/png", (long) PNG_CONTENT.length)));
+                eq(new ResourceMetadata("image/png", (long) PNG_CONTENT.length)));
     }
 
     @Test
@@ -63,7 +65,7 @@ class ResourceFileStorageTest {
     @Test
     void storeAvatar_spoofedSuffix_rejected() {
         assertThatThrownBy(() -> fileStorage.storeAvatar("avatar.png",
-                "not-an-image".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                "not-an-image".getBytes(StandardCharsets.UTF_8)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_TYPE_NOT_SUPPORTED));
         verify(resourceStore, never()).save(any(ResourceLocation.class), any(InputStream.class),
@@ -89,7 +91,7 @@ class ResourceFileStorageTest {
 
     @Test
     void loadAvatar_returnsStoredContentAndMetadata() {
-        stored = "image-bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        stored = "image-bytes".getBytes(StandardCharsets.UTF_8);
 
         AvatarContent avatar = fileStorage.loadAvatar(RESOURCE_ID);
 

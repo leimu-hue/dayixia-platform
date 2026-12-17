@@ -3,11 +3,13 @@ package com.dayixia.ai.channel.support;
 import com.dayixia.ai.channel.api.model.ChannelTypeDescriptor;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.LocalizedText;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -85,8 +87,8 @@ class ChannelCredentialCodecTest {
     @Test
     void serializedSizeOverLimitIsRejected() {
         ChannelTypeDescriptor freeForm = new ChannelTypeDescriptor(
-                "CUSTOM", com.dayixia.common.i18n.LocalizedText.of("channel.type.custom"),
-                false, true, false, "^[A-Za-z0-9_.:-]{1,128}$", java.util.List.of());
+                "CUSTOM", LocalizedText.of("channel.type.custom"),
+                false, true, false, "^[A-Za-z0-9_.:-]{1,128}$", List.of());
         Map<String, String> credential = new HashMap<>();
         for (int i = 0; i < 16; i++) {
             credential.put("field" + i, "x".repeat(600));
