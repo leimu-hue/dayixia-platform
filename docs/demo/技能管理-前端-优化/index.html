@@ -1,0 +1,1865 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>搭一下 · 技能管理原型（优化版）</title>
+<style>
+  /* ============ 设计令牌（对齐 Ant Design 6 默认主题） ============ */
+  :root {
+    --primary: #1677ff;
+    --primary-hover: #4096ff;
+    --primary-active: #0958d9;
+    --primary-bg: #e6f4ff;
+    --primary-border: #91caff;
+    --text: rgba(0, 0, 0, .88);
+    --text-2: rgba(0, 0, 0, .65);
+    --text-3: rgba(0, 0, 0, .45);
+    --text-4: rgba(0, 0, 0, .25);
+    --border: #d9d9d9;
+    --divider: #f0f0f0;
+    --fill: rgba(0, 0, 0, .04);
+    --bg-layout: #f5f5f5;
+    --bg-container: #fff;
+    --success: #389e0d;
+    --success-bg: #f6ffed;
+    --success-border: #b7eb8f;
+    --warning: #d48806;
+    --warning-bg: #fffbe6;
+    --warning-border: #ffe58f;
+    --danger: #cf1322;
+    --danger-bg: #fff1f0;
+    --danger-border: #ffa39e;
+    --purple: #722ed1;
+    --purple-bg: #f9f0ff;
+    --purple-border: #d3adf7;
+    --radius-sm: 4px;
+    --radius: 6px;
+    --radius-lg: 8px;
+    --control-h: 32px;
+    --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, .05), 0 1px 6px -1px rgba(0, 0, 0, .03),
+      0 2px 4px 0 rgba(0, 0, 0, .03);
+    --shadow-pop: 0 6px 16px 0 rgba(0, 0, 0, .08), 0 3px 6px -4px rgba(0, 0, 0, .12),
+      0 9px 28px 8px rgba(0, 0, 0, .05);
+    --motion: .2s cubic-bezier(.645, .045, .355, 1);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+      "PingFang SC", "Hiragino Sans GB", "Noto Sans", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; font: 14px/1.5715 var(--font); color: var(--text); background: var(--bg-layout);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { color: var(--primary-hover); }
+  :is(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-sm);
+  }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--text-3); }
+
+  /* ============ 外壳 ============ */
+  .shell {
+    display: flex; margin: 20px auto; max-width: 1440px; min-height: 820px;
+    background: var(--bg-layout); border-radius: var(--radius-lg); overflow: hidden;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .12);
+  }
+  .side {
+    width: 208px; flex: none; display: flex; flex-direction: column; gap: 16px;
+    padding: 20px 12px; background: var(--bg-container); border-right: 1px solid var(--divider);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--primary); color: #fff;
+    font-size: 17px; font-weight: 600; display: grid; place-items: center; flex: none;
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.25; }
+  .brand-name { font-size: 16px; font-weight: 600; }
+  .brand-sub { font-size: 12px; color: var(--text-3); }
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav-label { padding: 8px 10px 4px; font-size: 11px; color: var(--text-3); letter-spacing: .08em; }
+  .nav-item {
+    display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: var(--radius);
+    color: var(--text-2); text-decoration: none; font-size: 13.5px; border: 0; background: transparent;
+    text-align: left; transition: background var(--motion), color var(--motion);
+  }
+  .nav-item:hover { background: var(--fill); color: var(--text); }
+  .nav-item[aria-current="page"] { background: var(--primary-bg); color: var(--primary); font-weight: 600; }
+  .side-foot {
+    margin-top: auto; padding: 12px 8px 0; border-top: 1px solid var(--divider);
+    font-size: 12.5px; color: var(--text-2); display: flex; align-items: center; gap: 8px;
+  }
+  .avatar {
+    width: 26px; height: 26px; border-radius: 50%; background: var(--primary-bg); color: var(--primary);
+    display: grid; place-items: center; font-size: 12px; font-weight: 600;
+  }
+  .main { flex: 1; min-width: 0; padding: 22px 24px 26px; }
+
+  /* ============ 页面头 / 面包屑 ============ */
+  .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+  .page-head h1 { margin: 0 0 4px; font-size: 20px; font-weight: 600; line-height: 1.4; }
+  .page-head p { margin: 0; color: var(--text-3); font-size: 13px; }
+  .page-head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 13px; color: var(--text-3); }
+  .crumbs a { color: var(--text-3); }
+  .crumbs a:hover { color: var(--primary); }
+  .crumbs .sep { color: var(--text-4); }
+  .crumbs .cur { color: var(--text-2); }
+
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat {
+    background: var(--bg-container); border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+    padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .stat .label { font-size: 12.5px; color: var(--text-3); margin-bottom: 3px; }
+  .stat .value { font-size: 24px; font-weight: 600; line-height: 1.2; }
+  .stat .hint { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+  .stat-icon {
+    width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; flex: none;
+    background: var(--primary-bg); color: var(--primary);
+  }
+  .stat-icon.warn { background: var(--warning-bg); color: var(--warning); }
+  .stat-icon.ok { background: var(--success-bg); color: var(--success); }
+
+  .panel { background: var(--bg-container); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+  .panel-pad { padding: 18px 20px; }
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--divider); flex-wrap: wrap; }
+  .toolbar .spacer { flex: 1; }
+
+  /* ============ 表单与按钮 ============ */
+  .input, .select, .textarea {
+    border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-container);
+    padding: 0 10px; min-width: 0; color: var(--text);
+    transition: border-color var(--motion), box-shadow var(--motion);
+  }
+  .input, .select { height: var(--control-h); font-size: 13.5px; }
+  .textarea { width: 100%; padding: 8px 10px; resize: vertical; line-height: 1.6; }
+  .input::placeholder, .textarea::placeholder { color: var(--text-4); }
+  .input:hover, .select:hover, .textarea:hover { border-color: var(--primary-hover); }
+  .input:focus, .select:focus, .textarea:focus {
+    border-color: var(--primary); outline: none; box-shadow: 0 0 0 2px rgba(5, 145, 255, .1);
+  }
+  .search { width: 230px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: var(--control-h); padding: 0 14px; border-radius: var(--radius);
+    border: 1px solid var(--border); background: var(--bg-container); color: var(--text);
+    font-size: 13.5px; white-space: nowrap; text-decoration: none;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, .02);
+    transition: border-color var(--motion), color var(--motion), background var(--motion), box-shadow var(--motion);
+  }
+  .btn:hover { border-color: var(--primary-hover); color: var(--primary-hover); }
+  .btn:active { border-color: var(--primary-active); color: var(--primary-active); box-shadow: none; }
+  .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 2px 0 rgba(5, 145, 255, .1); }
+  .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+  .btn-primary:active { background: var(--primary-active); border-color: var(--primary-active); color: #fff; }
+  .btn-danger { color: var(--danger); border-color: var(--danger-border); background: #fff; }
+  .btn-danger:hover { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
+  .btn-danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn-danger-solid:hover { background: #ff4d4f; border-color: #ff4d4f; color: #fff; }
+  .btn-ghost { border-color: transparent; background: transparent; box-shadow: none; padding: 0 8px; color: var(--primary); }
+  .btn-ghost:hover { background: var(--primary-bg); border-color: transparent; color: var(--primary-hover); }
+  .btn-ghost.btn-danger { color: var(--danger); background: transparent; border-color: transparent; }
+  .btn-ghost.btn-danger:hover { background: var(--danger-bg); }
+  .btn-sm { height: 26px; padding: 0 9px; font-size: 12.5px; }
+  .btn-lg { height: 36px; padding: 0 18px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .icon-btn {
+    width: 30px; height: 30px; border-radius: var(--radius); border: 0; background: transparent;
+    display: grid; place-items: center; color: var(--text-3); font-size: 20px; line-height: 1;
+  }
+  .icon-btn:hover { background: var(--fill); color: var(--text); }
+
+  /* ============ 表格 ============ */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 920px; }
+  col.col-skill { width: 29%; }
+  col.col-version { width: 13%; }
+  col.col-source { width: 17%; }
+  col.col-resource { width: 11%; }
+  col.col-status { width: 9%; }
+  col.col-update { width: 12%; }
+  col.col-ops { width: 16%; }
+  th {
+    text-align: left; font-size: 12.5px; font-weight: 500; color: var(--text-2);
+    background: #fafafa; padding: 10px 12px; border-bottom: 1px solid var(--divider); white-space: nowrap;
+  }
+  td { padding: 12px; border-bottom: 1px solid var(--divider); vertical-align: middle; font-size: 13.5px; }
+  tbody tr:hover { background: #fafafa; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .skill-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .skill-cell strong { font-size: 14px; font-weight: 600; color: var(--text); }
+  .skill-link { color: var(--text); }
+  .skill-link:hover { color: var(--primary); }
+  .skill-desc { color: var(--text-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .skill-meta { font-size: 12px; color: var(--text-4); }
+  .version-cell { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+  .version-main { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+  .source-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .source-url { color: var(--text-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mono-sm { font-family: var(--mono); font-size: 12.5px; }
+  .ops { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+
+  /* ============ 标签 / 开关 ============ */
+  .tag {
+    display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px;
+    border-radius: var(--radius-sm); font-size: 12px; line-height: 1; white-space: nowrap;
+    border: 1px solid var(--border); background: #fafafa; color: var(--text-2);
+  }
+  .tag-primary { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary); }
+  .tag-success { background: var(--success-bg); border-color: var(--success-border); color: var(--success); }
+  .tag-warning { background: var(--warning-bg); border-color: var(--warning-border); color: var(--warning); }
+  .tag-danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+  .tag-purple { background: var(--purple-bg); border-color: var(--purple-border); color: var(--purple); }
+  .tag-dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+
+  .switch {
+    position: relative; width: 34px; height: 18px; border-radius: 9px; border: 0; padding: 0;
+    background: rgba(0, 0, 0, .25); transition: background var(--motion); vertical-align: middle;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform var(--motion);
+  }
+  .switch[aria-checked="true"] { background: var(--primary); }
+  .switch[aria-checked="true"]::after { transform: translateX(16px); }
+  .status-text { margin-left: 7px; font-size: 12.5px; color: var(--text-2); vertical-align: middle; }
+
+  .empty { padding: 44px 16px; text-align: center; color: var(--text-3); font-size: 13.5px; }
+  .pager { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; color: var(--text-3); font-size: 13px; }
+  .pager-btns { display: flex; gap: 6px; }
+  .page-btn {
+    height: 28px; min-width: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: #fff; color: var(--text-2); font-size: 13px;
+  }
+  .page-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .page-btn[aria-current="page"] { border-color: var(--primary); color: var(--primary); background: var(--primary-bg); }
+  .page-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .prototype-note { margin: 14px 2px 0; color: var(--text-3); font-size: 12px; line-height: 1.7; }
+  .prototype-note code { font-family: var(--mono); }
+
+  /* ============ 内容块 ============ */
+  .alert { padding: 9px 12px; border-radius: var(--radius); font-size: 12.5px; line-height: 1.6; border: 1px solid transparent; }
+  .alert-info { background: var(--primary-bg); border-color: var(--primary-border); color: var(--text-2); }
+  .alert-warn { background: var(--warning-bg); border-color: var(--warning-border); color: #874d00; }
+  .alert-danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+  .mb-12 { margin-bottom: 12px; }
+  .mt-12 { margin-top: 12px; }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--divider); overflow-x: auto; padding: 0 4px; }
+  .tab {
+    display: inline-flex; align-items: center; padding: 11px 14px; color: var(--text-2); font-size: 13.5px;
+    border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; text-decoration: none;
+  }
+  .tab:hover { color: var(--primary); }
+  .tab[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); font-weight: 500; }
+
+  .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .summary-card {
+    background: var(--bg-container); border-radius: var(--radius-lg); box-shadow: var(--shadow-card);
+    padding: 12px 14px; min-width: 0;
+  }
+  .summary-card .k { font-size: 12px; color: var(--text-3); margin-bottom: 3px; }
+  .summary-card .v { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .pre {
+    margin: 0; padding: 14px; background: #fafafa; border: 1px solid var(--divider);
+    border-radius: var(--radius); font-family: var(--mono); font-size: 12.5px; line-height: 1.75;
+    white-space: pre-wrap; word-break: break-word; max-height: 420px; overflow: auto; color: #24292f;
+  }
+  .resource-layout { display: grid; grid-template-columns: 220px 1fr; gap: 14px; }
+  .file-list { display: flex; flex-direction: column; gap: 4px; max-height: 380px; overflow: auto; }
+  .file-item {
+    display: flex; justify-content: space-between; gap: 8px; padding: 7px 9px; border: 1px solid var(--divider);
+    border-radius: var(--radius); background: #fff; font-size: 12.5px; text-align: left;
+  }
+  .file-item:hover { border-color: var(--primary-border); background: var(--primary-bg); }
+  .file-item.active { border-color: var(--primary); background: var(--primary-bg); color: var(--primary); }
+  .file-item .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .meta-list { display: flex; flex-direction: column; border: 1px solid var(--divider); border-radius: var(--radius); overflow: hidden; background: #fff; }
+  .meta-row { display: flex; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--divider); font-size: 13px; }
+  .meta-row:last-child { border-bottom: 0; }
+  .meta-row .k { width: 170px; flex: none; color: var(--text-3); }
+  .meta-row .v { word-break: break-all; }
+
+  /* ============ 表单页 ============ */
+  .form-panel { max-width: 880px; }
+  .form-section { padding: 20px; border-bottom: 1px solid var(--divider); }
+  .form-section:last-child { border-bottom: 0; }
+  .form-row { display: grid; grid-template-columns: 132px 1fr; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+  .form-row:last-child { margin-bottom: 0; }
+  .form-row > label { padding-top: 6px; font-size: 13px; color: var(--text-2); text-align: right; }
+  .form-row .control { min-width: 0; }
+  .form-hint { display: block; margin-top: 4px; color: var(--text-3); font-size: 12px; line-height: 1.6; }
+  .form-error { margin-top: 10px; }
+  .form-actions {
+    display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px;
+    border-top: 1px solid var(--divider); background: #fff; border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    position: sticky; bottom: 0;
+  }
+  .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+  .full-width { width: 100%; }
+
+  /* ============ 版本发布管理 ============ */
+  .version-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .version-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .segmented { display: inline-flex; padding: 2px; border-radius: var(--radius); background: var(--fill); gap: 2px; }
+  .segmented button, .segmented a {
+    border: 0; background: transparent; height: 28px; padding: 0 11px; border-radius: var(--radius-sm);
+    font-size: 12.5px; color: var(--text-2); display: inline-flex; align-items: center; text-decoration: none;
+  }
+  .segmented button[aria-pressed="true"], .segmented a[aria-pressed="true"] {
+    background: #fff; color: var(--primary); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+  }
+  .version-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .version-card {
+    border: 1px solid var(--divider); border-radius: var(--radius-lg); background: #fff; padding: 14px 16px;
+    transition: border-color var(--motion), box-shadow var(--motion);
+  }
+  .version-card:hover { border-color: var(--primary-border); box-shadow: 0 2px 8px rgba(0, 0, 0, .04); }
+  .version-card.current { border-color: var(--primary-border); background: linear-gradient(180deg, #f7faff 0%, #fff 70%); }
+  .version-card.candidate { border-left: 3px solid var(--warning); }
+  .version-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .version-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .version-title strong { font-size: 15px; }
+  .version-desc { margin: 5px 0 0; color: var(--text-2); font-size: 13px; }
+  .version-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--text-3); font-size: 12.5px; }
+  .version-note {
+    margin-top: 8px; padding: 7px 10px; border-radius: var(--radius); background: #fafafa;
+    border: 1px solid var(--divider); color: var(--text-2); font-size: 12.5px;
+  }
+  .version-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+  .diff-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .diff-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+  .diff-box {
+    border: 1px solid var(--divider); border-radius: var(--radius); overflow: auto; max-height: 520px;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.7; background: #fff; margin: 0;
+  }
+  .diff-line { display: flex; white-space: pre; min-width: max-content; padding: 0 12px; }
+  .diff-line .ln { width: 44px; flex: none; color: var(--text-4); user-select: none; text-align: right; padding-right: 10px; }
+  .diff-line .sign { width: 16px; flex: none; color: var(--text-3); }
+  .diff-line.add { background: #f6ffed; color: #237804; }
+  .diff-line.add .sign { color: var(--success); }
+  .diff-line.del { background: #fff1f0; color: #a8071a; }
+  .diff-line.del .sign { color: var(--danger); }
+  .resource-changes { border: 1px solid var(--divider); border-radius: var(--radius); overflow: hidden; background: #fff; }
+  .resource-changes .rc-head, .resource-changes .rc-row {
+    display: grid; grid-template-columns: 1fr 100px 100px 100px; gap: 8px; padding: 9px 12px; font-size: 12.5px;
+  }
+  .resource-changes .rc-head { background: #fafafa; color: var(--text-2); border-bottom: 1px solid var(--divider); }
+  .resource-changes .rc-row { border-bottom: 1px solid var(--divider); align-items: center; }
+  .resource-changes .rc-row:last-child { border-bottom: 0; }
+  .rc-path { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; }
+  .section-label { font-size: 12.5px; color: var(--text-3); margin: 0 0 6px; }
+  .section-block { margin-top: 16px; }
+  .version-detail-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 16px; }
+
+  /* ============ 导入页 ============ */
+  .dropzone {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    min-height: 120px; padding: 14px; border: 1px dashed var(--border); border-radius: var(--radius-lg);
+    background: #fafafa; cursor: pointer; text-align: center; transition: border-color var(--motion), background var(--motion);
+  }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--primary); background: var(--primary-bg); }
+  .dropzone .drop-icon { font-size: 22px; color: var(--primary); }
+  .dropzone .hint { color: var(--text-3); font-size: 12px; }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+  .check input { accent-color: var(--primary); }
+
+  /* ============ 唯一确认弹框 ============ */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .45);
+    display: flex; align-items: center; justify-content: center; padding: 24px 16px; overflow-y: auto;
+  }
+  .modal {
+    width: min(460px, 100%); background: var(--bg-container); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-pop); overflow: hidden; max-height: calc(100vh - 48px);
+    display: flex; flex-direction: column;
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 16px 20px; border-bottom: 1px solid var(--divider); flex: none;
+  }
+  .modal-head h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .modal-body { padding: 18px 20px; overflow-y: auto; }
+  .modal-foot {
+    display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px;
+    border-top: 1px solid var(--divider); flex: none; background: #fff;
+  }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 12px);
+    background: rgba(0, 0, 0, .88); color: #fff; padding: 9px 16px; border-radius: var(--radius);
+    font-size: 13px; opacity: 0; pointer-events: none; transition: opacity var(--motion), transform var(--motion);
+    z-index: 90; max-width: min(620px, calc(100vw - 48px)); box-shadow: var(--shadow-pop);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .inline-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  @media (max-width: 1080px) {
+    .stats { grid-template-columns: 1fr 1fr; }
+    .version-detail-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 860px) {
+    .shell { margin: 0; border-radius: 0; min-height: 100vh; }
+    .side { display: none; }
+    .main { padding: 16px; }
+    .stats, .summary-grid { grid-template-columns: 1fr 1fr; }
+    .resource-layout { grid-template-columns: 1fr; }
+    .file-list { max-height: 200px; }
+  }
+  @media (max-width: 600px) {
+    .stats, .summary-grid { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; gap: 5px; }
+    .form-row > label { text-align: left; padding-top: 0; }
+    .form-grid-2 { grid-template-columns: 1fr; }
+    .modal-mask { padding: 12px; }
+    .resource-changes .rc-head, .resource-changes .rc-row { grid-template-columns: 1fr 78px 70px 70px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">搭</span>
+      <span class="brand-text">
+        <span class="brand-name">搭一下</span>
+        <span class="brand-sub">管理台</span>
+      </span>
+    </div>
+    <nav class="nav" aria-label="管理台导航">
+      <div class="nav-label">平台管理</div>
+      <a class="nav-item" href="#/skills" onclick="return false">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        用户管理
+      </a>
+      <a class="nav-item" href="#/skills" onclick="return false">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 7l7 5 7-5M5 17l7-5 7 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        模型管理
+      </a>
+      <a class="nav-item" href="#/skills" aria-current="page">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 20 10h-6.5L13 2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        技能管理
+      </a>
+    </nav>
+    <div class="side-foot">
+      <span class="avatar" aria-hidden="true">管</span>
+      <span>admin01 · 管理员</span>
+    </div>
+  </aside>
+
+  <main class="main" id="view"></main>
+</div>
+
+<!-- ============ 唯一确认弹框：发布 / 放弃 / 回滚带入 / 启停 / 删除 ============ -->
+<div class="modal-mask" id="confirmModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-head">
+      <h3 id="confirmTitle">确认操作</h3>
+      <button class="icon-btn" type="button" id="btnConfirmClose" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmBody" style="margin: 0 0 12px; color: var(--text-2); font-size: 13.5px; line-height: 1.7;"></p>
+      <div id="confirmNoteWrap">
+        <label class="section-label" id="confirmNoteLabel" for="confirmNote">说明（选填）</label>
+        <textarea class="textarea" id="confirmNote" rows="2" maxlength="255" style="min-height: 62px;"></textarea>
+        <span class="form-hint">最长 255 字符；将记录为发布说明。</span>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" type="button" id="btnConfirmCancel">取消</button>
+      <button class="btn btn-primary" type="button" id="btnConfirmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var uid = 1000;
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function nowText() {
+    var d = new Date();
+    function pad(n) { return n < 10 ? '0' + n : String(n); }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function byteLength(text) {
+    try { return new TextEncoder().encode(String(text || '')).length; }
+    catch (e) { return unescape(encodeURIComponent(String(text || ''))).length; }
+  }
+  function formatSize(bytes) {
+    bytes = Number(bytes) || 0;
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+  }
+  function cloneFiles(files) {
+    return (files || []).map(function (f) { return { path: f.path, size: f.size, content: f.content }; });
+  }
+  function cloneSnapshot(v) {
+    return {
+      description: v.description, whenToUse: v.whenToUse,
+      metadata: JSON.parse(JSON.stringify(v.metadata || {})),
+      content: v.content, files: cloneFiles(v.files),
+      sourceType: v.sourceType, sourceUrl: v.sourceUrl, sourceRef: v.sourceRef, sourcePath: v.sourcePath
+    };
+  }
+
+  // ---------------- 演示数据 ----------------
+  var SKILLS = [
+    {
+      id: 1, name: 'admin-page-builder',
+      description: '生成后台管理页面时使用，覆盖查询、分页、表单与权限。',
+      whenToUse: '用户要求搭建带增删改查的管理后台页面时。',
+      status: 1, sort: 0, mounted: true,
+      sourceType: 'GITHUB',
+      sourceUrl: 'https://github.com/dayixia/skills/tree/main/admin-page-builder',
+      sourceRef: 'main', sourcePath: 'admin-page-builder',
+      metadata: { author: 'dayixia', version: '1.2.0', license: 'MIT' },
+      updateTime: '2026-12-17 09:30',
+      maxRevision: 3, currentVersionId: 103,
+      versions: [
+        {
+          id: 101, revision: 1, status: 'PUBLISHED',
+          description: '旧版后台管理页面生成说明', whenToUse: '搭建管理后台页面时使用。',
+          metadata: { author: 'dayixia', version: '1.0.0', license: 'MIT' },
+          content: '# 管理后台页面生成\n\n1. 先确认实体、字段与权限。\n2. 列表使用分页查询。\n3. 表单基础校验。',
+          files: [{ path: 'references/table-patterns.md', size: 2900, content: '# 表格约定\n\n- 列表默认分页，页大小 10 / 20 / 50。\n- 操作列固定右侧。' }],
+          baseVersionId: 0, publishNote: '初始导入', publishedTime: '2026-12-14 10:00:00', createTime: '2026-12-14 10:00:00',
+          activeSessionCount: 0, sourceType: 'GITHUB', sourceUrl: 'https://github.com/dayixia/skills/tree/main/admin-page-builder', sourceRef: 'main', sourcePath: 'admin-page-builder'
+        },
+        {
+          id: 102, revision: 2, status: 'PUBLISHED',
+          description: '生成后台管理页面时使用，覆盖查询、分页与表单。', whenToUse: '用户要求搭建管理后台页面时使用。',
+          metadata: { author: 'dayixia', version: '1.1.0', license: 'MIT' },
+          content: '# 管理后台页面生成\n\n1. 先确认实体、字段与权限。\n2. 列表使用分页查询。\n3. 表单做前端与后端双重校验。\n4. 参考 `references/table-patterns.md` 与 `references/form-validation.md`。',
+          files: [
+            { path: 'references/table-patterns.md', size: 3180, content: '# 表格约定\n\n- 列表默认分页，页大小 10 / 20 / 50。\n- 操作列固定在右侧，危险操作二次确认。\n- 空状态给出下一步动作。' },
+            { path: 'references/form-validation.md', size: 2412, content: '# 表单校验\n\n- 必填、长度、格式在前端先校验。\n- 提交失败保留用户输入。\n- 错误提示贴近字段。' }
+          ],
+          baseVersionId: 101, publishNote: '补充表单校验与表格约定', publishedTime: '2026-12-16 15:10:00', createTime: '2026-12-16 15:00:00',
+          activeSessionCount: 4, sourceType: 'GITHUB', sourceUrl: 'https://github.com/dayixia/skills/tree/main/admin-page-builder', sourceRef: 'main', sourcePath: 'admin-page-builder'
+        },
+        {
+          id: 103, revision: 3, status: 'PUBLISHED',
+          description: '生成后台管理页面时使用，覆盖查询、分页、表单与权限。', whenToUse: '用户要求搭建带增删改查的管理后台页面时。',
+          metadata: { author: 'dayixia', version: '1.2.0', license: 'MIT' },
+          content: '# 管理后台页面生成\n\n1. 先确认实体、字段与权限。\n2. 列表使用分页查询，表单做前端与后端双重校验。\n3. 参考 `references/table-patterns.md` 与 `references/form-validation.md`。\n4. 空状态给出下一步动作与创建入口。',
+          files: [
+            { path: 'assets/checklist.md', size: 980, content: '# 检查清单\n\n- [ ] 权限是否按角色裁剪\n- [ ] 分页与筛选是否同步 URL\n- [ ] 危险操作是否有确认' },
+            { path: 'references/form-validation.md', size: 2412, content: '# 表单校验\n\n- 必填、长度、格式在前端先校验。\n- 提交失败保留用户输入。\n- 错误提示贴近字段。' },
+            { path: 'references/table-patterns.md', size: 3180, content: '# 表格约定\n\n- 列表默认分页，页大小 10 / 20 / 50。\n- 操作列固定在右侧，危险操作二次确认。\n- 空状态给出下一步动作。' }
+          ],
+          baseVersionId: 102, publishNote: '优化分页与空状态描述', publishedTime: '2026-12-17 09:30:00', createTime: '2026-12-17 09:20:00',
+          activeSessionCount: 0, sourceType: 'GITHUB', sourceUrl: 'https://github.com/dayixia/skills/tree/main/admin-page-builder', sourceRef: 'main', sourcePath: 'admin-page-builder'
+        },
+        {
+          id: 104, revision: 0, status: 'EDIT',
+          description: '生成后台管理页面时使用，覆盖查询、分页、表单与权限。', whenToUse: '用户要求搭建带增删改查的管理后台页面时。',
+          metadata: { author: 'dayixia', version: '1.2.0', license: 'MIT' },
+          content: '# 管理后台页面生成\n\n1. 先确认实体、字段与权限。\n2. 列表使用分页查询，表单做前端与后端双重校验。\n3. 参考 `references/table-patterns.md` 与 `references/form-validation.md`。\n4. 空状态给出下一步动作与创建入口。\n5. 表格首屏不超过 20 行，批量操作需二次确认。',
+          files: [
+            { path: 'assets/checklist.md', size: 980, content: '# 检查清单\n\n- [ ] 权限是否按角色裁剪\n- [ ] 分页与筛选是否同步 URL\n- [ ] 危险操作是否有确认' },
+            { path: 'references/empty-state.md', size: 1240, content: '# 空状态约定\n\n- 给出简短的下一步动作\n- 提供主按钮进入创建流程\n- 不展示空白表格骨架' },
+            { path: 'references/form-validation.md', size: 2412, content: '# 表单校验\n\n- 必填、长度、格式在前端先校验。\n- 提交失败保留用户输入。\n- 错误提示贴近字段。' },
+            { path: 'references/table-patterns.md', size: 3320, content: '# 表格约定\n\n- 列表默认分页，页大小 10 / 20 / 50。\n- 操作列固定在右侧，危险操作二次确认。\n- 空状态给出下一步动作。\n- 首屏不超过 20 行。' }
+          ],
+          baseVersionId: 103, publishNote: '', publishedTime: '2026-12-17 10:05:00', createTime: '2026-12-17 10:05:00', updatedTime: '2026-12-17 10:15:00',
+          activeSessionCount: 0, sourceType: 'GITHUB', sourceUrl: 'https://github.com/dayixia/skills/tree/main/admin-page-builder', sourceRef: 'main', sourcePath: 'admin-page-builder'
+        }
+      ]
+    },
+    {
+      id: 2, name: 'react-form-validation',
+      description: '为 React 表单补齐校验规则与错误提示。',
+      whenToUse: '用户要求表单校验、错误提示或提交失败保留输入时。',
+      status: 1, sort: 10, mounted: true,
+      sourceType: 'UPLOAD', sourceUrl: 'react-form-validation.zip', sourceRef: '', sourcePath: '',
+      metadata: { author: 'dayixia', version: '0.4.0' },
+      updateTime: '2026-12-16 16:20', maxRevision: 1, currentVersionId: 201,
+      versions: [
+        {
+          id: 201, revision: 1, status: 'PUBLISHED',
+          description: '为 React 表单补齐校验规则与错误提示。', whenToUse: '用户要求表单校验时使用。',
+          metadata: { author: 'dayixia', version: '0.3.0' },
+          content: '# React 表单校验\n\n1. 先列出字段与规则。\n2. 使用受控表单，提交前统一校验。\n3. 服务端错误映射回字段。',
+          files: [{ path: 'references/rules.md', size: 1680, content: '# 规则清单\n\n- 必填\n- 长度\n- 正则\n- 跨字段依赖' }],
+          baseVersionId: 0, publishNote: '初始导入', publishedTime: '2026-12-15 14:00:00', createTime: '2026-12-15 14:00:00',
+          activeSessionCount: 2, sourceType: 'UPLOAD', sourceUrl: 'react-form-validation.zip', sourceRef: '', sourcePath: ''
+        },
+        {
+          id: 202, revision: 0, status: 'EDIT',
+          description: '为 React 表单补齐校验规则与错误提示。', whenToUse: '用户要求表单校验、错误提示或提交失败保留输入时。',
+          metadata: { author: 'dayixia', version: '0.4.0' },
+          content: '# React 表单校验\n\n1. 先列出字段、规则与触发时机。\n2. 使用受控表单，提交前统一校验。\n3. 服务端错误映射回字段并保留用户输入。\n4. 异步校验需防抖并展示加载状态。',
+          files: [{ path: 'references/rules.md', size: 1960, content: '# 规则清单\n\n- 必填\n- 长度\n- 正则\n- 跨字段依赖\n- 异步唯一性校验\n- 提交失败保留输入' }],
+          baseVersionId: 201, publishNote: '', publishedTime: '2026-12-16 16:20:00', createTime: '2026-12-16 16:20:00', updatedTime: '2026-12-16 16:20:00',
+          activeSessionCount: 0, sourceType: 'UPLOAD', sourceUrl: 'react-form-validation.zip', sourceRef: '', sourcePath: ''
+        }
+      ]
+    },
+    {
+      id: 3, name: 'api-contract-review',
+      description: '评审接口契约时的检查项：命名、错误码、分页与幂等。',
+      whenToUse: '用户要求评审或设计 HTTP 接口契约时。',
+      status: 1, sort: 20, mounted: true,
+      sourceType: 'GITHUB', sourceUrl: 'https://github.com/dayixia/skills/tree/main/api-contract-review', sourceRef: 'main', sourcePath: 'api-contract-review',
+      metadata: { author: 'dayixia', version: '1.1.0' },
+      updateTime: '2026-12-15 09:15', maxRevision: 2, currentVersionId: 302,
+      versions: [
+        {
+          id: 301, revision: 1, status: 'PUBLISHED',
+          description: '评审接口契约的基础检查项。', whenToUse: '评审接口契约时使用。',
+          metadata: { author: 'dayixia', version: '1.0.0' },
+          content: '# 接口契约评审\n\n- 统一响应结构与错误码。\n- 分页参数归一化。\n- 写接口明确幂等语义。',
+          files: [{ path: 'references/checklist.md', size: 2140, content: '# 契约检查\n\n- [ ] 鉴权\n- [ ] 错误码\n- [ ] 分页\n- [ ] 幂等' }],
+          baseVersionId: 0, publishNote: '初始导入', publishedTime: '2026-12-14 11:00:00', createTime: '2026-12-14 11:00:00',
+          activeSessionCount: 1, sourceType: 'GITHUB', sourceUrl: 'https://github.com/dayixia/skills/tree/main/api-contract-review', sourceRef: 'main', sourcePath: 'api-contract-review'
+        },
+        {
+          id: 302, revision: 2, status: 'PUBLISHED',
+          description: '评审接口契约时的检查项：命名、错误码、分页与幂等。', whenToUse: '用户要求评审或设计 HTTP 接口契约时。',
+          metadata: { author: 'dayixia', version: '1.1.0' },
+          content: '# 接口契约评审\n\n- 统一响应结构与错误码。\n- 分页参数归一化与边界值校验。\n- 写接口明确幂等语义与冲突错误码。\n- 文档写明请求头、Cookie 与示例。',
+          files: [{ path: 'references/checklist.md', size: 2380, content: '# 契约检查\n\n- [ ] 鉴权\n- [ ] 错误码\n- [ ] 分页\n- [ ] 幂等\n- [ ] 请求头与 Cookie\n- [ ] 调用示例' }],
+          baseVersionId: 301, publishNote: '补充请求头与调用示例检查项', publishedTime: '2026-12-15 09:15:00', createTime: '2026-12-15 09:00:00',
+          activeSessionCount: 0, sourceType: 'GITHUB', sourceUrl: 'https://github.com/dayixia/skills/tree/main/api-contract-review', sourceRef: 'main', sourcePath: 'api-contract-review'
+        }
+      ]
+    },
+    {
+      id: 4, name: 'test-case-generator',
+      description: '根据接口或页面结构生成正向、反向与边界测试用例。',
+      whenToUse: '用户要求补测试、设计用例或做测试评审时。',
+      status: 1, sort: 30, mounted: false,
+      sourceType: 'URL', sourceUrl: 'https://example.com/skills/test-case-generator.zip', sourceRef: '', sourcePath: '',
+      metadata: { author: 'qa-team', version: '2.0.0' },
+      updateTime: '2026-12-14 18:05', maxRevision: 3, currentVersionId: 403,
+      versions: [
+        {
+          id: 401, revision: 1, status: 'PUBLISHED',
+          description: '生成基础测试用例。', whenToUse: '用户要求补测试用例时。',
+          metadata: { author: 'qa-team', version: '1.0.0' },
+          content: '# 测试用例生成\n\n1. 列出输入与预期。\n2. 编写正向与反向用例。',
+          files: [], baseVersionId: 0, publishNote: '初始导入', publishedTime: '2026-12-12 10:00:00', createTime: '2026-12-12 10:00:00',
+          activeSessionCount: 0, sourceType: 'URL', sourceUrl: 'https://example.com/skills/test-case-generator.zip', sourceRef: '', sourcePath: ''
+        },
+        {
+          id: 402, revision: 2, status: 'PUBLISHED',
+          description: '根据接口或页面结构生成测试用例。', whenToUse: '用户要求补测试时使用。',
+          metadata: { author: 'qa-team', version: '1.5.0' },
+          content: '# 测试用例生成\n\n1. 先列输入域与状态。\n2. 每个功能覆盖正向、反向与边界。\n3. 用例写清前置、步骤、预期。',
+          files: [], baseVersionId: 401, publishNote: '补充边界用例要求', publishedTime: '2026-12-14 17:20:00', createTime: '2026-12-14 17:20:00',
+          activeSessionCount: 3, sourceType: 'URL', sourceUrl: 'https://example.com/skills/test-case-generator.zip', sourceRef: '', sourcePath: ''
+        },
+        {
+          id: 403, revision: 3, status: 'PUBLISHED',
+          description: '根据接口或页面结构生成正向、反向与边界测试用例。', whenToUse: '用户要求补测试、设计用例或做测试评审时。',
+          metadata: { author: 'qa-team', version: '2.0.0' },
+          content: '# 测试用例生成\n\n1. 先列输入域、状态与约束。\n2. 每个功能覆盖正向、反向、边界与并发。\n3. 用例写清前置、步骤、预期与清理策略。\n4. 交付前实际执行并确认用例数大于 0。',
+          files: [], baseVersionId: 402, publishNote: '补充执行与清理要求', publishedTime: '2026-12-14 18:05:00', createTime: '2026-12-14 18:05:00',
+          activeSessionCount: 0, sourceType: 'URL', sourceUrl: 'https://example.com/skills/test-case-generator.zip', sourceRef: '', sourcePath: ''
+        }
+      ]
+    },
+    {
+      id: 5, name: 'legacy-page-skill',
+      description: '旧版页面生成规范，保留用于历史项目。',
+      whenToUse: '维护旧版页面时参考。',
+      status: 0, sort: 40, mounted: false,
+      sourceType: 'UPLOAD', sourceUrl: 'legacy-page-skill.zip', sourceRef: '', sourcePath: '',
+      metadata: { author: 'dayixia', version: '0.9.0' },
+      updateTime: '2026-11-28 10:30', maxRevision: 1, currentVersionId: 501,
+      versions: [
+        {
+          id: 501, revision: 1, status: 'PUBLISHED',
+          description: '旧版页面生成规范，保留用于历史项目。', whenToUse: '维护旧版页面时参考。',
+          metadata: { author: 'dayixia', version: '0.9.0' },
+          content: '# 旧版页面规范\n\n- 已停用，仅保留历史参考。',
+          files: [{ path: 'references/legacy.md', size: 1200, content: '# 旧版约定\n\n- 已不再使用。' }],
+          baseVersionId: 0, publishNote: '初始导入', publishedTime: '2026-11-28 10:30:00', createTime: '2026-11-28 10:30:00',
+          activeSessionCount: 0, sourceType: 'UPLOAD', sourceUrl: 'legacy-page-skill.zip', sourceRef: '', sourcePath: ''
+        }
+      ]
+    }
+  ];
+
+  var state = {
+    keyword: '', status: '', sourceType: '', page: 1, pageSize: 6,
+    selectedResource: null,
+    importTab: 'upload', selectedFile: null,
+    confirmCtx: null
+  };
+
+  var SOURCE_LABEL = { UPLOAD: '本地上传', GITHUB: 'GitHub', URL: '远程地址' };
+  var VERSION_STATUS_TEXT = { PUBLISHED: '已发布版本', EDIT: '编辑版本' };
+
+  function findSkill(id) { return SKILLS.filter(function (s) { return s.id === id; })[0] || null; }
+  function versionOf(skill, vid) { return (skill.versions || []).filter(function (v) { return v.id === vid; })[0] || null; }
+  function currentVersion(skill) { return skill.currentVersionId ? versionOf(skill, skill.currentVersionId) : null; }
+  function publishedVersions(skill) {
+    return skill.versions.filter(function (v) { return v.status === 'PUBLISHED'; }).sort(function (a, b) { return b.revision - a.revision; });
+  }
+  function editVersionOf(skill) {
+    return skill.versions.filter(function (v) { return v.status === 'EDIT'; })[0] || null;
+  }
+  function versionLabel(v) { return v && v.status === 'EDIT' ? 'edit' : ('v' + (v ? v.revision : '-')); }
+  function entrySize(v) { return byteLength(v.content); }
+  function totalSize(v) {
+    return entrySize(v) + (v.files || []).reduce(function (sum, f) { return sum + (Number(f.size) || 0); }, 0);
+  }
+  function nextRevision(skill) {
+    var max = skill.maxRevision || 0;
+    skill.versions.forEach(function (v) { if (v.revision > max && v.status === 'PUBLISHED') max = v.revision; });
+    return max + 1;
+  }
+  function allEditSkillsCount() {
+    return SKILLS.reduce(function (sum, s) { return sum + (editVersionOf(s) ? 1 : 0); }, 0);
+  }
+
+  function toast(message) {
+    var el = $('toast');
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+
+  // ---------------- 简单 hash 路由 ----------------
+  function navigate(path) {
+    var target = '#' + path;
+    if (location.hash === target) renderRoute();
+    else location.hash = target;
+  }
+  function parseRoute() {
+    var raw = (location.hash || '#/skills').replace(/^#\/?/, '');
+    if (!raw) raw = 'skills';
+    var qIndex = raw.indexOf('?');
+    var path = qIndex >= 0 ? raw.slice(0, qIndex) : raw;
+    var query = {};
+    if (qIndex >= 0) {
+      raw.slice(qIndex + 1).split('&').forEach(function (pair) {
+        if (!pair) return;
+        var kv = pair.split('=');
+        query[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || '');
+      });
+    }
+    return { parts: path.split('/').filter(Boolean), query: query };
+  }
+  function renderCrumbs(items) {
+    return '<nav class="crumbs" aria-label="面包屑">' + items.map(function (item, idx) {
+      var sep = idx > 0 ? '<span class="sep">/</span>' : '';
+      if (item.href) return sep + '<a href="' + item.href + '">' + escapeHtml(item.text) + '</a>';
+      return sep + '<span class="cur">' + escapeHtml(item.text) + '</span>';
+    }).join('') + '</nav>';
+  }
+  function renderRoute() {
+    var route = parseRoute();
+    var p = route.parts;
+    window.scrollTo(0, 0);
+    if (p[0] === 'skills' && p[1] === 'import') { renderImportPage(); return; }
+    if (p[0] === 'skills' && p[1] && p[2] === 'edit') { renderEditPage(Number(p[1])); return; }
+    if (p[0] === 'skills' && p[1] && p[2] === 'versions' && p[3] && p[4] === 'compare') {
+      renderComparePage(Number(p[1]), Number(p[3]), route.query.base ? Number(route.query.base) : null); return;
+    }
+    if (p[0] === 'skills' && p[1] && p[2] === 'versions' && p[3]) {
+      renderDetailPage(Number(p[1]), Number(p[3]), route.query.tab || 'instructions'); return;
+    }
+    if (p[0] === 'skills' && p[1] && p[2] === 'versions') { renderVersionListPage(Number(p[1])); return; }
+    if (p[0] === 'skills' && p[1]) {
+      renderDetailPage(Number(p[1]), route.query.version ? Number(route.query.version) : null, route.query.tab || 'instructions'); return;
+    }
+    renderListPage();
+  }
+  window.addEventListener('hashchange', renderRoute);
+
+  // ---------------- 列表页 ----------------
+  function filteredSkills() {
+    var kw = state.keyword.trim().toLowerCase();
+    return SKILLS.filter(function (s) {
+      if (state.status !== '' && String(s.status) !== state.status) return false;
+      if (state.sourceType !== '' && s.sourceType !== state.sourceType) return false;
+      if (!kw) return true;
+      return s.name.toLowerCase().indexOf(kw) !== -1 || s.description.toLowerCase().indexOf(kw) !== -1;
+    }).sort(function (a, b) { return (a.sort - b.sort) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+  }
+  function renderStats() {
+    $('statSkills').textContent = String(SKILLS.length);
+    $('statEdits').textContent = String(allEditSkillsCount());
+    $('statEnabled').textContent = String(SKILLS.filter(function (s) { return s.status === 1; }).length);
+  }
+  function renderListPage() {
+    $('view').innerHTML =
+      '<header class="page-head">' +
+        '<div><h1>技能管理</h1><p>导入技能包、查看已发布版本与版本列表；技能内容通过导入/同步更新，发布后在线上生效。</p></div>' +
+        '<div class="page-head-actions"><a class="btn btn-primary" href="#/skills/import">＋ 导入技能</a></div>' +
+      '</header>' +
+      '<section class="stats" aria-label="技能概览">' +
+        statCard('技能总数', 'statSkills', '未删除技能', 'primary') +
+        statCard('编辑中技能', 'statEdits', '存在未发布的 edit 编辑版本', 'warn') +
+        statCard('已启用技能', 'statEnabled', '停用后运行时跳过并通知会话', 'ok') +
+      '</section>' +
+      '<section class="panel" aria-label="技能列表">' +
+        '<div class="toolbar">' +
+          '<input class="input search" id="keyword" type="search" placeholder="搜索技能名称或描述" aria-label="搜索技能" value="' + escapeHtml(state.keyword) + '">' +
+          '<select class="select" id="statusFilter" aria-label="按状态筛选">' +
+            '<option value="">全部状态</option><option value="1"' + (state.status === '1' ? ' selected' : '') + '>已启用</option><option value="0"' + (state.status === '0' ? ' selected' : '') + '>已停用</option>' +
+          '</select>' +
+          '<select class="select" id="sourceFilter" aria-label="按来源筛选">' +
+            '<option value="">全部来源</option>' +
+            ['UPLOAD', 'GITHUB', 'URL'].map(function (t) { return '<option value="' + t + '"' + (state.sourceType === t ? ' selected' : '') + '>' + SOURCE_LABEL[t] + '</option>'; }).join('') +
+          '</select>' +
+          '<span class="spacer"></span>' +
+          '<button class="btn" id="btnReset" type="button">重置</button>' +
+        '</div>' +
+        '<div class="table-wrap"><table>' +
+          '<colgroup><col class="col-skill"><col class="col-version"><col class="col-source"><col class="col-resource"><col class="col-status"><col class="col-update"><col class="col-ops"></colgroup>' +
+          '<thead><tr><th>技能</th><th>当前版本</th><th>来源</th><th>资源</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead>' +
+          '<tbody id="skillRows"></tbody>' +
+        '</table><div class="empty" id="emptySkills" hidden>没有符合条件的技能。调整筛选，或点击右上角「导入技能」开始。</div></div>' +
+        '<div class="pager"><span id="pagerSummary">共 0 条</span><div class="pager-btns" id="pagerBtns"></div></div>' +
+      '</section>' +
+      '<p class="prototype-note">原型说明：本页只界定页面结构与元素位置，视觉以 antd / ProComponents 主题 token 为准，数据为本地模拟。列表仅提供「详情」「删除」；详情默认展示当前已发布版本，可在版本列表切换 edit 与历史版本；编辑通过上传 ZIP、GitHub / 远程导入或重新同步写入 edit，不在网页直接编辑内容；仅确认操作使用弹框。</p>';
+
+    $('keyword').addEventListener('input', function (e) { state.keyword = e.target.value; state.page = 1; updateListRows(); });
+    $('statusFilter').addEventListener('change', function (e) { state.status = e.target.value; state.page = 1; updateListRows(); });
+    $('sourceFilter').addEventListener('change', function (e) { state.sourceType = e.target.value; state.page = 1; updateListRows(); });
+    $('btnReset').addEventListener('click', function () {
+      state.keyword = ''; state.status = ''; state.sourceType = ''; state.page = 1;
+      $('keyword').value = ''; $('statusFilter').value = ''; $('sourceFilter').value = '';
+      updateListRows();
+    });
+    updateListRows();
+  }
+  function statCard(label, id, hint, iconType) {
+    var icon = iconType === 'warn'
+      ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>'
+      : iconType === 'ok'
+        ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+        : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 20 10h-6.5L13 2Z"/></svg>';
+    return '<div class="stat"><div><div class="label">' + label + '</div><div class="value" id="' + id + '">0</div><div class="hint">' + hint + '</div></div>' +
+      '<span class="stat-icon ' + (iconType === 'primary' ? '' : iconType) + '" aria-hidden="true">' + icon + '</span></div>';
+  }
+  function updateListRows() {
+    var all = filteredSkills();
+    var totalPages = Math.max(1, Math.ceil(all.length / state.pageSize));
+    if (state.page > totalPages) state.page = totalPages;
+    var start = (state.page - 1) * state.pageSize;
+    var rows = all.slice(start, start + state.pageSize);
+    $('emptySkills').hidden = rows.length > 0;
+    $('skillRows').innerHTML = rows.map(function (s) {
+      var cur = currentVersion(s);
+      var edit = editVersionOf(s);
+      var sourceText = s.sourceUrl ? escapeHtml(s.sourceUrl.replace(/^https?:\/\//, '')) : '—';
+      return '<tr>' +
+        '<td><div class="skill-cell">' +
+          '<a class="skill-link" href="#/skills/' + s.id + '"><strong>' + escapeHtml(s.name) + '</strong></a>' +
+          '<span class="skill-desc" title="' + escapeHtml(s.description) + '">' + escapeHtml(s.description) + '</span>' +
+          '<span class="skill-meta mono">#' + s.id + ' · ' + s.versions.length + ' 个版本' + (edit ? '（含 edit）' : '') + '</span>' +
+        '</div></td>' +
+        '<td><div class="version-cell"><span class="version-main">' + (cur ? 'v' + cur.revision : '未发布') + '</span>' +
+          (edit ? '<span class="tag tag-warning tag-dot">edit 编辑中</span>' : '<span class="muted" style="font-size:12px;">无编辑版本</span>') +
+        '</div></td>' +
+        '<td><div class="source-cell"><span class="tag">' + escapeHtml(SOURCE_LABEL[s.sourceType] || s.sourceType) + '</span>' +
+          '<span class="source-url mono" title="' + escapeHtml(s.sourceUrl) + '">' + sourceText + '</span></div></td>' +
+        '<td><span class="mono-sm">' + (cur && cur.files ? cur.files.length : 0) + ' 个</span><span class="muted" style="font-size:12px;"> · ' + escapeHtml(formatSize(cur ? totalSize(cur) : 0)) + '</span></td>' +
+        '<td><span class="tag ' + (s.status === 1 ? 'tag-success' : 'tag-danger') + ' tag-dot">' + (s.status === 1 ? '已启用' : '已停用') + '</span></td>' +
+        '<td><span class="mono-sm">' + escapeHtml(s.updateTime) + '</span></td>' +
+        '<td><div class="ops">' +
+          '<a class="btn btn-ghost btn-sm" href="#/skills/' + s.id + '">详情</a>' +
+          '<button class="btn btn-ghost btn-sm btn-danger" type="button" data-delete="' + s.id + '">删除</button>' +
+        '</div></td>' +
+      '</tr>';
+    }).join('');
+    Array.prototype.forEach.call($('skillRows').querySelectorAll('[data-delete]'), function (btn) {
+      btn.addEventListener('click', function () { askDelete(Number(btn.getAttribute('data-delete'))); });
+    });
+    $('pagerSummary').textContent = '共 ' + all.length + ' 条 · 第 ' + state.page + ' / ' + totalPages + ' 页';
+    $('pagerBtns').innerHTML = '<button class="page-btn" type="button" data-page="prev"' + (state.page <= 1 ? ' disabled' : '') + '>上一页</button>' +
+      range(1, totalPages).map(function (i) { return '<button class="page-btn" type="button" data-page="' + i + '"' + (i === state.page ? ' aria-current="page"' : '') + '>' + i + '</button>'; }).join('') +
+      '<button class="page-btn" type="button" data-page="next"' + (state.page >= totalPages ? ' disabled' : '') + '>下一页</button>';
+    Array.prototype.forEach.call($('pagerBtns').querySelectorAll('[data-page]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var value = btn.getAttribute('data-page');
+        if (value === 'prev') state.page = Math.max(1, state.page - 1);
+        else if (value === 'next') state.page = Math.min(totalPages, state.page + 1);
+        else state.page = Number(value);
+        updateListRows();
+      });
+    });
+    renderStats();
+  }
+  function range(a, b) { var arr = []; for (var i = a; i <= b; i++) arr.push(i); return arr; }
+
+  // ---------------- 技能详情页 ----------------
+  function versionDetailHref(skillId, versionId, tab) {
+    return '#/skills/' + skillId + '?version=' + versionId + (tab && tab !== 'instructions' ? '&tab=' + tab : '');
+  }
+  function renderDetailPage(skillId, versionId, tab) {
+    var skill = findSkill(skillId);
+    if (!skill) { renderNotFound('技能不存在或已删除'); return; }
+    var cur = currentVersion(skill);
+    var edit = editVersionOf(skill);
+    var published = publishedVersions(skill);
+    var v = versionId ? versionOf(skill, versionId) : null;
+    if (!v) v = cur || edit || published[0] || null;
+    if (!v) {
+      $('view').innerHTML =
+        renderCrumbs([{ text: '技能管理', href: '#/skills' }, { text: skill.name }]) +
+        '<header class="page-head"><div><h1>' + escapeHtml(skill.name) + '</h1>' +
+          '<div class="tag-row"><span class="tag ' + (skill.status === 1 ? 'tag-success' : 'tag-danger') + ' tag-dot">' + (skill.status === 1 ? '已启用' : '已停用') + '</span>' +
+          '<span class="tag">' + escapeHtml(SOURCE_LABEL[skill.sourceType] || skill.sourceType) + '</span></div></div>' +
+          '<div class="page-head-actions"><a class="btn" href="#/skills/' + skill.id + '/versions">版本列表</a></div></header>' +
+        '<section class="panel panel-pad"><div class="alert alert-warn">当前技能尚未发布任何版本，也没有 edit 编辑版本。请点击「编辑」通过上传 ZIP、远程导入或重新同步生成 edit。</div>' +
+        '<div class="mt-12"><a class="btn" href="#/skills/' + skill.id + '/edit">编辑</a> <a class="btn" href="#/skills">返回技能列表</a></div></section>';
+      return;
+    }
+    if (['instructions', 'files', 'metadata'].indexOf(tab) < 0) tab = 'instructions';
+    var isEdit = v.status === 'EDIT';
+    var isCurrent = !isEdit && v.id === skill.currentVersionId;
+    var actions = '';
+    if (isEdit) {
+      actions = '<button class="btn btn-primary" type="button" id="detailPublish">发布</button>' +
+        '<a class="btn" href="#/skills/' + skill.id + '/versions">版本列表</a>';
+    } else if (isCurrent) {
+      actions = '<a class="btn btn-primary" href="#/skills/' + skill.id + '/edit">编辑</a>' +
+        '<button class="btn" type="button" id="detailToggle">' + (skill.status === 1 ? '停用' : '启用') + '</button>' +
+        '<button class="btn btn-danger" type="button" id="detailDelete">删除</button>' +
+        '<a class="btn" href="#/skills/' + skill.id + '/versions">版本列表</a>';
+    } else {
+      actions = '<a class="btn" href="#/skills/' + skill.id + '/versions/' + v.id + '/compare">版本对比</a>' +
+        '<a class="btn" href="#/skills/' + skill.id + '/versions">版本列表</a>';
+    }
+    var tabs = [
+      { key: 'instructions', text: '指令正文' },
+      { key: 'files', text: '资源文件' },
+      { key: 'metadata', text: '元数据' }
+    ];
+    var body = '';
+    var versionNotice = isEdit
+      ? '当前查看 edit 编辑版本（未发布）。技能内容通过上传 ZIP、远程导入或重新同步写入，可在版本列表点击「重新导入/同步」更新；确认无误后点击右上角「发布」生成下一个已发布版本。'
+      : (isCurrent
+        ? '当前查看当前已发布版本 ' + versionLabel(v) + '，只读不可编辑。如需更新内容，点击右上角「编辑」通过导入/同步更新 edit 编辑版本。'
+        : '当前查看历史已发布版本 ' + versionLabel(v) + '，只读不可编辑。可点击「版本对比」查看与当前版本或其他基线的差异。');
+    if (tab === 'instructions') {
+      body = '<div class="alert alert-info mb-12">' + versionNotice + '</div>' +
+        '<pre class="pre">' + escapeHtml(v.content || '') + '</pre>';
+    } else if (tab === 'files') {
+      body = '<div class="alert alert-info mb-12">' + versionNotice + '</div>' + renderFilesTab(skill, v);
+    } else {
+      var base = v.baseVersionId ? versionOf(skill, v.baseVersionId) : null;
+      body = '<div class="alert alert-info mb-12">' + versionNotice + '</div>' +
+        '<div class="meta-list">' + [
+          ['版本', versionLabel(v) + '（' + VERSION_STATUS_TEXT[v.status] + (isCurrent ? ' · 当前' : '') + '）'],
+          ['描述', v.description || '—'],
+          ['使用提示', v.whenToUse || '—'],
+          ['基线版本', v.baseVersionId ? versionLabel(base || { revision: v.baseVersionId, status: 'PUBLISHED' }) : '无'],
+          ['作者', v.metadata && v.metadata.author ? v.metadata.author : '—'],
+          ['版本标识', v.metadata && v.metadata.version ? v.metadata.version : '—'],
+          ['许可证', v.metadata && v.metadata.license ? v.metadata.license : '—'],
+          ['来源', (SOURCE_LABEL[v.sourceType] || v.sourceType || '—') + (v.sourceUrl ? ' · ' + v.sourceUrl : '')],
+          [isEdit ? '最近写入时间' : '发布时间', isEdit ? (v.updatedTime || v.createTime || '—') : (v.publishedTime || '—')],
+          ['说明', v.publishNote || '—']
+        ].map(function (r) { return '<div class="meta-row"><span class="k">' + escapeHtml(r[0]) + '</span><span class="v mono">' + escapeHtml(r[1]) + '</span></div>'; }).join('') + '</div>';
+    }
+    var baseInfo = v.baseVersionId ? versionOf(skill, v.baseVersionId) : null;
+    var baseText = v.baseVersionId ? versionLabel(baseInfo || { revision: v.baseVersionId, status: 'PUBLISHED' }) : '无';
+
+    $('view').innerHTML =
+      renderCrumbs([
+        { text: '技能管理', href: '#/skills' },
+        { text: skill.name, href: '#/skills/' + skill.id },
+        { text: '版本 ' + versionLabel(v) }
+      ]) +
+      '<header class="page-head">' +
+        '<div>' +
+          '<h1>' + escapeHtml(skill.name) + '</h1>' +
+          '<div class="tag-row">' +
+            '<span class="tag ' + (skill.status === 1 ? 'tag-success' : 'tag-danger') + ' tag-dot">' + (skill.status === 1 ? '已启用' : '已停用') + '</span>' +
+            '<span class="tag">' + escapeHtml(SOURCE_LABEL[v.sourceType || skill.sourceType] || (v.sourceType || skill.sourceType)) + '</span>' +
+            (isEdit
+              ? '<span class="tag tag-warning tag-dot">edit 编辑版本</span><span class="tag tag-warning">未发布</span>'
+              : '<span class="tag tag-primary tag-dot">' + (isCurrent ? '当前版本 ' : '历史版本 ') + versionLabel(v) + '</span>' + statusTag(v.status)) +
+            (!isEdit && v.activeSessionCount > 0 ? '<span class="tag tag-purple">冻结会话 ' + v.activeSessionCount + '</span>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="page-head-actions">' + actions + '</div>' +
+      '</header>' +
+      '<div class="summary-grid">' +
+        summaryCard('当前版本', cur ? 'v' + cur.revision + ' · 已发布' : '尚未发布') +
+        summaryCard('查看版本', versionLabel(v) + (isEdit ? ' · 编辑版本' : (isCurrent ? ' · 当前' : ' · 历史'))) +
+        summaryCard('版本状态', VERSION_STATUS_TEXT[v.status] + (isCurrent ? ' · 当前' : '')) +
+        summaryCard('基线版本', baseText) +
+        summaryCard('资源与大小', (v.files ? v.files.length : 0) + ' 个 · ' + formatSize(totalSize(v))) +
+        summaryCard(isEdit ? '最近写入' : '发布时间', isEdit ? (v.updatedTime || v.createTime || '—') : (v.publishedTime || '—')) +
+      '</div>' +
+      '<section class="panel">' +
+        '<div class="tabs" role="tablist" aria-label="版本内容">' +
+          tabs.map(function (t) {
+            return '<a class="tab" role="tab" href="' + versionDetailHref(skill.id, v.id, t.key) + '" aria-selected="' + (t.key === tab) + '">' + t.text + '</a>';
+          }).join('') +
+        '</div>' +
+        '<div class="panel-pad" id="detailTabBody">' + body + '</div>' +
+      '</section>' +
+      (isEdit
+        ? '<p class="prototype-note">当前为编辑版本详情页。右上角仅提供「发布」「版本列表」；发布后 edit 转为下一个已发布版本并成为当前版本。修改内容请从当前发布版本点击「编辑」，通过 ZIP / 远程导入 / 重新同步覆盖 edit。</p>'
+        : (isCurrent
+          ? '<p class="prototype-note">当前为当前已发布版本详情页，默认进入此版本。右上角按钮依次为「编辑」「停用/启用」「删除」「版本列表」；已发布版本内容只读，修改通过编辑页导入/同步写入 edit 后发布。</p>'
+          : '<p class="prototype-note">当前为历史已发布版本详情页，只读不可编辑。右上角仅提供「版本对比」「版本列表」；可在版本列表切换回当前版本或 edit 版本。</p>'));
+
+    Array.prototype.forEach.call($('view').querySelectorAll('[data-file]'), function (btn) {
+      btn.addEventListener('click', function () {
+        state.selectedResource = btn.getAttribute('data-file');
+        renderDetailPage(skill.id, v.id, 'files');
+      });
+    });
+    if ($('detailPublish')) $('detailPublish').addEventListener('click', function () { askPublishEdit(skill.id); });
+    if ($('detailToggle')) $('detailToggle').addEventListener('click', function () { askToggle(skill.id); });
+    if ($('detailDelete')) $('detailDelete').addEventListener('click', function () { askDelete(skill.id); });
+  }
+  function summaryCard(k, v) {
+    return '<div class="summary-card"><div class="k">' + escapeHtml(k) + '</div><div class="v" title="' + escapeHtml(String(v)) + '">' + escapeHtml(String(v)) + '</div></div>';
+  }
+  function renderFilesTab(skill, version) {
+    var files = version ? version.files : [];
+    if (!files.length) return '<div class="empty">当前版本没有额外资源文件。</div>';
+    if (!state.selectedResource || !files.some(function (f) { return f.path === state.selectedResource; })) {
+      state.selectedResource = files[0].path;
+    }
+    return '<div class="resource-layout">' +
+      '<div class="file-list">' +
+        files.map(function (f) {
+          return '<button type="button" class="file-item' + (f.path === state.selectedResource ? ' active' : '') + '" data-file="' + escapeHtml(f.path) + '">' +
+            '<span class="path mono" title="' + escapeHtml(f.path) + '">' + escapeHtml(f.path) + '</span><span class="muted">' + escapeHtml(formatSize(f.size)) + '</span></button>';
+        }).join('') +
+      '</div>' +
+      '<pre class="pre">' + escapeHtml((files.filter(function (f) { return f.path === state.selectedResource; })[0] || files[0]).content) + '</pre>' +
+    '</div>';
+  }
+  function statusTag(status) {
+    return status === 'EDIT'
+      ? '<span class="tag tag-warning tag-dot">编辑版本</span>'
+      : '<span class="tag tag-success tag-dot">已发布</span>';
+  }
+
+  // ---------------- 版本列表页 ----------------
+  function renderVersionListPage(skillId) {
+    var skill = findSkill(skillId);
+    if (!skill) { renderNotFound('技能不存在或已删除'); return; }
+    var cur = currentVersion(skill);
+    var published = publishedVersions(skill);
+    var edit = editVersionOf(skill);
+    var cards = '';
+    if (edit) {
+      var editBase = edit.baseVersionId ? versionOf(skill, edit.baseVersionId) : null;
+      var editBaseText = edit.baseVersionId ? ('基线 ' + versionLabel(editBase || { revision: edit.baseVersionId, status: 'PUBLISHED' })) : '无基线';
+      cards += '<div class="version-card candidate">' +
+        '<div class="version-card-top">' +
+          '<div style="min-width:0;flex:1;">' +
+            '<div class="version-title"><strong>edit</strong>' + statusTag('EDIT') + '<span class="tag tag-warning">未发布</span></div>' +
+            '<p class="version-desc">' + escapeHtml(edit.description || '—') + '</p>' +
+            '<div class="version-meta"><span>' + escapeHtml(editBaseText) + '</span><span>' + (edit.files ? edit.files.length : 0) + ' 个资源</span>' +
+              '<span>' + escapeHtml(formatSize(totalSize(edit))) + '</span><span>最近写入 ' + escapeHtml(edit.updatedTime || edit.createTime || '—') + '</span></div>' +
+            '<div class="version-note">内容通过上传 ZIP、远程导入或重新同步写入；已发布版本不可编辑。</div>' +
+          '</div>' +
+          '<div class="version-actions">' +
+            '<a class="btn btn-sm" href="' + versionDetailHref(skill.id, edit.id) + '">查看此版本</a>' +
+            '<a class="btn btn-sm" href="#/skills/' + skill.id + '/edit">重新导入/同步</a>' +
+            '<button class="btn btn-danger btn-sm" type="button" data-vact="discard-edit">放弃</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    } else {
+      cards += '<div class="version-card">' +
+        '<div class="version-card-top">' +
+          '<div style="min-width:0;flex:1;"><div class="version-title"><strong>edit</strong><span class="tag">未创建</span></div>' +
+            '<p class="version-desc muted">当前没有编辑版本；从当前已发布版本的详情页点击「编辑」，通过上传 ZIP、远程导入或重新同步生成 edit。</p></div>' +
+          '<div class="version-actions">' + (cur ? '<a class="btn btn-sm" href="#/skills/' + skill.id + '/edit">去编辑</a>' : '') + '</div>' +
+        '</div>' +
+      '</div>';
+    }
+    published.forEach(function (v) {
+      var isCurrent = v.id === skill.currentVersionId;
+      var base = v.baseVersionId ? versionOf(skill, v.baseVersionId) : null;
+      var baseText = v.baseVersionId ? ('基线 ' + versionLabel(base || { revision: v.baseVersionId, status: 'PUBLISHED' })) : '无基线';
+      var actions = '<a class="btn btn-sm' + (isCurrent ? ' btn-primary' : '') + '" href="' + versionDetailHref(skill.id, v.id) + '">查看此版本</a>';
+      if (!isCurrent) actions += '<button class="btn btn-sm" type="button" data-vact="load-rollback" data-vid="' + v.id + '">回滚带入</button>';
+      cards += '<div class="version-card' + (isCurrent ? ' current' : '') + '">' +
+        '<div class="version-card-top">' +
+          '<div style="min-width:0;flex:1;">' +
+            '<div class="version-title"><strong>v' + v.revision + '</strong>' + statusTag(v.status) +
+              (isCurrent ? '<span class="tag tag-primary tag-dot">当前版本</span>' : '') +
+              (v.activeSessionCount > 0 ? '<span class="tag tag-purple">冻结会话 ' + v.activeSessionCount + '</span>' : '') +
+            '</div>' +
+            '<p class="version-desc">' + escapeHtml(v.description || '—') + '</p>' +
+            '<div class="version-meta"><span>' + escapeHtml(baseText) + '</span><span>' + (v.files ? v.files.length : 0) + ' 个资源</span>' +
+              '<span>' + escapeHtml(formatSize(totalSize(v))) + '</span><span>发布于 ' + escapeHtml(v.publishedTime || '—') + '</span></div>' +
+            (v.publishNote ? '<div class="version-note">' + escapeHtml(v.publishNote) + '</div>' : '') +
+          '</div>' +
+          '<div class="version-actions">' + actions + '</div>' +
+        '</div>' +
+      '</div>';
+    });
+
+    $('view').innerHTML =
+      renderCrumbs([{ text: '技能管理', href: '#/skills' }, { text: skill.name, href: '#/skills/' + skill.id }, { text: '版本列表' }]) +
+      '<header class="page-head">' +
+        '<div><h1>' + escapeHtml(skill.name) + ' · 版本列表</h1><p>点击「查看此版本」回到详情页并切换版本；已发布版本只读不可编辑。</p></div>' +
+        '<div class="page-head-actions"><a class="btn" href="#/skills/' + skill.id + '">返回详情</a></div>' +
+      '</header>' +
+      '<div class="version-head">' +
+        '<div class="version-summary">' +
+          '<span class="tag tag-primary">当前版本 ' + (cur ? 'v' + cur.revision : '未发布') + '</span>' +
+          '<span class="tag">已发布 ' + published.length + '</span>' +
+          '<span class="tag tag-warning">编辑版本 ' + (edit ? 'edit 编辑中' : '未创建') + '</span>' +
+        '</div>' +
+        '<span class="muted" style="font-size:12.5px;">版本号单调递增；当前版本未必是最大版本号；回滚通过历史版本带入 edit 后再发布。</span>' +
+      '</div>' +
+      '<div class="version-list">' + (cards || '<div class="empty">当前技能没有任何版本。</div>') + '</div>' +
+      '<p class="prototype-note">版本列表用于切换查看 edit 与历史已发布版本；详情页右上角按钮随所选版本类型变化。</p>';
+
+    Array.prototype.forEach.call($('view').querySelectorAll('[data-vact]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var vid = btn.getAttribute('data-vid') ? Number(btn.getAttribute('data-vid')) : null;
+        var act = btn.getAttribute('data-vact');
+        if (act === 'discard-edit') askDiscardEdit(skill.id);
+        if (act === 'load-rollback') askRollbackLoad(skill.id, vid);
+      });
+    });
+  }
+
+  // ---------------- 版本对比页 ----------------
+  function lineDiff(baseText, targetText) {
+    var a = String(baseText || '').split('\n');
+    var b = String(targetText || '').split('\n');
+    var n = a.length, m = b.length;
+    var dp = [];
+    for (var i = 0; i <= n; i++) dp[i] = new Array(m + 1).fill(0);
+    for (i = n - 1; i >= 0; i--) {
+      for (var j = m - 1; j >= 0; j--) {
+        dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    var out = [];
+    i = 0; j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) { out.push({ type: 'same', text: a[i] }); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ type: 'del', text: a[i] }); i++; }
+      else { out.push({ type: 'add', text: b[j] }); j++; }
+    }
+    while (i < n) out.push({ type: 'del', text: a[i++] });
+    while (j < m) out.push({ type: 'add', text: b[j++] });
+    return out;
+  }
+  function resourceDiff(baseFiles, targetFiles) {
+    var map = {};
+    (baseFiles || []).forEach(function (f) { map[f.path] = { base: f }; });
+    (targetFiles || []).forEach(function (f) { if (!map[f.path]) map[f.path] = {}; map[f.path].target = f; });
+    return Object.keys(map).sort().map(function (p) {
+      var b = map[p].base, t = map[p].target;
+      if (b && !t) return { path: p, change: 'REMOVED', baseSize: b.size || 0, targetSize: 0 };
+      if (!b && t) return { path: p, change: 'ADDED', baseSize: 0, targetSize: t.size || 0 };
+      if ((b.sha || '') !== (t.sha || '') || (b.content || '') !== (t.content || '') || (b.size || 0) !== (t.size || 0)) {
+        return { path: p, change: 'MODIFIED', baseSize: b.size || 0, targetSize: t.size || 0 };
+      }
+      return null;
+    }).filter(Boolean);
+  }
+  function resolveCompareBase(skill, target) {
+    if (target.baseVersionId) {
+      var fromBase = versionOf(skill, target.baseVersionId);
+      if (fromBase) return fromBase;
+    }
+    var cur = currentVersion(skill);
+    if (cur && cur.id !== target.id) return cur;
+    return publishedVersions(skill).filter(function (v) { return v.id !== target.id; })[0] || null;
+  }
+  function renderComparePage(skillId, versionId, baseVersionId) {
+    var skill = findSkill(skillId);
+    var target = skill ? versionOf(skill, versionId) : null;
+    if (!skill || !target) { renderNotFound('技能版本不存在或已清理'); return; }
+    var base = baseVersionId ? versionOf(skill, baseVersionId) : resolveCompareBase(skill, target);
+    if (!base || base.id === target.id) {
+      $('view').innerHTML = renderCrumbs([{ text: '技能管理', href: '#/skills' }, { text: skill.name, href: '#/skills/' + skill.id }, { text: '版本对比' }]) +
+        '<section class="panel panel-pad"><div class="alert alert-warn">暂无可对比的基线版本，无法生成对比。</div>' +
+        '<div class="mt-12"><a class="btn" href="#/skills/' + skill.id + '/versions">返回版本列表</a></div></section>';
+      return;
+    }
+    var options = publishedVersions(skill).filter(function (v) { return v.id !== target.id; }).map(function (v) {
+      return '<a class="btn btn-sm' + (v.id === base.id ? ' btn-primary' : '') + '" href="#/skills/' + skill.id + '/versions/' + target.id + '/compare?base=' + v.id + '">v' + v.revision + '</a>';
+    }).join('');
+    var diffHtml;
+    if (base.content === target.content) {
+      diffHtml = '<div class="empty">指令正文完全一致。</div>';
+    } else {
+      diffHtml = lineDiff(base.content, target.content).map(function (line) {
+        var prefix = line.type === 'add' ? '+' : line.type === 'del' ? '-' : ' ';
+        return '<div class="diff-line ' + line.type + '"><span class="ln"></span><span class="sign">' + prefix + '</span><span>' + escapeHtml(line.text) + '</span></div>';
+      }).join('');
+    }
+    var changes = resourceDiff(base.files, target.files);
+    var changeLabel = { ADDED: '新增', REMOVED: '删除', MODIFIED: '修改' };
+    var changeClass = { ADDED: 'tag-success', REMOVED: 'tag-danger', MODIFIED: 'tag-warning' };
+    var resourceHtml = changes.length
+      ? '<div class="resource-changes"><div class="rc-head"><span>资源路径</span><span>变化</span><span>基线大小</span><span>目标大小</span></div>' +
+        changes.map(function (c) {
+          return '<div class="rc-row"><span class="rc-path" title="' + escapeHtml(c.path) + '">' + escapeHtml(c.path) + '</span>' +
+            '<span><span class="tag ' + (changeClass[c.change] || '') + '">' + changeLabel[c.change] + '</span></span>' +
+            '<span class="muted">' + (c.baseSize ? formatSize(c.baseSize) : '—') + '</span>' +
+            '<span class="muted">' + (c.targetSize ? formatSize(c.targetSize) : '—') + '</span></div>';
+        }).join('') + '</div>'
+      : '<div class="empty">资源文件无变化。</div>';
+
+    $('view').innerHTML =
+      renderCrumbs([
+        { text: '技能管理', href: '#/skills' },
+        { text: skill.name, href: '#/skills/' + skill.id },
+        { text: '版本 ' + versionLabel(target), href: versionDetailHref(skill.id, target.id) },
+        { text: '版本对比' }
+      ]) +
+      '<header class="page-head">' +
+        '<div><h1>版本对比</h1><p>' + escapeHtml(skill.name) + ' · 基线 ' + versionLabel(base) + ' → 目标 ' + versionLabel(target) + '</p></div>' +
+        '<div class="page-head-actions">' +
+          '<a class="btn" href="' + versionDetailHref(skill.id, target.id) + '">返回版本详情</a>' +
+          '<a class="btn" href="#/skills/' + skill.id + '/versions">版本列表</a>' +
+        '</div>' +
+      '</header>' +
+      '<section class="panel panel-pad">' +
+        '<div class="diff-toolbar">' +
+          '<div class="diff-summary">' +
+            '<span class="tag">基线 ' + versionLabel(base) + ' ' + escapeHtml(VERSION_STATUS_TEXT[base.status] || base.status) + '</span>' +
+            '<span aria-hidden="true" style="color:var(--text-3)">→</span>' +
+            '<span class="tag tag-primary">目标 ' + versionLabel(target) + ' ' + escapeHtml(VERSION_STATUS_TEXT[target.status] || target.status) + '</span>' +
+            '<span class="muted" style="font-size:12.5px;">' + (base.content === target.content ? '指令正文一致' : '指令正文存在差异') + '</span>' +
+          '</div>' +
+          '<div class="inline-actions"><span class="muted" style="font-size:12px;">切换基线</span>' + options + '</div>' +
+        '</div>' +
+        '<div class="section-label">指令正文差异</div>' +
+        '<div class="diff-box">' + diffHtml + '</div>' +
+        '<div class="section-block"><div class="section-label">资源变更</div>' + resourceHtml + '</div>' +
+      '</section>';
+  }
+
+  // ---------------- 编辑技能页（导入 / 同步驱动） ----------------
+  function createOrReplaceEditFromBase(skill, base) {
+    var now = nowText();
+    var snap = cloneSnapshot(base);
+    var edit = editVersionOf(skill);
+    if (edit) {
+      edit.description = snap.description;
+      edit.whenToUse = snap.whenToUse;
+      edit.metadata = snap.metadata;
+      edit.content = snap.content;
+      edit.files = snap.files;
+      edit.baseVersionId = base.id;
+      edit.revision = 0;
+      edit.status = 'EDIT';
+      edit.publishNote = '';
+      edit.updatedTime = now;
+      edit.activeSessionCount = 0;
+      edit.sourceType = snap.sourceType; edit.sourceUrl = snap.sourceUrl;
+      edit.sourceRef = snap.sourceRef; edit.sourcePath = snap.sourcePath;
+    } else {
+      skill.versions.push({
+        id: ++uid, revision: 0, status: 'EDIT',
+        description: snap.description, whenToUse: snap.whenToUse, metadata: snap.metadata,
+        content: snap.content, files: snap.files,
+        baseVersionId: base.id, publishNote: '',
+        publishedTime: now, createTime: now, updatedTime: now, activeSessionCount: 0,
+        sourceType: snap.sourceType, sourceUrl: snap.sourceUrl, sourceRef: snap.sourceRef, sourcePath: snap.sourcePath
+      });
+    }
+    skill.updateTime = now;
+    return editVersionOf(skill);
+  }
+  function writeEditFromImport(skill, meta) {
+    var now = nowText();
+    var edit = editVersionOf(skill);
+    var baseId = edit ? (edit.baseVersionId || skill.currentVersionId || 0) : (skill.currentVersionId || 0);
+    var content = '# ' + skill.name + '\n\n（通过' + meta.sourceLabel + '写入 edit 编辑版本；写入时间 ' + now + '，发布后生效。）\n';
+    var files = [{
+      path: 'references/example.md',
+      size: 1200,
+      content: '# 示例参考\n\n来源：' + meta.sourceLabel + '；写入时间 ' + now + '。'
+    }];
+    if (edit) {
+      edit.description = skill.description;
+      edit.whenToUse = skill.whenToUse;
+      edit.metadata = JSON.parse(JSON.stringify(skill.metadata || {}));
+      edit.content = content;
+      edit.files = files;
+      edit.baseVersionId = baseId;
+      edit.revision = 0;
+      edit.status = 'EDIT';
+      edit.publishNote = '';
+      edit.updatedTime = now;
+      edit.activeSessionCount = 0;
+      edit.sourceType = meta.sourceType; edit.sourceUrl = meta.sourceUrl;
+      edit.sourceRef = meta.sourceRef; edit.sourcePath = meta.sourcePath;
+    } else {
+      edit = {
+        id: ++uid, revision: 0, status: 'EDIT',
+        description: skill.description, whenToUse: skill.whenToUse,
+        metadata: JSON.parse(JSON.stringify(skill.metadata || {})),
+        content: content, files: files,
+        baseVersionId: baseId, publishNote: '',
+        publishedTime: now, createTime: now, updatedTime: now, activeSessionCount: 0,
+        sourceType: meta.sourceType, sourceUrl: meta.sourceUrl, sourceRef: meta.sourceRef, sourcePath: meta.sourcePath
+      };
+      skill.versions.push(edit);
+    }
+    skill.updateTime = now;
+    return edit;
+  }
+  function editFilesSignature(files) {
+    return (files || []).slice().sort(function (a, b) { return a.path < b.path ? -1 : a.path > b.path ? 1 : 0; })
+      .map(function (f) { return f.path + '\n' + (f.content || ''); }).join('\n---\n');
+  }
+  function editVersionEqualsCurrent(skill, edit) {
+    var cur = currentVersion(skill);
+    if (!cur) return false;
+    return edit.content === cur.content &&
+      edit.description === cur.description &&
+      edit.whenToUse === cur.whenToUse &&
+      JSON.stringify(edit.metadata || {}) === JSON.stringify(cur.metadata || {}) &&
+      editFilesSignature(edit.files) === editFilesSignature(cur.files);
+  }
+  function renderEditPage(id) {
+    var skill = findSkill(id);
+    if (!skill) { renderNotFound('技能不存在或已删除'); return; }
+    var edit = editVersionOf(skill);
+    var cur = currentVersion(skill);
+    var activeTab = 'upload';
+    var selectedFile = null;
+    var resyncUnsupported = skill.sourceType === 'UPLOAD';
+    var baseText = edit
+      ? (edit.baseVersionId ? versionLabel(versionOf(skill, edit.baseVersionId) || { revision: edit.baseVersionId, status: 'PUBLISHED' }) : '无基线')
+      : '无';
+
+    $('view').innerHTML =
+      renderCrumbs([{ text: '技能管理', href: '#/skills' }, { text: skill.name, href: '#/skills/' + skill.id }, { text: '编辑技能' }]) +
+      '<header class="page-head">' +
+        '<div><h1>编辑技能</h1><p>' + escapeHtml(skill.name) + ' · 通过技能包导入或来源同步更新 edit 编辑版本</p></div>' +
+        '<div class="page-head-actions">' +
+          '<a class="btn" href="#/skills/' + skill.id + '">返回详情</a>' +
+          '<a class="btn" href="#/skills/' + skill.id + '/versions">版本列表</a>' +
+        '</div>' +
+      '</header>' +
+      '<section class="panel form-panel">' +
+        '<div class="form-section">' +
+          '<div class="alert alert-info mb-12">技能内容以 ZIP / 来源包为唯一载体，不提供网页内逐字段编辑。上传技能包、远程导入或重新同步只会写入 <code>edit</code> 编辑版本，不修改任何已发布版本与当前版本；写入后进入 edit 版本详情确认，再点击「发布」生成下一个已发布版本。</div>' +
+          (edit
+            ? '<div class="alert alert-warn mb-12">当前已有 edit 编辑版本（基线 ' + escapeHtml(baseText) + '，最近写入 ' + escapeHtml(edit.updatedTime || edit.createTime || '—') + '）。本次操作将覆盖 edit 编辑版本内容并清理旧草稿资源；已发布版本 v1、v2、v3… 保持不变。</div>'
+            : '<div class="alert alert-info mb-12">当前没有 edit 编辑版本。本次操作将基于' + (cur ? '当前已发布版本 v' + cur.revision : '初始导入') + '创建 edit 编辑版本。</div>') +
+          '<div class="segmented mb-12" role="tablist" aria-label="编辑来源">' +
+            '<button type="button" id="editTabUpload" aria-pressed="true">上传 ZIP</button>' +
+            '<button type="button" id="editTabRemote" aria-pressed="false">GitHub / 远程地址</button>' +
+            '<button type="button" id="editTabResync" aria-pressed="false">重新同步原来源</button>' +
+          '</div>' +
+          '<div id="editUploadPane">' +
+            '<label class="dropzone" id="editDropzone" for="editFileInput">' +
+              '<span class="drop-icon" aria-hidden="true">⇪</span>' +
+              '<strong id="editFileName">拖拽新的 ZIP / Markdown 到这里，或点击选择文件</strong>' +
+              '<span class="hint">支持 .zip / .md / .markdown，单文件不超过 10 MB；技能包内需含 SKILL.md</span>' +
+              '<input id="editFileInput" type="file" accept=".zip,.md,.markdown" hidden>' +
+            '</label>' +
+            '<div class="form-hint mt-12">上传包解析得到的指令正文、资源文件、描述、使用提示与元数据将整体替换 edit 编辑版本内容。</div>' +
+          '</div>' +
+          '<div id="editRemotePane" hidden>' +
+            '<div class="form-row"><label for="editRemoteUrl">来源地址</label><div class="control">' +
+              '<input class="input full-width" id="editRemoteUrl" maxlength="512" placeholder="https://github.com/owner/repo/tree/main/skills/foo">' +
+              '<span class="form-hint">支持 GitHub 仓库 / tree / blob / raw 地址，或 HTTPS 的 .zip / .md 直链；只支持公开地址。</span></div></div>' +
+            '<div class="form-grid-2">' +
+              '<div class="form-row" style="grid-template-columns:1fr;gap:5px;"><label for="editRemoteRef" style="text-align:left;padding-top:0;">分支 / 标签 / 提交</label><div class="control">' +
+                '<input class="input full-width" id="editRemoteRef" maxlength="128" placeholder="main"><span class="form-hint">留空使用默认分支。</span></div></div>' +
+              '<div class="form-row" style="grid-template-columns:1fr;gap:5px;"><label for="editRemotePath" style="text-align:left;padding-top:0;">仓库内子路径</label><div class="control">' +
+                '<input class="input full-width" id="editRemotePath" maxlength="255" placeholder="skills/foo"><span class="form-hint">多技能仓库可指定。</span></div></div>' +
+            '</div>' +
+          '</div>' +
+          '<div id="editResyncPane" hidden>' +
+            (resyncUnsupported
+              ? '<div class="alert alert-warn">当前技能来源为本地上传，不支持重新同步；请使用「上传 ZIP」覆盖 edit 编辑版本。</div>'
+              : '<div class="meta-list">' + [
+                  ['来源类型', SOURCE_LABEL[skill.sourceType] || skill.sourceType],
+                  ['来源地址', skill.sourceUrl || '—'],
+                  ['分支 / 提交', skill.sourceRef || '—'],
+                  ['来源内路径', skill.sourcePath || '（根级）']
+                ].map(function (r) { return '<div class="meta-row"><span class="k">' + escapeHtml(r[0]) + '</span><span class="v mono">' + escapeHtml(r[1]) + '</span></div>'; }).join('') + '</div>' +
+                '<div class="form-hint mt-12">将按记录的来源地址重新拉取技能包并写入 edit 编辑版本；内容摘要与现有 edit 一致时不覆盖，且不会修改已发布版本。</div>') +
+          '</div>' +
+          '<div class="alert alert-danger form-error" id="editError" hidden></div>' +
+        '</div>' +
+        '<div class="form-actions">' +
+          '<a class="btn" href="#/skills/' + skill.id + '">取消</a>' +
+          '<button class="btn btn-primary" type="button" id="btnSubmitEdit">导入并写入 edit</button>' +
+        '</div>' +
+      '</section>';
+
+    function setTab(tab) {
+      activeTab = tab;
+      $('editTabUpload').setAttribute('aria-pressed', String(tab === 'upload'));
+      $('editTabRemote').setAttribute('aria-pressed', String(tab === 'remote'));
+      $('editTabResync').setAttribute('aria-pressed', String(tab === 'resync'));
+      $('editUploadPane').hidden = tab !== 'upload';
+      $('editRemotePane').hidden = tab !== 'remote';
+      $('editResyncPane').hidden = tab !== 'resync';
+      $('editError').hidden = true;
+      var btn = $('btnSubmitEdit');
+      if (tab === 'upload') { btn.disabled = false; btn.textContent = '导入并写入 edit'; }
+      else if (tab === 'remote') { btn.disabled = false; btn.textContent = '远程导入并写入 edit'; }
+      else { btn.disabled = resyncUnsupported; btn.textContent = resyncUnsupported ? '不支持重新同步' : '重新同步并写入 edit'; }
+    }
+    $('editTabUpload').addEventListener('click', function () { setTab('upload'); });
+    $('editTabRemote').addEventListener('click', function () { setTab('remote'); });
+    $('editTabResync').addEventListener('click', function () { setTab('resync'); });
+    $('editFileInput').addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      selectedFile = file || null;
+      $('editFileName').textContent = file ? (file.name + ' · ' + formatSize(file.size)) : '拖拽新的 ZIP / Markdown 到这里，或点击选择文件';
+    });
+    var dropzone = $('editDropzone');
+    ['dragenter', 'dragover'].forEach(function (name) {
+      dropzone.addEventListener(name, function (e) { e.preventDefault(); dropzone.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(function (name) {
+      dropzone.addEventListener(name, function (e) { e.preventDefault(); dropzone.classList.remove('dragover'); });
+    });
+    dropzone.addEventListener('drop', function (e) {
+      var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) {
+        selectedFile = file;
+        $('editFileName').textContent = file.name + ' · ' + formatSize(file.size);
+      }
+    });
+
+    function performWrite(meta) {
+      var written = writeEditFromImport(skill, meta);
+      navigate('/skills/' + skill.id + '?version=' + written.id);
+      toast('已通过' + meta.sourceLabel + '写入 edit 编辑版本（未发布），请确认后发布');
+      return true;
+    }
+    function submitWithConfirm(meta) {
+      if (edit) {
+        openConfirm({
+          title: '覆盖编辑版本 edit',
+          body: '本次' + meta.sourceLabel + '将覆盖当前 edit 编辑版本内容（现有未发布内容及草稿资源会被替换），已发布版本与当前版本保持不变。确认后进入 edit 版本详情，由管理员确认并发布。',
+          note: false, confirmText: '确认覆盖',
+          onConfirm: function () { return performWrite(meta); }
+        });
+      } else {
+        performWrite(meta);
+      }
+    }
+
+    $('btnSubmitEdit').addEventListener('click', function () {
+      if (activeTab === 'resync' && resyncUnsupported) return;
+      var err = $('editError');
+      err.hidden = true;
+      function fail(msg) { err.textContent = msg; err.hidden = false; }
+      var meta;
+      if (activeTab === 'upload') {
+        var file = selectedFile;
+        if (!file) { fail('请先选择一个 .zip / .md / .markdown 文件'); return; }
+        if (!/\.(zip|md|markdown)$/i.test(file.name)) { fail('文件类型不支持：只接受 .zip / .md / .markdown（40002）'); return; }
+        if (file.size > 10 * 1024 * 1024) { fail('文件大小超过限制：单文件不超过 10 MB（40003）'); return; }
+        meta = { sourceType: 'UPLOAD', sourceUrl: file.name, sourceRef: '', sourcePath: '', sourceLabel: '上传 ZIP' };
+      } else if (activeTab === 'remote') {
+        var url = $('editRemoteUrl').value.trim();
+        if (!url) { fail('请填写远程地址'); return; }
+        if (!/^https:\/\//i.test(url)) { fail('只支持 https:// 地址'); return; }
+        var type = /github\.com|raw\.githubusercontent\.com/i.test(url) ? 'GITHUB' : 'URL';
+        meta = {
+          sourceType: type, sourceUrl: url,
+          sourceRef: $('editRemoteRef').value.trim(),
+          sourcePath: $('editRemotePath').value.trim(),
+          sourceLabel: type === 'GITHUB' ? 'GitHub 导入' : '远程导入'
+        };
+      } else {
+        meta = {
+          sourceType: skill.sourceType, sourceUrl: skill.sourceUrl,
+          sourceRef: skill.sourceRef, sourcePath: skill.sourcePath,
+          sourceLabel: '原来源重新同步'
+        };
+      }
+      submitWithConfirm(meta);
+    });
+    setTab('upload');
+  }
+
+  function publishEditVersion(skill, note) {
+    var edit = editVersionOf(skill);
+    if (!edit) return;
+    var now = nowText();
+    var nextRev = nextRevision(skill);
+    edit.revision = nextRev;
+    edit.status = 'PUBLISHED';
+    edit.publishedTime = now;
+    edit.updatedTime = now;
+    edit.publishNote = note || edit.publishNote || '';
+    edit.activeSessionCount = 0;
+    skill.currentVersionId = edit.id;
+    skill.maxRevision = nextRev;
+    skill.description = edit.description;
+    skill.whenToUse = edit.whenToUse;
+    skill.metadata = JSON.parse(JSON.stringify(edit.metadata || {}));
+    skill.sourceType = edit.sourceType || skill.sourceType;
+    skill.sourceUrl = edit.sourceUrl || '';
+    skill.sourceRef = edit.sourceRef || '';
+    skill.sourcePath = edit.sourcePath || '';
+    skill.updateTime = now;
+    navigate('/skills/' + skill.id);
+    toast('已发布 v' + nextRev + ' 为当前版本；已冻结会话继续使用原版本');
+  }
+
+  function askPublishEdit(skillId) {
+    var skill = findSkill(skillId);
+    if (!skill) return;
+    var edit = editVersionOf(skill);
+    if (!edit) { toast('当前技能不存在编辑版本（42246）'); return; }
+    if (editVersionEqualsCurrent(skill, edit)) {
+      toast('编辑版本与当前已发布版本完全一致，无需发布（42246）');
+      return;
+    }
+    openConfirm({
+      title: '发布编辑版本 edit',
+      body: '发布后 edit 将转为下一个已发布版本 v' + nextRevision(skill) + ' 并成为当前版本，旧当前版本保留为已发布历史并按保留策略管理。已冻结的进行中会话继续使用原冻结版本，新会话与新冻结使用新版本。',
+      note: true, noteLabel: '发布说明（选填）', notePlaceholder: '如：补充分页与空状态约定',
+      confirmText: '确认发布',
+      onConfirm: function (note) { publishEditVersion(skill, note); }
+    });
+  }
+
+  function askDiscardEdit(skillId) {
+    var skill = findSkill(skillId);
+    if (!skill) return;
+    var edit = editVersionOf(skill);
+    if (!edit) { toast('当前技能不存在可放弃的编辑版本'); return; }
+    openConfirm({
+      title: '放弃编辑版本 edit',
+      body: '放弃后将逻辑删除当前 edit 编辑版本并清理其草稿资源；已发布版本 v1、v2、v3… 与当前版本、会话冻结不受影响；之后再次编辑可通过导入/同步重新生成 edit。',
+      note: false, confirmText: '确认放弃', danger: true,
+      onConfirm: function () {
+        skill.versions = skill.versions.filter(function (x) { return x.id !== edit.id; });
+        skill.updateTime = nowText();
+        navigate('/skills/' + skill.id + '/versions');
+        toast('已放弃编辑版本 edit，已发布版本保持不变');
+      }
+    });
+  }
+
+  function askRollbackLoad(skillId, versionId) {
+    var skill = findSkill(skillId);
+    var target = skill ? versionOf(skill, versionId) : null;
+    if (!skill || !target) return;
+    if (target.status !== 'PUBLISHED') { toast('仅历史已发布版本可带入编辑版本'); return; }
+    var existing = editVersionOf(skill);
+    openConfirm({
+      title: '回滚到历史版本 v' + target.revision,
+      body: existing
+        ? '将以 v' + target.revision + ' 的内容覆盖当前 edit 编辑版本（现有未发布的编辑内容将丢失）。确认后进入 edit 版本详情，发布 edit 后生成新的已发布版本；已有已发布版本内容保持不变。'
+        : '将以 v' + target.revision + ' 的内容创建 edit 编辑版本。确认后进入 edit 版本详情，发布 edit 后生成新的已发布版本；已有已发布版本内容保持不变。',
+      note: false, confirmText: '带入编辑版本',
+      onConfirm: function () {
+        var e = createOrReplaceEditFromBase(skill, target);
+        navigate('/skills/' + skill.id + '?version=' + e.id);
+        toast('已基于 v' + target.revision + ' 写入编辑版本 edit（尚未发布）');
+      }
+    });
+  }
+
+  // ---------------- 导入技能页 ----------------
+  function resetImportState() {
+    state.selectedFile = null;
+    state.importTab = 'upload';
+  }
+  function renderImportPage() {
+    resetImportState();
+    $('view').innerHTML =
+      renderCrumbs([{ text: '技能管理', href: '#/skills' }, { text: '导入技能' }]) +
+      '<header class="page-head"><div><h1>导入技能</h1><p>上传技能包或填写远程地址；导入、覆盖导入只写入 edit 编辑版本，发布 edit 后才生成已发布版本。</p></div>' +
+        '<div class="page-head-actions"><a class="btn" href="#/skills">返回列表</a></div></header>' +
+      '<section class="panel form-panel">' +
+        '<div class="form-section">' +
+          '<div class="segmented mb-12" role="tablist" aria-label="导入方式">' +
+            '<button type="button" id="importTabUpload" aria-pressed="true">上传技能包</button>' +
+            '<button type="button" id="importTabRemote" aria-pressed="false">远程地址</button>' +
+          '</div>' +
+          '<div id="importUploadPane">' +
+            '<label class="dropzone" id="dropzone" for="fileInput">' +
+              '<span class="drop-icon" aria-hidden="true">⇪</span>' +
+              '<strong id="fileName">拖拽 ZIP / Markdown 到这里，或点击选择文件</strong>' +
+              '<span class="hint">支持 .zip / .md / .markdown，单文件不超过 10 MB；技能包内需含 SKILL.md</span>' +
+              '<input id="fileInput" type="file" accept=".zip,.md,.markdown" hidden>' +
+            '</label>' +
+            '<div class="form-row mt-12"><label for="uploadPath">包内子路径</label><div class="control">' +
+              '<input class="input full-width" id="uploadPath" maxlength="255" placeholder="如：skills/admin-page-builder">' +
+              '<span class="form-hint">技能包内有多个 SKILL.md 时必填；单文件技能可留空。</span></div></div>' +
+          '</div>' +
+          '<div id="importRemotePane" hidden>' +
+            '<div class="form-row"><label for="remoteUrl">来源地址</label><div class="control">' +
+              '<input class="input full-width" id="remoteUrl" maxlength="512" placeholder="https://github.com/owner/repo/tree/main/skills/foo">' +
+              '<span class="form-hint">支持 GitHub 仓库 / tree / blob / raw 地址，或 HTTPS 的 .zip / .md 直链；只支持公开地址。</span></div></div>' +
+            '<div class="form-grid-2">' +
+              '<div class="form-row" style="grid-template-columns:1fr;gap:5px;"><label for="remoteRef" style="text-align:left;padding-top:0;">分支 / 标签 / 提交</label><div class="control">' +
+                '<input class="input full-width" id="remoteRef" maxlength="128" placeholder="main"><span class="form-hint">留空使用默认分支。</span></div></div>' +
+              '<div class="form-row" style="grid-template-columns:1fr;gap:5px;"><label for="remotePath" style="text-align:left;padding-top:0;">仓库内子路径</label><div class="control">' +
+                '<input class="input full-width" id="remotePath" maxlength="255" placeholder="skills/foo"><span class="form-hint">多技能仓库可指定。</span></div></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="form-row" style="margin-top: 14px;"><label for="overwrite">覆盖同名技能</label><div class="control">' +
+            '<label class="check"><input type="checkbox" id="overwrite"> 开启后写入或替换同名技能的 edit 编辑版本</label>' +
+            '<span class="form-hint">默认关闭；同名技能存在时返回冲突（40906）。覆盖只修改 edit 编辑版本，不修改已发布版本与当前版本。</span></div></div>' +
+          '<div class="alert alert-info">导入、覆盖导入与重新同步都只是编辑操作：新建技能生成技能与 edit 编辑版本（尚无已发布版本，不进入模型目录）；覆盖导入替换该技能的 edit 编辑版本。必须进入编辑版本并发布后才会生成 v1 或下一个已发布版本，已发布版本永远不会被直接修改。</div>' +
+          '<div class="alert alert-danger form-error" id="importError" hidden></div>' +
+        '</div>' +
+        '<div class="form-actions">' +
+          '<a class="btn" href="#/skills">取消</a>' +
+          '<button class="btn btn-primary" type="button" id="btnSubmitImport">写入编辑版本 edit</button>' +
+        '</div>' +
+      '</section>';
+
+    function setTab(tab) {
+      state.importTab = tab;
+      $('importTabUpload').setAttribute('aria-pressed', String(tab === 'upload'));
+      $('importTabRemote').setAttribute('aria-pressed', String(tab === 'remote'));
+      $('importUploadPane').hidden = tab !== 'upload';
+      $('importRemotePane').hidden = tab !== 'remote';
+      $('importError').hidden = true;
+    }
+    $('importTabUpload').addEventListener('click', function () { setTab('upload'); });
+    $('importTabRemote').addEventListener('click', function () { setTab('remote'); });
+    $('fileInput').addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      state.selectedFile = file || null;
+      $('fileName').textContent = file ? (file.name + ' · ' + formatSize(file.size)) : '拖拽 ZIP / Markdown 到这里，或点击选择文件';
+    });
+    var dropzone = $('dropzone');
+    ['dragenter', 'dragover'].forEach(function (name) {
+      dropzone.addEventListener(name, function (e) { e.preventDefault(); dropzone.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(function (name) {
+      dropzone.addEventListener(name, function (e) { e.preventDefault(); dropzone.classList.remove('dragover'); });
+    });
+    dropzone.addEventListener('drop', function (e) {
+      var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) {
+        state.selectedFile = file;
+        $('fileName').textContent = file.name + ' · ' + formatSize(file.size);
+      }
+    });
+
+    $('btnSubmitImport').addEventListener('click', function () {
+      var err = $('importError');
+      err.hidden = true;
+      function fail(msg) { err.textContent = msg; err.hidden = false; }
+      var overwrite = $('overwrite').checked;
+      var name, sourceType, sourceUrl, sourceRef, sourcePath;
+      if (state.importTab === 'upload') {
+        var file = state.selectedFile;
+        if (!file) { fail('请先选择一个 .zip / .md / .markdown 文件'); return; }
+        if (!/\.(zip|md|markdown)$/i.test(file.name)) { fail('文件类型不支持：只接受 .zip / .md / .markdown（40002）'); return; }
+        if (file.size > 10 * 1024 * 1024) { fail('文件大小超过限制：单文件不超过 10 MB（40003）'); return; }
+        sourcePath = $('uploadPath').value.trim();
+        name = deriveName(file.name, '', sourcePath);
+        sourceType = 'UPLOAD';
+        sourceUrl = file.name;
+        sourceRef = '';
+        sourcePath = '';
+      } else {
+        var url = $('remoteUrl').value.trim();
+        if (!url) { fail('请填写远程地址'); return; }
+        if (!/^https:\/\//i.test(url)) { fail('只支持 https:// 地址'); return; }
+        var rpath = $('remotePath').value.trim();
+        name = deriveName('', url, rpath);
+        sourceType = /github\.com|raw\.githubusercontent\.com/i.test(url) ? 'GITHUB' : 'URL';
+        sourceUrl = url;
+        sourceRef = $('remoteRef').value.trim();
+        sourcePath = rpath;
+      }
+      var existing = SKILLS.filter(function (s) { return s.name === name; })[0];
+      if (existing && !overwrite) { fail('技能名称已存在：' + name + '。开启「覆盖同名技能」后重试（40906）'); return; }
+      var now = nowText();
+      var content = '# ' + name + '\n\n（原型导入的技能正文，实际由上传包解析得到。）\n';
+      var files = [{ path: 'references/example.md', size: 1200, content: '# 示例参考\n\n导入后可由管理员审核正文与资源。' }];
+      if (existing) {
+        var edit = editVersionOf(existing);
+        var baseId = existing.currentVersionId || 0;
+        var targetEdit;
+        if (edit) {
+          edit.description = existing.description;
+          edit.whenToUse = existing.whenToUse;
+          edit.metadata = JSON.parse(JSON.stringify(existing.metadata || {}));
+          edit.content = content;
+          edit.files = files;
+          edit.baseVersionId = edit.baseVersionId || baseId;
+          edit.revision = 0;
+          edit.status = 'EDIT';
+          edit.publishNote = '';
+          edit.updatedTime = now;
+          edit.activeSessionCount = 0;
+          edit.sourceType = sourceType; edit.sourceUrl = sourceUrl;
+          edit.sourceRef = sourceRef; edit.sourcePath = sourcePath;
+          targetEdit = edit;
+        } else {
+          targetEdit = {
+            id: ++uid, revision: 0, status: 'EDIT',
+            description: existing.description, whenToUse: existing.whenToUse,
+            metadata: JSON.parse(JSON.stringify(existing.metadata || {})),
+            content: content, files: files,
+            baseVersionId: baseId, publishNote: '',
+            publishedTime: now, createTime: now, updatedTime: now, activeSessionCount: 0,
+            sourceType: sourceType, sourceUrl: sourceUrl, sourceRef: sourceRef, sourcePath: sourcePath
+          };
+          existing.versions.push(targetEdit);
+        }
+        existing.updateTime = now;
+        navigate('/skills/' + existing.id + '?version=' + targetEdit.id);
+        toast('已写入编辑版本 edit；发布 edit 后才会生成新的已发布版本');
+      } else {
+        var createdSkill = {
+          id: ++uid, name: name,
+          description: '从' + (sourceType === 'UPLOAD' ? '本地技能包' : '远程仓库') + '导入的技能，等待补充描述。',
+          whenToUse: '待补充：说明何时应该使用这个技能。',
+          status: 1, sort: 99, mounted: false,
+          sourceType: sourceType, sourceUrl: sourceUrl, sourceRef: sourceRef, sourcePath: sourcePath,
+          metadata: { author: 'demo', version: '1.0.0' },
+          updateTime: now, maxRevision: 0, currentVersionId: null, versions: []
+        };
+        var editVersion = {
+          id: ++uid, revision: 0, status: 'EDIT',
+          description: createdSkill.description, whenToUse: createdSkill.whenToUse,
+          metadata: { author: 'demo', version: '1.0.0' },
+          content: content, files: files,
+          baseVersionId: 0, publishNote: '',
+          publishedTime: now, createTime: now, updatedTime: now, activeSessionCount: 0,
+          sourceType: sourceType, sourceUrl: sourceUrl, sourceRef: sourceRef, sourcePath: sourcePath
+        };
+        createdSkill.versions.push(editVersion);
+        SKILLS.push(createdSkill);
+        navigate('/skills/' + createdSkill.id + '?version=' + editVersion.id);
+        toast('已导入技能并生成编辑版本 edit；发布后生成 v1');
+      }
+    });
+  }
+  function lastSegment(value) {
+    var parts = String(value || '').split('?')[0].replace(/\/+$/, '').split('/');
+    return parts[parts.length - 1] || '';
+  }
+  function deriveName(fileName, url, path) {
+    if (path) {
+      var p = lastSegment(path);
+      if (p) return p.replace(/\.(zip|md|markdown)$/i, '');
+    }
+    if (fileName) {
+      var base = fileName.replace(/\.(zip|md|markdown)$/i, '');
+      return base.toLowerCase() === 'skill' ? 'imported-skill' : base;
+    }
+    if (url) {
+      var seg = lastSegment(url);
+      if (seg && seg.toLowerCase() !== 'skill.md') return seg.replace(/\.(zip|md|markdown)$/i, '');
+    }
+    return 'imported-skill';
+  }
+
+  // ---------------- 唯一确认弹框操作 ----------------
+  function openConfirm(options) {
+    state.confirmCtx = options;
+    $('confirmTitle').textContent = options.title;
+    $('confirmBody').textContent = options.body;
+    $('confirmNoteWrap').hidden = !options.note;
+    $('confirmNoteLabel').textContent = options.noteLabel || '说明（选填）';
+    $('confirmNote').value = options.noteValue || '';
+    $('confirmNote').placeholder = options.notePlaceholder || '';
+    $('btnConfirmOk').textContent = options.confirmText || '确定';
+    $('btnConfirmOk').className = 'btn ' + (options.danger ? 'btn-danger-solid' : 'btn-primary');
+    $('confirmModal').hidden = false;
+    setTimeout(function () { if (options.note) $('confirmNote').focus(); }, 30);
+  }
+  function closeConfirm() { $('confirmModal').hidden = true; state.confirmCtx = null; }
+  $('btnConfirmClose').addEventListener('click', closeConfirm);
+  $('btnConfirmCancel').addEventListener('click', closeConfirm);
+  $('confirmModal').addEventListener('mousedown', function (e) { if (e.target === $('confirmModal')) closeConfirm(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('confirmModal').hidden) closeConfirm(); });
+  $('btnConfirmOk').addEventListener('click', function () {
+    var ctx = state.confirmCtx;
+    if (!ctx) return;
+    var note = $('confirmNoteWrap').hidden ? '' : $('confirmNote').value.trim();
+    if (note.length > 255) { toast('说明不能超过 255 字符'); return; }
+    var result = ctx.onConfirm(note);
+    if (result === false) return;
+    closeConfirm();
+  });
+
+  function askToggle(skillId) {
+    var skill = findSkill(skillId);
+    if (!skill) return;
+    if (skill.status === 1) {
+      openConfirm({
+        title: '停用技能',
+        body: '停用后技能不再出现在目录中，也不能被加载；即使仍被智能体挂载也可执行。停用会失效冻结该技能的有效会话并追加 SKILL_INVALIDATED 平台通知，下一轮模型上下文以系统项获知。',
+        note: false, confirmText: '确认停用', danger: true,
+        onConfirm: function () {
+          skill.status = 0;
+          skill.updateTime = nowText();
+          renderRoute();
+          toast('已停用 ' + skill.name + '，失效冻结会话将收到平台通知');
+        }
+      });
+    } else {
+      skill.status = 1;
+      skill.updateTime = nowText();
+      renderRoute();
+      toast('已启用 ' + skill.name + '；旧冻结不恢复，新会话按当前版本 v' + (currentVersion(skill) ? currentVersion(skill).revision : '-') + ' 冻结');
+    }
+  }
+  function askDelete(skillId) {
+    var skill = findSkill(skillId);
+    if (!skill) return;
+    if (skill.mounted) {
+      toast('删除被拒绝：技能已被智能体挂载，请先解除挂载（42221）');
+      return;
+    }
+    openConfirm({
+      title: '删除技能',
+      body: '删除后技能「' + skill.name + '」的全部版本（含已发布与编辑版本）与资源将进入清理，名称可重新导入且不关联旧会话冻结。该操作不可撤销。',
+      note: false, confirmText: '确认删除', danger: true,
+      onConfirm: function () {
+        SKILLS = SKILLS.filter(function (s) { return s.id !== skill.id; });
+        navigate('/skills');
+        toast('已删除 ' + skill.name + '，全部版本与资源已进入清理');
+      }
+    });
+  }
+
+  function renderNotFound(message) {
+    $('view').innerHTML = '<section class="panel panel-pad">' +
+      '<div class="empty">' + escapeHtml(message) + '</div>' +
+      '<div style="text-align:center;"><a class="btn btn-primary" href="#/skills">返回技能列表</a></div></section>';
+  }
+
+  // ---------------- 启动 ----------------
+  if (!location.hash) {
+    location.hash = '#/skills';
+  } else {
+    renderRoute();
+  }
+</script>
+</body>
+</html>

@@ -9,6 +9,8 @@
 | 1.26.1216.2 | 2026-12-16 | - | 纯工具调用消息正文改为空串而非 null |
 | 1.26.1216.3 | 2026-12-16 | - | 消息响应增加平台通知子类型及结构化数据 |
 | 1.26.1216.5 | 2026-12-16 | - | 明确流式消息状态及思考内容不对外返回 |
+| 1.26.1217.109 | 2026-12-17 | leimu-hue | 消息接口增加技能版本元信息与技能失效通知子类型 |
+| 1.26.1217.110 | 2026-12-17 | leimu-hue | 技能失效通知由 Spring 事件同步触发写入，接口字段与消息契约不变 |
 
 > 本文自包含：统一响应、鉴权、分页、枚举、错误码与全部接口契约均写在本文，可单独交付前端、测试或联调方，无需阅读其它文档。
 
@@ -64,6 +66,7 @@
 - 项目 `initStatus=IMPORTING` 或 `FAILED` 时不能发送消息；`FAILED` 且 `initSource` 非 `BLANK` 时可调用重试导入。
 - 会话创建或新建时默认使用当前平台内置渠道账号；会话不绑定智能体，发送消息时由服务端按该渠道账号当前绑定的智能体执行，用户无需也无法指定智能体。
 - 同一会话同一时刻只允许一个生成中请求；重复提交同一用户消息且原轮次已完成时返回原轮次消息，不再重新生成。
+- 技能停用、删除或换绑后未挂载不阻止发送消息：挂载技能不可用时运行时跳过；进行中会话收到 `noticeType=SKILL_INVALIDATED` 的平台通知并在下一轮模型上下文作为系统项生效；技能工具结果消息返回所用技能版本元信息。
 
 ### 1.2 错误码与处理建议
 
@@ -86,8 +89,6 @@
 | 42214 | 422 | 智能体已停用或不可用 | 联系管理员检查智能体状态 |
 | 42215 | 422 | 渠道账号不可用 | 联系管理员检查渠道账号状态 |
 | 42216 | 422 | 智能体模型不可用 | 联系管理员检查智能体模型配置 |
-| 42217 | 422 | 智能体技能不可用 | 联系管理员检查智能体技能挂载 |
-| 42218 | 422 | 智能体技能全部不可用 | 联系管理员检查智能体技能挂载 |
 | 42234 | 422 | 历史会话只读，不能继续对话 | 新建会话或切换到进行中会话 |
 | 42235 | 422 | 项目初始内容导入中 | 等待导入完成后再发送消息 |
 | 42236 | 422 | 项目初始内容导入失败 | 先重试导入或删除项目 |
@@ -1033,7 +1034,7 @@ DELETE /api/projects/101/sessions/501
 
 **接口名称**：查询会话消息历史
 
-**描述**：按游标分页查询指定会话的消息历史，包含进行中与历史只读会话。消息按时间正序返回本页数据；`beforeId` 传入当前已加载最旧消息的 ID 可继续向更早历史翻页。模型工具调用步骤、工具结果与后端生成的平台消息均会返回；平台消息使用独立类型，工具结果正文过长时由服务端截断并标记 `truncated=true`。
+**描述**：按游标分页查询指定会话的消息历史，包含进行中与历史只读会话。消息按时间正序返回本页数据；`beforeId` 传入当前已加载最旧消息的 ID 可继续向更早历史翻页。模型工具调用步骤、工具结果与后端生成的平台消息均会返回；平台消息使用独立类型，`noticeType` 可取值包括 `CHAT_FAILED`、`AGENT_CHANGED`、`DEFAULT_MODEL_CHANGED`、`SKILL_INVALIDATED`，技能失效通知的 `noticeData` 固定包含 `skillId`、`skillName`、`versionId`、`revision`、`reason`、`message`。技能工具结果消息返回所用技能版本元信息（`skillId`、`skillName`、`skillVersionId`、`skillRevision`）。工具结果正文过长时由服务端截断并标记 `truncated=true`；技能结果展示截断不影响后续模型回放。
 
 **URI**：/api/projects/{id}/sessions/{sid}/messages
 
@@ -1069,8 +1070,8 @@ DELETE /api/projects/101/sessions/501
 | data.list | array | 消息列表，按 ID 升序（时间正序）排列 |
 | data.list[].id | long | 消息 ID，同时是翻页游标 |
 | data.list[].type | string | 平台消息类型：USER_INPUT / MODEL_OUTPUT / TOOL_RESULT / PLATFORM_NOTICE |
-| data.list[].noticeType | string | 平台通知子类型；非 `PLATFORM_NOTICE` 消息为空串；未知值应按普通平台通知展示 |
-| data.list[].noticeData | object | 平台通知结构化数据；非通知消息为空对象 |
+| data.list[].noticeType | string | 平台通知子类型；非 `PLATFORM_NOTICE` 消息为空串。常见值：`CHAT_FAILED`、`AGENT_CHANGED`、`DEFAULT_MODEL_CHANGED`、`SKILL_INVALIDATED`；未知值应按普通平台通知展示 |
+| data.list[].noticeData | object | 平台通知结构化数据；非通知消息为空对象。`SKILL_INVALIDATED` 固定包含 `skillId`（long）、`skillName`（string）、`versionId`（long）、`revision`（int）、`reason`（string：`SKILL_DISABLED` / `SKILL_DELETED` / `AGENT_UNMOUNTED` / `VERSION_EXPIRED`）、`message`（string，面向用户的说明） |
 | data.list[].content | string | 用户可见消息正文；私有思考内容不返回，纯工具调用的 MODEL_OUTPUT 返回空串 |
 | data.list[].status | string | 状态：STREAMING / SUCCESS / FAILED；当前专题非流式接口正常仅返回终态 |
 | data.list[].toolName | string | TOOL_RESULT 的工具名；其他类型为空串 |
@@ -1083,6 +1084,10 @@ DELETE /api/projects/101/sessions/501
 | data.list[].tokenCount | int | 本条最终 MODEL_OUTPUT 的 completion token 数，取不到为 0；不代表会话总用量 |
 | data.list[].errorCode | int | 失败错误码，无失败为 0 |
 | data.list[].errorMessage | string | 失败摘要，脱敏后返回；无失败为空串 |
+| data.list[].skillId | long | 技能工具结果消息所使用的技能 ID；非技能结果消息为 0 |
+| data.list[].skillName | string | 技能工具结果消息的技能名称快照；非技能结果消息为空串 |
+| data.list[].skillVersionId | long | 技能工具结果消息所使用的技能版本 ID；非技能结果消息为 0 |
+| data.list[].skillRevision | int | 技能工具结果消息所使用的技能版本号；非技能结果消息为 0 |
 | data.list[].truncated | boolean | 正文或工具结果是否因展示上限被截断；仅 TOOL_RESULT 可能为 true |
 | data.list[].createTime | string | 创建时间 |
 | data.hasMore | boolean | 是否还有更早消息 |
@@ -1124,6 +1129,10 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
         "tokenCount": 0,
         "errorCode": 0,
         "errorMessage": "",
+        "skillId": 0,
+        "skillName": "",
+        "skillVersionId": 0,
+        "skillRevision": 0,
         "truncated": false,
         "createTime": "2026-12-15 10:20:00"
       },
@@ -1145,6 +1154,10 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
         "tokenCount": 0,
         "errorCode": 0,
         "errorMessage": "",
+        "skillId": 0,
+        "skillName": "",
+        "skillVersionId": 0,
+        "skillRevision": 0,
         "truncated": false,
         "createTime": "2026-12-15 10:20:01"
       },
@@ -1160,6 +1173,10 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
         "tokenCount": 0,
         "errorCode": 0,
         "errorMessage": "",
+        "skillId": 0,
+        "skillName": "",
+        "skillVersionId": 0,
+        "skillRevision": 0,
         "truncated": false,
         "createTime": "2026-12-15 10:20:01"
       },
@@ -1175,8 +1192,40 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
         "tokenCount": 128,
         "errorCode": 0,
         "errorMessage": "",
+        "skillId": 0,
+        "skillName": "",
+        "skillVersionId": 0,
+        "skillRevision": 0,
         "truncated": false,
         "createTime": "2026-12-15 10:20:03"
+      },
+      {
+        "id": 904,
+        "type": "PLATFORM_NOTICE",
+        "noticeType": "SKILL_INVALIDATED",
+        "noticeData": {
+          "skillId": 12,
+          "skillName": "admin-page-builder",
+          "versionId": 31,
+          "revision": 2,
+          "reason": "SKILL_DISABLED",
+          "message": "技能「admin-page-builder」版本 2 已停用，当前会话不再提供该技能内容。"
+        },
+        "content": "技能「admin-page-builder」版本 2 已停用，当前会话不再提供该技能内容。",
+        "status": "SUCCESS",
+        "toolName": "",
+        "toolCalls": [],
+        "agentName": "",
+        "modelName": "",
+        "tokenCount": 0,
+        "errorCode": 0,
+        "errorMessage": "",
+        "skillId": 0,
+        "skillName": "",
+        "skillVersionId": 0,
+        "skillRevision": 0,
+        "truncated": false,
+        "createTime": "2026-12-15 10:25:00"
       }
     ],
     "hasMore": true,
@@ -1189,7 +1238,7 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
 
 **接口名称**：发送消息
 
-**描述**：向指定项目的进行中会话发送一条用户消息，同步完成一轮非流式对话并返回本轮新增的全部消息（用户输入、模型输出的工具调用步骤、工具结果与最终模型输出）。服务端按会话创建时使用的渠道账号当前绑定的智能体执行，用户不能指定智能体；管理员在两次消息之间换绑智能体后，下一轮由新智能体接手并回放历史。同一会话同一时刻只允许一个生成请求；同一用户消息的幂等键在原轮次完成后再次提交时，直接返回原轮次消息，不重复执行模型。生成失败时保留本轮用户输入，并追加 `type=PLATFORM_NOTICE`、`noticeType=CHAT_FAILED`、`status=FAILED` 的平台消息；该平台消息仅供展示，默认不进入后续模型历史。调用方请求超时应不小于 120 秒。
+**描述**：向指定项目的进行中会话发送一条用户消息，同步完成一轮非流式对话并返回本轮新增的全部消息（用户输入、模型输出的工具调用步骤、工具结果与最终模型输出）。服务端按会话创建时使用的渠道账号当前绑定的智能体执行，用户不能指定智能体；管理员在两次消息之间换绑智能体后，下一轮由新智能体接手并回放历史。同一会话同一时刻只允许一个生成请求；同一用户消息的幂等键在原轮次完成后再次提交时，直接返回原轮次消息，不重复执行模型。发送前服务端会核对会话技能冻结，失效过期或未挂载的冻结记录并追加 `noticeType=SKILL_INVALIDATED` 的平台消息，该通知在下一轮模型上下文作为系统项生效；技能停用或缺失不阻止发送。生成失败时保留本轮用户输入，并追加 `type=PLATFORM_NOTICE`、`noticeType=CHAT_FAILED`、`status=FAILED` 的平台消息；该失败平台消息仅供展示，默认不进入后续模型历史。调用方请求超时应不小于 120 秒。
 
 **URI**：/api/projects/{id}/sessions/{sid}/messages
 
@@ -1234,8 +1283,8 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
 | data.messages | array | 本轮新增消息列表，按时间正序；首项为本轮用户输入，其后为模型输出、工具结果或平台消息（幂等回放时为原轮次全部消息） |
 | data.messages[].id | long | 消息 ID |
 | data.messages[].type | string | 平台消息类型：USER_INPUT / MODEL_OUTPUT / TOOL_RESULT / PLATFORM_NOTICE |
-| data.messages[].noticeType | string | 平台通知子类型；非 `PLATFORM_NOTICE` 消息为空串；未知值应按普通平台通知展示 |
-| data.messages[].noticeData | object | 平台通知结构化数据；非通知消息为空对象 |
+| data.messages[].noticeType | string | 平台通知子类型；非 `PLATFORM_NOTICE` 消息为空串。常见值：`CHAT_FAILED`、`AGENT_CHANGED`、`DEFAULT_MODEL_CHANGED`、`SKILL_INVALIDATED`；未知值应按普通平台通知展示 |
+| data.messages[].noticeData | object | 平台通知结构化数据；非通知消息为空对象。`SKILL_INVALIDATED` 固定包含 `skillId`（long）、`skillName`（string）、`versionId`（long）、`revision`（int）、`reason`（string：`SKILL_DISABLED` / `SKILL_DELETED` / `AGENT_UNMOUNTED` / `VERSION_EXPIRED`）、`message`（string，面向用户的说明） |
 | data.messages[].content | string | 用户可见消息正文；私有思考内容不返回，纯工具调用的 MODEL_OUTPUT 返回空串 |
 | data.messages[].status | string | 状态：STREAMING / SUCCESS / FAILED；当前发送接口为非流式，正常响应仅含终态 |
 | data.messages[].toolName | string | TOOL_RESULT 的工具名；其他类型为空串 |
@@ -1245,6 +1294,10 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
 | data.messages[].tokenCount | int | 本条最终 MODEL_OUTPUT 的 completion token 数，取不到为 0；不代表会话总用量 |
 | data.messages[].errorCode | int | 失败错误码，无失败为 0 |
 | data.messages[].errorMessage | string | 失败摘要，无失败为空串 |
+| data.messages[].skillId | long | 技能工具结果消息所使用的技能 ID；非技能结果消息为 0 |
+| data.messages[].skillName | string | 技能工具结果消息的技能名称快照；非技能结果消息为空串 |
+| data.messages[].skillVersionId | long | 技能工具结果消息所使用的技能版本 ID；非技能结果消息为 0 |
+| data.messages[].skillRevision | int | 技能工具结果消息所使用的技能版本号；非技能结果消息为 0 |
 | data.messages[].truncated | boolean | 工具结果是否因展示上限被截断 |
 | data.messages[].createTime | string | 创建时间 |
 
@@ -1265,8 +1318,6 @@ GET /api/projects/101/sessions/501/messages?beforeId=900&size=50
 | 42214 | 智能体已停用或不可用 | 联系管理员检查智能体状态 |
 | 42215 | 渠道账号不可用 | 联系管理员检查渠道账号状态 |
 | 42216 | 智能体模型不可用 | 联系管理员检查智能体模型配置 |
-| 42217 | 智能体技能不可用 | 联系管理员检查智能体技能挂载 |
-| 42218 | 智能体技能全部不可用 | 联系管理员检查智能体技能挂载 |
 | 42234 | 历史会话只读 | 新建会话或切换到进行中会话 |
 | 42235 | 项目初始内容导入中 | 等待导入完成后重试 |
 | 42236 | 项目初始内容导入失败 | 先重试导入或删除项目 |
@@ -1302,6 +1353,10 @@ Content-Type: application/json
         "tokenCount": 0,
         "errorCode": 0,
         "errorMessage": "",
+        "skillId": 0,
+        "skillName": "",
+        "skillVersionId": 0,
+        "skillRevision": 0,
         "truncated": false,
         "createTime": "2026-12-15 10:20:00"
       }
