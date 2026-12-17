@@ -5,6 +5,7 @@ import com.dayixia.ai.skill.config.SkillStagingProperties;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportBatch;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportBatchMapper;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
+import com.dayixia.common.tx.TransactionHelper;
 import com.dayixia.fileresource.api.ResourceStore;
 import com.dayixia.fileresource.api.enums.CleanupReason;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,13 +13,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.TransactionCallback;
-import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -50,16 +50,26 @@ class SkillStagingCleanerTest {
         return batch;
     }
 
-    private static TransactionTemplate transactionTemplate() {
-        return new TransactionTemplate() {
+    private static TransactionHelper transactionHelper() {
+        return new TransactionHelper(mock(PlatformTransactionManager.class)) {
             @Override
-            public void executeWithoutResult(java.util.function.Consumer<TransactionStatus> action) {
-                action.accept(null);
+            public <T> T executeInTransaction(Supplier<T> action) {
+                return action.get();
             }
 
             @Override
-            public <T> T execute(TransactionCallback<T> action) {
-                return action.doInTransaction(null);
+            public void executeInTransactionWithoutResult(Runnable action) {
+                action.run();
+            }
+
+            @Override
+            public <T> T executeInNewTransaction(Supplier<T> action) {
+                return action.get();
+            }
+
+            @Override
+            public void executeInNewTransactionWithoutResult(Runnable action) {
+                action.run();
             }
         };
     }
@@ -68,13 +78,13 @@ class SkillStagingCleanerTest {
     void setUp() {
         cleaner = new SkillStagingCleaner(batchMapper, candidateMapper,
                 new SkillStagingProperties(null, Duration.ofMinutes(10), null, null, null),
-                transactionTemplate(), resourceStore);
+                transactionHelper(), resourceStore);
     }
 
     @Test
     void cleanExpired_isNoOpWhenDisabled() {
         SkillStagingCleaner disabled = new SkillStagingCleaner(batchMapper, candidateMapper,
-                new SkillStagingProperties(null, null, null, null, false), transactionTemplate(), resourceStore);
+                new SkillStagingProperties(null, null, null, null, false), transactionHelper(), resourceStore);
 
         assertThat(disabled.cleanExpired()).isZero();
         verify(batchMapper, never()).selectPreparing();

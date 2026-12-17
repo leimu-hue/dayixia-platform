@@ -30,6 +30,16 @@
             <groupId>org.springframework</groupId>
             <artifactId>spring-tx</artifactId>
         </dependency>
+        <!-- 复用通用事务边界与回调封装 -->
+        <dependency>
+            <groupId>com.dayixia</groupId>
+            <artifactId>dayixia-common</artifactId>
+        </dependency>
+        <!-- 公共错误码的 HTTP 状态映射依赖；common 以 optional 声明，不向下游传递 -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

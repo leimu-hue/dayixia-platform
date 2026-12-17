@@ -3,6 +3,7 @@ package com.dayixia.fileresource.impl.storage;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.tx.TransactionHelper;
 import com.dayixia.fileresource.api.ResourceStore;
 import com.dayixia.fileresource.api.enums.CleanupReason;
 import com.dayixia.fileresource.api.enums.ResourceStatus;
@@ -15,7 +16,6 @@ import com.dayixia.fileresource.entity.FileResource;
 import com.dayixia.fileresource.mapper.FileResourceMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -39,17 +39,17 @@ public class LocalResourceStore implements ResourceStore {
     private final FileResourceProperties properties;
     private final FileResourceMapper resourceMapper;
     private final Map<String, ResourceBackend> resourceBackends;
-    private final TransactionTemplate transactionTemplate;
+    private final TransactionHelper transactionHelper;
     private final OperatorProvider operatorProvider;
 
     public LocalResourceStore(FileResourceProperties properties, FileResourceMapper resourceMapper,
                               List<ResourceBackend> resourceBackends,
-                              TransactionTemplate transactionTemplate,
+                              TransactionHelper transactionHelper,
                               OperatorProvider operatorProvider) {
         this.properties = properties;
         this.resourceMapper = resourceMapper;
         this.resourceBackends = indexBackends(resourceBackends);
-        this.transactionTemplate = transactionTemplate;
+        this.transactionHelper = transactionHelper;
         this.operatorProvider = operatorProvider;
     }
 
@@ -73,7 +73,7 @@ public class LocalResourceStore implements ResourceStore {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "location");
         }
         ResourceMetadata actualMetadata = metadata == null ? ResourceMetadata.empty() : metadata;
-        FileResource resource = transactionTemplate.execute(status -> register(location, actualMetadata));
+        FileResource resource = transactionHelper.executeInTransaction(() -> register(location, actualMetadata));
         if (resource == null) {
             throw new BusinessException(ErrorCode.SYSTEM_BUSY);
         }
@@ -105,7 +105,7 @@ public class LocalResourceStore implements ResourceStore {
             if (declaredLength != null && declaredLength != actualSize) {
                 throw new BusinessException(ErrorCode.SYSTEM_BUSY);
             }
-            int updated = transactionTemplate.execute(status ->
+            int updated = transactionHelper.executeInTransaction(() ->
                     resourceMapper.markActive(resource.getId(), actualSize, LocalDateTime.now()));
             if (updated == 0) {
                 throw new BusinessException(ErrorCode.SYSTEM_BUSY);

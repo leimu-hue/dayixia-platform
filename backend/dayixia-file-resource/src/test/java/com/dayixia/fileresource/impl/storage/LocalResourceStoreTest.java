@@ -2,6 +2,7 @@ package com.dayixia.fileresource.impl.storage;
 
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.tx.TransactionHelper;
 import com.dayixia.fileresource.api.enums.CleanupReason;
 import com.dayixia.fileresource.api.enums.ResourceStatus;
 import com.dayixia.fileresource.api.enums.StoreType;
@@ -18,9 +19,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.transaction.support.SimpleTransactionStatus;
-import org.springframework.transaction.support.TransactionCallback;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
@@ -28,6 +26,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +43,7 @@ class LocalResourceStoreTest {
     @Mock
     private FileResourceMapper resourceMapper;
     @Mock
-    private TransactionTemplate transactionTemplate;
+    private TransactionHelper transactionHelper;
 
     private FileResourceProperties properties;
     private FileResource resource;
@@ -56,14 +55,12 @@ class LocalResourceStoreTest {
         properties = new FileResourceProperties("LOCAL", new FileResourceProperties.Local(tempDir.toString()),
                 new FileResourceProperties.Cleanup(true, 10, null, null), Duration.ofMinutes(10));
         backend = new LocalResourceBackend(properties);
-        store = new LocalResourceStore(properties, resourceMapper, List.of(backend), transactionTemplate, () -> 7L);
+        store = new LocalResourceStore(properties, resourceMapper, List.of(backend), transactionHelper, () -> 7L);
     }
 
     private void stubTransactions() {
-        doAnswer(invocation -> {
-            TransactionCallback<?> callback = invocation.getArgument(0);
-            return callback.doInTransaction(new SimpleTransactionStatus());
-        }).when(transactionTemplate).execute(any(TransactionCallback.class));
+        doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(0)).get())
+                .when(transactionHelper).executeInTransaction(any(Supplier.class));
     }
 
     private void stubRegister() {
@@ -119,7 +116,7 @@ class LocalResourceStoreTest {
         assertThat(resource.getStorageKey()).matches("skill/version/\\d{4}/\\d{2}/\\d{2}/17");
         assertThat(resource.getStatus()).isEqualTo(ResourceStatus.ACTIVE);
         assertThat(resource.getSizeBytes()).isEqualTo(4L);
-        verify(transactionTemplate, org.mockito.Mockito.times(2)).execute(any(TransactionCallback.class));
+        verify(transactionHelper, times(2)).executeInTransaction(any(Supplier.class));
         when(resourceMapper.selectActive(17L)).thenReturn(resource);
         try (var input = store.openRead(17L)) {
             assertThat(input.readAllBytes()).containsExactly(expected);
@@ -222,7 +219,7 @@ class LocalResourceStoreTest {
         when(failingBackend.type()).thenReturn(StoreType.LOCAL.code());
         when(failingBackend.openWrite(any())).thenThrow(failure);
         LocalResourceStore failingStore =
-                new LocalResourceStore(properties, resourceMapper, List.of(failingBackend), transactionTemplate, () -> 7L);
+                new LocalResourceStore(properties, resourceMapper, List.of(failingBackend), transactionHelper, () -> 7L);
 
         assertThatThrownBy(() -> failingStore.begin(new ResourceLocation("skill/version"), ResourceMetadata.empty()))
                 .isSameAs(failure);

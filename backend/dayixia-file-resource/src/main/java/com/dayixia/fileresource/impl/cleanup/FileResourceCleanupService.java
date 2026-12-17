@@ -5,10 +5,10 @@ import com.dayixia.fileresource.config.FileResourceProperties;
 import com.dayixia.fileresource.entity.FileResource;
 import com.dayixia.fileresource.impl.storage.ResourceBackend;
 import com.dayixia.fileresource.mapper.FileResourceMapper;
+import com.dayixia.common.tx.TransactionHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -26,7 +26,7 @@ public class FileResourceCleanupService implements ResourceCleanupRunner {
     private final FileResourceMapper resourceMapper;
     private final List<ResourceBackend> resourceBackends;
     private final FileResourceProperties properties;
-    private final TransactionTemplate transactionTemplate;
+    private final TransactionHelper transactionHelper;
 
     @Override
     public int cleanOneRound() {
@@ -53,13 +53,13 @@ public class FileResourceCleanupService implements ResourceCleanupRunner {
     }
 
     private void markPurged(FileResource resource) {
-        transactionTemplate.executeWithoutResult(status ->
+        transactionHelper.executeInTransactionWithoutResult(() ->
                 resourceMapper.markPurged(resource.getId(), LocalDateTime.now()));
     }
 
     private void markRetry(FileResource resource, RuntimeException cause) {
         try {
-            transactionTemplate.executeWithoutResult(status -> {
+            transactionHelper.executeInTransactionWithoutResult(() -> {
                 int attempts = resource.getAttempts() == null ? 1 : resource.getAttempts() + 1;
                 LocalDateTime now = LocalDateTime.now();
                 resourceMapper.markRetry(resource.getId(), attempts, now.plus(backoff(attempts)),

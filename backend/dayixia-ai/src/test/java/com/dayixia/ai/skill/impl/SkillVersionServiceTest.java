@@ -24,6 +24,7 @@ import com.dayixia.ai.skill.service.SkillVersionDiffService;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.tx.TransactionHelper;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -35,7 +36,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
@@ -63,7 +63,7 @@ class SkillVersionServiceTest {
     @Mock private SkillMetadataCodec metadataCodec;
     @Mock private SkillVersionDiffService diffService;
     @Mock private ApplicationEventPublisher eventPublisher;
-    @Mock private PlatformTransactionManager transactionManager;
+    @Mock private TransactionHelper transactionHelper;
 
     private SkillVersionService service;
 
@@ -77,7 +77,7 @@ class SkillVersionServiceTest {
         SkillVersionConverter versionConverter = new SkillVersionConverterImpl();
         service = new SkillVersionService(skillMapper, versionMapper, fileMapper, storage, storageCleaner, converter,
                 versionConverter, lockTemplate, skillPinQuery, metadataCodec, diffService, new SkillVersionProperties(5),
-                eventPublisher, transactionManager);
+                eventPublisher, transactionHelper);
         doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get())
                 .when(lockTemplate).executeInNewTransaction(anyLong(), any(Supplier.class));
     }

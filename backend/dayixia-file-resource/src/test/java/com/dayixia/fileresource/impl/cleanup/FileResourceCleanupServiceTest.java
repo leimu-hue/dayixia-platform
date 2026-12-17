@@ -1,5 +1,6 @@
 package com.dayixia.fileresource.impl.cleanup;
 
+import com.dayixia.common.tx.TransactionHelper;
 import com.dayixia.fileresource.api.enums.ResourceStatus;
 import com.dayixia.fileresource.api.enums.StoreType;
 import com.dayixia.fileresource.config.FileResourceProperties;
@@ -11,13 +12,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,7 +30,7 @@ class FileResourceCleanupServiceTest {
     @Mock
     private ResourceBackend resourceBackend;
     @Mock
-    private TransactionTemplate transactionTemplate;
+    private TransactionHelper transactionHelper;
 
     @Test
     void cleanOneRound_successfulDeletion_marksResourcePurged() {
@@ -77,10 +75,9 @@ class FileResourceCleanupServiceTest {
 
     private void executeTransactions() {
         doAnswer(invocation -> {
-            ((Consumer<TransactionStatus>) invocation.getArgument(0))
-                    .accept(org.mockito.Mockito.mock(TransactionStatus.class));
+            ((Runnable) invocation.getArgument(0)).run();
             return null;
-        }).when(transactionTemplate).executeWithoutResult(any());
+        }).when(transactionHelper).executeInTransactionWithoutResult(any(Runnable.class));
         when(resourceBackend.type()).thenReturn(StoreType.LOCAL.code());
     }
 
@@ -89,7 +86,7 @@ class FileResourceCleanupServiceTest {
                 new FileResourceProperties.Cleanup(enabled, 10, Duration.ofMinutes(1), Duration.ofHours(6)),
                 Duration.ofMinutes(10));
         return new FileResourceCleanupService(resourceMapper, List.of(resourceBackend), properties,
-                transactionTemplate);
+                transactionHelper);
     }
 
     private FileResource dueResource() {

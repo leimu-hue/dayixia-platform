@@ -5,12 +5,12 @@ import com.dayixia.ai.skill.config.SkillStagingProperties;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportBatch;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportBatchMapper;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
+import com.dayixia.common.tx.TransactionHelper;
 import com.dayixia.fileresource.api.ResourceStore;
 import com.dayixia.fileresource.api.enums.CleanupReason;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.Set;
@@ -42,7 +42,7 @@ public class SkillStagingCleaner {
     private final AiSkillImportBatchMapper batchMapper;
     private final AiSkillImportCandidateMapper candidateMapper;
     private final SkillStagingProperties properties;
-    private final TransactionTemplate transactionTemplate;
+    private final TransactionHelper transactionHelper;
     private final ResourceStore resourceStore;
 
     /**
@@ -134,7 +134,7 @@ public class SkillStagingCleaner {
 
     private boolean deleteRows(String batchId) {
         try {
-            transactionTemplate.executeWithoutResult(status -> {
+            transactionHelper.executeInTransactionWithoutResult(() -> {
                 candidateMapper.deleteByBatchId(batchId);
                 batchMapper.deleteById(batchId);
             });

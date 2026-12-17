@@ -28,6 +28,11 @@
             <version>${mybatis-plus.version}</version>
             <optional>true</optional>
         </dependency>
+        <!-- 通用事务边界与事务完成回调封装 -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
         <!-- 仅供公共能力（如分页口径）的单测使用，test 作用域不传递给下游模块 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

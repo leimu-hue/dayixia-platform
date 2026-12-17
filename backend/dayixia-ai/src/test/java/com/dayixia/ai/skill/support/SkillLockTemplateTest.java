@@ -1,95 +1,77 @@
 package com.dayixia.ai.skill.support;
 
 import com.dayixia.cache.CacheNames;
-import com.dayixia.cache.lock.CacheLock;
-import com.dayixia.cache.lock.LockHandle;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.exception.BusinessException;
+import com.dayixia.cache.lock.LockedTransactionTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
 /**
- * 验证技能锁与数据库事务的执行顺序和释放时机。
+ * 验证技能锁模板到通用带锁事务模板的适配。
  */
+@ExtendWith(MockitoExtension.class)
 class SkillLockTemplateTest {
 
-    @Mock private CacheLock cacheLock;
-    @Mock private PlatformTransactionManager transactionManager;
-    @Mock private LockHandle handle;
-    @Mock private TransactionStatus transactionStatus;
+    @Mock private LockedTransactionTemplate lockedTransactionTemplate;
 
     private SkillLockTemplate template;
+
+    @BeforeEach
+    void setUp() {
+        template = new SkillLockTemplate(lockedTransactionTemplate);
+    }
 
     @Test
     void skillLockKeyIncludesSkillId() {
         assertThat(CacheNames.skillLock(9L)).isEqualTo("lock:skill:9");
     }
 
-    @BeforeEach
-    void setUp() throws InterruptedException {
-        template = new SkillLockTemplate(cacheLock, transactionManager);
+    @Test
+    void executeInNewTransaction_supplierDelegatesWithSkillKeyAndTimeout() {
+        when(lockedTransactionTemplate.executeInNewTransaction(eq(CacheNames.skillLock(9L)),
+                eq(Duration.ofSeconds(5)), any(Supplier.class))).thenReturn("done");
+
+        assertThat(template.executeInNewTransaction(9L, () -> "done")).isEqualTo("done");
+
+        verify(lockedTransactionTemplate).executeInNewTransaction(eq(CacheNames.skillLock(9L)),
+                eq(Duration.ofSeconds(5)), any(Supplier.class));
     }
 
     @Test
-    void executeInNewTransaction_acquiresBeforeTransactionAndReleasesAfterCommit() throws InterruptedException {
-        when(cacheLock.acquire(CacheNames.skillLock(9L), Duration.ofSeconds(5))).thenReturn(handle);
-        when(transactionManager.getTransaction(any())).thenReturn(transactionStatus);
+    void executeInNewTransaction_runnableDelegatesWithSkillKeyAndTimeout() {
+        doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(2)).run();
+            return null;
+        }).when(lockedTransactionTemplate).executeInNewTransactionWithoutResult(eq(CacheNames.skillLock(9L)),
+                eq(Duration.ofSeconds(5)), any(Runnable.class));
+        AtomicBoolean executed = new AtomicBoolean();
 
-        String result = template.executeInNewTransaction(9L, () -> "done");
+        template.executeInNewTransaction(9L, () -> executed.set(true));
 
-        assertThat(result).isEqualTo("done");
-        InOrder order = inOrder(cacheLock, transactionManager, handle);
-        order.verify(cacheLock).acquire(CacheNames.skillLock(9L), Duration.ofSeconds(5));
-        order.verify(transactionManager).getTransaction(any());
-        order.verify(transactionManager).commit(transactionStatus);
-        order.verify(handle).close();
+        assertThat(executed).isTrue();
+        verify(lockedTransactionTemplate).executeInNewTransactionWithoutResult(eq(CacheNames.skillLock(9L)),
+                eq(Duration.ofSeconds(5)), any(Runnable.class));
     }
 
     @Test
-    void executeInNewTransaction_timeoutReturnsDataConflictWithoutTransaction() throws InterruptedException {
-        when(cacheLock.acquire(eq(CacheNames.skillLock(9L)), any())).thenReturn(null);
+    void executeInCurrentTransaction_delegatesWithSkillKeyAndTimeout() {
+        when(lockedTransactionTemplate.executeInCurrentTransaction(eq(CacheNames.skillLock(9L)),
+                eq(Duration.ofSeconds(5)), any(Supplier.class))).thenReturn("frozen");
 
-        assertThatThrownBy(() -> template.executeInNewTransaction(9L, () -> "unreachable"))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.DATA_CONFLICT));
+        assertThat(template.executeInCurrentTransaction(9L, () -> "frozen")).isEqualTo("frozen");
 
-        verifyNoInteractions(transactionManager);
-    }
-
-    @Test
-    void executeInCurrentTransaction_releasesAfterTransactionCompletion() throws InterruptedException {
-        when(cacheLock.acquire(CacheNames.skillLock(9L), Duration.ofSeconds(5))).thenReturn(handle);
-        TransactionSynchronizationManager.setActualTransactionActive(true);
-        TransactionSynchronizationManager.initSynchronization();
-        try {
-            assertThat(template.executeInCurrentTransaction(9L, () -> "frozen")).isEqualTo("frozen");
-            verify(handle, never()).close();
-
-            TransactionSynchronization synchronization =
-                    TransactionSynchronizationManager.getSynchronizations().getFirst();
-            synchronization.afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
-
-            verify(handle).close();
-        } finally {
-            TransactionSynchronizationManager.clearSynchronization();
-            TransactionSynchronizationManager.setActualTransactionActive(false);
-        }
+        verify(lockedTransactionTemplate).executeInCurrentTransaction(eq(CacheNames.skillLock(9L)),
+                eq(Duration.ofSeconds(5)), any(Supplier.class));
     }
 }

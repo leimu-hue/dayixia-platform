@@ -30,14 +30,12 @@ import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageParams;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.tx.TransactionHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -66,7 +64,7 @@ public class SkillVersionService implements SkillVersionQuery {
     private final SkillVersionDiffService diffService;
     private final SkillVersionProperties properties;
     private final ApplicationEventPublisher eventPublisher;
-    private final PlatformTransactionManager transactionManager;
+    private final TransactionHelper transactionHelper;
 
     /**
      * 分页查询技能版本。
@@ -523,21 +521,19 @@ public class SkillVersionService implements SkillVersionQuery {
 
     private SkillWriteResult createSkillWithEdit(SkillPackage pkg, SkillSourcePayload source, String sourcePath,
                                                   String digest, StoredPackage stored, Long operatorId) {
-        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-        transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        return transaction.execute(status -> {
-                AiSkill skill = converter.toUnpublishedSkill(pkg);
-                try {
-                    skillMapper.insert(skill);
-                } catch (DuplicateKeyException e) {
-                    throw new BusinessException(ErrorCode.SKILL_NAME_EXISTS, e);
-                }
-                AiSkillVersion edit = versionConverter.toNewEdit(skill.getId(), pkg, source, sourcePath, digest, stored, 0L,
-                        operatorId, java.time.LocalDateTime.now());
-                versionMapper.insert(edit);
-                insertFiles(skill.getId(), edit.getId(), pkg.files());
-                AiSkill latest = skillMapper.selectDetailById(skill.getId());
-                latest.setEditVersionId(edit.getId());
+        return transactionHelper.executeInNewTransaction(() -> {
+            AiSkill skill = converter.toUnpublishedSkill(pkg);
+            try {
+                skillMapper.insert(skill);
+            } catch (DuplicateKeyException e) {
+                throw new BusinessException(ErrorCode.SKILL_NAME_EXISTS, e);
+            }
+            AiSkillVersion edit = versionConverter.toNewEdit(skill.getId(), pkg, source, sourcePath, digest, stored, 0L,
+                    operatorId, java.time.LocalDateTime.now());
+            versionMapper.insert(edit);
+            insertFiles(skill.getId(), edit.getId(), pkg.files());
+            AiSkill latest = skillMapper.selectDetailById(skill.getId());
+            latest.setEditVersionId(edit.getId());
             return new SkillWriteResult(converter.toVO(latest), true, true, pkg.warnings());
         });
     }
