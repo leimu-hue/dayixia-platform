@@ -1,15 +1,15 @@
 package com.dayixia.ai.skill.importer;
 
 import com.dayixia.ai.skill.config.SkillImportProperties;
+import com.dayixia.ai.support.archive.enums.Kind;
+import com.dayixia.ai.support.archive.exception.ArchiveException;
+import com.dayixia.ai.support.archive.service.ArchiveUrlValidator;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.net.InetAddress;
 import java.net.URI;
-import java.net.UnknownHostException;
-import java.util.Locale;
 
 /**
  * 远程地址守卫：协议、主机允许列表与地址段校验。
@@ -25,22 +25,8 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class RemoteUrlGuard {
 
-    /**
-     * 允许的端口。
-     */
-    private static final int HTTPS_PORT = 443;
-
     private final SkillImportProperties properties;
-
-    private static boolean isBlocked(InetAddress address) {
-        if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
-                || address.isSiteLocalAddress() || address.isMulticastAddress()) {
-            return true;
-        }
-        byte[] raw = address.getAddress();
-        // fc00::/7：IPv6 唯一本地地址
-        return raw.length == 16 && (raw[0] & 0xFE) == 0xFC;
-    }
+    private final ArchiveUrlValidator validator = new ArchiveUrlValidator();
 
     private static BusinessException forbidden(String detail) {
         return new BusinessException(ErrorCode.SKILL_SOURCE_FORBIDDEN, detail);
@@ -55,38 +41,13 @@ public class RemoteUrlGuard {
      *                           时不校验地址段
      */
     public void validate(URI uri) {
-        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())) {
-            throw forbidden("scheme");
-        }
-        if (uri.getRawUserInfo() != null) {
-            throw forbidden("userinfo");
-        }
-        if (uri.getPort() != -1 && uri.getPort() != HTTPS_PORT) {
-            throw forbidden("port");
-        }
-        String host = uri.getHost();
-        if (host == null || host.isBlank()) {
-            throw forbidden("host");
-        }
-        if (!properties.allowedHosts().contains(host.toLowerCase(Locale.ROOT))) {
-            throw forbidden("host");
-        }
-        if (!properties.allowLocalAddress()) {
-            validateAddress(host);
-        }
-    }
-
-    private void validateAddress(String host) {
-        InetAddress[] addresses;
         try {
-            addresses = InetAddress.getAllByName(host);
-        } catch (UnknownHostException e) {
-            throw new BusinessException(ErrorCode.SKILL_IMPORT_FAILED, e, host);
-        }
-        for (InetAddress address : addresses) {
-            if (isBlocked(address)) {
-                throw forbidden("address");
+            validator.validate(uri, properties.archiveLimits());
+        } catch (ArchiveException e) {
+            if (e.kind() == Kind.FORBIDDEN) {
+                throw forbidden(e.getMessage());
             }
+            throw new BusinessException(ErrorCode.SKILL_IMPORT_FAILED, e, uri == null ? "" : uri.getHost());
         }
     }
 }

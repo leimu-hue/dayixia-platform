@@ -4,6 +4,7 @@ import com.dayixia.ai.skill.api.model.*;
 import com.dayixia.ai.skill.domain.SkillSourceCommand;
 import com.dayixia.ai.skill.service.SkillImportService;
 import com.dayixia.ai.skill.service.SkillService;
+import com.dayixia.ai.skill.impl.SkillVersionService;
 import com.dayixia.ai.skill.staging.service.SkillBatchCommitService;
 import com.dayixia.ai.skill.staging.service.SkillStagingService;
 import com.dayixia.common.GlobalExceptionHandler;
@@ -45,6 +46,8 @@ class AdminSkillControllerTest {
     @Mock
     private SkillService skillService;
     @Mock
+    private SkillVersionService versionService;
+    @Mock
     private SkillImportService importService;
     @Mock
     private SkillStagingService stagingService;
@@ -76,8 +79,8 @@ class AdminSkillControllerTest {
         // 仅批次链路读取当前操作人，其余用例不触发该桩方法，故不加严格校验
         lenient().when(operatorProvider.currentUserId()).thenReturn(7L);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                        new AdminSkillController(skillService, importService, stagingService, commitService,
-                                operatorProvider))
+                        new AdminSkillController(skillService, versionService, importService, stagingService,
+                                commitService, operatorProvider))
                 .setControllerAdvice(new GlobalExceptionHandler(messageSource))
                 .build();
     }
@@ -243,18 +246,24 @@ class AdminSkillControllerTest {
     }
 
     @Test
-    void update_bindsEditableFields() throws Exception {
-        when(skillService.update(eq(1L), any())).thenReturn(skillVO());
-
+    void update_oldMetadataRouteIsUnavailable() throws Exception {
         mockMvc.perform(put("/api/admin/ai/skills/1")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"description\":\"新描述\",\"sort\":10}"))
-                .andExpect(status().isOk());
+                        .content("{\"description\":\"new\"}"))
+                .andExpect(status().isNotFound());
+    }
 
-        ArgumentCaptor<SkillUpdateRequest> captor = ArgumentCaptor.forClass(SkillUpdateRequest.class);
-        verify(skillService).update(eq(1L), captor.capture());
-        assertThat(captor.getValue().description()).isEqualTo("新描述");
-        assertThat(captor.getValue().sort()).isEqualTo(10);
+    @Test
+    void versions_bindsStateAndPaging() throws Exception {
+        when(versionService.listVersions(1L, "EDIT", 2, 20)).thenReturn(new PageResult<>(0, 2, 20, List.of()));
+
+        mockMvc.perform(get("/api/admin/ai/skills/1/versions")
+                        .param("status", "EDIT").param("page", "2").param("size", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.page").value(2))
+                .andExpect(jsonPath("$.data.size").value(20));
+
+        verify(versionService).listVersions(1L, "EDIT", 2, 20);
     }
 
     @Test

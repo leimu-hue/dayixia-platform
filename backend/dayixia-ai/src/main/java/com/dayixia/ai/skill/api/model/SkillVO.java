@@ -17,6 +17,15 @@ public record SkillVO(
         Integer fileCount,
         Integer totalSize,
         Integer revision,
+        Long currentVersionId,
+        Long editVersionId,
         String createTime,
         String updateTime) {
+
+    public SkillVO(Long id, String name, String description, String whenToUse, Integer status, Integer sort,
+                   String sourceType, String sourceUrl, Integer fileCount, Integer totalSize, Integer revision,
+                   String createTime, String updateTime) {
+        this(id, name, description, whenToUse, status, sort, sourceType, sourceUrl, fileCount, totalSize, revision,
+                0L, 0L, createTime, updateTime);
+    }
 }

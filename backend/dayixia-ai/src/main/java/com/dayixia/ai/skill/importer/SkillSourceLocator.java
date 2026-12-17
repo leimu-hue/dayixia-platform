@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  * 远程地址解析：把 GitHub 仓库 / 目录 / 文件地址与通用 HTTPS 直链拆成可下载的定位信息。
  *
  * <p>本类只做地址解析，不做访问校验：scheme / 主机 / 端口 / 地址段的校验统一放在真正建连处，
- * 即 {@link GuardedGitHubConnector} 与 {@link RemoteSkillFetcher} 的直链下载循环，避免重复校验。
+ * 即 {@link RemoteUrlGuard} 与 {@link RemoteSkillFetcher} 的直链下载循环，避免重复校验。
  * {@code blob} 指向 {@code .md} 时取父目录，保证资源随包一起导入。
  */
 @Component

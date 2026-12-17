@@ -12,5 +12,9 @@ import java.util.List;
  * @param entryContent {@code SKILL.md} 正文
  * @param files        资源索引（只含路径、大小、摘要）
  */
-public record SkillDefinition(AiSkill skill, String entryContent, List<AiSkillFile> files) {
+public record SkillDefinition(AiSkill skill, String entryContent, List<AiSkillFile> files, Long versionId) {
+
+    public SkillDefinition(AiSkill skill, String entryContent, List<AiSkillFile> files) {
+        this(skill, entryContent, files, 0L);
+    }
 }

@@ -25,6 +25,8 @@ public record SkillDetailVO(
         Integer fileCount,
         Integer totalSize,
         Integer revision,
+        Long currentVersionId,
+        Long editVersionId,
         List<SkillFileVO> files,
         String createTime,
         String updateTime) {

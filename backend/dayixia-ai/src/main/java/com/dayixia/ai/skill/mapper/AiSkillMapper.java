@@ -8,6 +8,7 @@ import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.common.enums.EnabledStatus;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.Collection;
@@ -24,9 +25,10 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
     private static LambdaQueryWrapper<AiSkill> summaryColumns() {
         return new LambdaQueryWrapper<AiSkill>()
                 .select(AiSkill::getId, AiSkill::getName, AiSkill::getDescription, AiSkill::getWhenToUse,
-                        AiSkill::getStatus, AiSkill::getSort, AiSkill::getSourceType, AiSkill::getSourceUrl,
-                        AiSkill::getFileCount, AiSkill::getTotalSize, AiSkill::getRevision,
-                        AiSkill::getCreateTime, AiSkill::getUpdateTime);
+                         AiSkill::getStatus, AiSkill::getSort, AiSkill::getSourceType, AiSkill::getSourceUrl,
+                         AiSkill::getFileCount, AiSkill::getTotalSize, AiSkill::getRevision,
+                         AiSkill::getCurrentVersionId,
+                         AiSkill::getCreateTime, AiSkill::getUpdateTime);
     }
 
     /**
@@ -69,8 +71,9 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
                         AiSkill::getMetadata, AiSkill::getStatus, AiSkill::getSort, AiSkill::getSourceType,
                         AiSkill::getSourceUrl, AiSkill::getSourceRef, AiSkill::getSourcePath,
                         AiSkill::getPackageDigest, AiSkill::getResourceId, AiSkill::getEntrySize,
-                        AiSkill::getEntrySha256, AiSkill::getFileCount, AiSkill::getTotalSize,
-                        AiSkill::getRevision, AiSkill::getCreateTime, AiSkill::getUpdateTime)
+                         AiSkill::getEntrySha256, AiSkill::getFileCount, AiSkill::getTotalSize,
+                         AiSkill::getRevision, AiSkill::getCurrentVersionId,
+                         AiSkill::getCreateTime, AiSkill::getUpdateTime)
                 .eq(AiSkill::getId, id));
     }
 
@@ -83,23 +86,11 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
     default AiSkill selectByName(String name) {
         return selectOne(new LambdaQueryWrapper<AiSkill>()
                 .select(AiSkill::getId, AiSkill::getName, AiSkill::getDescription, AiSkill::getWhenToUse,
-                        AiSkill::getStatus, AiSkill::getSort, AiSkill::getResourceId, AiSkill::getEntrySize,
-                        AiSkill::getEntrySha256, AiSkill::getFileCount, AiSkill::getTotalSize,
-                        AiSkill::getRevision)
+                         AiSkill::getStatus, AiSkill::getSort, AiSkill::getResourceId, AiSkill::getEntrySize,
+                         AiSkill::getEntrySha256, AiSkill::getFileCount, AiSkill::getTotalSize,
+                         AiSkill::getRevision, AiSkill::getCurrentVersionId, AiSkill::getSourceType,
+                         AiSkill::getSourceUrl, AiSkill::getSourceRef, AiSkill::getSourcePath)
                 .eq(AiSkill::getName, name));
-    }
-
-    /**
-     * 原子替换技能包，仅当 revision 仍等于读取时的版本才更新，避免并发覆盖丢失版本或资源引用。
-     *
-     * @param skill            新技能字段
-     * @param expectedRevision 读取时的版本
-     * @return 更新行数；0 表示技能已被并发修改或删除
-     */
-    default int updatePackageIfRevisionMatches(AiSkill skill, Integer expectedRevision) {
-        return update(skill, Wrappers.<AiSkill>lambdaUpdate()
-                .eq(AiSkill::getId, skill.getId())
-                .eq(AiSkill::getRevision, expectedRevision));
     }
 
     /**
@@ -110,8 +101,10 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
      */
     default List<AiSkill> selectEnabledByNames(Collection<String> names) {
         return selectList(new LambdaQueryWrapper<AiSkill>()
-                .select(AiSkill::getId, AiSkill::getName, AiSkill::getDescription)
+                .select(AiSkill::getId, AiSkill::getName, AiSkill::getDescription, AiSkill::getSort,
+                        AiSkill::getCurrentVersionId)
                 .eq(AiSkill::getStatus, EnabledStatus.ENABLED)
+                .gt(AiSkill::getCurrentVersionId, 0)
                 .in(AiSkill::getName, names)
                 .orderByAsc(AiSkill::getSort)
                 .orderByAsc(AiSkill::getName));
@@ -128,7 +121,7 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
             return List.of();
         }
         return selectList(new LambdaQueryWrapper<AiSkill>()
-                .select(AiSkill::getId, AiSkill::getName, AiSkill::getStatus)
+                .select(AiSkill::getId, AiSkill::getName, AiSkill::getStatus, AiSkill::getCurrentVersionId)
                 .in(AiSkill::getId, ids));
     }
 
@@ -140,4 +133,34 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
      */
     @Update("UPDATE ai_skill SET sort = sort WHERE id = #{id} AND is_deleted = 0")
     int lockById(@Param("id") Long id);
+
+    default int switchCurrentVersion(AiSkill skill, Long expectedVersionId) {
+        return update(null, Wrappers.<AiSkill>lambdaUpdate()
+                .eq(AiSkill::getId, skill.getId())
+                .eq(AiSkill::getCurrentVersionId, expectedVersionId)
+                .set(AiSkill::getCurrentVersionId, skill.getCurrentVersionId())
+                .set(AiSkill::getRevision, skill.getRevision())
+                .set(AiSkill::getResourceId, skill.getResourceId())
+                .set(AiSkill::getPackageDigest, skill.getPackageDigest())
+                .set(AiSkill::getEntrySize, skill.getEntrySize())
+                .set(AiSkill::getEntrySha256, skill.getEntrySha256())
+                .set(AiSkill::getFileCount, skill.getFileCount())
+                .set(AiSkill::getTotalSize, skill.getTotalSize())
+                .set(AiSkill::getDescription, skill.getDescription())
+                .set(AiSkill::getWhenToUse, skill.getWhenToUse())
+                .set(AiSkill::getMetadata, skill.getMetadata())
+                .set(AiSkill::getSourceType, skill.getSourceType())
+                .set(AiSkill::getSourceUrl, skill.getSourceUrl())
+                .set(AiSkill::getSourceRef, skill.getSourceRef())
+                .set(AiSkill::getSourcePath, skill.getSourcePath())
+                .set(AiSkill::getUpdateUserId, skill.getUpdateUserId())
+                .set(AiSkill::getUpdateTime, java.time.LocalDateTime.now()));
+    }
+
+    @Select("""
+            SELECT id, name, description, status, current_version_id, is_deleted
+            FROM ai_skill
+            WHERE id = #{id}
+            """)
+    AiSkill selectRawById(@Param("id") Long id);
 }

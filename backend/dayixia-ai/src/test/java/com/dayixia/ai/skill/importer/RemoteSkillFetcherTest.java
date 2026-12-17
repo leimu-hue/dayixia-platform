@@ -4,6 +4,7 @@ import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.config.SkillImportProperties;
 import com.dayixia.ai.skill.domain.SkillSourceDownload;
 import com.dayixia.ai.skill.domain.SkillSourceLocation;
+import com.dayixia.ai.support.archive.service.ZipballDownloader;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import com.sun.net.httpserver.HttpExchange;
@@ -19,7 +20,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
-import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -79,8 +79,7 @@ class RemoteSkillFetcherTest {
         when(locator.locate(anyString(), any(), any())).thenAnswer(invocation -> new SkillSourceLocation(
                 SkillSourceType.GITHUB, "https://github.com/vercel-labs/agent-skills", "vercel-labs", "agent-skills",
                 text(invocation.getArgument(1)), text(invocation.getArgument(2)), "agent-skills.zip"));
-        return new RemoteSkillFetcher(HttpClient.newHttpClient(), properties(maxPackageSize), locator,
-                mock(RemoteUrlGuard.class), github());
+        return new RemoteSkillFetcher(properties(maxPackageSize), locator, github(), new ZipballDownloader());
     }
 
     /**

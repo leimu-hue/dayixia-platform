@@ -5,186 +5,68 @@ import com.dayixia.ai.skill.config.SkillImportProperties;
 import com.dayixia.ai.skill.domain.SkillSourceDownload;
 import com.dayixia.ai.skill.domain.SkillSourceLocation;
 import com.dayixia.ai.skill.domain.SkillSourcePayload;
-import com.dayixia.ai.skill.support.LimitedCopy;
+import com.dayixia.ai.support.archive.exception.ArchiveException;
+import com.dayixia.ai.support.archive.model.ArchiveDownloadResult;
+import com.dayixia.ai.support.archive.service.ZipballDownloader;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
-import org.kohsuke.github.GHRepository;
 import org.kohsuke.github.GitHub;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Autowired;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.SocketTimeoutException;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
 
-/**
- * 远程技能下载：允许列表、逐跳重定向校验、大小与超时控制。
- *
- * <p>GitHub 来源的仓库读取（默认分支、zipball）交给 github-api，通用 HTTPS 直链由本类手动下载；
- * 两者都按固定缓冲区流式写入资源草稿，不再把响应读成字节数组。重定向必须手动跟随：
- * JDK 的自动跟随会跳过 host / scheme / IP 校验。不发送 {@code Accept-Encoding: gzip}，
- * 避免压缩响应绕过大小限制；不重试，一次准备最多下载一次。
- */
 @Slf4j
 @Component
 public class RemoteSkillFetcher {
 
-    /**
-     * 重定向响应码区间。
-     */
-    private static final int REDIRECT_MIN = 300;
-    private static final int REDIRECT_MAX = 399;
-    /**
-     * 成功响应码。
-     */
-    private static final int OK = 200;
-
-    private final HttpClient httpClient;
     private final SkillImportProperties properties;
     private final SkillSourceLocator locator;
-    private final RemoteUrlGuard guard;
     private final GitHub github;
+    private final ZipballDownloader downloader;
 
-    public RemoteSkillFetcher(HttpClient skillImportHttpClient, SkillImportProperties properties,
-                              SkillSourceLocator locator, RemoteUrlGuard guard, GitHub github) {
-        this.httpClient = skillImportHttpClient;
+    @Autowired
+    public RemoteSkillFetcher(SkillImportProperties properties, SkillSourceLocator locator, GitHub github,
+                              ZipballDownloader downloader) {
         this.properties = properties;
         this.locator = locator;
-        this.guard = guard;
         this.github = github;
+        this.downloader = downloader;
     }
 
-    private static BusinessException failed(String detail) {
-        return new BusinessException(ErrorCode.SKILL_IMPORT_FAILED, detail);
-    }
-
-    private static URI toUri(String url) {
-        try {
-            return URI.create(url);
-        } catch (IllegalArgumentException e) {
-            throw new BusinessException(ErrorCode.SKILL_SOURCE_UNSUPPORTED, e, "url");
-        }
-    }
-
-    /**
-     * 下载远程技能包并写入资源草稿。
-     *
-     * @param url    远程地址
-     * @param ref    分支 / 标签 / 提交，可为空
-     * @param path   来源内子目录（GITHUB 为仓库内子目录，URL 直链为包内子目录），可为空
-     * @param target 资源草稿输出流，由调用方关闭
-     * @return 取源结果
-     * @throws BusinessException 来源不允许、下载失败、超时或超过大小上限
-     */
     public SkillSourceDownload fetchTo(String url, String ref, String path, OutputStream target) {
         SkillSourceLocation location = locator.locate(url, ref, path);
-        if (location.sourceType() == SkillSourceType.GITHUB) {
-            return fetchGithub(location, target);
-        }
-        long bytes = download(location.sourceUrl(), target);
-        return new SkillSourceDownload(
-                new SkillSourcePayload(SkillSourceType.URL, location.sourceUrl(), "", location.scanRoot()),
-                location.filename(), bytes);
-    }
-
-    private SkillSourceDownload fetchGithub(SkillSourceLocation location, OutputStream target) {
-        String name = location.owner() + "/" + location.repo();
-        GHRepository repository = repository(name);
-        String resolvedRef = location.ref().isBlank() ? defaultBranch(repository, name) : location.ref();
-        long bytes = zipball(repository, resolvedRef, target, name);
-        log.info("Skill package downloaded source=GITHUB repo={} ref={} bytes={}", name, resolvedRef, bytes);
-        return new SkillSourceDownload(
-                new SkillSourcePayload(SkillSourceType.GITHUB, location.sourceUrl(), resolvedRef,
-                        location.scanRoot()),
-                location.filename(), bytes);
-    }
-
-    private GHRepository repository(String name) {
         try {
-            return github.getRepository(name);
-        } catch (IOException e) {
-            throw failed(e, name);
-        }
-    }
-
-    private String defaultBranch(GHRepository repository, String name) {
-        String branch = repository.getDefaultBranch();
-        if (branch == null || branch.isBlank()) {
-            throw failed(name);
-        }
-        return branch;
-    }
-
-    /**
-     * zipball 直接落盘，读取时即执行大小上限。
-     */
-    private long zipball(GHRepository repository, String ref, OutputStream target, String name) {
-        try {
-            return repository.readZip(input -> LimitedCopy.copy(input, target, properties.maxPackageSize().toBytes()),
-                    ref);
-        } catch (IOException e) {
-            throw failed(e, name);
-        }
-    }
-
-    /**
-     * 底层 IO 失败转项目异常：超时单列错误码，其余保留 cause 与仓库名，堆栈交给日志落地。
-     */
-    private BusinessException failed(IOException cause, String name) {
-        if (cause instanceof HttpTimeoutException || cause instanceof SocketTimeoutException) {
-            return new BusinessException(ErrorCode.SKILL_IMPORT_TIMEOUT, cause);
-        }
-        log.warn("Skill package download failed repo={}", name, cause);
-        return new BusinessException(ErrorCode.SKILL_IMPORT_FAILED, cause, name);
-    }
-
-    private long download(String url, OutputStream target) {
-        URI current = toUri(url);
-        for (int hop = 0; hop <= properties.maxRedirects(); hop++) {
-            guard.validate(current);
-            HttpRequest request = HttpRequest.newBuilder(current)
-                    .timeout(properties.readTimeout())
-                    .header("User-Agent", properties.userAgent())
-                    .GET()
-                    .build();
-            try {
-                HttpResponse<InputStream> response = httpClient.send(request,
-                        HttpResponse.BodyHandlers.ofInputStream());
-                try (InputStream body = response.body()) {
-                    int status = response.statusCode();
-                    if (status >= REDIRECT_MIN && status <= REDIRECT_MAX) {
-                        String location = response.headers().firstValue("location").orElse("");
-                        if (location.isBlank()) {
-                            throw failed(current.getHost() + " HTTP " + status);
-                        }
-                        current = current.resolve(location);
-                        continue;
-                    }
-                    if (status != OK) {
-                        log.warn("Skill download failed host={} status={}", current.getHost(), status);
-                        throw failed(current.getHost() + " HTTP " + status);
-                    }
-                    long declaredLength = response.headers().firstValueAsLong("content-length").orElse(-1L);
-                    if (declaredLength > properties.maxPackageSize().toBytes()) {
-                        throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
-                    }
-                    return LimitedCopy.copy(body, target, properties.maxPackageSize().toBytes());
-                }
-            } catch (HttpTimeoutException e) {
-                throw new BusinessException(ErrorCode.SKILL_IMPORT_TIMEOUT, e);
-            } catch (IOException e) {
-                throw new BusinessException(ErrorCode.SKILL_IMPORT_FAILED, e, current.getHost());
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new BusinessException(ErrorCode.SKILL_IMPORT_FAILED, e, current.getHost());
+            if (location.sourceType() == SkillSourceType.GITHUB) {
+                ArchiveDownloadResult result = downloader.downloadGitHub(github, location.owner(),
+                        location.repo(), location.ref(), target, properties.archiveLimits());
+                log.info("Skill package downloaded source=GITHUB repo={}/{} ref={} bytes={}",
+                        location.owner(), location.repo(), result.resolvedRef(), result.bytes());
+                return new SkillSourceDownload(
+                        new SkillSourcePayload(SkillSourceType.GITHUB, location.sourceUrl(), result.resolvedRef(),
+                                location.scanRoot()),
+                        location.filename(), result.bytes());
             }
+            ArchiveDownloadResult result = downloader.download(URI.create(location.sourceUrl()), target,
+                    properties.archiveLimits());
+            return new SkillSourceDownload(
+                    new SkillSourcePayload(SkillSourceType.URL, location.sourceUrl(), "", location.scanRoot()),
+                    location.filename(), result.bytes());
+        } catch (ArchiveException e) {
+            throw mapArchiveException(e);
         }
-        throw new BusinessException(ErrorCode.SKILL_SOURCE_FORBIDDEN, "redirects");
+    }
+
+    private static BusinessException mapArchiveException(ArchiveException exception) {
+        ErrorCode errorCode = switch (exception.kind()) {
+            case FORBIDDEN -> ErrorCode.SKILL_SOURCE_FORBIDDEN;
+            case TIMEOUT -> ErrorCode.SKILL_IMPORT_TIMEOUT;
+            case TOO_LARGE -> ErrorCode.FILE_SIZE_EXCEEDED;
+            case INVALID -> ErrorCode.SKILL_PACKAGE_INVALID;
+            case FAILED -> ErrorCode.SKILL_IMPORT_FAILED;
+        };
+        return new BusinessException(errorCode, exception, "remote source");
     }
 }

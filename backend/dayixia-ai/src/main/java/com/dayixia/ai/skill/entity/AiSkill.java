@@ -111,6 +111,14 @@ public class AiSkill {
     private Integer revision;
 
     /**
+     * 当前已发布版本 ID；0 表示技能尚未发布。
+     */
+    private Long currentVersionId;
+
+    @TableField(exist = false)
+    private Long editVersionId;
+
+    /**
      * 创建时间（持久层填充）。
      */
     @TableField(fill = FieldFill.INSERT)

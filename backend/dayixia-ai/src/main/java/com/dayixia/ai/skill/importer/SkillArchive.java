@@ -1,6 +1,9 @@
 package com.dayixia.ai.skill.importer;
 
 import com.dayixia.ai.skill.config.SkillImportProperties;
+import com.dayixia.ai.support.archive.exception.ArchiveException;
+import com.dayixia.ai.support.archive.util.ArchivePaths;
+import com.dayixia.ai.support.archive.util.ArchiveStreams;
 import com.dayixia.ai.skill.importer.model.SkillArchiveAnchorContent;
 import com.dayixia.ai.skill.importer.model.SkillArchiveEntry;
 import com.dayixia.ai.skill.importer.model.SkillArchiveScan;
@@ -44,10 +47,6 @@ public final class SkillArchive {
      */
     static final int MAX_ARCHIVE_ENTRIES = 10_000;
     /**
-     * ZIP 本地文件头魔数。
-     */
-    private static final byte[] ZIP_MAGIC = {0x50, 0x4B, 0x03, 0x04};
-    /**
      * 系统生成文件，直接忽略。
      */
     private static final Set<String> SYSTEM_FILES = Set.of(".DS_Store", "Thumbs.db");
@@ -60,22 +59,16 @@ public final class SkillArchive {
     }
 
     public static boolean isZip(PushbackInputStream input) throws IOException {
-        byte[] header = input.readNBytes(ZIP_MAGIC.length);
-        input.unread(header);
-        if (header.length < ZIP_MAGIC.length) {
-            return false;
+        try {
+            return ArchiveStreams.isZip(input);
+        } catch (ArchiveException e) {
+            throw invalid("zip");
         }
-        for (int index = 0; index < ZIP_MAGIC.length; index++) {
-            if (header[index] != ZIP_MAGIC[index]) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**
-     * Sequentially scans an archive stream, enforcing limits using actual decompressed bytes.
-     * Only bounded anchor documents are retained; all other entry content is drained.
+     * 按流顺序扫描归档，并按实际解压字节数执行限制。
+     * 仅保留有大小限制的锚点文档，其余条目内容均会排空。
      */
     static SkillArchiveScan read(InputStream source, SkillImportProperties properties) throws IOException {
         List<SkillArchiveEntry> entries = new ArrayList<>();
@@ -255,8 +248,11 @@ public final class SkillArchive {
         // 同时后续的路径穿越、盘符与空段检查仍在归一化后的路径上执行。
         String name = rawName == null ? "" : rawName.replace('\\', '/');
         String path = name.endsWith("/") ? name.substring(0, name.length() - 1) : name;
-        SkillPaths.requireSafe(path);
-        return path;
+        try {
+            return ArchivePaths.requireSafeEntryPath(path, SkillPaths.MAX_PATH_LENGTH);
+        } catch (ArchiveException e) {
+            throw invalid(path);
+        }
     }
 
     private static BusinessException invalid(String detail) {

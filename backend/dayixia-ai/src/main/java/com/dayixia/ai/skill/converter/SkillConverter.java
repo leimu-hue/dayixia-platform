@@ -5,19 +5,23 @@ import com.dayixia.ai.skill.api.model.SkillCatalogItemVO;
 import com.dayixia.ai.skill.api.model.SkillDetailVO;
 import com.dayixia.ai.skill.api.model.SkillFileVO;
 import com.dayixia.ai.skill.api.model.SkillVO;
+import com.dayixia.ai.skill.domain.SkillPackage;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillFile;
 import com.dayixia.ai.skill.support.SkillMetadataCodec;
 import com.dayixia.common.mapping.MappingSupport;
-import org.mapstruct.*;
+import org.mapstruct.InjectionStrategy;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.Named;
+import org.mapstruct.ReportingPolicy;
 
 import java.util.List;
 
 /**
- * 技能实体与出参转换（MapStruct）。
+ * 技能实体与技能管理、运行时出参之间的转换。
  *
- * <p>状态与来源在实体中是枚举，出参按 API 文档返回库值；正文由服务层从文件存储读取后传入，
- * 转换器不读数据库、不读文件存储、不做业务校验。
+ * <p>技能版本相关转换由 {@link SkillVersionConverter} 负责。
  */
 @Mapper(componentModel = "spring", uses = SkillMetadataCodec.class,
         injectionStrategy = InjectionStrategy.CONSTRUCTOR, unmappedTargetPolicy = ReportingPolicy.IGNORE)
@@ -39,7 +43,7 @@ public interface SkillConverter extends MappingSupport {
      * 实体转技能详情。
      *
      * @param skill   技能实体
-     * @param content 指令正文（服务层从文件存储读取）
+     * @param content 指令正文（由服务层读取）
      * @param files   资源索引
      * @return 技能详情
      */
@@ -53,20 +57,46 @@ public interface SkillConverter extends MappingSupport {
     SkillDetailVO toDetailVO(AiSkill skill, String content, List<AiSkillFile> files);
 
     /**
-     * 资源索引转出参。
+     * 资源索引实体转出参。
      *
-     * @param file 资源索引
+     * @param file 资源索引实体
      * @return 资源出参
      */
     SkillFileVO toFileVO(AiSkillFile file);
 
     /**
-     * 实体转目录条目（只取名称与描述）。
+     * 技能实体转目录条目。
      *
      * @param skill 技能实体
      * @return 目录条目
      */
     SkillCatalogItemVO toCatalogItem(AiSkill skill);
+
+    /**
+     * 将导入包转换为尚未发布的技能实体。
+     *
+     * @param pkg 已解析的技能包
+     * @return 初始化后的技能实体
+     */
+    @Mapping(target = "name", source = "pkg.frontmatter.name")
+    @Mapping(target = "description", constant = "")
+    @Mapping(target = "whenToUse", constant = "")
+    @Mapping(target = "metadata", constant = "{}")
+    @Mapping(target = "status", constant = "ENABLED")
+    @Mapping(target = "sort", constant = "0")
+    @Mapping(target = "sourceType", constant = "UPLOAD")
+    @Mapping(target = "sourceUrl", constant = "")
+    @Mapping(target = "sourceRef", constant = "")
+    @Mapping(target = "sourcePath", constant = "")
+    @Mapping(target = "resourceId", constant = "0L")
+    @Mapping(target = "packageDigest", constant = "")
+    @Mapping(target = "entrySize", constant = "0")
+    @Mapping(target = "entrySha256", constant = "")
+    @Mapping(target = "fileCount", constant = "0")
+    @Mapping(target = "totalSize", constant = "0")
+    @Mapping(target = "revision", constant = "0")
+    @Mapping(target = "currentVersionId", constant = "0L")
+    AiSkill toUnpublishedSkill(SkillPackage pkg);
 
     @Named("sourceCode")
     default String sourceCode(SkillSourceType sourceType) {

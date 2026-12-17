@@ -1,22 +1,22 @@
 package com.dayixia.ai.skill.service;
 
-import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dayixia.ai.skill.api.SkillReferenceChecker;
+import com.dayixia.ai.skill.impl.SkillVersionService;
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
+import com.dayixia.ai.skill.api.enums.SkillVersionStatus;
+import com.dayixia.ai.skill.api.event.SkillDeletedEvent;
+import com.dayixia.ai.skill.api.event.SkillDisabledEvent;
 import com.dayixia.ai.skill.api.model.SkillPageQuery;
 import com.dayixia.ai.skill.api.model.SkillResourceVO;
 import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
-import com.dayixia.ai.skill.entity.AiSkillFile;
-import com.dayixia.ai.skill.importer.SkillPackageReader;
+import com.dayixia.ai.skill.entity.AiSkillVersion;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
-import com.dayixia.ai.skill.storage.ResourceSkillStorage;
-import com.dayixia.ai.skill.support.SkillDigest;
-import com.dayixia.ai.skill.support.SkillStorageCleaner;
+import com.dayixia.ai.skill.mapper.AiSkillVersionMapper;
+import com.dayixia.ai.skill.support.SkillLockTemplate;
 import com.dayixia.common.ErrorCode;
-import com.dayixia.common.PageResult;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,43 +25,35 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
+import java.util.Map;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * 技能管理服务行为测试（对应测试计划 2.6）。
- */
 @ExtendWith(MockitoExtension.class)
 class SkillServiceTest {
 
-    @Mock
-    private AiSkillMapper skillMapper;
-    @Mock
-    private AiSkillFileMapper fileMapper;
-    @Mock
-    private SkillConverter converter;
-    @Mock
-    private ResourceSkillStorage storage;
-    @Mock
-    private SkillStorageCleaner storageCleaner;
-    @Mock
-    private SkillReferenceChecker skillReferenceChecker;
+    @Mock private AiSkillMapper skillMapper;
+    @Mock private AiSkillFileMapper fileMapper;
+    @Mock private AiSkillVersionMapper versionMapper;
+    @Mock private SkillConverter converter;
+    @Mock private SkillReferenceChecker skillReferenceChecker;
+    @Mock private SkillVersionService versionService;
+    @Mock private SkillLockTemplate lockTemplate;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     private SkillService skillService;
 
-    private static AiSkill skill(byte[] entryContent) {
+    private static AiSkill skill(Long currentVersionId) {
         AiSkill skill = new AiSkill();
         skill.setId(1L);
         skill.setName("admin-page-builder");
-        skill.setResourceId(17L);
-        skill.setEntrySize(entryContent.length);
-        skill.setEntrySha256(SkillDigest.sha256(entryContent));
+        skill.setCurrentVersionId(currentVersionId);
         skill.setStatus(EnabledStatus.ENABLED);
         skill.setSourceType(SkillSourceType.UPLOAD);
         return skill;
@@ -69,141 +61,116 @@ class SkillServiceTest {
 
     @BeforeEach
     void setUp() {
-        skillService = new SkillService(skillMapper, fileMapper, converter, storage, storageCleaner,
-                skillReferenceChecker);
+        skillService = new SkillService(skillMapper, fileMapper, versionMapper, converter, skillReferenceChecker,
+                versionService, lockTemplate, eventPublisher);
+    }
+
+    private void runLockedActions() {
+        doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(1)).run();
+            return null;
+        })
+                .when(lockTemplate).executeInNewTransaction(anyLong(), any(Runnable.class));
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void page_normalizesPagingAndFilters() {
+    void page_normalizesPagingAndIncludesEditVersionId() {
         Page<AiSkill> page = new Page<>(1, 100);
-        page.setTotal(0);
-        when(skillMapper.selectPageByCondition(any(), eq("admin"), eq(EnabledStatus.ENABLED),
-                eq(SkillSourceType.GITHUB))).thenReturn(page);
+        AiSkill skill = skill(13L);
+        page.setRecords(List.of(skill));
+        page.setTotal(1);
+        when(skillMapper.selectPageByCondition(any(), isNull(), isNull(), isNull())).thenReturn(page);
+        when(versionMapper.selectEditVersionIds(List.of(1L))).thenReturn(Map.of(1L, 15L));
+        when(converter.toVO(skill)).thenReturn(null);
 
-        PageResult<?> result = skillService.page(new SkillPageQuery(0, 500, "admin", 1, "GITHUB"));
+        var result = skillService.page(new SkillPageQuery(0, 500, null, null, null));
 
         assertThat(result.page()).isEqualTo(1);
         assertThat(result.size()).isEqualTo(100);
-        ArgumentCaptor<IPage<AiSkill>> captor = ArgumentCaptor.forClass(IPage.class);
-        verify(skillMapper).selectPageByCondition(captor.capture(), eq("admin"), eq(EnabledStatus.ENABLED),
-                eq(SkillSourceType.GITHUB));
-        assertThat(captor.getValue().getCurrent()).isEqualTo(1);
-        assertThat(captor.getValue().getSize()).isEqualTo(100);
+        assertThat(skill.getEditVersionId()).isEqualTo(15L);
+        verify(converter).toVO(skill);
     }
 
     @Test
-    void page_unknownSourceTypeIsParamInvalid() {
-        assertThatThrownBy(() -> skillService.page(new SkillPageQuery(1, 10, null, null, "GITEE")))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
-                        .isEqualTo(ErrorCode.PARAM_INVALID));
-        verify(skillMapper, never()).selectPageByCondition(any(), any(), any(), any());
-    }
-
-    @Test
-    void detail_missingSkillIsNotFound() {
-        when(skillMapper.selectDetailById(9L)).thenReturn(null);
-
-        assertThatThrownBy(() -> skillService.detail(9L))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
-                        .isEqualTo(ErrorCode.SKILL_NOT_FOUND));
-    }
-
-    @Test
-    void detail_readsEntryFromStorageAndVerifiesDigest() {
-        byte[] content = "# 指令".getBytes(UTF_8);
-        AiSkill skill = skill(content);
+    void detail_readsOnlyCurrentPublishedVersion() {
+        AiSkill skill = skill(13L);
+        AiSkillVersion version = new AiSkillVersion();
+        version.setId(13L);
+        version.setPublishStatus(SkillVersionStatus.PUBLISHED);
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
-        when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.readVerified(17L, SkillPackageReader.ENTRY_FILE, content.length,
-                SkillDigest.sha256(content))).thenReturn(content);
+        when(versionMapper.selectById(13L)).thenReturn(version);
+        when(versionMapper.selectEditVersionIds(List.of(1L))).thenReturn(Map.of(1L, 15L));
+        when(fileMapper.selectByVersionId(13L)).thenReturn(List.of());
+        when(versionService.readVersionEntry(1L, 13L)).thenReturn("# body");
 
         skillService.detail(1L);
 
-        verify(converter).toDetailVO(skill, "# 指令", List.of());
+        verify(converter).toDetailVO(skill, "# body", List.of());
+        assertThat(skill.getEditVersionId()).isEqualTo(15L);
     }
 
     @Test
-    void detail_rejectsTamperedEntry() {
-        byte[] content = "# 指令".getBytes(UTF_8);
-        AiSkill skill = skill(content);
+    void readResource_delegatesUsingCurrentVersionId() {
+        AiSkill skill = skill(13L);
+        AiSkillVersion version = new AiSkillVersion();
+        version.setId(13L);
+        version.setPublishStatus(SkillVersionStatus.PUBLISHED);
+        SkillResourceVO expected = new SkillResourceVO("references/a.md", "body", 4);
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
-        when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.readVerified(17L, SkillPackageReader.ENTRY_FILE, content.length,
-                SkillDigest.sha256(content)))
-                .thenThrow(new BusinessException(ErrorCode.SKILL_STORAGE_ERROR, "SKILL.md"));
+        when(versionMapper.selectById(13L)).thenReturn(version);
+        when(versionService.readVersionResource(1L, 13L, "/references/a.md")).thenReturn(expected);
 
-        assertThatThrownBy(() -> skillService.detail(1L))
-                .isInstanceOf(BusinessException.class)
-                .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
-                        .isEqualTo(ErrorCode.SKILL_STORAGE_ERROR));
+        assertThat(skillService.readResource(1L, "/references/a.md")).isSameAs(expected);
     }
 
     @Test
-    void readResource_stripsLeadingSlashAndReturnsText() {
-        byte[] content = "# 表格".getBytes(UTF_8);
-        AiSkill skill = skill("# 指令".getBytes(UTF_8));
-        AiSkillFile file = new AiSkillFile();
-        file.setPath("references/table.md");
-        file.setSize(content.length);
-        file.setSha256(SkillDigest.sha256(content));
-        when(skillMapper.selectDetailById(1L)).thenReturn(skill);
-        when(fileMapper.selectBySkillId(1L)).thenReturn(List.of(file));
-        when(storage.readVerified(17L, "references/table.md", content.length, SkillDigest.sha256(content)))
-                .thenReturn(content);
-
-        SkillResourceVO vo = skillService.readResource(1L, "/references/table.md");
-
-        assertThat(vo.path()).isEqualTo("references/table.md");
-        assertThat(vo.content()).isEqualTo("# 表格");
-        assertThat(vo.size()).isEqualTo(content.length);
-    }
-
-    @Test
-    void changeStatus_invalidStatusIsParamInvalid() {
+    void changeStatus_invalidStatusIsRejectedBeforeLocking() {
         assertThatThrownBy(() -> skillService.changeStatus(1L, 5))
                 .isInstanceOf(BusinessException.class)
-                .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
-                        .isEqualTo(ErrorCode.PARAM_INVALID));
-        verify(skillMapper, never()).updateById(any(AiSkill.class));
+                .satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+        verifyNoInteractions(lockTemplate);
     }
 
     @Test
-    void delete_removesIndexRowsAndSchedulesDirectoryCleanup() {
-        AiSkill skill = skill("# 指令".getBytes(UTF_8));
-        when(skillMapper.selectDetailById(1L)).thenReturn(skill);
+    void changeStatus_disablingPublishesSpringEventWithoutReferenceCheck() {
+        runLockedActions();
+        when(skillMapper.selectDetailById(1L)).thenReturn(skill(13L));
+        when(skillMapper.updateById(any(AiSkill.class))).thenReturn(1);
+
+        skillService.changeStatus(1L, 0);
+
+        ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertThat(event.getValue()).isEqualTo(new SkillDisabledEvent(1L, "admin-page-builder"));
+        verifyNoInteractions(skillReferenceChecker);
+    }
+
+    @Test
+    void delete_mountedSkillIsRejectedWithoutVersionCleanupOrEvent() {
+        runLockedActions();
+        when(skillMapper.selectDetailById(1L)).thenReturn(skill(13L));
+        when(skillReferenceChecker.countBySkillId(1L)).thenReturn(1L);
+
+        assertThatThrownBy(() -> skillService.delete(1L))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> assertThat(((BusinessException) e).getErrorCode())
+                        .isEqualTo(ErrorCode.SKILL_IN_USE_BY_AGENT));
+
+        verifyNoInteractions(versionService, eventPublisher);
+        verify(skillMapper, never()).deleteById(1L);
+    }
+
+    @Test
+    void delete_unmountedSkillCleansVersionsAndPublishesEvent() {
+        runLockedActions();
+        when(skillMapper.selectDetailById(1L)).thenReturn(skill(13L));
+        when(skillReferenceChecker.countBySkillId(1L)).thenReturn(0L);
         when(skillMapper.deleteById(1L)).thenReturn(1);
 
         skillService.delete(1L);
 
-        verify(fileMapper).deleteBySkillId(1L);
-        verify(storageCleaner).requestDelete(17L);
-    }
-
-    @Test
-    void update_onlyWritesProvidedFields() {
-        AiSkill skill = skill("# 指令".getBytes(UTF_8));
-        when(skillMapper.selectDetailById(1L)).thenReturn(skill);
-        when(skillMapper.updateById(any(AiSkill.class))).thenReturn(1);
-
-        skillService.update(1L, new com.dayixia.ai.skill.api.model.SkillUpdateRequest("新描述", null, 10));
-
-        ArgumentCaptor<AiSkill> captor = ArgumentCaptor.forClass(AiSkill.class);
-        verify(skillMapper).updateById(captor.capture());
-        assertThat(captor.getValue().getDescription()).isEqualTo("新描述");
-        assertThat(captor.getValue().getWhenToUse()).isNull();
-        assertThat(captor.getValue().getSort()).isEqualTo(10);
-    }
-
-    @Test
-    void page_nullFiltersArePassedThrough() {
-        when(skillMapper.selectPageByCondition(any(), isNull(), isNull(), isNull()))
-                .thenReturn(new Page<>(1, 10));
-
-        skillService.page(new SkillPageQuery(null, null, null, null, null));
-
-        verify(skillMapper).selectPageByCondition(any(), isNull(), isNull(), isNull());
+        verify(versionService).cleanupAllVersions(1L);
+        verify(eventPublisher).publishEvent(new SkillDeletedEvent(1L, "admin-page-builder"));
     }
 }

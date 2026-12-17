@@ -25,6 +25,13 @@ public final class CacheNames {
      */
     public static final String AUTH_LOGIN_ATTEMPT = "auth-login-attempt";
 
+    /**
+     * 技能编辑互斥锁键，格式为 lock:skill:{skillId}。
+     */
+    public static String skillLock(Long skillId) {
+        return "lock:skill:" + skillId;
+    }
+
     private CacheNames() {
     }
 }

@@ -3,12 +3,16 @@ package com.dayixia.ai.skill.service;
 import com.dayixia.ai.skill.api.model.SkillResyncResultVO;
 import com.dayixia.ai.skill.domain.SkillPackage;
 import com.dayixia.ai.skill.domain.SkillWriteResult;
+import com.dayixia.ai.skill.converter.SkillVersionConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
+import com.dayixia.ai.skill.entity.AiSkillVersion;
 import com.dayixia.ai.skill.importer.SkillPackageReader;
 import com.dayixia.ai.skill.importer.source.SkillSourceStrategy;
 import com.dayixia.ai.skill.importer.source.SkillSourceStrategyRegistry;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
+import com.dayixia.ai.skill.mapper.AiSkillVersionMapper;
 import com.dayixia.ai.skill.staging.service.SkillStagingService;
+import com.dayixia.ai.skill.staging.domain.StagedSource;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.exception.BusinessException;
@@ -31,7 +35,9 @@ public class SkillImportService {
     private final SkillStagingService stagingService;
     private final SkillPackageReader packageReader;
     private final SkillPackageWriter packageWriter;
+    private final SkillVersionConverter versionConverter;
     private final AiSkillMapper skillMapper;
+    private final AiSkillVersionMapper versionMapper;
     private final OperatorProvider operatorProvider;
 
     /**
@@ -46,6 +52,12 @@ public class SkillImportService {
         if (skill == null) {
             throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, id);
         }
+        if (skill.getCurrentVersionId() == null || skill.getCurrentVersionId() == 0) {
+            AiSkillVersion edit = versionMapper.selectEditBySkill(id);
+            if (edit != null) {
+                versionConverter.applyVersionSource(edit, skill);
+            }
+        }
         if (!skill.isResyncable()) {
             throw new BusinessException(ErrorCode.SKILL_SOURCE_NOT_SYNCABLE);
         }
@@ -53,13 +65,14 @@ public class SkillImportService {
         if (!strategy.supportsResync()) {
             throw new BusinessException(ErrorCode.SKILL_SOURCE_NOT_SYNCABLE);
         }
-        SkillStagingService.StagedSource staged = stagingService.stageResync(skill, operatorProvider.currentUserId());
+        StagedSource staged = stagingService.stageResync(skill, operatorProvider.currentUserId());
         try {
             SkillPackage pkg = packageReader.read(staged.packageResourceId(), skill.getSourcePath());
             if (!pkg.frontmatter().name().equals(skill.getName())) {
                 throw new BusinessException(ErrorCode.SKILL_RESYNC_NAME_MISMATCH);
             }
-            SkillWriteResult result = packageWriter.write(pkg, staged.source(), skill.getSourcePath(), true);
+            SkillWriteResult result = packageWriter.write(pkg, staged.source(), skill.getSourcePath(), true,
+                    operatorProvider.currentUserId());
             log.info("Skill resynced name={} changed={} revision={}", skill.getName(), result.changed(),
                     result.skill() == null ? null : result.skill().revision());
             return new SkillResyncResultVO(result.skill(), result.changed(), result.warnings());

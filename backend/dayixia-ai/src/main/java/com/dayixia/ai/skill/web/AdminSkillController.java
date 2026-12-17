@@ -4,11 +4,14 @@ import com.dayixia.ai.skill.api.model.*;
 import com.dayixia.ai.skill.domain.SkillSourceCommand;
 import com.dayixia.ai.skill.service.SkillImportService;
 import com.dayixia.ai.skill.service.SkillService;
+import com.dayixia.ai.skill.impl.SkillVersionService;
 import com.dayixia.ai.skill.staging.service.SkillBatchCommitService;
 import com.dayixia.ai.skill.staging.service.SkillStagingService;
 import com.dayixia.common.OperatorProvider;
+import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.Result;
+import com.dayixia.common.exception.BusinessException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -27,10 +30,16 @@ import org.springframework.web.multipart.MultipartFile;
 public class AdminSkillController {
 
     private final SkillService skillService;
+    private final SkillVersionService versionService;
     private final SkillImportService importService;
     private final SkillStagingService stagingService;
     private final SkillBatchCommitService commitService;
     private final OperatorProvider operatorProvider;
+
+    @PutMapping("/{id:[0-9]+}")
+    public Result<Void> updateRemoved(@PathVariable("id") Long id) {
+        throw new BusinessException(ErrorCode.API_NOT_FOUND);
+    }
 
     /**
      * 分页查询技能，支持关键字、状态与来源筛选。
@@ -107,15 +116,6 @@ public class AdminSkillController {
     }
 
     /**
-     * 编辑描述、使用提示与排序值。
-     */
-    @PutMapping("/{id:[0-9]+}")
-    public Result<SkillVO> update(@PathVariable("id") Long id,
-                                  @Valid @RequestBody SkillUpdateRequest request) {
-        return Result.ok(skillService.update(id, request));
-    }
-
-    /**
      * 启用 / 停用技能。
      */
     @PutMapping("/{id:[0-9]+}/status")
@@ -140,6 +140,53 @@ public class AdminSkillController {
     @PostMapping("/{id:[0-9]+}/resync")
     public Result<SkillResyncResultVO> resync(@PathVariable("id") Long id) {
         return Result.ok(importService.resync(id));
+    }
+
+    @GetMapping("/{id:[0-9]+}/versions")
+    public Result<PageResult<SkillVersionVO>> versions(@PathVariable("id") Long id,
+                                                        @RequestParam(required = false) String status,
+                                                        @RequestParam(defaultValue = "1") Integer page,
+                                                        @RequestParam(defaultValue = "10") Integer size) {
+        return Result.ok(versionService.listVersions(id, status, page, size));
+    }
+
+    @GetMapping("/{id:[0-9]+}/versions/{versionId:[0-9]+}")
+    public Result<SkillVersionDetailVO> versionDetail(@PathVariable("id") Long id,
+                                                       @PathVariable("versionId") Long versionId) {
+        return Result.ok(versionService.versionDetail(id, versionId));
+    }
+
+    @GetMapping("/{id:[0-9]+}/versions/{versionId:[0-9]+}/files/{*path}")
+    public Result<SkillResourceVO> versionResource(@PathVariable("id") Long id,
+                                                    @PathVariable("versionId") Long versionId,
+                                                    @PathVariable("path") String path) {
+        return Result.ok(versionService.readVersionResource(id, versionId, path));
+    }
+
+    @GetMapping("/{id:[0-9]+}/versions/{versionId:[0-9]+}/compare")
+    public Result<SkillVersionCompareVO> compareVersion(@PathVariable("id") Long id,
+                                                         @PathVariable("versionId") Long versionId,
+                                                         @RequestParam(required = false) Long baseVersionId) {
+        return Result.ok(versionService.compareVersion(id, versionId, baseVersionId));
+    }
+
+    @PostMapping("/{id:[0-9]+}/edit-version")
+    public Result<SkillVersionDetailVO> ensureEditVersion(@PathVariable("id") Long id,
+            @RequestBody(required = false) SkillEditVersionEnsureRequest request) {
+        return Result.ok(versionService.ensureEditVersion(id, request == null ? null : request.baseVersionId(),
+                request != null && Boolean.TRUE.equals(request.overwrite()), operatorId()));
+    }
+
+    @PostMapping("/{id:[0-9]+}/edit-version/publish")
+    public Result<SkillVersionVO> publishEditVersion(@PathVariable("id") Long id,
+            @Valid @RequestBody(required = false) SkillVersionPublishRequest request) {
+        return Result.ok(versionService.publishEditVersion(id, request == null ? null : request.note(), operatorId()));
+    }
+
+    @DeleteMapping("/{id:[0-9]+}/edit-version")
+    public Result<Void> discardEditVersion(@PathVariable("id") Long id) {
+        versionService.discardEditVersion(id, operatorId());
+        return Result.ok();
     }
 
     /**

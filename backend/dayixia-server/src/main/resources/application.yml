@@ -133,6 +133,9 @@ dayixia:
       # 单次 grep 扫描截止时间（RE2/J 线性匹配，不需要单次匹配超时线程）
       regex-timeout: 200ms
     skill:
+      version:
+        # 保留当前版本之外的最近发布历史数量；0 表示只保留当前版本
+        retention-count: 5
       import:
         # 上传包 / 远程下载总大小上限
         max-package-size: 10MB

@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 技能导入回归：名称唯一只约束未删除记录、删除后名称可复用、覆盖提交升版本。
+ * 技能导入回归：新建与覆盖只写 edit，发布后版本递增，删除后名称可复用。
  *
  * <p>导入链路已改为「准备批次 → 勾选提交」，验证的是迁移产物（生成列 {@code active_name} + 唯一索引）
  * 与文件落盘的真实行为，而不是服务层的「先查后插」。
@@ -68,7 +68,7 @@ class SkillImportIT extends IntegrationTestBase {
     }
 
     @Test
-    void importDeleteReimport_reusesNameAndIncrementsRevisionOnOverwrite() throws Exception {
+    void importDeleteReimport_writesEditAndPublishesMonotonicVersions() throws Exception {
         LoginSession admin = login(SEED_ADMIN_ACCOUNT, SEED_ADMIN_PASSWORD);
 
         String first = prepareBatch(admin, "v1").andExpect(status().isOk())
@@ -82,10 +82,21 @@ class SkillImportIT extends IntegrationTestBase {
         commit(admin, firstBatch, false).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.batchStatus").value("COMMITTED"))
                 .andExpect(jsonPath("$.data.items[0].status").value("CREATED"))
-                .andExpect(jsonPath("$.data.items[0].skill.revision").value(1));
+                .andExpect(jsonPath("$.data.items[0].skill.revision").value(0))
+                .andExpect(jsonPath("$.data.items[0].skill.currentVersionId").value(0));
+
+        MvcResult initialPage = mockMvc.perform(get("/api/admin/ai/skills").param("keyword", SKILL_NAME)
+                        .with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.list[0].editVersionId").isNotEmpty())
+                .andReturn();
+        long skillId = skillIdOf(initialPage);
+        publish(admin, skillId).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revision").value(1))
+                .andExpect(jsonPath("$.data.current").value(true));
 
         // 同名未覆盖：该项记为冲突，批次停在 PARTIAL 且保持占用
-        String second = prepareBatch(admin, "v1").andExpect(status().isOk())
+        String second = prepareBatch(admin, "v2").andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(UTF_8);
         String secondBatch = batchIdOf(second);
         commit(admin, secondBatch, false).andExpect(status().isOk())
@@ -101,14 +112,24 @@ class SkillImportIT extends IntegrationTestBase {
         commit(admin, secondBatch, true).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.batchStatus").value("COMMITTED"))
                 .andExpect(jsonPath("$.data.items[0].status").value("UPDATED"))
-                .andExpect(jsonPath("$.data.items[0].skill.revision").value(2));
+                .andExpect(jsonPath("$.data.items[0].skill.revision").value(1));
+
+        publish(admin, skillId).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revision").value(2))
+                .andExpect(jsonPath("$.data.current").value(true));
 
         MvcResult page = mockMvc.perform(get("/api/admin/ai/skills").param("keyword", SKILL_NAME)
                         .with(admin.authorize()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.list[0].fileCount").value(1))
+                .andExpect(jsonPath("$.data.list[0].revision").value(2))
                 .andReturn();
-        long skillId = skillIdOf(page);
+        skillId = skillIdOf(page);
+
+        mockMvc.perform(get("/api/admin/ai/skills/" + skillId + "/versions").with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.list[0].revision").value(2))
+                .andExpect(jsonPath("$.data.list[0].status").value("PUBLISHED"));
 
         mockMvc.perform(delete("/api/admin/ai/skills/" + skillId).with(admin.authorize()))
                 .andExpect(status().isOk());
@@ -117,7 +138,11 @@ class SkillImportIT extends IntegrationTestBase {
                 .andReturn().getResponse().getContentAsString(UTF_8);
         commit(admin, batchIdOf(third), false).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].status").value("CREATED"))
-                .andExpect(jsonPath("$.data.items[0].skill.revision").value(1));
+                .andExpect(jsonPath("$.data.items[0].skill.revision").value(0));
+        long reimportedId = jdbcTemplate.queryForObject(
+                "select id from ai_skill where name = ? and is_deleted = 0", Long.class, SKILL_NAME);
+        publish(admin, reimportedId).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.revision").value(1));
     }
 
     @Test
@@ -193,6 +218,13 @@ class SkillImportIT extends IntegrationTestBase {
         return mockMvc.perform(post("/api/admin/ai/skills/imports/" + batchId + "/commit")
                 .contentType("application/json")
                 .content(body)
+                .with(admin.authorize()));
+    }
+
+    private ResultActions publish(LoginSession admin, long skillId) throws Exception {
+        return mockMvc.perform(post("/api/admin/ai/skills/" + skillId + "/edit-version/publish")
+                .contentType("application/json")
+                .content("{\"note\":\"integration release\"}")
                 .with(admin.authorize()));
     }
 }

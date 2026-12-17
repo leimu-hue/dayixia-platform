@@ -129,6 +129,10 @@ public enum ErrorCode {
      */
     SKILL_NOT_FOUND(40405, HttpStatus.NOT_FOUND),
     /**
+     * Skill version does not exist or has been cleaned up.
+     */
+    SKILL_VERSION_NOT_FOUND(40413, HttpStatus.NOT_FOUND),
+    /**
      * 智能体不存在。
      */
     AGENT_NOT_FOUND(40406, HttpStatus.NOT_FOUND),
@@ -316,6 +320,10 @@ public enum ErrorCode {
      * 已有未完成的准备批次。
      */
     SKILL_BATCH_ALREADY_ACTIVE(42233, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * Skill version state does not allow the requested operation.
+     */
+    SKILL_VERSION_STATE_INVALID(42246, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 登录尝试过于频繁。
      */

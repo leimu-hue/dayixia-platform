@@ -13,6 +13,7 @@ import com.dayixia.ai.skill.domain.SkillSourceCommand;
 import com.dayixia.ai.skill.domain.SkillSourceDownload;
 import com.dayixia.ai.skill.domain.SkillSourceLocation;
 import com.dayixia.ai.skill.domain.SkillSourcePayload;
+import com.dayixia.ai.skill.staging.domain.StagedSource;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.importer.SkillAnchorScanner;
 import com.dayixia.ai.skill.importer.SkillArchive;
@@ -24,6 +25,7 @@ import com.dayixia.ai.skill.importer.source.SkillSourceStrategy;
 import com.dayixia.ai.skill.importer.source.SkillSourceStrategyRegistry;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportBatch;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportCandidate;
+import com.dayixia.ai.skill.staging.converter.SkillStagingConverter;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportBatchMapper;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
 import com.dayixia.ai.skill.support.SkillWarningCodec;
@@ -85,6 +87,7 @@ public class SkillStagingService {
 
     private final AiSkillImportBatchMapper batchMapper;
     private final AiSkillImportCandidateMapper candidateMapper;
+    private final SkillStagingConverter converter;
     private final SkillSourceStrategyRegistry strategyRegistry;
     private final SkillSourceLocator locator;
     private final SkillAnchorScanner anchorScanner;
@@ -113,13 +116,6 @@ public class SkillStagingService {
      */
     public static String releasedSlot(String batchId) {
         return SLOT_RELEASED_PREFIX + batchId;
-    }
-
-    private static SkillBatchCandidateVO candidateOf(AiSkillImportCandidate candidate) {
-        String lastResult = candidate.getLastResult() == null ? "" : candidate.getLastResult().code();
-        return new SkillBatchCandidateVO(String.valueOf(candidate.getId()), candidate.getRootPath(), candidate.getSkillName(),
-                candidate.getFileCount(), candidate.getStatus().code(), candidate.getMessage(), lastResult,
-                candidate.getLastErrorCode());
     }
 
     private static int pageNumber(int candidatePage, int total, int size) {
@@ -157,11 +153,10 @@ public class SkillStagingService {
     public SkillBatchVO prepare(SkillSourceCommand command, Long operatorId) {
         Long operator = requireOperator(operatorId);
         SkillSourcePayload source = sourceOf(command);
+        String sourceFileName = command.file() == null ? ""
+                : SkillPaths.sanitizeFileName(command.file().getOriginalFilename());
         AiSkillImportBatch batch = newBatch(newBatchId(), SkillBatchPurpose.IMPORT, source, operator,
-                ownerSlot(operator));
-        if (command.file() != null) {
-            batch.setSourceFileName(SkillPaths.sanitizeFileName(command.file().getOriginalFilename()));
-        }
+                ownerSlot(operator), sourceFileName);
         stagingQuota.reserve(batch.getBatchId(), importProperties.maxPackageSize().toBytes());
         try {
             insert(batch);
@@ -175,7 +170,7 @@ public class SkillStagingService {
             SkillSourceDownload download = fetchAndCommit(draft, output -> strategy.fetch(command, output));
             persistPackageId(batch, draft.resourceId());
             SkillAnchorIndex index = scan(draft.resourceId(), download, source);
-            writeCandidates(batch, index, operator);
+            writeCandidates(batch, index);
             markSelectable(batch, source, index, download.bytes(), operator);
             log.info("Skill batch prepared batchId={} source={} candidates={}", batch.getBatchId(),
                     source.sourceType().code(), index.anchors().size());
@@ -278,7 +273,7 @@ public class SkillStagingService {
         SkillSourcePayload source = new SkillSourcePayload(skill.getSourceType(), skill.getSourceUrl(),
                 skill.getSourceRef(), "");
         AiSkillImportBatch batch = newBatch(batchId, SkillBatchPurpose.RESYNC, source, operator,
-                SLOT_RESYNC_PREFIX + batchId);
+                SLOT_RESYNC_PREFIX + batchId, "");
         stagingQuota.reserve(batchId, importProperties.maxPackageSize().toBytes());
         try {
             insert(batch);
@@ -425,31 +420,17 @@ public class SkillStagingService {
         }
     }
 
-    private void writeCandidates(AiSkillImportBatch batch, SkillAnchorIndex index, Long operatorId) {
+    private void writeCandidates(AiSkillImportBatch batch, SkillAnchorIndex index) {
         for (SkillAnchor anchor : index.anchors()) {
-            AiSkillImportCandidate candidate = new AiSkillImportCandidate();
-            candidate.setBatchId(batch.getBatchId());
-            candidate.setRootPath(anchor.rootPath());
-            candidate.setSourcePath(anchor.sourcePath());
-            candidate.setSkillName(anchor.name());
-            candidate.setFileCount(anchor.fileCount());
-            candidate.setStatus(anchor.status());
-            candidate.setMessage(anchor.message());
+            AiSkillImportCandidate candidate = converter.toCandidate(batch, anchor);
             candidateMapper.insert(candidate);
         }
     }
 
     private void markSelectable(AiSkillImportBatch batch, SkillSourcePayload source, SkillAnchorIndex index,
                                 long bytes, Long operatorId) {
-        AiSkillImportBatch patch = new AiSkillImportBatch();
-        patch.setBatchId(batch.getBatchId());
-        patch.setSourceUrl(source.sourceUrl());
-        patch.setSourceRef(source.sourceRef());
-        patch.setScanRoot(source.scanRoot());
-        patch.setArchiveBytes(bytes);
-        patch.setCandidateTotal(index.anchors().size());
-        patch.setWarnings(warningCodec.encode(index.warnings()));
-        patch.setPackageResourceId(batch.getPackageResourceId());
+        AiSkillImportBatch patch = converter.toSelectablePatch(batch, source, bytes, index,
+                warningCodec.encode(index.warnings()));
         if (batchMapper.markSelectable(patch, LocalDateTime.now(), operatorId) == 0) {
             throw new BusinessException(ErrorCode.SKILL_BATCH_STATE_INVALID);
         }
@@ -463,17 +444,13 @@ public class SkillStagingService {
                 ? List.of()
                 : candidateMapper.selectPageByBatchId(batch.getBatchId(), page, size);
         int hidden = Math.max(0, total - (page - 1) * size - rows.size());
-        List<SkillBatchCandidateVO> candidates = rows.stream().map(SkillStagingService::candidateOf).toList();
-        return new SkillBatchVO(batch.getBatchId(), batch.getStatus().code(), batch.getSourceType().code(),
-                batch.getSourceFileName(), batch.getSourceUrl(), batch.getSourceRef(), batch.getScanRoot(),
-                iso(batch.getExpiresAt()), candidates, total, page, hidden,
+        List<SkillBatchCandidateVO> candidates = rows.stream().map(converter::toCandidateVO).toList();
+        return converter.toBatchVO(batch, candidates, total, page, hidden, iso(batch.getExpiresAt()),
                 warningCodec.decode(batch.getWarnings()));
     }
 
     private SkillBatchSummaryVO summaryOf(AiSkillImportBatch batch) {
-        return new SkillBatchSummaryVO(batch.getBatchId(), batch.getStatus().code(), batch.getSourceType().code(),
-                batch.getSourceFileName(), batch.getSourceUrl(), batch.getSourceRef(), batch.getScanRoot(),
-                batch.getCandidateTotal(), iso(batch.getExpiresAt()), iso(batch.getUpdateTime()));
+        return converter.toSummaryVO(batch, iso(batch.getExpiresAt()), iso(batch.getUpdateTime()));
     }
 
     private int pageSize(Integer candidateSize) {
@@ -484,26 +461,9 @@ public class SkillStagingService {
     }
 
     private AiSkillImportBatch newBatch(String batchId, SkillBatchPurpose purpose, SkillSourcePayload source,
-                                        Long operatorId, String activeSlot) {
-        AiSkillImportBatch batch = new AiSkillImportBatch();
-        batch.setBatchId(batchId);
-        batch.setPurpose(purpose);
-        batch.setStatus(SkillBatchStatus.PREPARING);
-        batch.setSourceType(source.sourceType());
-        batch.setSourceUrl(source.sourceUrl());
-        batch.setSourceRef(source.sourceRef());
-        batch.setScanRoot(source.scanRoot());
-        batch.setSourceFileName("");
-        batch.setPackageResourceId(0L);
-        batch.setActiveSlot(activeSlot);
-        batch.setArchiveBytes(0L);
-        batch.setCandidateTotal(0);
-        batch.setWarnings(warningCodec.encode(List.of()));
-        batch.setExpiresAt(LocalDateTime.now().plus(stagingProperties.ttl()));
-        batch.setCreateUserId(operatorId);
-        batch.setUpdateUserId(operatorId);
-        batch.setDeleted(0);
-        return batch;
+                                        Long operatorId, String activeSlot, String sourceFileName) {
+        return converter.newBatch(batchId, purpose, source, sourceFileName, activeSlot,
+                warningCodec.encode(List.of()), LocalDateTime.now().plus(stagingProperties.ttl()), operatorId);
     }
 
     private void insert(AiSkillImportBatch batch) {
@@ -538,9 +498,7 @@ public class SkillStagingService {
 
     private void persistPackageId(AiSkillImportBatch batch, Long resourceId) {
         batch.setPackageResourceId(resourceId);
-        AiSkillImportBatch patch = new AiSkillImportBatch();
-        patch.setBatchId(batch.getBatchId());
-        patch.setPackageResourceId(resourceId);
+        AiSkillImportBatch patch = converter.toPackagePatch(batch.getBatchId(), resourceId);
         if (batchMapper.updateById(patch) == 0) {
             throw new BusinessException(ErrorCode.SKILL_BATCH_STATE_INVALID);
         }
@@ -584,14 +542,4 @@ public class SkillStagingService {
         }
     }
 
-    /**
-     * 暂存来源：重新同步管线使用。
-     *
-     * @param batchId           一次性批次标识
-     * @param packageResourceId 来源包资源 ID
-     * @param source            来源元数据
-     * @param fileName          下载文件名，供单文件来源命名校验
-     */
-    public record StagedSource(String batchId, Long packageResourceId, SkillSourcePayload source, String fileName) {
-    }
 }

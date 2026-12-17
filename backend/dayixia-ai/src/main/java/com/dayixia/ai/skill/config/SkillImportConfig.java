@@ -1,17 +1,14 @@
 package com.dayixia.ai.skill.config;
 
-import com.dayixia.ai.skill.importer.GuardedGitHubConnector;
 import com.dayixia.ai.skill.importer.RemoteUrlGuard;
+import com.dayixia.ai.support.archive.github.GitHubClientFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.kohsuke.github.GitHub;
-import org.kohsuke.github.GitHubAbuseLimitHandler;
 import org.kohsuke.github.GitHubBuilder;
-import org.kohsuke.github.GitHubRateLimitHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.io.IOException;
-import java.net.http.HttpClient;
 
 /**
  * 技能导入装配。
@@ -27,23 +24,8 @@ public class SkillImportConfig {
      * 包内可见：token 是否真的进了请求头，由装配测试直接断言。
      */
     static GitHubBuilder githubBuilder(SkillImportProperties properties, RemoteUrlGuard guard) {
-        GitHubBuilder builder = new GitHubBuilder()
-                .withEndpoint(properties.githubApiBaseUrl())
-                .withRateLimitHandler(GitHubRateLimitHandler.FAIL)
-                .withAbuseLimitHandler(GitHubAbuseLimitHandler.FAIL)
-                .withConnector(new GuardedGitHubConnector(properties, guard));
-        if (!properties.githubToken().isEmpty()) {
-            builder.withOAuthToken(properties.githubToken());
-        }
-        return builder;
-    }
-
-    @Bean
-    public HttpClient skillImportHttpClient(SkillImportProperties properties) {
-        return HttpClient.newBuilder()
-                .connectTimeout(properties.connectTimeout())
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+        return GitHubClientFactory.builder(properties.githubApiBaseUrl(), properties.githubToken(),
+                properties.archiveLimits(), guard::validate);
     }
 
     /**

@@ -2,6 +2,8 @@ package com.dayixia.ai.skill.importer;
 
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.ai.support.archive.exception.ArchiveException;
+import com.dayixia.ai.support.archive.util.ArchivePaths;
 
 /**
  * 技能包内相对路径规则。
@@ -72,16 +74,10 @@ public final class SkillPaths {
      * @throws BusinessException 路径不合法
      */
     public static void requireSafe(String path) {
-        if (path == null || path.isBlank() || path.length() > MAX_PATH_LENGTH) {
+        try {
+            ArchivePaths.requireSafeEntryPath(path, MAX_PATH_LENGTH);
+        } catch (ArchiveException e) {
             throw invalid(path);
-        }
-        if (path.indexOf('\\') >= 0 || path.indexOf(':') >= 0 || path.startsWith("/")) {
-            throw invalid(path);
-        }
-        for (String segment : path.split("/", -1)) {
-            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
-                throw invalid(path);
-            }
         }
     }
 

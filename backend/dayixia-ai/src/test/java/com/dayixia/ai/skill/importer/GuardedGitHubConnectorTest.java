@@ -1,6 +1,7 @@
 package com.dayixia.ai.skill.importer;
 
 import com.dayixia.ai.skill.config.SkillImportProperties;
+import com.dayixia.ai.support.archive.github.GitHubClientFactory;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import com.sun.net.httpserver.HttpExchange;
@@ -9,9 +10,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.kohsuke.github.GitHub;
-import org.kohsuke.github.GitHubAbuseLimitHandler;
-import org.kohsuke.github.GitHubBuilder;
-import org.kohsuke.github.GitHubRateLimitHandler;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -59,12 +57,7 @@ class GuardedGitHubConnectorTest {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.start();
         guard = mock(RemoteUrlGuard.class);
-        github = new GitHubBuilder()
-                .withEndpoint(endpoint())
-                .withRateLimitHandler(GitHubRateLimitHandler.FAIL)
-                .withAbuseLimitHandler(GitHubAbuseLimitHandler.FAIL)
-                .withConnector(new GuardedGitHubConnector(properties(), guard))
-                .build();
+        github = GitHubClientFactory.builder(endpoint(), null, properties().archiveLimits(), guard::validate).build();
         serveJson("/repos/vercel-labs/agent-skills", REPOSITORY_JSON);
     }
 

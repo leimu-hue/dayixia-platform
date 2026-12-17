@@ -1,5 +1,6 @@
 package com.dayixia.ai.skill.config;
 
+import com.dayixia.ai.support.archive.model.ArchiveLimits;
 import org.junit.jupiter.api.Test;
 import org.springframework.util.unit.DataSize;
 
@@ -38,6 +39,11 @@ class SkillImportPropertiesTest {
                 "md", "markdown", "txt", "json", "yaml", "yml", "csv", "tsv", "xml");
         assertThat(properties.maxCandidates()).isEqualTo(5);
         assertThat(properties.maxBatchSize()).isEqualTo(20);
+        ArchiveLimits limits = properties.archiveLimits();
+        assertThat(limits.maxZipBytes()).isEqualTo(DataSize.ofMegabytes(10).toBytes());
+        assertThat(limits.maxFiles()).isEqualTo(200);
+        assertThat(limits.allowedHosts()).contains("github.com", "api.github.com");
+        assertThat(limits.allowLocalAddress()).isFalse();
     }
 
     @Test

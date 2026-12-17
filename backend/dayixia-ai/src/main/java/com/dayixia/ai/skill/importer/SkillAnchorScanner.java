@@ -78,7 +78,7 @@ public class SkillAnchorScanner {
     }
 
     /**
-     * Scans an already persisted package through the storage-independent resource API.
+     * 通过与存储实现无关的资源接口扫描已保存的技能包。
      */
     public SkillAnchorIndex scan(Long packageResourceId, String scanRoot) {
         String root = SkillPaths.normalizeRelative(scanRoot);

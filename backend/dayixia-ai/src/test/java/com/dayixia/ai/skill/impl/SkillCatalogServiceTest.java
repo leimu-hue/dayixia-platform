@@ -1,13 +1,16 @@
 package com.dayixia.ai.skill.impl;
 
 import com.dayixia.ai.skill.api.model.SkillCatalogItemVO;
+import com.dayixia.ai.skill.api.SkillVersionQuery;
+import com.dayixia.ai.skill.api.model.SkillPublishedSummary;
+import com.dayixia.ai.skill.api.model.SkillVersionDefinition;
+import com.dayixia.ai.skill.api.model.SkillVersionFileVO;
 import com.dayixia.ai.skill.converter.SkillConverter;
+import com.dayixia.ai.skill.converter.SkillVersionConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
-import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
+import com.dayixia.ai.skill.entity.AiSkillFile;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
 import com.dayixia.ai.skill.service.SkillContentRenderer;
-import com.dayixia.ai.skill.storage.ResourceSkillStorage;
-import com.dayixia.ai.skill.support.SkillDigest;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
@@ -18,13 +21,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -36,13 +38,11 @@ class SkillCatalogServiceTest {
     @Mock
     private AiSkillMapper skillMapper;
     @Mock
-    private AiSkillFileMapper fileMapper;
-    @Mock
-    private ResourceSkillStorage storage;
-    @Mock
-    private SkillConverter converter;
+    private SkillVersionQuery versionQuery;
     @Mock
     private SkillContentRenderer renderer;
+    @Mock
+    private SkillVersionConverter converter;
 
     private SkillCatalogService catalogService;
 
@@ -51,28 +51,28 @@ class SkillCatalogServiceTest {
         skill.setId(1L);
         skill.setName("admin-page-builder");
         skill.setDescription("desc");
-        skill.setResourceId(17L);
+        skill.setCurrentVersionId(13L);
         skill.setStatus(status);
         return skill;
     }
 
     @BeforeEach
     void setUp() {
-        catalogService = new SkillCatalogService(skillMapper, fileMapper, storage, converter, renderer);
+        catalogService = new SkillCatalogService(skillMapper, versionQuery, renderer, converter);
     }
 
     @Test
     void listEnabled_emptyMountsReturnsEmptyWithoutQuery() {
         assertThat(catalogService.listEnabled(Set.of())).isEmpty();
-        verify(skillMapper, never()).selectEnabledByNames(any());
+        verifyNoInteractions(versionQuery);
     }
 
     @Test
     void listEnabled_mapsRowsToCatalogItems() {
-        AiSkill skill = skill(EnabledStatus.ENABLED);
         SkillCatalogItemVO item = new SkillCatalogItemVO("admin-page-builder", "desc");
-        when(skillMapper.selectEnabledByNames(Set.of("admin-page-builder"))).thenReturn(List.of(skill));
-        when(converter.toCatalogItem(skill)).thenReturn(item);
+        SkillPublishedSummary summary = new SkillPublishedSummary(1L, "admin-page-builder", "desc", 0, 13L, 1);
+        when(versionQuery.listEnabledPublishedByNames(Set.of("admin-page-builder"))).thenReturn(List.of(summary));
+        when(converter.toCatalogItem(summary)).thenReturn(item);
 
         assertThat(catalogService.listEnabled(Set.of("admin-page-builder"))).containsExactly(item);
     }
@@ -105,15 +105,28 @@ class SkillCatalogServiceTest {
     }
 
     @Test
-    void renderForNames_deduplicatesAndRendersEachSkillOnce() {
-        byte[] content = "# 指令".getBytes(UTF_8);
+    void loadEnabled_convertsVersionFilesWithMapStructConverter() {
         AiSkill skill = skill(EnabledStatus.ENABLED);
-        skill.setEntrySize(content.length);
-        skill.setEntrySha256(SkillDigest.sha256(content));
+        SkillVersionFileVO sourceFile = new SkillVersionFileVO("references/guide.md", 24, "sha256");
+        AiSkillFile file = new AiSkillFile();
         when(skillMapper.selectByName("admin-page-builder")).thenReturn(skill);
-        when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.readVerified(17L, "SKILL.md", content.length, SkillDigest.sha256(content)))
-                .thenReturn(content);
+        when(versionQuery.loadVersionDefinition(13L)).thenReturn(
+                new SkillVersionDefinition(1L, 13L, "admin-page-builder", 1, "desc", "", Map.of(),
+                        "# 指令", List.of(sourceFile)));
+        when(converter.toSkillFile(1L, sourceFile)).thenReturn(file);
+
+        assertThat(catalogService.loadEnabled("admin-page-builder", Set.of("admin-page-builder")).files())
+                .containsExactly(file);
+        verify(converter).toSkillFile(1L, sourceFile);
+    }
+
+    @Test
+    void renderForNames_deduplicatesAndRendersEachSkillOnce() {
+        AiSkill skill = skill(EnabledStatus.ENABLED);
+        when(skillMapper.selectByName("admin-page-builder")).thenReturn(skill);
+        when(versionQuery.loadVersionDefinition(13L)).thenReturn(
+                new SkillVersionDefinition(1L, 13L, "admin-page-builder", 1, "desc", "", Map.of(),
+                        "# 指令", List.of()));
         when(renderer.renderSkillContent(any())).thenReturn("<skill_content/>");
 
         String rendered = catalogService.renderForNames(
@@ -135,21 +148,12 @@ class SkillCatalogServiceTest {
 
     @Test
     void readResource_traversalPathIsNotFound() {
-        byte[] content = "# 指令".getBytes(UTF_8);
-        AiSkill skill = skill(EnabledStatus.ENABLED);
-        skill.setEntrySize(content.length);
-        skill.setEntrySha256(SkillDigest.sha256(content));
-        when(skillMapper.selectByName("admin-page-builder")).thenReturn(skill);
-        when(fileMapper.selectBySkillId(1L)).thenReturn(List.of());
-        when(storage.readVerified(17L, "SKILL.md", content.length, SkillDigest.sha256(content)))
-                .thenReturn(content);
-
         assertThatThrownBy(() -> catalogService.readResource("admin-page-builder", "../secret.md",
                 Set.of("admin-page-builder")))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
                         .isEqualTo(ErrorCode.SKILL_NOT_FOUND));
-        verify(storage, never()).readVerified(eq(17L), eq("../secret.md"), any(), any());
+        verifyNoInteractions(skillMapper, versionQuery);
     }
 
     @Test

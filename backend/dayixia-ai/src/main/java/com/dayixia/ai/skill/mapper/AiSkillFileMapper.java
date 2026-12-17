@@ -13,26 +13,23 @@ import java.util.List;
  */
 public interface AiSkillFileMapper extends BaseMapper<AiSkillFile> {
 
-    /**
-     * 按技能查询资源索引，按路径升序，只读路径、大小与摘要。
-     *
-     * @param skillId 技能 ID
-     * @return 资源索引列表
-     */
-    default List<AiSkillFile> selectBySkillId(Long skillId) {
+    default List<AiSkillFile> selectByVersionId(Long versionId) {
         return selectList(new LambdaQueryWrapper<AiSkillFile>()
-                .select(AiSkillFile::getId, AiSkillFile::getPath, AiSkillFile::getSize, AiSkillFile::getSha256)
-                .eq(AiSkillFile::getSkillId, skillId)
+                .select(AiSkillFile::getId, AiSkillFile::getSkillId, AiSkillFile::getVersionId,
+                        AiSkillFile::getPath, AiSkillFile::getSize, AiSkillFile::getSha256)
+                .eq(AiSkillFile::getVersionId, versionId)
                 .orderByAsc(AiSkillFile::getPath));
     }
 
-    /**
-     * 物理删除技能的全部资源索引行（覆盖导入与技能删除共用）。
-     *
-     * @param skillId 技能 ID
-     * @return 受影响行数
-     */
-    default int deleteBySkillId(Long skillId) {
-        return delete(new LambdaQueryWrapper<AiSkillFile>().eq(AiSkillFile::getSkillId, skillId));
+    default AiSkillFile selectByVersionIdAndPath(Long versionId, String path) {
+        return selectOne(new LambdaQueryWrapper<AiSkillFile>()
+                .select(AiSkillFile::getId, AiSkillFile::getSkillId, AiSkillFile::getVersionId,
+                        AiSkillFile::getPath, AiSkillFile::getSize, AiSkillFile::getSha256)
+                .eq(AiSkillFile::getVersionId, versionId)
+                .eq(AiSkillFile::getPath, path));
+    }
+
+    default void deleteByVersionId(Long versionId) {
+        delete(new LambdaQueryWrapper<AiSkillFile>().eq(AiSkillFile::getVersionId, versionId));
     }
 }

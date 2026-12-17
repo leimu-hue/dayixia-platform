@@ -17,6 +17,10 @@
     <dependencies>
         <dependency>
             <groupId>com.dayixia</groupId>
+            <artifactId>dayixia-cache</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.dayixia</groupId>
             <artifactId>dayixia-common</artifactId>
         </dependency>
         <dependency>
@@ -57,6 +61,11 @@
             <groupId>com.google.re2j</groupId>
             <artifactId>re2j</artifactId>
             <version>${re2j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.java-diff-utils</groupId>
+            <artifactId>java-diff-utils</artifactId>
+            <version>4.12</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

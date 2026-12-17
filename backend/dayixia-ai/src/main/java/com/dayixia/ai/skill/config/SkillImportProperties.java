@@ -1,5 +1,6 @@
 package com.dayixia.ai.skill.config;
 
+import com.dayixia.ai.support.archive.model.ArchiveLimits;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.unit.DataSize;
 
@@ -127,6 +128,12 @@ public record SkillImportProperties(
         textExtensions = extensions(textExtensions);
         maxCandidates = capped(maxCandidates, DEFAULT_MAX_CANDIDATES);
         maxBatchSize = capped(maxBatchSize, DEFAULT_MAX_BATCH_SIZE);
+    }
+
+    public ArchiveLimits archiveLimits() {
+        return new ArchiveLimits(maxPackageSize.toBytes(), maxExtractedSize.toBytes(), maxFiles,
+                maxFileSize.toBytes(), connectTimeout, readTimeout, readTimeout, maxRedirects,
+                allowedHosts, allowLocalAddress, userAgent);
     }
 
     private static DataSize positive(DataSize value, DataSize fallback) {

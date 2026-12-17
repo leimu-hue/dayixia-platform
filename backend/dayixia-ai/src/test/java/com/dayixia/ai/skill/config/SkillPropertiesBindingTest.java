@@ -41,6 +41,7 @@ class SkillPropertiesBindingTest {
                         "dayixia.ai.skill.import.text-extensions[0]=md",
                         "dayixia.ai.skill.import.text-extensions[1]=yaml",
                         "dayixia.ai.skill.catalog.description-max-length=500")
+
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     SkillImportProperties properties = context.getBean(SkillImportProperties.class);

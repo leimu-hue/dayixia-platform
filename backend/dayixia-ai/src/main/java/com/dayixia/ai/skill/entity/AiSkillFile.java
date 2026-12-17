@@ -9,8 +9,7 @@ import java.time.LocalDateTime;
 /**
  * 技能资源索引实体（ai_skill_file）。
  *
- * <p>资源行是「当前技能包」的快照，覆盖导入时在同一事务内物理替换，
- * 因此不使用 {@code @TableLogic}：逻辑删除会让旧行继续占用 {@code (skill_id, path)} 唯一索引。
+ * <p>资源行按技能版本归属；版本被清理时物理删除，不使用逻辑删除。
  */
 @Getter
 @Setter
@@ -27,6 +26,11 @@ public class AiSkillFile {
      * 所属技能 ID。
      */
     private Long skillId;
+
+    /**
+     * 所属的不可变技能版本。
+     */
+    private Long versionId;
 
     /**
      * 相对技能根的路径，{@code /} 分隔，按二进制比较（区分大小写）。

@@ -2,6 +2,9 @@ package com.dayixia.ai.skill.support;
 
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.ai.support.archive.enums.Kind;
+import com.dayixia.ai.support.archive.exception.ArchiveException;
+import com.dayixia.ai.support.archive.util.ArchiveStreams;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,11 +17,6 @@ import java.io.OutputStream;
  * 缓冲区固定大小，不把内容整体读入内存。
  */
 public final class LimitedCopy {
-
-    /**
-     * 落盘缓冲区大小。
-     */
-    private static final int BUFFER_SIZE = 8 * 1024;
 
     private LimitedCopy() {
     }
@@ -34,16 +32,13 @@ public final class LimitedCopy {
      * @throws BusinessException 超过上限
      */
     public static long copy(InputStream input, OutputStream output, long limit) throws IOException {
-        long total = 0;
-        byte[] buffer = new byte[BUFFER_SIZE];
-        int read;
-        while ((read = input.read(buffer)) > 0) {
-            total += read;
-            if (total > limit) {
-                throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
+        try {
+            return ArchiveStreams.copyLimited(input, output, limit);
+        } catch (ArchiveException e) {
+            if (e.kind() == Kind.TOO_LARGE) {
+                throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED, e);
             }
-            output.write(buffer, 0, read);
+            throw e;
         }
-        return total;
     }
 }

@@ -152,7 +152,7 @@ class SkillBatchCommitServiceTest {
         when(candidateMapper.selectByBatchIdAndIds(BATCH_ID, List.of(1L)))
                 .thenReturn(List.of(candidate(1L, "a", "a", "a")));
         when(packageReader.read(any(Long.class), eq("a"))).thenReturn(pkg("a"));
-        when(packageWriter.write(any(), any(), eq("a"), anyBoolean()))
+        when(packageWriter.write(any(), any(), eq("a"), anyBoolean(), eq(7L)))
                 .thenReturn(new SkillWriteResult(skillVO(), true, true, List.of()));
 
         SkillBatchCommitResultVO result = commitService.commit(BATCH_ID, request("1"), OPERATOR);
@@ -172,9 +172,9 @@ class SkillBatchCommitServiceTest {
                 .thenReturn(List.of(candidate(1L, "a", "a", "a"), candidate(2L, "b", "skills/b", "b")));
         when(packageReader.read(any(Long.class), eq("a"))).thenReturn(pkg("a"));
         when(packageReader.read(any(Long.class), eq("skills/b"))).thenReturn(pkg("b"));
-        when(packageWriter.write(any(), any(), eq("a"), anyBoolean())).thenThrow(
+        when(packageWriter.write(any(), any(), eq("a"), anyBoolean(), eq(7L))).thenThrow(
                 new BusinessException(ErrorCode.SKILL_NAME_EXISTS, "a"));
-        when(packageWriter.write(any(), any(), eq("skills/b"), anyBoolean()))
+        when(packageWriter.write(any(), any(), eq("skills/b"), anyBoolean(), eq(7L)))
                 .thenReturn(new SkillWriteResult(skillVO(), true, true, List.of()));
 
         SkillBatchCommitResultVO result = commitService.commit(BATCH_ID, request("1", "2"), OPERATOR);
@@ -230,7 +230,7 @@ class SkillBatchCommitServiceTest {
         when(candidateMapper.selectByBatchIdAndIds(BATCH_ID, List.of(1L)))
                 .thenReturn(List.of(candidate(1L, "a", "a", "a")));
         when(packageReader.read(any(), eq("a"))).thenReturn(pkg("a"));
-        when(packageWriter.write(any(), any(), eq("a"), anyBoolean()))
+        when(packageWriter.write(any(), any(), eq("a"), anyBoolean(), eq(7L)))
                 .thenReturn(new SkillWriteResult(skillVO(), false, false, List.of()));
 
         SkillBatchCommitResultVO result = commitService.commit(BATCH_ID, request("1"), OPERATOR);

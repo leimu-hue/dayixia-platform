@@ -7,6 +7,8 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.transaction.TransactionAwareCacheManagerProxy;
+import com.dayixia.cache.lock.CacheLock;
+import com.dayixia.cache.lock.LocalCacheLock;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -20,6 +22,12 @@ import org.springframework.context.annotation.Bean;
 @EnableCaching
 @EnableConfigurationProperties(CacheProperties.class)
 public class DayixiaCacheAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean(CacheLock.class)
+    public CacheLock cacheLock() {
+        return new LocalCacheLock();
+    }
 
     @Bean
     @ConditionalOnMissingBean(CacheManager.class)

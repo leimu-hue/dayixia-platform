@@ -19,6 +19,7 @@ import com.dayixia.ai.skill.importer.source.SkillSourceStrategy;
 import com.dayixia.ai.skill.importer.source.SkillSourceStrategyRegistry;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportBatch;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportCandidate;
+import com.dayixia.ai.skill.staging.converter.SkillStagingConverterImpl;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportBatchMapper;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
 import com.dayixia.ai.skill.support.SkillWarningCodec;
@@ -130,8 +131,8 @@ class SkillStagingServiceTest {
 
     @BeforeEach
     void setUp() {
-        stagingService = new SkillStagingService(batchMapper, candidateMapper, strategyRegistry, locator,
-                anchorScanner, stagingQuota, new SkillStorageProperties("skill"),
+        stagingService = new SkillStagingService(batchMapper, candidateMapper, new SkillStagingConverterImpl(),
+                strategyRegistry, locator, anchorScanner, stagingQuota, new SkillStorageProperties("skill"),
                 new SkillImportProperties(null, null, null, null, null, null, null, null,
                         null, null, null, null, null, null, null, null, null),
                 new SkillStagingProperties(null, null, null, null, null), warningCodec, resourceStore);

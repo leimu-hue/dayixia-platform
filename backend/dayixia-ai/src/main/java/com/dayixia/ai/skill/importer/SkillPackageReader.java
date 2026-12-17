@@ -76,7 +76,7 @@ public class SkillPackageReader {
     }
 
     /**
-     * Reads a candidate directly from the persisted resource stream; no local archive path is exposed.
+     * 直接从已保存的资源流读取候选包，不暴露本地归档路径。
      */
     public SkillPackage read(Long packageResourceId, String root) {
         String requestedRoot = SkillPaths.normalizeRelative(root);
