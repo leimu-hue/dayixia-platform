@@ -1,7 +1,6 @@
 package com.dayixia.ai.support.archive.github;
 
 import com.dayixia.ai.support.archive.model.ArchiveLimits;
-import org.kohsuke.github.GitHub;
 import org.kohsuke.github.GitHubAbuseLimitHandler;
 import org.kohsuke.github.GitHubBuilder;
 import org.kohsuke.github.GitHubRateLimitHandler;

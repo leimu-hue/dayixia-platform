@@ -1,9 +1,9 @@
 package com.dayixia.ai.skill.importer;
 
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.exception.BusinessException;
 import com.dayixia.ai.support.archive.exception.ArchiveException;
 import com.dayixia.ai.support.archive.util.ArchivePaths;
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
 
 /**
  * 技能包内相对路径规则。

@@ -40,7 +40,7 @@ public final class ArchiveStreams {
      * @param limit         最大字节数
      * @param deadlineNanos 单调时钟截止时间；非正数表示不限制时间
      * @return 实际复制的字节数
-     * @throws IOException 流读取或写入失败时抛出
+     * @throws IOException      流读取或写入失败时抛出
      * @throws ArchiveException 超出大小或时间限制时抛出
      */
     public static long copyLimited(InputStream input, OutputStream output, long limit, long deadlineNanos)

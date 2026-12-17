@@ -6,9 +6,13 @@ import com.baomidou.mybatisplus.annotation.EnumValue;
  * 技能版本的发布状态。
  */
 public enum SkillVersionStatus {
-    /** 已发布且对运行时可见。 */
+    /**
+     * 已发布且对运行时可见。
+     */
     PUBLISHED("PUBLISHED"),
-    /** 尚未发布的编辑版本。 */
+    /**
+     * 尚未发布的编辑版本。
+     */
     EDIT("EDIT");
 
     @EnumValue
@@ -16,15 +20,6 @@ public enum SkillVersionStatus {
 
     SkillVersionStatus(String code) {
         this.code = code;
-    }
-
-    /**
-     * 获取持久化及接口使用的状态码。
-     *
-     * @return 状态码
-     */
-    public String code() {
-        return code;
     }
 
     /**
@@ -40,5 +35,14 @@ public enum SkillVersionStatus {
             }
         }
         return null;
+    }
+
+    /**
+     * 获取持久化及接口使用的状态码。
+     *
+     * @return 状态码
+     */
+    public String code() {
+        return code;
     }
 }

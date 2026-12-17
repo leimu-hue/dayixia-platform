@@ -2,11 +2,7 @@ package com.dayixia.ai.skill.converter;
 
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.api.enums.SkillVersionStatus;
-import com.dayixia.ai.skill.domain.SkillFileContent;
-import com.dayixia.ai.skill.domain.SkillFrontmatter;
-import com.dayixia.ai.skill.domain.SkillPackage;
-import com.dayixia.ai.skill.domain.SkillSourcePayload;
-import com.dayixia.ai.skill.domain.StoredPackage;
+import com.dayixia.ai.skill.domain.*;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillFile;
 import com.dayixia.ai.skill.entity.AiSkillVersion;

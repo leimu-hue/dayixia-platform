@@ -16,6 +16,25 @@ public final class ArchiveUrlValidator {
 
     private static final int HTTPS_PORT = 443;
 
+    private static void validateResolvedAddresses(String host) {
+        try {
+            for (InetAddress address : InetAddress.getAllByName(host)) {
+                byte[] raw = address.getAddress();
+                boolean uniqueLocal = raw.length == 16 && (raw[0] & 0xfe) == 0xfc;
+                if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
+                        || address.isSiteLocalAddress() || address.isMulticastAddress() || uniqueLocal) {
+                    throw forbidden("address");
+                }
+            }
+        } catch (UnknownHostException e) {
+            throw new ArchiveException(Kind.FAILED, "remote host could not be resolved", e);
+        }
+    }
+
+    private static ArchiveException forbidden(String reason) {
+        return new ArchiveException(Kind.FORBIDDEN, reason);
+    }
+
     /**
      * 按归档访问策略校验目标 URI。
      *
@@ -35,24 +54,5 @@ public final class ArchiveUrlValidator {
         if (!limits.allowLocalAddress()) {
             validateResolvedAddresses(host);
         }
-    }
-
-    private static void validateResolvedAddresses(String host) {
-        try {
-            for (InetAddress address : InetAddress.getAllByName(host)) {
-                byte[] raw = address.getAddress();
-                boolean uniqueLocal = raw.length == 16 && (raw[0] & 0xfe) == 0xfc;
-                if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
-                        || address.isSiteLocalAddress() || address.isMulticastAddress() || uniqueLocal) {
-                    throw forbidden("address");
-                }
-            }
-        } catch (UnknownHostException e) {
-            throw new ArchiveException(Kind.FAILED, "remote host could not be resolved", e);
-        }
-    }
-
-    private static ArchiveException forbidden(String reason) {
-        return new ArchiveException(Kind.FORBIDDEN, reason);
     }
 }

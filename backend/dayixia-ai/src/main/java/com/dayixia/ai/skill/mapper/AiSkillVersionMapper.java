@@ -9,8 +9,8 @@ import com.dayixia.ai.skill.entity.AiSkillVersion;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
-import java.util.List;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -28,7 +28,7 @@ public interface AiSkillVersionMapper extends BaseMapper<AiSkillVersion> {
      * @return 分页版本记录
      */
     default IPage<AiSkillVersion> selectPageBySkill(IPage<AiSkillVersion> page, Long skillId,
-                                                     SkillVersionStatus status) {
+                                                    SkillVersionStatus status) {
         LambdaQueryWrapper<AiSkillVersion> query = Wrappers.<AiSkillVersion>lambdaQuery()
                 .eq(AiSkillVersion::getSkillId, skillId);
         if (status != null) {
@@ -109,14 +109,14 @@ public interface AiSkillVersionMapper extends BaseMapper<AiSkillVersion> {
      * @return 版本记录；不存在时返回 null
      */
     @Select("""
-            SELECT id, skill_id, revision, resource_id, package_digest, description_snapshot,
-                   when_to_use_snapshot, metadata_snapshot, entry_size, entry_sha256, file_count, total_size,
-                   source_type, source_url, source_ref, source_path, publish_status, base_version_id,
-                   published_time, published_user_id, publish_note, create_time, update_time,
-                   create_user_id, update_user_id, is_deleted
-            FROM ai_skill_version
-            WHERE id = #{versionId}
-    """)
+                    SELECT id, skill_id, revision, resource_id, package_digest, description_snapshot,
+                           when_to_use_snapshot, metadata_snapshot, entry_size, entry_sha256, file_count, total_size,
+                           source_type, source_url, source_ref, source_path, publish_status, base_version_id,
+                           published_time, published_user_id, publish_note, create_time, update_time,
+                           create_user_id, update_user_id, is_deleted
+                    FROM ai_skill_version
+                    WHERE id = #{versionId}
+            """)
     AiSkillVersion selectRawById(@Param("versionId") Long versionId);
 
     /**
@@ -126,19 +126,19 @@ public interface AiSkillVersionMapper extends BaseMapper<AiSkillVersion> {
      * @return 匹配的版本记录
      */
     @Select("""
-            <script>
-            SELECT id, skill_id, revision, resource_id, package_digest, description_snapshot,
-                   when_to_use_snapshot, metadata_snapshot, entry_size, entry_sha256, file_count, total_size,
-                   source_type, source_url, source_ref, source_path, publish_status, base_version_id,
-                   published_time, published_user_id, publish_note, create_time, update_time,
-                   create_user_id, update_user_id, is_deleted
-            FROM ai_skill_version
-            WHERE id IN
-            <foreach collection='ids' item='id' open='(' separator=',' close=')'>
-                #{id}
-            </foreach>
-            </script>
-    """)
+                    <script>
+                    SELECT id, skill_id, revision, resource_id, package_digest, description_snapshot,
+                           when_to_use_snapshot, metadata_snapshot, entry_size, entry_sha256, file_count, total_size,
+                           source_type, source_url, source_ref, source_path, publish_status, base_version_id,
+                           published_time, published_user_id, publish_note, create_time, update_time,
+                           create_user_id, update_user_id, is_deleted
+                    FROM ai_skill_version
+                    WHERE id IN
+                    <foreach collection='ids' item='id' open='(' separator=',' close=')'>
+                        #{id}
+                    </foreach>
+                    </script>
+            """)
     List<AiSkillVersion> selectRawByIds(@Param("ids") List<Long> ids);
 
     /**
@@ -152,10 +152,10 @@ public interface AiSkillVersionMapper extends BaseMapper<AiSkillVersion> {
             return Map.of();
         }
         return selectList(Wrappers.<AiSkillVersion>lambdaQuery()
-                        .select(AiSkillVersion::getSkillId, AiSkillVersion::getId)
-                        .in(AiSkillVersion::getSkillId, skillIds)
-                        .eq(AiSkillVersion::getRevision, 0)
-                        .eq(AiSkillVersion::getPublishStatus, SkillVersionStatus.EDIT))
+                .select(AiSkillVersion::getSkillId, AiSkillVersion::getId)
+                .in(AiSkillVersion::getSkillId, skillIds)
+                .eq(AiSkillVersion::getRevision, 0)
+                .eq(AiSkillVersion::getPublishStatus, SkillVersionStatus.EDIT))
                 .stream().collect(Collectors.toMap(AiSkillVersion::getSkillId, AiSkillVersion::getId));
     }
 }

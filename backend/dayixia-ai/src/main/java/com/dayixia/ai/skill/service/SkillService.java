@@ -7,14 +7,17 @@ import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.api.enums.SkillVersionStatus;
 import com.dayixia.ai.skill.api.event.SkillDeletedEvent;
 import com.dayixia.ai.skill.api.event.SkillDisabledEvent;
-import com.dayixia.ai.skill.api.model.*;
+import com.dayixia.ai.skill.api.model.SkillDetailVO;
+import com.dayixia.ai.skill.api.model.SkillPageQuery;
+import com.dayixia.ai.skill.api.model.SkillResourceVO;
+import com.dayixia.ai.skill.api.model.SkillVO;
 import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillVersion;
+import com.dayixia.ai.skill.impl.SkillVersionService;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
 import com.dayixia.ai.skill.mapper.AiSkillVersionMapper;
-import com.dayixia.ai.skill.impl.SkillVersionService;
 import com.dayixia.ai.skill.support.SkillLockTemplate;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageParams;
@@ -43,6 +46,17 @@ public class SkillService {
     private final SkillVersionService versionService;
     private final SkillLockTemplate lockTemplate;
     private final ApplicationEventPublisher eventPublisher;
+
+    private static SkillSourceType sourceTypeOf(String sourceType) {
+        if (sourceType == null || sourceType.isBlank()) {
+            return null;
+        }
+        SkillSourceType parsed = SkillSourceType.ofCode(sourceType.trim());
+        if (parsed == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "sourceType");
+        }
+        return parsed;
+    }
 
     @Transactional(readOnly = true)
     public PageResult<SkillVO> page(SkillPageQuery query) {
@@ -135,16 +149,5 @@ public class SkillService {
         }
         AiSkillVersion version = versionMapper.selectById(versionId);
         return version != null && version.getPublishStatus() == SkillVersionStatus.PUBLISHED ? version : null;
-    }
-
-    private static SkillSourceType sourceTypeOf(String sourceType) {
-        if (sourceType == null || sourceType.isBlank()) {
-            return null;
-        }
-        SkillSourceType parsed = SkillSourceType.ofCode(sourceType.trim());
-        if (parsed == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "sourceType");
-        }
-        return parsed;
     }
 }

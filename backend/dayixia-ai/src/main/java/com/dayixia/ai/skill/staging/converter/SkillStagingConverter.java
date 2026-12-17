@@ -1,24 +1,16 @@
 package com.dayixia.ai.skill.staging.converter;
 
-import com.dayixia.ai.skill.api.enums.SkillBatchItemStatus;
-import com.dayixia.ai.skill.api.enums.SkillBatchPurpose;
-import com.dayixia.ai.skill.api.enums.SkillBatchStatus;
-import com.dayixia.ai.skill.api.enums.SkillCandidateStatus;
-import com.dayixia.ai.skill.api.enums.SkillSourceType;
+import com.dayixia.ai.skill.api.enums.*;
 import com.dayixia.ai.skill.api.model.SkillBatchCandidateVO;
 import com.dayixia.ai.skill.api.model.SkillBatchSummaryVO;
 import com.dayixia.ai.skill.api.model.SkillBatchVO;
 import com.dayixia.ai.skill.api.model.SkillImportWarningVO;
 import com.dayixia.ai.skill.domain.SkillSourcePayload;
-import com.dayixia.ai.skill.staging.entity.AiSkillImportBatch;
-import com.dayixia.ai.skill.staging.entity.AiSkillImportCandidate;
 import com.dayixia.ai.skill.importer.model.SkillAnchor;
 import com.dayixia.ai.skill.importer.model.SkillAnchorIndex;
-import org.mapstruct.BeanMapping;
-import org.mapstruct.InjectionStrategy;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.Named;
+import com.dayixia.ai.skill.staging.entity.AiSkillImportBatch;
+import com.dayixia.ai.skill.staging.entity.AiSkillImportCandidate;
+import org.mapstruct.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -67,8 +59,8 @@ public interface SkillStagingConverter {
     /**
      * 从扫描锚点创建暂存候选实体。
      *
-     * @param batch   所属批次
-     * @param anchor  技能锚点
+     * @param batch  所属批次
+     * @param anchor 技能锚点
      * @return 候选实体
      */
     @BeanMapping(ignoreByDefault = true)

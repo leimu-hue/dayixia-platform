@@ -1,5 +1,7 @@
 package com.dayixia.cache;
 
+import com.dayixia.cache.lock.CacheLock;
+import com.dayixia.cache.lock.LocalCacheLock;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.cache.autoconfigure.CacheAutoConfiguration;
@@ -7,8 +9,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.transaction.TransactionAwareCacheManagerProxy;
-import com.dayixia.cache.lock.CacheLock;
-import com.dayixia.cache.lock.LocalCacheLock;
 import org.springframework.context.annotation.Bean;
 
 /**

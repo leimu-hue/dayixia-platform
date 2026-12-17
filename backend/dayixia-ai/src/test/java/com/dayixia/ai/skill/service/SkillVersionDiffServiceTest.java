@@ -14,6 +14,14 @@ class SkillVersionDiffServiceTest {
 
     private final SkillVersionDiffService service = new SkillVersionDiffService();
 
+    private static AiSkillFile file(String path, int size, String sha) {
+        AiSkillFile file = new AiSkillFile();
+        file.setPath(path);
+        file.setSize(size);
+        file.setSha256(sha);
+        return file;
+    }
+
     @Test
     void diffEntry_returnsUnifiedLinesAndNoDiffForEqualContent() {
         var changed = service.diffEntry("one\ntwo", "one\nthree");
@@ -45,13 +53,5 @@ class SkillVersionDiffServiceTest {
 
         assertThat(changes).extracting(change -> change.path() + ":" + change.change())
                 .containsExactly("a.md:MODIFIED", "b.md:REMOVED", "c.md:ADDED");
-    }
-
-    private static AiSkillFile file(String path, int size, String sha) {
-        AiSkillFile file = new AiSkillFile();
-        file.setPath(path);
-        file.setSize(size);
-        file.setSha256(sha);
-        return file;
     }
 }

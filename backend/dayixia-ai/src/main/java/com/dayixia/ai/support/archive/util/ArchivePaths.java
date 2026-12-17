@@ -16,7 +16,7 @@ public final class ArchivePaths {
     /**
      * 校验归档条目路径为安全的相对路径。
      *
-     * @param rawName  原始条目路径
+     * @param rawName   原始条目路径
      * @param maxLength 路径最大长度
      * @return 校验通过的原始路径
      * @throws ArchiveException 路径不安全时抛出

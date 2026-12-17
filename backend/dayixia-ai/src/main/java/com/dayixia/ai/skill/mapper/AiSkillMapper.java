@@ -25,10 +25,10 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
     private static LambdaQueryWrapper<AiSkill> summaryColumns() {
         return new LambdaQueryWrapper<AiSkill>()
                 .select(AiSkill::getId, AiSkill::getName, AiSkill::getDescription, AiSkill::getWhenToUse,
-                         AiSkill::getStatus, AiSkill::getSort, AiSkill::getSourceType, AiSkill::getSourceUrl,
-                         AiSkill::getFileCount, AiSkill::getTotalSize, AiSkill::getRevision,
-                         AiSkill::getCurrentVersionId,
-                         AiSkill::getCreateTime, AiSkill::getUpdateTime);
+                        AiSkill::getStatus, AiSkill::getSort, AiSkill::getSourceType, AiSkill::getSourceUrl,
+                        AiSkill::getFileCount, AiSkill::getTotalSize, AiSkill::getRevision,
+                        AiSkill::getCurrentVersionId,
+                        AiSkill::getCreateTime, AiSkill::getUpdateTime);
     }
 
     /**
@@ -71,9 +71,9 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
                         AiSkill::getMetadata, AiSkill::getStatus, AiSkill::getSort, AiSkill::getSourceType,
                         AiSkill::getSourceUrl, AiSkill::getSourceRef, AiSkill::getSourcePath,
                         AiSkill::getPackageDigest, AiSkill::getResourceId, AiSkill::getEntrySize,
-                         AiSkill::getEntrySha256, AiSkill::getFileCount, AiSkill::getTotalSize,
-                         AiSkill::getRevision, AiSkill::getCurrentVersionId,
-                         AiSkill::getCreateTime, AiSkill::getUpdateTime)
+                        AiSkill::getEntrySha256, AiSkill::getFileCount, AiSkill::getTotalSize,
+                        AiSkill::getRevision, AiSkill::getCurrentVersionId,
+                        AiSkill::getCreateTime, AiSkill::getUpdateTime)
                 .eq(AiSkill::getId, id));
     }
 
@@ -86,10 +86,10 @@ public interface AiSkillMapper extends BaseMapper<AiSkill> {
     default AiSkill selectByName(String name) {
         return selectOne(new LambdaQueryWrapper<AiSkill>()
                 .select(AiSkill::getId, AiSkill::getName, AiSkill::getDescription, AiSkill::getWhenToUse,
-                         AiSkill::getStatus, AiSkill::getSort, AiSkill::getResourceId, AiSkill::getEntrySize,
-                         AiSkill::getEntrySha256, AiSkill::getFileCount, AiSkill::getTotalSize,
-                         AiSkill::getRevision, AiSkill::getCurrentVersionId, AiSkill::getSourceType,
-                         AiSkill::getSourceUrl, AiSkill::getSourceRef, AiSkill::getSourcePath)
+                        AiSkill::getStatus, AiSkill::getSort, AiSkill::getResourceId, AiSkill::getEntrySize,
+                        AiSkill::getEntrySha256, AiSkill::getFileCount, AiSkill::getTotalSize,
+                        AiSkill::getRevision, AiSkill::getCurrentVersionId, AiSkill::getSourceType,
+                        AiSkill::getSourceUrl, AiSkill::getSourceRef, AiSkill::getSourcePath)
                 .eq(AiSkill::getName, name));
     }
 

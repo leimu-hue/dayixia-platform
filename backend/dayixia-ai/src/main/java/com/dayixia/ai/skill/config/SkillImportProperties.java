@@ -130,12 +130,6 @@ public record SkillImportProperties(
         maxBatchSize = capped(maxBatchSize, DEFAULT_MAX_BATCH_SIZE);
     }
 
-    public ArchiveLimits archiveLimits() {
-        return new ArchiveLimits(maxPackageSize.toBytes(), maxExtractedSize.toBytes(), maxFiles,
-                maxFileSize.toBytes(), connectTimeout, readTimeout, readTimeout, maxRedirects,
-                allowedHosts, allowLocalAddress, userAgent);
-    }
-
     private static DataSize positive(DataSize value, DataSize fallback) {
         return value == null || value.toBytes() <= 0 ? fallback : value;
     }
@@ -214,6 +208,12 @@ public record SkillImportProperties(
 
     private static boolean blank(String value) {
         return value == null || value.isBlank();
+    }
+
+    public ArchiveLimits archiveLimits() {
+        return new ArchiveLimits(maxPackageSize.toBytes(), maxExtractedSize.toBytes(), maxFiles,
+                maxFileSize.toBytes(), connectTimeout, readTimeout, readTimeout, maxRedirects,
+                allowedHosts, allowLocalAddress, userAgent);
     }
 
     /**

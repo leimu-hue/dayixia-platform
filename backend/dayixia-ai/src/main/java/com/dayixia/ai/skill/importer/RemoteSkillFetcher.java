@@ -12,8 +12,8 @@ import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
 import org.kohsuke.github.GitHub;
-import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 import java.io.OutputStream;
 import java.net.URI;
@@ -34,6 +34,17 @@ public class RemoteSkillFetcher {
         this.locator = locator;
         this.github = github;
         this.downloader = downloader;
+    }
+
+    private static BusinessException mapArchiveException(ArchiveException exception) {
+        ErrorCode errorCode = switch (exception.kind()) {
+            case FORBIDDEN -> ErrorCode.SKILL_SOURCE_FORBIDDEN;
+            case TIMEOUT -> ErrorCode.SKILL_IMPORT_TIMEOUT;
+            case TOO_LARGE -> ErrorCode.FILE_SIZE_EXCEEDED;
+            case INVALID -> ErrorCode.SKILL_PACKAGE_INVALID;
+            case FAILED -> ErrorCode.SKILL_IMPORT_FAILED;
+        };
+        return new BusinessException(errorCode, exception, "remote source");
     }
 
     public SkillSourceDownload fetchTo(String url, String ref, String path, OutputStream target) {
@@ -57,16 +68,5 @@ public class RemoteSkillFetcher {
         } catch (ArchiveException e) {
             throw mapArchiveException(e);
         }
-    }
-
-    private static BusinessException mapArchiveException(ArchiveException exception) {
-        ErrorCode errorCode = switch (exception.kind()) {
-            case FORBIDDEN -> ErrorCode.SKILL_SOURCE_FORBIDDEN;
-            case TIMEOUT -> ErrorCode.SKILL_IMPORT_TIMEOUT;
-            case TOO_LARGE -> ErrorCode.FILE_SIZE_EXCEEDED;
-            case INVALID -> ErrorCode.SKILL_PACKAGE_INVALID;
-            case FAILED -> ErrorCode.SKILL_IMPORT_FAILED;
-        };
-        return new BusinessException(errorCode, exception, "remote source");
     }
 }

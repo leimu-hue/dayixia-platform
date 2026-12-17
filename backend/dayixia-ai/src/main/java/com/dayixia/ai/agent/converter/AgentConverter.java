@@ -25,14 +25,14 @@ public interface AgentConverter extends MappingSupport {
     /**
      * 实体转摘要。
      *
-     * @param agent      智能体实体
-     * @param modelId    默认模型 ID
-     * @param modelName  默认模型展示名
+     * @param agent            智能体实体
+     * @param modelId          默认模型 ID
+     * @param modelName        默认模型展示名
      * @param modelChannelName 默认模型所属通道名称
-     * @param modelCount 已绑定模型数量
-     * @param skillCount 挂载技能数
-     * @param toolCount  挂载工具数
-     * @param bound      是否被渠道账号绑定
+     * @param modelCount       已绑定模型数量
+     * @param skillCount       挂载技能数
+     * @param toolCount        挂载工具数
+     * @param bound            是否被渠道账号绑定
      * @return 智能体摘要
      */
     @Mapping(target = "status", source = "agent.status", qualifiedByName = "statusCode")
@@ -50,15 +50,15 @@ public interface AgentConverter extends MappingSupport {
     /**
      * 实体转详情。
      *
-     * @param agent     智能体实体
-     * @param modelId   默认模型 ID
-     * @param modelName 默认模型展示名
+     * @param agent            智能体实体
+     * @param modelId          默认模型 ID
+     * @param modelName        默认模型展示名
      * @param modelChannelName 默认模型所属通道名称
-     * @param models    已绑定模型
-     * @param skills    挂载技能
-     * @param toolKeys  挂载工具名
-     * @param questions 推荐问题
-     * @param bound     是否被渠道账号绑定
+     * @param models           已绑定模型
+     * @param skills           挂载技能
+     * @param toolKeys         挂载工具名
+     * @param questions        推荐问题
+     * @param bound            是否被渠道账号绑定
      * @return 智能体详情
      */
     @Mapping(target = "status", source = "agent.status", qualifiedByName = "statusCode")

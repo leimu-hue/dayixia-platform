@@ -2,7 +2,6 @@ package com.dayixia.ai.skill.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dayixia.ai.skill.api.SkillReferenceChecker;
-import com.dayixia.ai.skill.impl.SkillVersionService;
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.api.enums.SkillVersionStatus;
 import com.dayixia.ai.skill.api.event.SkillDeletedEvent;
@@ -12,6 +11,7 @@ import com.dayixia.ai.skill.api.model.SkillResourceVO;
 import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillVersion;
+import com.dayixia.ai.skill.impl.SkillVersionService;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
 import com.dayixia.ai.skill.mapper.AiSkillVersionMapper;
@@ -38,14 +38,22 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class SkillServiceTest {
 
-    @Mock private AiSkillMapper skillMapper;
-    @Mock private AiSkillFileMapper fileMapper;
-    @Mock private AiSkillVersionMapper versionMapper;
-    @Mock private SkillConverter converter;
-    @Mock private SkillReferenceChecker skillReferenceChecker;
-    @Mock private SkillVersionService versionService;
-    @Mock private SkillLockTemplate lockTemplate;
-    @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private AiSkillMapper skillMapper;
+    @Mock
+    private AiSkillFileMapper fileMapper;
+    @Mock
+    private AiSkillVersionMapper versionMapper;
+    @Mock
+    private SkillConverter converter;
+    @Mock
+    private SkillReferenceChecker skillReferenceChecker;
+    @Mock
+    private SkillVersionService versionService;
+    @Mock
+    private SkillLockTemplate lockTemplate;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private SkillService skillService;
 

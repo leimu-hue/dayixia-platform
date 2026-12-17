@@ -1,11 +1,10 @@
 package com.dayixia.ai.skill.impl;
 
-import com.dayixia.ai.skill.api.model.SkillCatalogItemVO;
 import com.dayixia.ai.skill.api.SkillVersionQuery;
+import com.dayixia.ai.skill.api.model.SkillCatalogItemVO;
 import com.dayixia.ai.skill.api.model.SkillPublishedSummary;
 import com.dayixia.ai.skill.api.model.SkillVersionDefinition;
 import com.dayixia.ai.skill.api.model.SkillVersionFileVO;
-import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.converter.SkillVersionConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillFile;

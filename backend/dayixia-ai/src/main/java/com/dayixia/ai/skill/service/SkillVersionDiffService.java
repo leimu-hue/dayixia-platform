@@ -22,6 +22,20 @@ public class SkillVersionDiffService {
     private static final int MAX_DIFF_BYTES = 64 * 1024;
     private static final int CONTEXT_LINES = 3;
 
+    private static Map<String, AiSkillFile> byPath(List<AiSkillFile> files) {
+        Map<String, AiSkillFile> result = new TreeMap<>();
+        files.forEach(file -> result.put(file.getPath(), file));
+        return result;
+    }
+
+    private static int utf8PrefixLength(byte[] bytes, int limit) {
+        int end = Math.min(bytes.length, limit);
+        while (end > 0 && (bytes[end] & 0b1100_0000) == 0b1000_0000) {
+            end--;
+        }
+        return end;
+    }
+
     /**
      * 生成入口正文的统一差异文本；差异过大时截断输出。
      *
@@ -74,19 +88,5 @@ public class SkillVersionDiffService {
             }
         });
         return List.copyOf(changes.values());
-    }
-
-    private static Map<String, AiSkillFile> byPath(List<AiSkillFile> files) {
-        Map<String, AiSkillFile> result = new TreeMap<>();
-        files.forEach(file -> result.put(file.getPath(), file));
-        return result;
-    }
-
-    private static int utf8PrefixLength(byte[] bytes, int limit) {
-        int end = Math.min(bytes.length, limit);
-        while (end > 0 && (bytes[end] & 0b1100_0000) == 0b1000_0000) {
-            end--;
-        }
-        return end;
     }
 }

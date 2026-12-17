@@ -1,9 +1,9 @@
 package com.dayixia.ai.skill.service;
 
 import com.dayixia.ai.skill.api.model.SkillResyncResultVO;
+import com.dayixia.ai.skill.converter.SkillVersionConverter;
 import com.dayixia.ai.skill.domain.SkillPackage;
 import com.dayixia.ai.skill.domain.SkillWriteResult;
-import com.dayixia.ai.skill.converter.SkillVersionConverter;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillVersion;
 import com.dayixia.ai.skill.importer.SkillPackageReader;
@@ -11,8 +11,8 @@ import com.dayixia.ai.skill.importer.source.SkillSourceStrategy;
 import com.dayixia.ai.skill.importer.source.SkillSourceStrategyRegistry;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
 import com.dayixia.ai.skill.mapper.AiSkillVersionMapper;
-import com.dayixia.ai.skill.staging.service.SkillStagingService;
 import com.dayixia.ai.skill.staging.domain.StagedSource;
+import com.dayixia.ai.skill.staging.service.SkillStagingService;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.exception.BusinessException;

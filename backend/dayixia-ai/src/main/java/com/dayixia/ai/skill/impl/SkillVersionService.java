@@ -20,12 +20,12 @@ import com.dayixia.ai.skill.mapper.AiSkillMapper;
 import com.dayixia.ai.skill.mapper.AiSkillVersionMapper;
 import com.dayixia.ai.skill.service.SkillVersionDiffService;
 import com.dayixia.ai.skill.storage.ResourceSkillStorage;
-import com.dayixia.ai.support.archive.exception.ArchiveException;
-import com.dayixia.ai.support.archive.util.ArchivePaths;
 import com.dayixia.ai.skill.support.SkillDigest;
 import com.dayixia.ai.skill.support.SkillLockTemplate;
 import com.dayixia.ai.skill.support.SkillMetadataCodec;
 import com.dayixia.ai.skill.support.SkillStorageCleaner;
+import com.dayixia.ai.support.archive.exception.ArchiveException;
+import com.dayixia.ai.support.archive.util.ArchivePaths;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageParams;
 import com.dayixia.common.PageResult;
@@ -65,6 +65,45 @@ public class SkillVersionService implements SkillVersionQuery {
     private final SkillVersionProperties properties;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionHelper transactionHelper;
+
+    private static SkillVersionStatus statusOf(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        SkillVersionStatus parsed = SkillVersionStatus.ofCode(status.trim());
+        if (parsed == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
+        }
+        return parsed;
+    }
+
+    private static boolean sameContent(AiSkillVersion first, AiSkillVersion second) {
+        return Objects.equals(first.getPackageDigest(), second.getPackageDigest())
+                && Objects.equals(first.getDescriptionSnapshot(), second.getDescriptionSnapshot())
+                && Objects.equals(first.getWhenToUseSnapshot(), second.getWhenToUseSnapshot())
+                && Objects.equals(first.getMetadataSnapshot(), second.getMetadataSnapshot());
+    }
+
+    private static String normalizeResourcePath(String path) {
+        String normalized = path == null ? "" : path.startsWith("/") ? path.substring(1) : path;
+        try {
+            return ArchivePaths.requireSafeEntryPath(normalized, MAX_RESOURCE_PATH_LENGTH);
+        } catch (ArchiveException e) {
+            throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, e, path == null ? "" : path);
+        }
+    }
+
+    private static Long valueOrZero(Long value) {
+        return value == null ? 0L : value;
+    }
+
+    private static Map<String, String> packageFiles(SkillPackage pkg) {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put(ENTRY_FILE, pkg.content());
+        pkg.files().stream().sorted(Comparator.comparing(SkillFileContent::path))
+                .forEach(file -> files.put(file.path(), file.content()));
+        return files;
+    }
 
     /**
      * 分页查询技能版本。
@@ -134,8 +173,8 @@ public class SkillVersionService implements SkillVersionQuery {
     /**
      * 比较目标版本与基准版本。
      *
-     * @param skillId      技能 ID
-     * @param versionId    目标版本 ID
+     * @param skillId       技能 ID
+     * @param versionId     目标版本 ID
      * @param baseVersionId 基准版本 ID；为空时按目标版本的基础版本解析
      * @return 版本差异
      */
@@ -167,7 +206,7 @@ public class SkillVersionService implements SkillVersionQuery {
      * @return 编辑版本详情
      */
     public SkillVersionDetailVO ensureEditVersion(Long skillId, Long baseVersionId, boolean overwrite,
-                                                   Long operatorId) {
+                                                  Long operatorId) {
         return lockTemplate.executeInNewTransaction(skillId, () -> {
             AiSkill skill = requireSkill(skillId);
             AiSkillVersion edit = versionMapper.selectEditBySkill(skillId);
@@ -368,7 +407,7 @@ public class SkillVersionService implements SkillVersionQuery {
      * @return 写入结果
      */
     public SkillWriteResult writeImportedPackage(SkillPackage pkg, SkillSourcePayload source, String sourcePath,
-                                                  boolean overwrite, Long operatorId) {
+                                                 boolean overwrite, Long operatorId) {
         String name = pkg.frontmatter().name();
         AiSkill existing = skillMapper.selectByName(name);
         if (existing != null && !overwrite) {
@@ -520,7 +559,7 @@ public class SkillVersionService implements SkillVersionQuery {
     }
 
     private SkillWriteResult createSkillWithEdit(SkillPackage pkg, SkillSourcePayload source, String sourcePath,
-                                                  String digest, StoredPackage stored, Long operatorId) {
+                                                 String digest, StoredPackage stored, Long operatorId) {
         return transactionHelper.executeInNewTransaction(() -> {
             AiSkill skill = converter.toUnpublishedSkill(pkg);
             try {
@@ -574,7 +613,7 @@ public class SkillVersionService implements SkillVersionQuery {
     }
 
     private SkillVersionDetailVO replaceEditWithVersion(AiSkill skill, AiSkillVersion edit, AiSkillVersion base,
-                                                         Long operatorId) {
+                                                        Long operatorId) {
         SkillVersionDefinition definition = definition(skill, base);
         Map<String, String> files = new LinkedHashMap<>();
         files.put(ENTRY_FILE, definition.entryContent());
@@ -738,45 +777,6 @@ public class SkillVersionService implements SkillVersionQuery {
         }
         AiSkillVersion version = versionMapper.selectById(versionId);
         return version != null && version.getPublishStatus() == SkillVersionStatus.PUBLISHED ? version : null;
-    }
-
-    private static SkillVersionStatus statusOf(String status) {
-        if (status == null || status.isBlank()) {
-            return null;
-        }
-        SkillVersionStatus parsed = SkillVersionStatus.ofCode(status.trim());
-        if (parsed == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
-        }
-        return parsed;
-    }
-
-    private static boolean sameContent(AiSkillVersion first, AiSkillVersion second) {
-        return Objects.equals(first.getPackageDigest(), second.getPackageDigest())
-                && Objects.equals(first.getDescriptionSnapshot(), second.getDescriptionSnapshot())
-                && Objects.equals(first.getWhenToUseSnapshot(), second.getWhenToUseSnapshot())
-                && Objects.equals(first.getMetadataSnapshot(), second.getMetadataSnapshot());
-    }
-
-    private static String normalizeResourcePath(String path) {
-        String normalized = path == null ? "" : path.startsWith("/") ? path.substring(1) : path;
-        try {
-            return ArchivePaths.requireSafeEntryPath(normalized, MAX_RESOURCE_PATH_LENGTH);
-        } catch (ArchiveException e) {
-            throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, e, path == null ? "" : path);
-        }
-    }
-
-    private static Long valueOrZero(Long value) {
-        return value == null ? 0L : value;
-    }
-
-    private static Map<String, String> packageFiles(SkillPackage pkg) {
-        Map<String, String> files = new LinkedHashMap<>();
-        files.put(ENTRY_FILE, pkg.content());
-        pkg.files().stream().sorted(Comparator.comparing(SkillFileContent::path))
-                .forEach(file -> files.put(file.path(), file.content()));
-        return files;
     }
 
     private void insertFiles(Long skillId, Long versionId, List<SkillFileContent> files) {

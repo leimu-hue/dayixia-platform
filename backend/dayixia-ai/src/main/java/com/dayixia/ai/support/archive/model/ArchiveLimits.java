@@ -7,17 +7,17 @@ import java.util.Locale;
 /**
  * 归档下载、解压和网络访问限制。
  *
- * @param maxZipBytes         压缩包最大字节数
- * @param maxExtractedBytes   解压后最大总字节数
- * @param maxFiles            最大文件数
- * @param maxSingleFileBytes  单个文件最大字节数
- * @param connectTimeout      连接超时时间
- * @param readTimeout         读取超时时间
- * @param totalTimeout        单次操作总超时时间
- * @param maxRedirects        最大重定向次数
- * @param allowedHosts        允许访问的主机名
- * @param allowLocalAddress   是否允许访问本地地址
- * @param userAgent           请求使用的 User-Agent
+ * @param maxZipBytes        压缩包最大字节数
+ * @param maxExtractedBytes  解压后最大总字节数
+ * @param maxFiles           最大文件数
+ * @param maxSingleFileBytes 单个文件最大字节数
+ * @param connectTimeout     连接超时时间
+ * @param readTimeout        读取超时时间
+ * @param totalTimeout       单次操作总超时时间
+ * @param maxRedirects       最大重定向次数
+ * @param allowedHosts       允许访问的主机名
+ * @param allowLocalAddress  是否允许访问本地地址
+ * @param userAgent          请求使用的 User-Agent
  */
 public record ArchiveLimits(
         long maxZipBytes,

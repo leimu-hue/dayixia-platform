@@ -15,8 +15,10 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class SkillStorageCleanerTest {
 
-    @Mock private ResourceSkillStorage storage;
-    @Mock private TransactionHelper transactionHelper;
+    @Mock
+    private ResourceSkillStorage storage;
+    @Mock
+    private TransactionHelper transactionHelper;
 
     private SkillStorageCleaner cleaner;
 

@@ -1,12 +1,12 @@
 package com.dayixia.ai.skill.service;
 
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
+import com.dayixia.ai.skill.api.model.SkillVO;
 import com.dayixia.ai.skill.domain.SkillFrontmatter;
 import com.dayixia.ai.skill.domain.SkillPackage;
 import com.dayixia.ai.skill.domain.SkillSourcePayload;
 import com.dayixia.ai.skill.domain.SkillWriteResult;
 import com.dayixia.ai.skill.impl.SkillVersionService;
-import com.dayixia.ai.skill.api.model.SkillVO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;

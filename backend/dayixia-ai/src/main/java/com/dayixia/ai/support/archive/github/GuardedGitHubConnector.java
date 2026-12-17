@@ -26,6 +26,14 @@ final class GuardedGitHubConnector implements GitHubConnector {
         this.validateUrl = validateUrl;
     }
 
+    private static int timeoutMillis(Duration duration) {
+        long maxTimeout = Integer.MAX_VALUE;
+        if (duration.compareTo(Duration.ofMillis(maxTimeout)) >= 0) {
+            return Integer.MAX_VALUE;
+        }
+        return (int) Math.max(1, duration.toMillis());
+    }
+
     @Override
     public GitHubConnectorResponse send(GitHubConnectorRequest request) throws IOException {
         validateUrl.accept(URI.create(request.url().toString()));
@@ -47,14 +55,6 @@ final class GuardedGitHubConnector implements GitHubConnector {
             connection.disconnect();
             throw e;
         }
-    }
-
-    private static int timeoutMillis(Duration duration) {
-        long maxTimeout = Integer.MAX_VALUE;
-        if (duration.compareTo(Duration.ofMillis(maxTimeout)) >= 0) {
-            return Integer.MAX_VALUE;
-        }
-        return (int) Math.max(1, duration.toMillis());
     }
 
     private static final class Response extends GitHubConnectorResponse {

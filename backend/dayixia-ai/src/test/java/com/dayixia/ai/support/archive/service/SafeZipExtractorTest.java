@@ -8,7 +8,6 @@ import com.dayixia.ai.support.archive.util.ArchivePaths;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,13 +24,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class SafeZipExtractorTest {
 
-    @TempDir
-    Path tempDir;
-
     private final SafeZipExtractor extractor = new SafeZipExtractor();
     private final ArchiveLimits limits = new ArchiveLimits(1024 * 1024, 1024 * 1024, 10, 1024,
             Duration.ofSeconds(1), Duration.ofSeconds(1), Duration.ofSeconds(2), 2,
             List.of("github.com"), true, "test-agent");
+    @TempDir
+    Path tempDir;
+
+    private static void add(ZipOutputStream output, String name, String content) throws IOException {
+        output.putNextEntry(new ZipEntry(name));
+        output.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        output.closeEntry();
+    }
 
     @Test
     void extract_stripsUniqueRootAndCountsActualBytes() throws IOException {
@@ -104,11 +108,5 @@ class SafeZipExtractorTest {
             add(output, entryName, content);
         }
         return zip;
-    }
-
-    private static void add(ZipOutputStream output, String name, String content) throws IOException {
-        output.putNextEntry(new ZipEntry(name));
-        output.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        output.closeEntry();
     }
 }

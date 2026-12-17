@@ -34,9 +34,11 @@ CREATE INDEX idx_ai_skill_version_skill_revision ON ai_skill_version (skill_id, 
 CREATE INDEX idx_ai_skill_version_skill_status_deleted_revision
     ON ai_skill_version (skill_id, publish_status, is_deleted, revision);
 
-ALTER TABLE ai_skill ADD COLUMN current_version_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_skill
+    ADD COLUMN current_version_id INTEGER NOT NULL DEFAULT 0;
 DROP INDEX uk_ai_skill_resource_id;
-ALTER TABLE ai_skill_file ADD COLUMN version_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_skill_file
+    ADD COLUMN version_id INTEGER NOT NULL DEFAULT 0;
 DROP INDEX uk_ai_skill_file_skill_path;
 
 INSERT INTO ai_skill_version (skill_id, revision, resource_id, package_digest,
@@ -46,28 +48,48 @@ INSERT INTO ai_skill_version (skill_id, revision, resource_id, package_digest,
                               publish_status, base_version_id, published_time, published_user_id,
                               publish_note, create_time, update_time, create_user_id, update_user_id,
                               is_deleted)
-SELECT s.id, s.revision, s.resource_id, s.package_digest,
-       s.description, s.when_to_use, s.metadata,
-       s.entry_size, s.entry_sha256, s.file_count, s.total_size,
-       s.source_type, s.source_url, s.source_ref, s.source_path,
-       'PUBLISHED', 0, s.create_time, s.create_user_id,
-       '', s.create_time, s.update_time, s.create_user_id, s.update_user_id, 0
+SELECT s.id,
+       s.revision,
+       s.resource_id,
+       s.package_digest,
+       s.description,
+       s.when_to_use,
+       s.metadata,
+       s.entry_size,
+       s.entry_sha256,
+       s.file_count,
+       s.total_size,
+       s.source_type,
+       s.source_url,
+       s.source_ref,
+       s.source_path,
+       'PUBLISHED',
+       0,
+       s.create_time,
+       s.create_user_id,
+       '',
+       s.create_time,
+       s.update_time,
+       s.create_user_id,
+       s.update_user_id,
+       0
 FROM ai_skill s
 WHERE s.is_deleted = 0;
 
 UPDATE ai_skill
-SET current_version_id = (
-    SELECT v.id FROM ai_skill_version v
-    WHERE v.skill_id = ai_skill.id AND v.revision = ai_skill.revision
-)
+SET current_version_id = (SELECT v.id
+                          FROM ai_skill_version v
+                          WHERE v.skill_id = ai_skill.id
+                            AND v.revision = ai_skill.revision)
 WHERE is_deleted = 0;
 
 UPDATE ai_skill_file
-SET version_id = COALESCE((
-    SELECT v.id FROM ai_skill_version v
-    WHERE v.skill_id = ai_skill_file.skill_id
-), 0);
+SET version_id = COALESCE((SELECT v.id
+                           FROM ai_skill_version v
+                           WHERE v.skill_id = ai_skill_file.skill_id), 0);
 
-DELETE FROM ai_skill_file WHERE version_id = 0;
+DELETE
+FROM ai_skill_file
+WHERE version_id = 0;
 CREATE UNIQUE INDEX uk_ai_skill_file_version_path ON ai_skill_file (version_id, path);
 CREATE INDEX idx_ai_skill_file_skill_id ON ai_skill_file (skill_id);

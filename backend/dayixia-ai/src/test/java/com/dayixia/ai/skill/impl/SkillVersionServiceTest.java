@@ -1,5 +1,8 @@
 package com.dayixia.ai.skill.impl;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.dayixia.ai.skill.api.SkillPinQuery;
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
 import com.dayixia.ai.skill.api.enums.SkillVersionStatus;
@@ -8,26 +11,23 @@ import com.dayixia.ai.skill.converter.SkillConverter;
 import com.dayixia.ai.skill.converter.SkillConverterImpl;
 import com.dayixia.ai.skill.converter.SkillVersionConverter;
 import com.dayixia.ai.skill.converter.SkillVersionConverterImpl;
+import com.dayixia.ai.skill.domain.StoredPackage;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillVersion;
-import com.dayixia.ai.skill.domain.StoredPackage;
 import com.dayixia.ai.skill.importer.SkillPackageReader;
 import com.dayixia.ai.skill.mapper.AiSkillFileMapper;
 import com.dayixia.ai.skill.mapper.AiSkillMapper;
 import com.dayixia.ai.skill.mapper.AiSkillVersionMapper;
+import com.dayixia.ai.skill.service.SkillVersionDiffService;
 import com.dayixia.ai.skill.storage.ResourceSkillStorage;
 import com.dayixia.ai.skill.support.SkillLockTemplate;
 import com.dayixia.ai.skill.support.SkillMetadataCodec;
 import com.dayixia.ai.skill.support.SkillStorageCleaner;
 import com.dayixia.ai.support.ExtParamsCodec;
-import com.dayixia.ai.skill.service.SkillVersionDiffService;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.common.tx.TransactionHelper;
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.baomidou.mybatisplus.core.conditions.Wrapper;
-import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,19 +53,65 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class SkillVersionServiceTest {
 
-    @Mock private AiSkillMapper skillMapper;
-    @Mock private AiSkillVersionMapper versionMapper;
-    @Mock private AiSkillFileMapper fileMapper;
-    @Mock private ResourceSkillStorage storage;
-    @Mock private SkillStorageCleaner storageCleaner;
-    @Mock private SkillLockTemplate lockTemplate;
-    @Mock private SkillPinQuery skillPinQuery;
-    @Mock private SkillMetadataCodec metadataCodec;
-    @Mock private SkillVersionDiffService diffService;
-    @Mock private ApplicationEventPublisher eventPublisher;
-    @Mock private TransactionHelper transactionHelper;
+    @Mock
+    private AiSkillMapper skillMapper;
+    @Mock
+    private AiSkillVersionMapper versionMapper;
+    @Mock
+    private AiSkillFileMapper fileMapper;
+    @Mock
+    private ResourceSkillStorage storage;
+    @Mock
+    private SkillStorageCleaner storageCleaner;
+    @Mock
+    private SkillLockTemplate lockTemplate;
+    @Mock
+    private SkillPinQuery skillPinQuery;
+    @Mock
+    private SkillMetadataCodec metadataCodec;
+    @Mock
+    private SkillVersionDiffService diffService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private TransactionHelper transactionHelper;
 
     private SkillVersionService service;
+
+    private static AiSkill skill(Long currentVersionId) {
+        AiSkill skill = new AiSkill();
+        skill.setId(1L);
+        skill.setName("sample-skill");
+        skill.setStatus(EnabledStatus.ENABLED);
+        skill.setCurrentVersionId(currentVersionId);
+        return skill;
+    }
+
+    private static AiSkillVersion version(Long id, int revision, SkillVersionStatus status,
+                                          String digest, String description) {
+        AiSkillVersion version = new AiSkillVersion();
+        version.setId(id);
+        version.setSkillId(1L);
+        version.setRevision(revision);
+        version.setResourceId(id);
+        version.setPackageDigest(digest);
+        version.setDescriptionSnapshot(description);
+        version.setWhenToUseSnapshot("");
+        version.setMetadataSnapshot("{}");
+        version.setEntrySize(4);
+        version.setEntrySha256("sha");
+        version.setFileCount(0);
+        version.setTotalSize(4);
+        version.setSourceType(SkillSourceType.UPLOAD);
+        version.setSourceUrl("");
+        version.setSourceRef("");
+        version.setSourcePath("");
+        version.setPublishStatus(status);
+        version.setBaseVersionId(0L);
+        version.setPublishNote("");
+        version.setDeleted(0);
+        return version;
+    }
 
     @BeforeEach
     void setUp() {
@@ -172,40 +218,5 @@ class SkillVersionServiceTest {
         assertThat(saved.getValue().getResourceId()).isEqualTo(20L);
         assertThat(saved.getValue().getBaseVersionId()).isEqualTo(10L);
         verify(storageCleaner, never()).requestDelete(10L);
-    }
-
-    private static AiSkill skill(Long currentVersionId) {
-        AiSkill skill = new AiSkill();
-        skill.setId(1L);
-        skill.setName("sample-skill");
-        skill.setStatus(EnabledStatus.ENABLED);
-        skill.setCurrentVersionId(currentVersionId);
-        return skill;
-    }
-
-    private static AiSkillVersion version(Long id, int revision, SkillVersionStatus status,
-                                          String digest, String description) {
-        AiSkillVersion version = new AiSkillVersion();
-        version.setId(id);
-        version.setSkillId(1L);
-        version.setRevision(revision);
-        version.setResourceId(id);
-        version.setPackageDigest(digest);
-        version.setDescriptionSnapshot(description);
-        version.setWhenToUseSnapshot("");
-        version.setMetadataSnapshot("{}");
-        version.setEntrySize(4);
-        version.setEntrySha256("sha");
-        version.setFileCount(0);
-        version.setTotalSize(4);
-        version.setSourceType(SkillSourceType.UPLOAD);
-        version.setSourceUrl("");
-        version.setSourceRef("");
-        version.setSourcePath("");
-        version.setPublishStatus(status);
-        version.setBaseVersionId(0L);
-        version.setPublishNote("");
-        version.setDeleted(0);
-        return version;
     }
 }

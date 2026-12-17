@@ -30,10 +30,14 @@ import static org.mockito.Mockito.*;
  */
 class LockedTransactionTemplateTest {
 
-    @Mock private CacheLock cacheLock;
-    @Mock private PlatformTransactionManager transactionManager;
-    @Mock private LockHandle handle;
-    @Mock private TransactionStatus transactionStatus;
+    @Mock
+    private CacheLock cacheLock;
+    @Mock
+    private PlatformTransactionManager transactionManager;
+    @Mock
+    private LockHandle handle;
+    @Mock
+    private TransactionStatus transactionStatus;
 
     private LockedTransactionTemplate template;
 

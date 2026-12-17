@@ -40,6 +40,14 @@ public class SkillCatalogService implements SkillCatalog, SkillAvailabilityCheck
     private final SkillContentRenderer renderer;
     private final SkillVersionConverter converter;
 
+    private static String normalizeResourcePath(String path) {
+        try {
+            return ArchivePaths.requireSafeEntryPath(path, MAX_RESOURCE_PATH_LENGTH);
+        } catch (ArchiveException e) {
+            throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, e, path == null ? "" : path);
+        }
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<SkillCatalogItemVO> listEnabled(Collection<String> mountedNames) {
@@ -130,13 +138,5 @@ public class SkillCatalogService implements SkillCatalog, SkillAvailabilityCheck
 
     private List<AiSkillFile> files(Long skillId, List<SkillVersionFileVO> source) {
         return source.stream().map(file -> converter.toSkillFile(skillId, file)).toList();
-    }
-
-    private static String normalizeResourcePath(String path) {
-        try {
-            return ArchivePaths.requireSafeEntryPath(path, MAX_RESOURCE_PATH_LENGTH);
-        } catch (ArchiveException e) {
-            throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, e, path == null ? "" : path);
-        }
     }
 }

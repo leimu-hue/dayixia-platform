@@ -22,7 +22,7 @@ import static org.mockito.Mockito.*;
 class ResourceFileStorageTest {
 
     private static final long RESOURCE_ID = 42L;
-
+    private static final byte[] PNG_CONTENT = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2};
     private ResourceStore resourceStore;
     private ResourceFileStorage fileStorage;
     private byte[] stored;
@@ -41,8 +41,6 @@ class ResourceFileStorageTest {
                 .thenReturn(new ResourceMetadata("image/png", 11L));
         when(resourceStore.openRead(RESOURCE_ID)).thenAnswer(invocation -> new ByteArrayInputStream(stored));
     }
-
-    private static final byte[] PNG_CONTENT = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2};
 
     @Test
     void storeAvatar_returnsResourceIdAndUsesConfiguredLocation() {

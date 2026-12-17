@@ -16,7 +16,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.OptionalLong;
 
 /**
@@ -29,6 +28,16 @@ public class ZipballDownloader {
     private static final int REDIRECT_MAX = 399;
     private static final int OK = 200;
     private final ArchiveUrlValidator urlValidator = new ArchiveUrlValidator();
+
+    private static boolean containsTimeout(Throwable throwable) {
+        for (Throwable cause = throwable; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.net.SocketTimeoutException
+                    || cause instanceof java.net.http.HttpTimeoutException) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public ArchiveDownloadResult download(URI uri, OutputStream target, ArchiveLimits limits) {
         URI current = uri;
@@ -82,7 +91,7 @@ public class ZipballDownloader {
     }
 
     public ArchiveDownloadResult downloadGitHub(GitHub github, String owner, String repository, String ref,
-                                         OutputStream target, ArchiveLimits limits) {
+                                                OutputStream target, ArchiveLimits limits) {
         try {
             GHRepository repo = github.getRepository(owner + "/" + repository);
             String resolvedRef = ref == null || ref.isBlank() ? repo.getDefaultBranch() : ref;
@@ -103,15 +112,5 @@ public class ZipballDownloader {
             }
             throw new ArchiveException(Kind.FAILED, "GitHub download failed", e);
         }
-    }
-
-    private static boolean containsTimeout(Throwable throwable) {
-        for (Throwable cause = throwable; cause != null; cause = cause.getCause()) {
-            if (cause instanceof java.net.SocketTimeoutException
-                    || cause instanceof java.net.http.HttpTimeoutException) {
-                return true;
-            }
-        }
-        return false;
     }
 }

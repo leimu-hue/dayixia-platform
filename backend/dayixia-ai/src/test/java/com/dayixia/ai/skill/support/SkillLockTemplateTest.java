@@ -23,7 +23,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class SkillLockTemplateTest {
 
-    @Mock private LockedTransactionTemplate lockedTransactionTemplate;
+    @Mock
+    private LockedTransactionTemplate lockedTransactionTemplate;
 
     private SkillLockTemplate template;
 

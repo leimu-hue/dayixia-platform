@@ -1,11 +1,11 @@
 package com.dayixia.fileresource.impl.cleanup;
 
+import com.dayixia.common.tx.TransactionHelper;
 import com.dayixia.fileresource.api.ResourceCleanupRunner;
 import com.dayixia.fileresource.config.FileResourceProperties;
 import com.dayixia.fileresource.entity.FileResource;
 import com.dayixia.fileresource.impl.storage.ResourceBackend;
 import com.dayixia.fileresource.mapper.FileResourceMapper;
-import com.dayixia.common.tx.TransactionHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

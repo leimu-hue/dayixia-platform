@@ -172,38 +172,128 @@ CREATE UNIQUE INDEX uk_ai_skill_file_skill_path ON ai_skill_file (skill_id, path
 
 CREATE TABLE IF NOT EXISTS ai_agent
 (
-    id                  INTEGER PRIMARY KEY AUTOINCREMENT,                      -- 主键ID
-    name                TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,             -- 智能体名称，未删除记录内唯一
-    description         TEXT    NOT NULL DEFAULT '',                           -- 简介
-    icon                TEXT    NOT NULL DEFAULT '',                           -- 图标key或emoji
-    system_prompt       TEXT    NOT NULL,                                      -- 系统提示词
-    welcome_message     TEXT    NOT NULL DEFAULT '',                           -- 欢迎语
-    suggested_questions TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(suggested_questions)), -- 推荐问题JSON数组
-    status              INTEGER NOT NULL DEFAULT 1,                            -- 状态：0-停用，1-启用
-    sort                INTEGER NOT NULL DEFAULT 0,                            -- 排序值，升序
-    create_time         TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')), -- 创建时间
-    update_time         TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')), -- 更新时间
-    create_user_id      INTEGER NOT NULL DEFAULT 0,                            -- 创建人ID
-    update_user_id      INTEGER NOT NULL DEFAULT 0,                            -- 更新人ID
-    is_deleted          INTEGER NOT NULL DEFAULT 0                             -- 软删除标记：0-未删除，1-已删除
-);
+    id
+    INTEGER
+    PRIMARY
+    KEY
+    AUTOINCREMENT, -- 主键ID
+    name
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    ''
+    COLLATE
+    NOCASE,        -- 智能体名称，未删除记录内唯一
+    description
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    '',            -- 简介
+    icon
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    '',            -- 图标key或emoji
+    system_prompt
+    TEXT
+    NOT
+    NULL,          -- 系统提示词
+    welcome_message
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    '',            -- 欢迎语
+    suggested_questions
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    '[]'
+    CHECK (
+    json_valid
+(
+    suggested_questions
+)), -- 推荐问题JSON数组
+    status INTEGER NOT NULL DEFAULT 1, -- 状态：0-停用，1-启用
+    sort INTEGER NOT NULL DEFAULT 0, -- 排序值，升序
+    create_time TEXT NOT NULL DEFAULT
+(
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 创建时间
+    update_time TEXT NOT NULL DEFAULT
+(
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 更新时间
+    create_user_id INTEGER NOT NULL DEFAULT 0, -- 创建人ID
+    update_user_id INTEGER NOT NULL DEFAULT 0, -- 更新人ID
+    is_deleted INTEGER NOT NULL DEFAULT 0 -- 软删除标记：0-未删除，1-已删除
+    );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_agent_active_name ON ai_agent (name) WHERE is_deleted = 0;
 CREATE INDEX IF NOT EXISTS idx_ai_agent_status_sort ON ai_agent (status, sort, name);
 
 CREATE TABLE IF NOT EXISTS ai_agent_model
 (
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,                        -- 主键ID
-    agent_id         INTEGER NOT NULL DEFAULT 0,                               -- 智能体ID
-    model_id         INTEGER NOT NULL DEFAULT 0,                               -- 模型ID
-    is_default       INTEGER NOT NULL DEFAULT 0,                               -- 是否默认模型：0-否，1-是
-    sort             INTEGER NOT NULL DEFAULT 0,                               -- 展示顺序，升序
-    create_time      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),  -- 创建时间
-    update_time      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),  -- 更新时间
-    create_user_id   INTEGER NOT NULL DEFAULT 0,                               -- 创建人ID
-    update_user_id   INTEGER NOT NULL DEFAULT 0,                               -- 更新人ID
-    is_deleted       INTEGER NOT NULL DEFAULT 0                                -- 软删除标记：0-未删除，1-已删除
-);
+    id
+    INTEGER
+    PRIMARY
+    KEY
+    AUTOINCREMENT, -- 主键ID
+    agent_id
+    INTEGER
+    NOT
+    NULL
+    DEFAULT
+    0,             -- 智能体ID
+    model_id
+    INTEGER
+    NOT
+    NULL
+    DEFAULT
+    0,             -- 模型ID
+    is_default
+    INTEGER
+    NOT
+    NULL
+    DEFAULT
+    0,             -- 是否默认模型：0-否，1-是
+    sort
+    INTEGER
+    NOT
+    NULL
+    DEFAULT
+    0,             -- 展示顺序，升序
+    create_time
+    TEXT
+    NOT
+    NULL
+    DEFAULT (
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 创建时间
+    update_time TEXT NOT NULL DEFAULT
+(
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 更新时间
+    create_user_id INTEGER NOT NULL DEFAULT 0, -- 创建人ID
+    update_user_id INTEGER NOT NULL DEFAULT 0, -- 更新人ID
+    is_deleted INTEGER NOT NULL DEFAULT 0 -- 软删除标记：0-未删除，1-已删除
+    );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_agent_model_agent_active_model
     ON ai_agent_model (agent_id, model_id) WHERE is_deleted = 0;
@@ -214,16 +304,50 @@ CREATE INDEX IF NOT EXISTS idx_ai_agent_model_model_id ON ai_agent_model (model_
 
 CREATE TABLE IF NOT EXISTS ai_agent_skill
 (
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,                        -- 主键ID
-    agent_id         INTEGER NOT NULL DEFAULT 0,                               -- 智能体ID
-    skill_id         INTEGER NOT NULL DEFAULT 0,                               -- 技能ID
-    skill_name       TEXT    NOT NULL DEFAULT '',                              -- 挂载时的技能名称快照
-    create_time      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),  -- 创建时间
-    update_time      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),  -- 更新时间
-    create_user_id   INTEGER NOT NULL DEFAULT 0,                               -- 创建人ID
-    update_user_id   INTEGER NOT NULL DEFAULT 0,                               -- 更新人ID
-    is_deleted       INTEGER NOT NULL DEFAULT 0                                -- 软删除标记：0-未删除，1-已删除
-);
+    id
+    INTEGER
+    PRIMARY
+    KEY
+    AUTOINCREMENT, -- 主键ID
+    agent_id
+    INTEGER
+    NOT
+    NULL
+    DEFAULT
+    0,             -- 智能体ID
+    skill_id
+    INTEGER
+    NOT
+    NULL
+    DEFAULT
+    0,             -- 技能ID
+    skill_name
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    '',            -- 挂载时的技能名称快照
+    create_time
+    TEXT
+    NOT
+    NULL
+    DEFAULT (
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 创建时间
+    update_time TEXT NOT NULL DEFAULT
+(
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 更新时间
+    create_user_id INTEGER NOT NULL DEFAULT 0, -- 创建人ID
+    update_user_id INTEGER NOT NULL DEFAULT 0, -- 更新人ID
+    is_deleted INTEGER NOT NULL DEFAULT 0 -- 软删除标记：0-未删除，1-已删除
+    );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_agent_skill_agent_active_skill
     ON ai_agent_skill (agent_id, skill_id) WHERE is_deleted = 0;
@@ -232,15 +356,44 @@ CREATE INDEX IF NOT EXISTS idx_ai_agent_skill_skill_id ON ai_agent_skill (skill_
 
 CREATE TABLE IF NOT EXISTS ai_agent_tool
 (
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,                        -- 主键ID
-    agent_id         INTEGER NOT NULL DEFAULT 0,                               -- 智能体ID
-    tool_key         TEXT    NOT NULL DEFAULT '',                              -- 工具key，如READ_FILE
-    create_time      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),  -- 创建时间
-    update_time      TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),  -- 更新时间
-    create_user_id   INTEGER NOT NULL DEFAULT 0,                               -- 创建人ID
-    update_user_id   INTEGER NOT NULL DEFAULT 0,                               -- 更新人ID
-    is_deleted       INTEGER NOT NULL DEFAULT 0                                -- 软删除标记：0-未删除，1-已删除
-);
+    id
+    INTEGER
+    PRIMARY
+    KEY
+    AUTOINCREMENT, -- 主键ID
+    agent_id
+    INTEGER
+    NOT
+    NULL
+    DEFAULT
+    0,             -- 智能体ID
+    tool_key
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    '',            -- 工具key，如READ_FILE
+    create_time
+    TEXT
+    NOT
+    NULL
+    DEFAULT (
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 创建时间
+    update_time TEXT NOT NULL DEFAULT
+(
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 更新时间
+    create_user_id INTEGER NOT NULL DEFAULT 0, -- 创建人ID
+    update_user_id INTEGER NOT NULL DEFAULT 0, -- 更新人ID
+    is_deleted INTEGER NOT NULL DEFAULT 0 -- 软删除标记：0-未删除，1-已删除
+    );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_agent_tool_agent_active_key
     ON ai_agent_tool (agent_id, tool_key) WHERE is_deleted = 0;
@@ -248,15 +401,44 @@ CREATE INDEX IF NOT EXISTS idx_ai_agent_tool_agent_id ON ai_agent_tool (agent_id
 
 CREATE TABLE IF NOT EXISTS ai_agent_binding
 (
-    id                 INTEGER PRIMARY KEY AUTOINCREMENT,                      -- 主键ID
-    agent_id           INTEGER NOT NULL DEFAULT 0,                             -- 智能体ID
-    channel_account_id INTEGER NOT NULL DEFAULT 0,                             -- 渠道账号ID
-    create_time        TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')), -- 创建时间
-    update_time        TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')), -- 更新时间
-    create_user_id     INTEGER NOT NULL DEFAULT 0,                             -- 创建人ID
-    update_user_id     INTEGER NOT NULL DEFAULT 0,                             -- 更新人ID
-    is_deleted         INTEGER NOT NULL DEFAULT 0                              -- 软删除标记：0-未删除，1-已删除
-);
+    id
+    INTEGER
+    PRIMARY
+    KEY
+    AUTOINCREMENT, -- 主键ID
+    agent_id
+    INTEGER
+    NOT
+    NULL
+    DEFAULT
+    0,             -- 智能体ID
+    channel_account_id
+    INTEGER
+    NOT
+    NULL
+    DEFAULT
+    0,             -- 渠道账号ID
+    create_time
+    TEXT
+    NOT
+    NULL
+    DEFAULT (
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 创建时间
+    update_time TEXT NOT NULL DEFAULT
+(
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 更新时间
+    create_user_id INTEGER NOT NULL DEFAULT 0, -- 创建人ID
+    update_user_id INTEGER NOT NULL DEFAULT 0, -- 更新人ID
+    is_deleted INTEGER NOT NULL DEFAULT 0 -- 软删除标记：0-未删除，1-已删除
+    );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_agent_binding_active_channel
     ON ai_agent_binding (channel_account_id) WHERE is_deleted = 0;
@@ -270,20 +452,73 @@ CREATE INDEX IF NOT EXISTS idx_ai_agent_binding_channel_account_id ON ai_agent_b
 
 CREATE TABLE IF NOT EXISTS ai_channel_account
 (
-    id                INTEGER PRIMARY KEY AUTOINCREMENT,                      -- 主键ID
-    channel_type      TEXT    NOT NULL DEFAULT '',                            -- 渠道类型：PLATFORM、QQ
-    account_key       TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,             -- 渠道内账号标识，未删除记录内唯一
-    display_name      TEXT    NOT NULL DEFAULT '',                            -- 展示名称
-    status            INTEGER NOT NULL DEFAULT 1,                             -- 状态：0-停用，1-启用
-    credential_cipher TEXT    NOT NULL DEFAULT '',                            -- 渠道凭证密文；平台账号为空
-    ext_params        TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(ext_params)), -- 渠道扩展参数JSON
-    sort              INTEGER NOT NULL DEFAULT 0,                             -- 展示排序，升序
-    create_time       TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')), -- 创建时间
-    update_time       TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')), -- 更新时间
-    create_user_id    INTEGER NOT NULL DEFAULT 0,                             -- 创建人ID
-    update_user_id    INTEGER NOT NULL DEFAULT 0,                             -- 更新人ID
-    is_deleted        INTEGER NOT NULL DEFAULT 0                              -- 软删除标记：0-未删除，1-已删除
-);
+    id
+    INTEGER
+    PRIMARY
+    KEY
+    AUTOINCREMENT, -- 主键ID
+    channel_type
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    '',            -- 渠道类型：PLATFORM、QQ
+    account_key
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    ''
+    COLLATE
+    NOCASE,        -- 渠道内账号标识，未删除记录内唯一
+    display_name
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    '',            -- 展示名称
+    status
+    INTEGER
+    NOT
+    NULL
+    DEFAULT
+    1,             -- 状态：0-停用，1-启用
+    credential_cipher
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    '',            -- 渠道凭证密文；平台账号为空
+    ext_params
+    TEXT
+    NOT
+    NULL
+    DEFAULT
+    '{}'
+    CHECK (
+    json_valid
+(
+    ext_params
+)), -- 渠道扩展参数JSON
+    sort INTEGER NOT NULL DEFAULT 0, -- 展示排序，升序
+    create_time TEXT NOT NULL DEFAULT
+(
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 创建时间
+    update_time TEXT NOT NULL DEFAULT
+(
+    datetime
+(
+    'now',
+    'localtime'
+)), -- 更新时间
+    create_user_id INTEGER NOT NULL DEFAULT 0, -- 创建人ID
+    update_user_id INTEGER NOT NULL DEFAULT 0, -- 更新人ID
+    is_deleted INTEGER NOT NULL DEFAULT 0 -- 软删除标记：0-未删除，1-已删除
+    );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_ai_channel_account_active_key
     ON ai_channel_account (channel_type, account_key) WHERE is_deleted = 0;
@@ -292,8 +527,13 @@ CREATE INDEX IF NOT EXISTS idx_ai_channel_account_type_status
 
 INSERT INTO ai_channel_account
 (channel_type, account_key, display_name, status, credential_cipher, ext_params, sort)
-SELECT 'PLATFORM', 'platform-default', '平台用户端', 1, '', '{}', 0
-WHERE NOT EXISTS (SELECT 1
+SELECT 'PLATFORM',
+       'platform-default',
+       '平台用户端',
+       1,
+       '',
+       '{}',
+       0 WHERE NOT EXISTS (SELECT 1
                   FROM ai_channel_account
                   WHERE channel_type = 'PLATFORM'
                     AND account_key = 'platform-default'

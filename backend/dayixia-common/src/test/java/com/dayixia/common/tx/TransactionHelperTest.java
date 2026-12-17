@@ -23,8 +23,10 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class TransactionHelperTest {
 
-    @Mock private PlatformTransactionManager transactionManager;
-    @Mock private TransactionStatus transactionStatus;
+    @Mock
+    private PlatformTransactionManager transactionManager;
+    @Mock
+    private TransactionStatus transactionStatus;
 
     private TransactionHelper helper;
 
