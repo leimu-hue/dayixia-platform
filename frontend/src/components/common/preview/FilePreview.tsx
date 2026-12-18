@@ -1,10 +1,16 @@
-import { CodeHighlighter } from '@ant-design/x'
-import { XMarkdown, type ComponentProps, type XMarkdownProps } from '@ant-design/x-markdown'
+// 直接从 MarkdownRenderer 文件引入：包根入口与 MarkdownRenderer 目录入口会顺带拉起
+// 图表/动效等无关模块（lottie、@galacean/effects），只渲染 Markdown 时不需要这些依赖。
+import MarkdownRenderer from '@ant-design/agentic-ui/dist/MarkdownRenderer/MarkdownRenderer.js'
+import type {
+  MarkdownRendererEleProps,
+  MarkdownRendererProps,
+} from '@ant-design/agentic-ui/dist/MarkdownRenderer/types.js'
 import { Flex, Segmented } from 'antd'
 import {
   createElement,
   isValidElement,
-  useEffect,
+  lazy,
+  Suspense,
   useRef,
   useState,
   type MouseEvent,
@@ -12,8 +18,7 @@ import {
 } from 'react'
 
 import styles from '@/components/common/preview/FilePreview.module.css'
-import { splitMarkdownSections } from '@/components/common/preview/markdownSections'
-import { normalizeCodeLang, PreviewKind, resolvePreview } from '@/components/common/preview/previewKind'
+import { PreviewKind, resolvePreview } from '@/components/common/preview/previewKind'
 
 // CSS Modules 的类型是索引签名，配合 noPropertyAccessFromIndexSignature 只能解构取值
 const {
@@ -22,12 +27,7 @@ const {
   markdownPane,
   markdown,
   codePane,
-  codeFile,
-  inlineCode,
-  codeBlock,
-  codeHighlight,
   imagePlaceholder,
-  loadingMore,
 } = styles
 
 /** 「预览 / 源码」两态：只影响 Markdown 与代码类文件，纯文本恒为源码 */
@@ -43,16 +43,20 @@ const MODE_OPTIONS = [
   { label: '源码', value: PreviewMode.Source },
 ]
 
-type HeadingTag = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+const HEADING_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
 
-const HEADING_TAGS: HeadingTag[] = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']
+type HeadingTag = (typeof HEADING_TAGS)[number]
 
-/** 取 props 里的字符串字段：ComponentProps 的索引签名把未声明属性收成了 unknown */
+function isHeadingTag(value: string): value is HeadingTag {
+  return (HEADING_TAGS as readonly string[]).includes(value)
+}
+
+/** 取 props 里的字符串字段：agentic-ui 的 eleRender 把未知属性收进了索引签名 */
 function stringProp(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
-/** 递归取 React 节点的纯文本：标题 id 与代码内容都靠它从节点树里捞原文 */
+/** 递归取 React 节点的纯文本：标题 id 靠它从节点树里捞原文 */
 function textOf(node: ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') {
     return String(node)
@@ -89,134 +93,116 @@ function normalizeAnchor(value: string): string {
   return value.replace(/^-+|-+$/g, '')
 }
 
-function renderHeading(tag: HeadingTag, props: ComponentProps): ReactNode {
-  // 只透传 className：XMarkdown 另外注入的 domNode / streamStatus / lang / block 是解析信息，
-  // 落到标题元素上只会变成非法属性
-  const { children, className } = props
-  const id = headingSlug(textOf(children))
-  return createElement(tag, className ? { id, className } : { id }, children)
-}
+/** agentic-ui 的 eleRender 回调：只接管标题锚点、外链与图片占位，其余走默认渲染 */
+function renderMarkdownElement(props: MarkdownRendererEleProps): ReactNode {
+  const { tagName, children } = props
 
-/** 行内代码与围栏代码块：块级代码走高亮，没有语言标注的围栏退回等宽纯文本 */
-function MarkdownCode({ block, lang, children }: ComponentProps) {
-  if (!block) {
-    return <code className={inlineCode}>{children}</code>
+  if (isHeadingTag(tagName)) {
+    const id = headingSlug(textOf(children))
+    const className = stringProp(props['className'])
+    return createElement(
+      tagName,
+      {
+        id,
+        className,
+        'data-be': 'head',
+        'data-testid': `markdown-heading-${tagName.slice(1)}`,
+      },
+      children,
+    )
   }
-  const code = textOf(children)
-  const prismLang = normalizeCodeLang(stringProp(lang))
-  if (!prismLang) {
-    return <pre className={codeBlock}>{code}</pre>
+
+  if (tagName === 'a') {
+    const href = stringProp(props['href'])
+    const title = stringProp(props['title'])
+    const external = href !== undefined && !href.startsWith('#')
+    return (
+      <a href={href} title={title} {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>
+        {children}
+      </a>
+    )
   }
-  return (
-    // 关闭 PrismLight：它会按语言名在运行时 import 一个裸模块路径，Vite 开发态无法解析，
-    // 控制台会报 Failed to resolve module specifier。整包 Prism 由构建期拆到 vendor-syntax，
-    // 只在打开代码预览时加载。
-    <CodeHighlighter
-      lang={prismLang}
-      header={false}
-      prismLightMode={false}
-      className={codeHighlight}
-    >
-      {code}
-    </CodeHighlighter>
-  )
-}
 
-/** 站外链接新开页并断开 referrer；站内锚点交给外层容器的点击处理 */
-function MarkdownLink(props: ComponentProps) {
-  const { children, href: rawHref, title } = props
-  const href = stringProp(rawHref)
-  const external = href !== undefined && !href.startsWith('#')
-  return (
-    <a href={href} title={title} {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>
-      {children}
-    </a>
-  )
-}
-
-/** 只有绝对地址能直接加载：技能包内的相对路径要走资源接口，本轮不提供图片预览 */
-function MarkdownImage(props: ComponentProps) {
-  const { src: rawSrc, alt: rawAlt } = props
-  const src = stringProp(rawSrc)
-  const alt = stringProp(rawAlt) ?? ''
-  if (src !== undefined && /^https?:\/\//i.test(src)) {
-    return <img src={src} alt={alt} loading="lazy" />
+  if (tagName === 'img') {
+    const src = stringProp(props['src'])
+    const alt = stringProp(props['alt']) ?? ''
+    if (src !== undefined && /^https?:\/\//i.test(src)) {
+      return <img src={src} alt={alt} loading="lazy" />
+    }
+    return <span className={imagePlaceholder}>图片 {alt || src || ''}（技能包内的图片暂不支持内联预览）</span>
   }
-  return <span className={imagePlaceholder}>图片 {alt || src || ''}（技能包内的图片暂不支持内联预览）</span>
+
+  return undefined
 }
 
-/** 模块级常量：组件引用保持稳定，内容不变时不触发重新挂载 */
-const MARKDOWN_COMPONENTS: NonNullable<XMarkdownProps['components']> = {
-  // 默认的 <pre> 只是包装，块级代码由 code 自己渲染 CodeHighlighter，留着会变成 pre 套 pre
-  pre: ({ children }: ComponentProps) => <>{children}</>,
-  code: MarkdownCode,
-  a: MarkdownLink,
-  img: MarkdownImage,
-  ...Object.fromEntries(
-    HEADING_TAGS.map((tag) => [tag, (props: ComponentProps) => renderHeading(tag, props)]),
+/** 模块级常量：引用保持稳定，避免 MarkdownRenderer 每次渲染重建处理器 */
+const MARKDOWN_ELE_RENDER: NonNullable<MarkdownRendererProps['eleRender']> = (props) =>
+  renderMarkdownElement(props)
+
+/** 标准 HTML/SVG 标签白名单：Markdown 里的非标准标签不交给 React 渲染 */
+const STANDARD_HTML_TAGS = new Set([
+  'a', 'abbr', 'address', 'area', 'article', 'aside', 'audio', 'b', 'base', 'bdi', 'bdo', 'big',
+  'blockquote', 'body', 'br', 'button', 'canvas', 'caption', 'cite', 'code', 'col', 'colgroup',
+  'data', 'datalist', 'dd', 'del', 'details', 'dfn', 'dialog', 'div', 'dl', 'dt', 'em', 'embed',
+  'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head',
+  'header', 'hgroup', 'hr', 'html', 'i', 'iframe', 'img', 'input', 'ins', 'kbd', 'label', 'legend',
+  'li', 'link', 'main', 'map', 'mark', 'menu', 'meta', 'meter', 'nav', 'noscript', 'object', 'ol',
+  'optgroup', 'option', 'output', 'p', 'picture', 'pre', 'progress', 'q', 'rp', 'rt', 'ruby', 's',
+  'samp', 'script', 'search', 'section', 'select', 'slot', 'small', 'source', 'span', 'strong',
+  'style', 'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'template', 'textarea', 'tfoot', 'th',
+  'thead', 'time', 'title', 'tr', 'track', 'u', 'ul', 'var', 'video', 'wbr',
+  'svg', 'path', 'g', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'rect', 'text', 'tspan',
+  'defs', 'use', 'symbol', 'marker', 'mask', 'pattern', 'linearGradient', 'radialGradient', 'stop',
+  'clipPath', 'filter', 'foreignObject',
+])
+
+interface HastNode {
+  type?: string
+  tagName?: string
+  children?: HastNode[]
+}
+
+function unwrapUnsupportedHtml(node: HastNode): void {
+  const children = node.children
+  if (!children) return
+  const next: HastNode[] = []
+  for (const child of children) {
+    unwrapUnsupportedHtml(child)
+    if (
+      child.type === 'element' &&
+      child.tagName !== undefined &&
+      !STANDARD_HTML_TAGS.has(child.tagName)
+    ) {
+      if (child.children) next.push(...child.children)
+      continue
+    }
+    next.push(child)
+  }
+  node.children = next
+}
+
+/**
+ * unified 插件：在 rehypeRaw 解析原始 HTML 后解包非标准标签（如文档里手写的 `<Skeleton>`），
+ * 避免 React 把未知标签当作组件渲染而报 unrecognized tag 警告。
+ */
+function rehypeUnwrapUnsupportedHtml() {
+  return (tree: unknown) => {
+    if (typeof tree === 'object' && tree !== null) {
+      unwrapUnsupportedHtml(tree as HastNode)
+    }
+  }
+}
+
+const MARKDOWN_REMARK_PLUGINS: NonNullable<MarkdownRendererProps['remarkPlugins']> = [
+  rehypeUnwrapUnsupportedHtml,
+]
+
+/** 独立代码文件按需加载 agentic-ui 的代码块渲染器，避免把代码渲染器打进文件预览首屏 */
+const LazyCodeBlockRenderer = lazy(() =>
+  import('@ant-design/agentic-ui/dist/MarkdownRenderer/renderers/CodeRenderer.js').then(
+    (module) => ({ default: module.CodeBlockRenderer }),
   ),
-}
-
-/** pre / code 的默认样式由本组件的样式表接管；引用固定，避免 XMarkdown 内部 memo 每次失效 */
-const OWNED_STYLE_TAGS: ('pre' | 'code')[] = ['pre', 'code']
-
-/** 大文件首屏约渲染这么多字符，随后每个宏任务继续追加，避免一次同步渲染整篇文档 */
-const INITIAL_RENDER_CHARS = 8 * 1024
-const NEXT_RENDER_CHARS = 4 * 1024
-
-function nextSectionCount(sections: string[], start: number, budget: number): number {
-  let count = start
-  let chars = 0
-  while (count < sections.length) {
-    chars += sections[count]?.length ?? 0
-    count += 1
-    if (chars >= budget) break
-  }
-  return count
-}
-
-function contentIdentity(path: string, content: string): string {
-  let hash = 2166136261
-  for (let index = 0; index < content.length; index += 1) {
-    hash ^= content.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return `${path}:${content.length}:${hash >>> 0}`
-}
-
-/** 大文件分片渐进渲染；小文件仍只有单个 XMarkdown 实例 */
-function ProgressiveMarkdown({ content }: { content: string }) {
-  const [sections] = useState(() => splitMarkdownSections(content))
-  const [renderedCount, setRenderedCount] = useState(() =>
-    nextSectionCount(sections, 0, INITIAL_RENDER_CHARS),
-  )
-  useEffect(() => {
-    if (renderedCount >= sections.length) return
-    const timer = window.setTimeout(() => {
-      setRenderedCount((current) => nextSectionCount(sections, current, NEXT_RENDER_CHARS))
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [renderedCount, sections])
-
-  const visibleSections = sections.slice(0, renderedCount)
-  return (
-    <>
-      {visibleSections.map((section, index) => (
-        <XMarkdown
-          key={index}
-          content={section}
-          components={MARKDOWN_COMPONENTS}
-          disableDefaultStyles={OWNED_STYLE_TAGS}
-        />
-      ))}
-      {renderedCount < sections.length ? (
-        <div className={loadingMore} role="status">
-          正在加载剩余内容…
-        </div>
-      ) : null}
-    </>
-  )
-}
+)
 
 interface FilePreviewProps {
   /** 用于判定预览方式，内容本身来自 content */
@@ -261,15 +247,19 @@ export default function FilePreview({ path, content }: FilePreviewProps) {
           className={`${pane} ${markdownPane} ${markdown}`}
           onClick={handleAnchorClick}
         >
-          <ProgressiveMarkdown key={contentIdentity(path, content)} content={content} />
+          <MarkdownRenderer
+            content={content}
+            eleRender={MARKDOWN_ELE_RENDER}
+            remarkPlugins={MARKDOWN_REMARK_PLUGINS}
+          />
         </div>
       )
     }
     return (
       <div className={`${pane} ${codePane}`}>
-        <CodeHighlighter lang={target.lang} prismLightMode={false} className={codeFile}>
-          {content}
-        </CodeHighlighter>
+        <Suspense fallback={<pre className={source}>{content}</pre>}>
+          <LazyCodeBlockRenderer language={target.lang}>{content}</LazyCodeBlockRenderer>
+        </Suspense>
       </div>
     )
   }

@@ -36,42 +36,6 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    build: {
-      rolldownOptions: {
-        output: {
-          // 技能详情抽屉里的 Markdown 渲染与代码高亮单独成块：这两组依赖只在打开抽屉时才用到，
-          // 且版本变动频率远低于业务代码，拆出去后发版能命中浏览器缓存，业务 chunk 也不会被撑大。
-          // 注意：拆分只改变「哪些字节放在哪个文件」，不减少总下载量。
-          codeSplitting: {
-            groups: [
-              {
-                name: 'vendor-markdown',
-                test: /node_modules[\\/](@ant-design[\\/]x-markdown|marked|dompurify|html-react-parser)[\\/]/,
-                priority: 20,
-              },
-              {
-                // CodeHighlighter 的 FullPrismHighlighter 会经 refractor/all 把整套 Prism 语言表拉进来，
-                // 这是 vendor-syntax 超过 500 kB 的主因。语言表按首字母切成两块（原始体积 a-l 约 483 KB、
-                // m-z 约 452 KB），单独成块后可避开 500 kB 警告，也便于后续缓存命中。
-                name: 'vendor-syntax-languages-a-l',
-                test: /node_modules[\\/]refractor[\\/]lang[\\/][a-l]/,
-                priority: 30,
-              },
-              {
-                name: 'vendor-syntax-languages-m-z',
-                test: /node_modules[\\/]refractor[\\/]lang[\\/][m-z]/,
-                priority: 30,
-              },
-              {
-                name: 'vendor-syntax',
-                test: /node_modules[\\/](react-syntax-highlighter|refractor)[\\/]/,
-                priority: 20,
-              },
-            ],
-          },
-        },
-      },
-    },
     test: {
       // 组件测试需要 DOM 环境；纯函数测试同样跑在 jsdom 下，避免同一个仓库两套环境
       environment: 'jsdom',

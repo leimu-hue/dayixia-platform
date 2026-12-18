@@ -24,12 +24,10 @@ export type PreviewTarget =
 const MARKDOWN_EXTENSIONS = new Set(['md', 'markdown'])
 
 /**
- * 扩展名与围栏语言 → Prism 语言名。
+ * 扩展名与围栏语言 → 代码语言标识。
  *
- * 取值必须是 `react-syntax-highlighter` 的 prism 语言模块名：CodeHighlighter 会按 lang
- * 动态 import 对应模块，落空时只在控制台 warn 后静默降级成纯文本，编译期不会报错——所以
- * 这里用白名单把范围钉死。同一张表顺手覆盖围栏里的常见别名（`sh` / `yml` / `ts`…），
- * 扩展名与围栏两处判定不用各写一份。
+ * 只收录确认支持的常见语言与别名（`sh` / `yml` / `ts`…），未命中的文件按纯文本展示；
+ * 代码块渲染器直接用该标识展示语言标签。
  */
 const LANG_BY_TOKEN = {
   bash: 'bash',
@@ -89,7 +87,7 @@ const LANG_BY_TOKEN = {
   markdown: 'markdown',
 } as const
 
-/** 高亮器认得、且 CodeBlock 已注册的语言 */
+/** 支持的代码语言标识 */
 export type PrismLanguage = (typeof LANG_BY_TOKEN)[keyof typeof LANG_BY_TOKEN]
 
 type LangToken = keyof typeof LANG_BY_TOKEN
@@ -113,18 +111,4 @@ export function resolvePreview(path: string): PreviewTarget {
   }
   const lang = lookupLang(extension)
   return lang ? { kind: PreviewKind.Code, lang } : { kind: PreviewKind.Text }
-}
-
-/**
- * 归一化围栏语言：`ts title="a.ts"` 这类 info string 只取首个词。
- *
- * @returns 受支持的 Prism 语言名；不认识的语言返回 null，由调用方退回纯文本，
- *          不去触发一次注定失败的渲染
- */
-export function normalizeCodeLang(raw: string | undefined): PrismLanguage | null {
-  if (!raw) {
-    return null
-  }
-  const token = raw.trim().toLowerCase().split(/\s+/)[0] ?? ''
-  return lookupLang(token) ?? null
 }

@@ -20,6 +20,24 @@ if (typeof globalThis.ResizeObserver !== 'function') {
   }
   globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver
 }
+// jsdom 没有实现 canvas 2d context：lottie-web（agentic-ui 输入框的语音图标依赖）在模块加载时就会
+// 创建 canvas 并调用 getContext('2d') 做特性探测，返回 null 会直接抛错；这里给最小 2d 上下文桩。
+const originalGetContext = HTMLCanvasElement.prototype.getContext
+HTMLCanvasElement.prototype.getContext = function patchedGetContext(
+  this: HTMLCanvasElement,
+  contextId: string,
+  ...args: unknown[]
+): unknown {
+  if (contextId === '2d') {
+    return {
+      fillStyle: '',
+      fillRect: () => undefined,
+      clearRect: () => undefined,
+      drawImage: () => undefined,
+    }
+  }
+  return (originalGetContext as (...input: unknown[]) => unknown).call(this, contextId, ...args)
+} as typeof HTMLCanvasElement.prototype.getContext
 // jsdom 没有 matchMedia：antd 的响应式观察器（Table / Grid / ProLayout）挂载时会直接调用
 if (typeof window.matchMedia !== 'function') {
   window.matchMedia = (query: string): MediaQueryList =>

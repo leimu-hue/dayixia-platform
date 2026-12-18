@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import FilePreview from '@/components/common/preview/FilePreview'
@@ -32,7 +32,7 @@ describe('FilePreview', () => {
     Element.prototype.scrollIntoView = vi.fn()
   })
 
-  it('把 Markdown 正文渲染成标题、表格与代码块，而不是源码', () => {
+  it('把 Markdown 正文渲染成标题、表格与代码块，而不是源码', async () => {
     const { container } = render(<FilePreview path={SKILL_ENTRY} content={MARKDOWN} />)
 
     const heading = screen.getByRole('heading', { level: 2, name: '📦 包概述' })
@@ -41,7 +41,7 @@ describe('FilePreview', () => {
     expect(container.querySelector('table')).not.toBeNull()
     // 围栏语法本身不应出现在渲染结果里，代码块内容要保留
     expect(container.textContent).not.toContain('```')
-    expect(container.textContent).toContain('pnpm install')
+    await waitFor(() => expect(container.textContent).toContain('pnpm install'))
   })
 
   it('切到源码后回到原始 Markdown 文本', () => {
@@ -90,31 +90,56 @@ describe('FilePreview', () => {
     expect(target.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
   })
 
-  it('大 Markdown 先渲染首屏内容，剩余章节异步补齐', () => {
-    vi.useFakeTimers()
+  it('站外链接新开页并断开 referrer，站内锚点保持当前页跳转', () => {
+    render(
+      <FilePreview
+        path={SKILL_ENTRY}
+        content={'[外部](https://example.com) [目录](#目录)\n\n## 目录'}
+      />,
+    )
+
+    const external = screen.getByRole('link', { name: '外部' })
+    expect(external).toHaveAttribute('target', '_blank')
+    expect(external).toHaveAttribute('rel', 'noreferrer')
+    expect(screen.getByRole('link', { name: '目录' })).not.toHaveAttribute('target')
+  })
+
+  it('原始 HTML 中的非标准标签被解包，不交给 React 渲染未知标签', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const { container } = render(
+        <FilePreview
+          path={SKILL_ENTRY}
+          content={'<skeleton>加载中</skeleton>\n\n<dashboard />\n\n<settingsform>设置</settingsform>'}
+        />,
+      )
+
+      expect(container.textContent).toContain('加载中')
+      expect(container.textContent).toContain('设置')
+      expect(container.querySelector('skeleton, dashboard, settingsform')).toBeNull()
+      const unrecognized = errorSpy.mock.calls.filter((args) =>
+        String(args[0]).includes('unrecognized'),
+      )
+      expect(unrecognized).toHaveLength(0)
+    } finally {
+      errorSpy.mockRestore()
+    }
+  })
+
+  it('大 Markdown 先渲染首屏块，剩余章节在后续帧异步补齐', async () => {
     const content = Array.from(
       { length: 40 },
       (_, index) => `## 章节 ${index}\n\n${'正文内容'.repeat(400)}`,
     ).join('\n\n')
-    try {
-      render(<FilePreview path={SKILL_ENTRY} content={content} />)
+    render(<FilePreview path={SKILL_ENTRY} content={content} />)
 
-      expect(screen.getByRole('heading', { level: 2, name: '章节 0' })).toBeInTheDocument()
-      expect(screen.queryByRole('heading', { level: 2, name: '章节 39' })).toBeNull()
-      expect(screen.getByText('正在加载剩余内容…')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: '章节 0' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: '章节 39' })).toBeNull()
 
-      for (let step = 0; step < 100; step += 1) {
-        if (screen.queryByText('正在加载剩余内容…') === null) break
-        act(() => {
-          vi.runOnlyPendingTimers()
-        })
-      }
-
-      expect(screen.getByRole('heading', { level: 2, name: '章节 39' })).toBeInTheDocument()
-      expect(screen.queryByText('正在加载剩余内容…')).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
+    await waitFor(
+      () => expect(screen.getByRole('heading', { level: 2, name: '章节 39' })).toBeInTheDocument(),
+      { timeout: 5000 },
+    )
   })
 })
 

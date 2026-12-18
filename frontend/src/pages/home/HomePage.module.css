@@ -1,6 +1,6 @@
 /*
- * 工作台首页：Hero + 创作入口。
- * 文字、边框、输入框底色取 antd 主题变量（--ant-color-*），换主题不用改这里；
+ * 工作台首页：问候 + 创作入口。
+ * 文字、边框、输入框底色取 antd / agentic-ui 主题变量，换主题不用改这里；
  * 阴影与状态色使用语义变量，随当前模式调整。
  */
 .content {
@@ -23,21 +23,6 @@
   font-size: 14px;
 }
 
-.heroTitle {
-  margin: 10px 0 14px;
-  color: var(--ant-color-text);
-  font-size: clamp(32px, 3.4vw, 60px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-}
-
-.heroSub {
-  margin: 0 0 44px;
-  color: var(--ant-color-text-secondary);
-  font-size: clamp(15px, 1.1vw, 19px);
-}
-
 .composer {
   width: 100%;
   max-width: 820px;
@@ -46,66 +31,8 @@
   text-align: left;
 }
 
-/* 输入区外观：更宽松的内边距 + 聚焦时的品牌色光圈（覆盖 antd 默认值需更高特异性） */
-.composer :global(.ant-sender.ant-sender-main) {
+.composer :global(.ant-agentic-md-input-field) {
   width: 100%;
-  border-color: var(--ant-color-border);
-  border-radius: 16px;
-  background: var(--ant-color-bg-container);
-  box-shadow: 0 8px 24px var(--app-shadow);
-  transition:
-    border-color 0.18s cubic-bezier(0.645, 0.045, 0.355, 1),
-    box-shadow 0.18s cubic-bezier(0.645, 0.045, 0.355, 1);
-}
-
-.composer:focus-within :global(.ant-sender.ant-sender-main) {
-  border-color: color-mix(in srgb, var(--ant-color-primary) 45%, transparent);
-  box-shadow:
-    0 8px 24px var(--app-shadow),
-    0 0 0 3px color-mix(in srgb, var(--ant-color-primary) 12%, transparent);
-}
-
-.composer :global(.ant-sender-content) {
-  padding: 16px 16px 4px;
-}
-
-.composer :global(.ant-sender-input) {
-  font-size: 16px;
-  line-height: 1.7;
-}
-
-.composer :global(.ant-sender-footer) {
-  padding: 0 16px 16px;
-}
-
-.composerFoot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-/* 发送按钮跟随主题主色，禁用态使用中性填充色 */
-.composerFoot :global(.ant-btn.ant-sender-actions-btn) {
-  color: var(--ant-color-white);
-  background: var(--ant-color-primary);
-  box-shadow: none;
-}
-
-.composerFoot :global(.ant-btn.ant-sender-actions-btn:not(:disabled)):hover {
-  color: var(--ant-color-white);
-  background: var(--ant-color-primary-hover);
-}
-
-.composerFoot :global(.ant-btn.ant-sender-actions-btn:not(:disabled)):active {
-  color: var(--ant-color-white);
-  background: var(--ant-color-primary-active);
-}
-
-.composerFoot :global(.ant-btn.ant-sender-actions-btn:disabled) {
-  color: var(--ant-color-text-quaternary);
-  background: var(--ant-color-fill-tertiary);
 }
 
 @media (min-width: 768px) {
@@ -119,16 +46,5 @@
 @media (max-width: 767.98px) {
   .content {
     padding: 28px 16px 48px;
-  }
-
-  .heroTitle {
-    font-size: 30px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .composer :global(.ant-sender.ant-sender-main) {
-  width: 100%;
-    transition: none;
   }
 }
