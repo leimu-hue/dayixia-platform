@@ -15,6 +15,7 @@ import {
   Typography,
 } from 'antd'
 import { useState } from 'react'
+import { cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/client'
 import { fetchSkills } from '@/api/skill'
 import type { AgentSkill } from '@/api/types/agent'
@@ -43,7 +44,7 @@ export default function SkillPickerModal({ value, onCancel, onOk }: SkillPickerM
   )
 
   const skillsQuery = useQuery({
-    queryKey: ['ai', 'skills', 'agent-picker', page, search],
+    queryKey: cacheKey.skillPicker(page, search),
     queryFn: () => {
       const params = {
         page,

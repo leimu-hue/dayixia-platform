@@ -4,6 +4,7 @@ import { Alert, App, Avatar, Button, Popconfirm, Tag, theme } from 'antd'
 import { useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import { fetchUsers, updateUserStatus } from '@/api/admin'
+import { ADMIN_USER_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/client'
 import type { AdminUserItem, UserPageQuery } from '@/api/types/admin'
 import { EnabledStatus } from '@/api/types/common'
@@ -106,7 +107,7 @@ export default function AdminUsersPage() {
   }
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
-    queryKey: ['admin-users', query],
+    queryKey: cacheKey.adminUsers(query),
     queryFn: () => fetchUsers(toPageQuery(query)),
     placeholderData: keepPreviousData,
   })
@@ -116,12 +117,12 @@ export default function AdminUsersPage() {
       updateUserStatus(vars.id, vars.status),
     onSuccess: (_data, vars) => {
       message.success(vars.status === EnabledStatus.Enabled ? '账号已启用' : '账号已禁用')
-      void queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+      void queryClient.invalidateQueries({ queryKey: ADMIN_USER_CACHE_PREFIX.list })
     },
     onError: (error) => {
       message.error(apiErrorMessage(error))
       // 失败也刷新列表，保证展示与服务端状态一致
-      void queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+      void queryClient.invalidateQueries({ queryKey: ADMIN_USER_CACHE_PREFIX.list })
     },
   })
 

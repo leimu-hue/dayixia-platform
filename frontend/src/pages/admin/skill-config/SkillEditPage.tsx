@@ -3,6 +3,7 @@ import { Alert, App, Breadcrumb, Button, Card, Flex, Modal, Spin, Tag, Typograph
 import { Suspense, lazy, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { apiErrorMessage } from '@/api/client'
+import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { fetchSkill, resyncSkill } from '@/api/skill'
 import { SkillSourceType } from '@/api/types/skill'
 import { formatSkillSize, isRemoteSkill } from '@/components/skill/format'
@@ -29,14 +30,13 @@ export default function SkillEditPage({ skillId }: SkillEditPageProps) {
   const [confirmResync, setConfirmResync] = useState(false)
 
   const skillQuery = useQuery({
-    queryKey: ['ai', 'skill', skillId],
+    queryKey: cacheKey.skillDetail(skillId),
     queryFn: () => fetchSkill(skillId),
   })
   const skill = skillQuery.data
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['ai', 'skills'] })
-    void queryClient.invalidateQueries({ queryKey: ['ai', 'skill', skillId] })
-    void queryClient.invalidateQueries({ queryKey: ['ai', 'skill-versions', skillId] })
+    void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.skills })
+    void queryClient.invalidateQueries({ queryKey: cacheKey.skillVersionsBySkill(skillId) })
   }
   const resyncMutation = useMutation({
     mutationFn: () => resyncSkill(skillId),

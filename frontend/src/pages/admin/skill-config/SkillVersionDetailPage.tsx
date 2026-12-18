@@ -18,6 +18,7 @@ import {
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { apiErrorMessage } from '@/api/client'
+import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import {
   deleteSkill,
   discardSkillEditVersion,
@@ -93,14 +94,14 @@ export default function SkillVersionDetailPage({
   const [publishNote, setPublishNote] = useState('')
 
   const skillQuery = useQuery({
-    queryKey: ['ai', 'skill', skillId],
+    queryKey: cacheKey.skillDetail(skillId),
     queryFn: () => fetchSkill(skillId),
   })
   const skill = skillQuery.data
   const effectiveVersionId =
     versionId ?? (skill?.currentVersionId || skill?.editVersionId || undefined)
   const versionQuery = useQuery({
-    queryKey: ['ai', 'skill-version', skillId, effectiveVersionId],
+    queryKey: cacheKey.skillVersionDetail(skillId, effectiveVersionId ?? 0),
     queryFn: () => fetchSkillVersion(skillId, effectiveVersionId ?? 0),
     enabled: effectiveVersionId !== undefined,
   })
@@ -110,16 +111,15 @@ export default function SkillVersionDetailPage({
       ? pickedPath
       : (detail?.files[0]?.path ?? null)
   const resourceQuery = useQuery({
-    queryKey: ['ai', 'skill-version', skillId, effectiveVersionId, 'resource', activePath],
+    queryKey: cacheKey.skillVersionResource(skillId, effectiveVersionId ?? 0, activePath ?? ''),
     queryFn: () => fetchSkillVersionResource(skillId, effectiveVersionId ?? 0, activePath ?? ''),
     enabled: effectiveVersionId !== undefined && activePath !== null,
     placeholderData: (previous) => previous,
   })
 
   const refreshSkillData = () => {
-    void queryClient.invalidateQueries({ queryKey: ['ai', 'skills'] })
-    void queryClient.invalidateQueries({ queryKey: ['ai', 'skill', skillId] })
-    void queryClient.invalidateQueries({ queryKey: ['ai', 'skill-versions', skillId] })
+    void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.skills })
+    void queryClient.invalidateQueries({ queryKey: cacheKey.skillVersionsBySkill(skillId) })
   }
   const editMutation = useMutation({
     mutationFn: () => ensureSkillEditVersion(skillId),

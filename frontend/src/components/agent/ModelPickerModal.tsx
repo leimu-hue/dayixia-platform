@@ -15,6 +15,7 @@ import {
   Typography,
 } from 'antd'
 import { useState } from 'react'
+import { cacheKey } from '@/api/cache/cacheConstant'
 import { fetchModels } from '@/api/ai'
 import { apiErrorMessage } from '@/api/client'
 import { Modality } from '@/api/types/ai'
@@ -45,7 +46,7 @@ export default function ModelPickerModal({ value, onCancel, onOk }: ModelPickerM
   )
 
   const modelsQuery = useQuery({
-    queryKey: ['ai', 'models', 'agent-picker', page, search],
+    queryKey: cacheKey.modelPicker(page, search),
     queryFn: () => {
       const params = {
         page,

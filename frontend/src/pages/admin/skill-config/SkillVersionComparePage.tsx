@@ -3,6 +3,7 @@ import { Alert, Breadcrumb, Button, Card, Empty, Flex, Select, Spin, Table, Tag,
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { apiErrorMessage } from '@/api/client'
+import { cacheKey } from '@/api/cache/cacheConstant'
 import { compareSkillVersions, fetchSkill, fetchSkillVersions } from '@/api/skill'
 import {
   SkillVersionResourceChangeType,
@@ -59,15 +60,15 @@ export default function SkillVersionComparePage({
   const [baseVersionId, setBaseVersionId] = useState<number | undefined>()
 
   const skillQuery = useQuery({
-    queryKey: ['ai', 'skill', skillId],
+    queryKey: cacheKey.skillDetail(skillId),
     queryFn: () => fetchSkill(skillId),
   })
   const versionsQuery = useQuery({
-    queryKey: ['ai', 'skill-versions', skillId, 1, 100],
+    queryKey: cacheKey.skillVersions(skillId, 1, 100),
     queryFn: () => fetchSkillVersions(skillId, { page: 1, size: 100 }),
   })
   const compareQuery = useQuery({
-    queryKey: ['ai', 'skill-version-compare', skillId, versionId, baseVersionId],
+    queryKey: cacheKey.skillVersionCompare(skillId, versionId, baseVersionId),
     queryFn: () => compareSkillVersions(skillId, versionId, baseVersionId),
   })
 

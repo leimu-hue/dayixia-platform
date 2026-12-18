@@ -6,13 +6,11 @@ import {
   logout as postLogout,
   register as postRegister,
 } from '@/api/auth'
+import { AUTH_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import type { UserInfo } from '@/api/types/user'
 
 /** 登录态：loading-启动恢复中，authenticated-已登录，anonymous-未登录 */
 type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
-
-/** 认证当前用户查询键：对应「领域, 资源」组织方式 */
-const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const
 
 interface AuthContextValue {
   user: UserInfo | null
@@ -33,7 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   // 令牌只存在于 HttpOnly Cookie，无法从脚本判断是否登录，启动时以「查询当前用户」探测
   const { data, isPending } = useQuery<UserInfo | null>({
-    queryKey: AUTH_ME_QUERY_KEY,
+    queryKey: cacheKey.authMe,
     queryFn: fetchMe,
     retry: false,
   })
@@ -42,12 +40,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (account: string, password: string) => {
     const result = await postLogin(account, password)
-    queryClient.setQueryData(AUTH_ME_QUERY_KEY, result.user)
+    queryClient.setQueryData(cacheKey.authMe, result.user)
   }
 
   const register = async (username: string, email: string, password: string) => {
     const result = await postRegister(username, email, password)
-    queryClient.setQueryData(AUTH_ME_QUERY_KEY, result.user)
+    queryClient.setQueryData(cacheKey.authMe, result.user)
   }
 
   const logout = async () => {
@@ -59,13 +57,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     // 清理上一账号的业务查询缓存，保留认证查询并置空，避免切换账号短暂展示旧数据
     queryClient.removeQueries({
-      predicate: (query) => !(query.queryKey[0] === 'auth' && query.queryKey[1] === 'me'),
+      predicate: (query) =>
+        !(
+          query.queryKey[0] === AUTH_CACHE_PREFIX.me[0] &&
+          query.queryKey[1] === AUTH_CACHE_PREFIX.me[1]
+        ),
     })
-    queryClient.setQueryData(AUTH_ME_QUERY_KEY, null)
+    queryClient.setQueryData(cacheKey.authMe, null)
   }
 
   const applyUser = (next: UserInfo) => {
-    queryClient.setQueryData(AUTH_ME_QUERY_KEY, next)
+    queryClient.setQueryData(cacheKey.authMe, next)
   }
 
   return (

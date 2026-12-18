@@ -19,6 +19,7 @@ import {
 } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { ApiError, apiErrorMessage } from '@/api/client'
 import {
   abandonSkillBatch,
@@ -119,13 +120,13 @@ export default function SkillImportModal({
   const [pageLoading, setPageLoading] = useState(false)
 
   const resumableQuery = useQuery({
-    queryKey: ['ai', 'skill-batches'],
+    queryKey: cacheKey.skillBatches,
     queryFn: fetchResumableSkillBatches,
   })
   const resumable = resumableQuery.data?.batches[0]
 
   const refreshResumable = () => {
-    void queryClient.invalidateQueries({ queryKey: ['ai', 'skill-batches'] })
+    void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.skillBatches })
   }
 
   const clearBatch = () => {

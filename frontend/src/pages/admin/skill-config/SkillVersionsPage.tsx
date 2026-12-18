@@ -3,6 +3,7 @@ import { Alert, App, Breadcrumb, Button, Card, Empty, Flex, Modal, Spin, Tag, Ty
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { apiErrorMessage } from '@/api/client'
+import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import {
   discardSkillEditVersion,
   ensureSkillEditVersion,
@@ -38,11 +39,11 @@ export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
   const [action, setAction] = useState<VersionAction>(null)
 
   const skillQuery = useQuery({
-    queryKey: ['ai', 'skill', skillId],
+    queryKey: cacheKey.skillDetail(skillId),
     queryFn: () => fetchSkill(skillId),
   })
   const versionsQuery = useQuery({
-    queryKey: ['ai', 'skill-versions', skillId, 1, 100],
+    queryKey: cacheKey.skillVersions(skillId, 1, 100),
     queryFn: () => fetchSkillVersions(skillId, { page: 1, size: 100 }),
   })
   const versions = versionsQuery.data?.list ?? []
@@ -50,9 +51,8 @@ export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
   const publishedVersions = versions.filter((version) => version.status === SkillVersionStatus.Published)
 
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['ai', 'skills'] })
-    void queryClient.invalidateQueries({ queryKey: ['ai', 'skill', skillId] })
-    void queryClient.invalidateQueries({ queryKey: ['ai', 'skill-versions', skillId] })
+    void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.skills })
+    void queryClient.invalidateQueries({ queryKey: cacheKey.skillVersionsBySkill(skillId) })
   }
   const editMutation = useMutation({
     mutationFn: (baseVersionId?: number) =>

@@ -5,6 +5,7 @@ import { Alert, App, Button, Card, Modal, Typography } from 'antd'
 import { lazy, Suspense, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { apiErrorMessage } from '@/api/client'
+import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { deleteSkill, fetchSkills } from '@/api/skill'
 import { EnabledStatus } from '@/api/types/common'
 import type { Skill, SkillPageQuery, SkillSourceType } from '@/api/types/skill'
@@ -56,7 +57,7 @@ export default function SkillListPage() {
   const [deleteTarget, setDeleteTarget] = useState<Skill | null>(null)
 
   const skillsQuery = useQuery({
-    queryKey: ['ai', 'skills', query],
+    queryKey: cacheKey.skills(query),
     queryFn: () => fetchSkills(toPageQuery(query)),
     placeholderData: keepPreviousData,
   })
@@ -65,7 +66,7 @@ export default function SkillListPage() {
     onSuccess: () => {
       message.success('技能已删除')
       setDeleteTarget(null)
-      void queryClient.invalidateQueries({ queryKey: ['ai', 'skills'] })
+      void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.skills })
     },
     onError: (error) => message.error(apiErrorMessage(error)),
   })
@@ -178,7 +179,7 @@ export default function SkillListPage() {
         <Suspense fallback={null}>
           <SkillImportModal
             onClose={() => setImportOpen(false)}
-            onImported={() => void queryClient.invalidateQueries({ queryKey: ['ai', 'skills'] })}
+            onImported={() => void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.skills })}
             onOpenDetail={(skillId, versionId) => {
               setImportOpen(false)
               navigate(

@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, App, Button, Flex, Modal, Select, Typography } from 'antd'
 import { useState } from 'react'
+import { cacheKey } from '@/api/cache/cacheConstant'
 import { fetchAgents } from '@/api/agent'
 import { setChannelAccountAgentBinding } from '@/api/channel'
 import { apiErrorMessage } from '@/api/client'
@@ -33,7 +34,7 @@ export default function AgentBindingModal({
   const [selected, setSelected] = useState<BindingSelection>(currentAgentId ?? 'none')
 
   const agentsQuery = useQuery({
-    queryKey: ['ai', 'agents', 'binding-options'],
+    queryKey: cacheKey.agentBindingOptions,
     queryFn: () =>
       fetchAgents({ page: 1, size: AGENT_OPTION_PAGE_SIZE, status: EnabledStatus.Enabled }),
   })

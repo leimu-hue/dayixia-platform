@@ -9,6 +9,7 @@ import {
   fetchChannelTypes,
   updateChannelAccountStatus,
 } from '@/api/channel'
+import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/client'
 import type { ChannelAccount, ChannelAccountPageQuery } from '@/api/types/channel'
 import { EnabledStatus } from '@/api/types/common'
@@ -104,19 +105,20 @@ export default function ChannelConfigPage() {
   }
 
   const typesQuery = useQuery({
-    queryKey: ['ai', 'channel-types'],
+    queryKey: cacheKey.channelTypes,
     queryFn: fetchChannelTypes,
   })
   const descriptors = typesQuery.data ?? []
   const manageableTypes = descriptors.filter((descriptor) => descriptor.manageable)
 
   const accountsQuery = useQuery({
-    queryKey: ['ai', 'channel-accounts', query],
+    queryKey: cacheKey.channelAccounts(query),
     queryFn: () => fetchChannelAccounts(toPageQuery(query)),
     placeholderData: keepPreviousData,
   })
 
-  const refreshList = () => void queryClient.invalidateQueries({ queryKey: ['ai', 'channel-accounts'] })
+  const refreshList = () =>
+    void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.channelAccounts })
 
   const statusMutation = useMutation({
     mutationFn: (vars: { account: ChannelAccount; status: EnabledStatus }) =>

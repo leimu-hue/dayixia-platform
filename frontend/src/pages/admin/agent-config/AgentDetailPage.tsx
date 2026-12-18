@@ -17,6 +17,7 @@ import {
 import { Suspense, lazy, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { deleteAgent, fetchAgent, updateAgentStatus } from '@/api/agent'
+import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/client'
 import type { AgentDetail } from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'
@@ -42,15 +43,15 @@ export default function AgentDetailPage() {
   const editOpen = searchParams.get('edit') === '1'
 
   const detailQuery = useQuery({
-    queryKey: ['ai', 'agents', 'detail', agentId],
+    queryKey: cacheKey.agentDetail(agentId),
     queryFn: () => fetchAgent(agentId),
     enabled: validId,
   })
   const agent = detailQuery.data
 
-  const refreshList = () => void queryClient.invalidateQueries({ queryKey: ['ai', 'agents', 'list'] })
+  const refreshList = () => void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.agentList })
   const refreshDetail = () =>
-    void queryClient.invalidateQueries({ queryKey: ['ai', 'agents', 'detail', agentId] })
+    void queryClient.invalidateQueries({ queryKey: cacheKey.agentDetail(agentId) })
 
   const statusMutation = useMutation({
     mutationFn: (status: EnabledStatus) => updateAgentStatus(agentId, status),
@@ -67,7 +68,7 @@ export default function AgentDetailPage() {
     onSuccess: () => {
       message.success('智能体已删除')
       // 记录已经不存在：直接摘掉详情缓存，避免离开页面前再取一次拿到 404
-      queryClient.removeQueries({ queryKey: ['ai', 'agents', 'detail', agentId] })
+      queryClient.removeQueries({ queryKey: cacheKey.agentDetail(agentId) })
       refreshList()
       navigate('/admin/agents')
     },
@@ -76,7 +77,7 @@ export default function AgentDetailPage() {
 
   /** 保存分段接口都返回完整详情：直接写缓存，列表单独失效 */
   const handleSaved = (updated: AgentDetail) => {
-    queryClient.setQueryData(['ai', 'agents', 'detail', agentId], updated)
+    queryClient.setQueryData(cacheKey.agentDetail(agentId), updated)
     refreshList()
   }
 

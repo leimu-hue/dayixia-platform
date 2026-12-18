@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { cacheKey } from '@/api/cache/cacheConstant'
 import { Button, Empty, Flex, Segmented, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { fetchToolCatalog } from '@/api/agent'
@@ -41,7 +42,7 @@ export default function AgentCapabilitiesEditor({
   const [scope, setScope] = useState<CapabilityScope>(SCOPE.Skills)
   const [pickerOpen, setPickerOpen] = useState(false)
   const toolsQuery = useQuery({
-    queryKey: ['ai', 'tools'],
+    queryKey: cacheKey.tools,
     queryFn: fetchToolCatalog,
     staleTime: TOOL_CATALOG_STALE_TIME,
   })

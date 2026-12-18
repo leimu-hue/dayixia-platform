@@ -11,6 +11,7 @@ import {
   Typography,
 } from 'antd'
 import { useState } from 'react'
+import { cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/client'
 import { fetchSkill, fetchSkillResource } from '@/api/skill'
 import { EnabledStatus } from '@/api/types/common'
@@ -53,14 +54,14 @@ export default function SkillDetailDrawer({
   const [pickedPath, setPickedPath] = useState<string | null>(null)
 
   const detailQuery = useQuery({
-    queryKey: ['ai', 'skill', skillId],
+    queryKey: cacheKey.skillDetail(skillId),
     queryFn: () => fetchSkill(skillId),
   })
   const detail = detailQuery.data ?? null
 
   const activePath = pickedPath ?? detail?.files[0]?.path ?? null
   const resourceQuery = useQuery({
-    queryKey: ['ai', 'skill', skillId, 'resource', activePath],
+    queryKey: cacheKey.skillResource(skillId, activePath ?? ''),
     queryFn: () => fetchSkillResource(skillId, activePath ?? ''),
     enabled: activePath !== null,
     // 换文件时先沿用上一个文件的内容再替换：否则内容区会先塌成一个小 loading 再撑开，看着像闪一下

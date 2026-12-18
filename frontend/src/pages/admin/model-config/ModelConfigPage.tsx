@@ -11,6 +11,7 @@ import {
   updateChannelStatus,
   updateModelStatus,
 } from '@/api/ai'
+import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/client'
 import type {
   AiChannel,
@@ -87,7 +88,7 @@ export default function ModelConfigPage() {
   // 工作区顶部（左右两栏同一起点）：切换通道后用来把视图滚回模型区开头
   const workspaceRef = useRef<HTMLDivElement>(null)
 
-  const channelsQuery = useQuery({ queryKey: ['ai', 'channels'], queryFn: fetchChannels })
+  const channelsQuery = useQuery({ queryKey: cacheKey.channels, queryFn: fetchChannels })
   const channels = channelsQuery.data ?? []
   // 未显式选择时默认落到第一个通道；通道列表按品牌与排序值返回
   const selectedChannel =
@@ -95,14 +96,16 @@ export default function ModelConfigPage() {
   const channelId = selectedChannel?.id ?? 0
 
   const modelsQuery = useQuery({
-    queryKey: ['ai', 'models', channelId, query],
+    queryKey: cacheKey.models(channelId, query),
     queryFn: () => fetchModels(toPageQuery(channelId, query)),
     enabled: channelId > 0,
     placeholderData: keepPreviousData,
   })
 
-  const refreshChannels = () => void queryClient.invalidateQueries({ queryKey: ['ai', 'channels'] })
-  const refreshModels = () => void queryClient.invalidateQueries({ queryKey: ['ai', 'models'] })
+  const refreshChannels = () =>
+    void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.channels })
+  const refreshModels = () =>
+    void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.models })
 
   const channelStatusMutation = useMutation({
     mutationFn: (vars: { id: number; status: EnabledStatus }) =>

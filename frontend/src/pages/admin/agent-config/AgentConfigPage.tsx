@@ -20,6 +20,7 @@ import {
 import { Suspense, lazy, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { fetchAgents, updateAgentStatus } from '@/api/agent'
+import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/client'
 import type { AgentPageQuery, AgentSummary } from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'
@@ -124,13 +125,13 @@ export default function AgentConfigPage() {
   }
 
   const agentsQuery = useQuery({
-    queryKey: ['ai', 'agents', 'list', query],
+    queryKey: cacheKey.agentList(query),
     queryFn: () => fetchAgents(toPageQuery(query)),
     placeholderData: keepPreviousData,
   })
 
   // 列表与详情分开失效：保存后详情直接用接口返回值写缓存，不必再整页重取
-  const refreshList = () => void queryClient.invalidateQueries({ queryKey: ['ai', 'agents', 'list'] })
+  const refreshList = () => void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.agentList })
 
   const statusMutation = useMutation({
     mutationFn: (vars: { agent: AgentSummary; status: EnabledStatus }) =>
@@ -345,7 +346,7 @@ export default function AgentConfigPage() {
             onSaved={(created) => {
               setCreateOpen(false)
               // 创建接口已返回完整详情：先写进详情缓存，跳转后直接出内容，不用再等一次加载
-              queryClient.setQueryData(['ai', 'agents', 'detail', created.id], created)
+              queryClient.setQueryData(cacheKey.agentDetail(created.id), created)
               refreshList()
               navigate(`/admin/agents/${created.id}`)
             }}
