@@ -11,10 +11,10 @@ import { useRef, useState } from 'react'
 import { createModel, updateModel } from '@/api/ai'
 import { ApiError, apiErrorMessage } from '@/api/client'
 import { Modality, type AiChannel, type AiModel, type ModelUpdatePayload } from '@/api/types/ai'
-import { trimText } from '@/components/common/formValues'
+import { trimText } from '@/components/common/form/formValues'
 import { MODALITY_OPTIONS } from '@/components/ai/constants'
-import ExtParamsField from '@/components/common/ExtParamsField'
-import { formatExtParams, validateExtParams } from '@/components/common/extParams'
+import ExtParamsField from '@/components/common/form/ExtParamsField'
+import { formatExtParams, validateExtParams } from '@/components/common/form/extParams'
 import { hasTextOutput } from '@/components/ai/modelRules'
 
 /** 模型标识校验：字母、数字与 . _ - : / @；正则提到模块级避免每次渲染重建 */

@@ -2,7 +2,7 @@
  * 通用表单取值辅助，供各业务表单共用。
  *
  * 仓库的目录分层固定为 api / context / router / pages / components，没有单独的 utils 层，
- * 与业务无关的通用函数放在 components/common 下，和通用组件一起维护。
+ * 与业务无关的通用函数按功能放在 components/common 对应子目录下，和通用组件一起维护。
  */
 
 /**

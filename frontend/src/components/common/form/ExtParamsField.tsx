@@ -1,7 +1,7 @@
 import { ProFormTextArea } from '@ant-design/pro-components'
 import type { ReactNode } from 'react'
-import { MONO_FONT_FAMILY } from '@/components/common/constants'
-import { validateExtParams, type ExtParamsScope } from '@/components/common/extParams'
+import { MONO_FONT_FAMILY } from '@/components/common/shared/constants'
+import { validateExtParams, type ExtParamsScope } from '@/components/common/form/extParams'
 
 /** 各领域的默认占位与说明：调用点只传 scope，不再重复写文案 */
 const SCOPE_HINTS: Record<ExtParamsScope, { placeholder: string; extra: string }> = {

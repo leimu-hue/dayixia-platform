@@ -1,7 +1,7 @@
 import { CheckOutlined, DesktopOutlined, MoonOutlined, SunOutlined } from '@ant-design/icons'
 import { Button, Dropdown, type MenuProps } from 'antd'
 import { ThemeMode, useThemeMode, type ThemeMode as ThemeModeType } from '@/context/ThemeContext'
-import styles from '@/components/common/ThemeSwitcher.module.css'
+import styles from '@/components/common/theme/ThemeSwitcher.module.css'
 
 export function themeMenuItems(mode: ThemeModeType): NonNullable<MenuProps['items']> {
   return [

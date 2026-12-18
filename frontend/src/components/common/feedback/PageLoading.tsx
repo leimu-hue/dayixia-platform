@@ -1,5 +1,5 @@
 import { Spin } from 'antd'
-import styles from '@/components/common/PageLoading.module.css'
+import styles from '@/components/common/feedback/PageLoading.module.css'
 
 /**
  * 路由与页面的统一加载态。

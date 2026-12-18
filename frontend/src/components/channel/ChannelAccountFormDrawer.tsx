@@ -19,9 +19,9 @@ import type {
   ChannelTypeDescriptor,
 } from '@/api/types/channel'
 import { ErrorCode } from '@/api/types/common'
-import { trimText } from '@/components/common/formValues'
-import ExtParamsField from '@/components/common/ExtParamsField'
-import { formatExtParams, validateExtParams } from '@/components/common/extParams'
+import { trimText } from '@/components/common/form/formValues'
+import ExtParamsField from '@/components/common/form/ExtParamsField'
+import { formatExtParams, validateExtParams } from '@/components/common/form/extParams'
 import { collectChannelCredential } from '@/components/channel/credential'
 
 interface ChannelAccountFormValues {

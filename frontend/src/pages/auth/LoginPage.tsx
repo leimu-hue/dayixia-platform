@@ -3,7 +3,7 @@ import { App, Button } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { apiErrorMessage, ApiError, takeLoginNotice } from '@/api/client'
-import ThemeSwitcher from '@/components/common/ThemeSwitcher'
+import ThemeSwitcher from '@/components/common/theme/ThemeSwitcher'
 import { useAuth } from '@/context/AuthContext'
 import styles from '@/pages/auth/LoginPage.module.css'
 

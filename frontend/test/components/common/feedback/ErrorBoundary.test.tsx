@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import ErrorBoundary from '@/components/common/ErrorBoundary'
+import ErrorBoundary from '@/components/common/feedback/ErrorBoundary'
 
 /** 故意抛错的子组件，用于验证兜底渲染 */
 function Boom(): never {

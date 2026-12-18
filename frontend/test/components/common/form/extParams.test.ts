@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { countExtParams, formatExtParams, validateExtParams } from '@/components/common/extParams'
+import { countExtParams, formatExtParams, validateExtParams } from '@/components/common/form/extParams'
 
 describe('validateExtParams', () => {
   it('空白输入视为无配置', () => {

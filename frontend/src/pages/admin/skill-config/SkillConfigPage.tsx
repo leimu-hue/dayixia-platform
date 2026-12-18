@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { useLocation } from 'react-router'
-import PageLoading from '@/components/common/PageLoading'
+import PageLoading from '@/components/common/feedback/PageLoading'
 import SkillListPage from '@/pages/admin/skill-config/SkillListPage'
 
 const SkillVersionDetailPage = lazy(
