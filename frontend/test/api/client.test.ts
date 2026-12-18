@@ -24,11 +24,13 @@ async function loadClient() {
 
 beforeEach(() => {
   clearCookies()
+  sessionStorage.clear()
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
   clearCookies()
+  sessionStorage.clear()
 })
 
 describe('request', () => {
@@ -86,6 +88,22 @@ describe('request', () => {
 
     await expect(request('/user/me')).rejects.toBeInstanceOf(ApiError)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('启动探活失败时不跳登录页也不写入失效提示', async () => {
+    const fetchMock = vi.fn(async (input: string) => {
+      const url = String(input)
+      return url.endsWith('/api/auth/refresh')
+        ? jsonResponse({ code: 40106, msg: '续期凭据无效，请重新登录', data: null })
+        : jsonResponse({ code: 40101, msg: '未登录', data: null })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const { ApiError, request } = await loadClient()
+
+    await expect(
+      request('/user/me', undefined, undefined, { suppressLoginRedirect: true }),
+    ).rejects.toBeInstanceOf(ApiError)
+    expect(sessionStorage.getItem('dayixia_login_notice')).toBeNull()
   })
 
   it('写请求携带同源凭据与跨站校验头', async () => {

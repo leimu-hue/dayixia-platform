@@ -137,11 +137,19 @@ async function postRefresh(): Promise<boolean> {
   }
 }
 
+/** 单次请求的附加选项 */
+interface RequestOptions {
+  /** 跳过登录态失效时自动跳转登录页；用于启动探活等允许匿名失败的请求 */
+  suppressLoginRedirect?: boolean
+}
+
 /** 收尾：清理登录态提示并按需跳转登录页，最后抛出可展示异常 */
-function expireSession(code: number, notice: string): never {
+function expireSession(code: number, notice: string, suppressLoginRedirect = false): never {
   const shouldNotify = sessionConfirmed
   sessionConfirmed = false
-  redirectToLogin(shouldNotify ? notice : '')
+  if (!suppressLoginRedirect) {
+    redirectToLogin(shouldNotify ? notice : '')
+  }
   throw new ApiError(code, notice)
 }
 
@@ -158,14 +166,20 @@ function resolve<T>(payload: ApiResponse<T>): T {
  * 续期失败即跳转登录页，禁止再次续期。返回统一响应中的 data，失败抛 ApiError。
  * 耗时较长的请求可传入 timeoutMs 覆盖 15 秒默认值。
  */
-export async function request<T>(path: string, init?: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
+export async function request<T>(
+  path: string,
+  init?: RequestInit,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+  options?: RequestOptions,
+): Promise<T> {
   const payload = await send<T>(path, init, timeoutMs)
   if (!AUTH_INVALID_CODES.includes(payload.code)) return resolve(payload)
 
+  const suppressLoginRedirect = options?.suppressLoginRedirect ?? false
   if (path !== REFRESH_PATH && (await renewSession())) {
     const retried = await send<T>(path, init, timeoutMs)
     if (!AUTH_INVALID_CODES.includes(retried.code)) return resolve(retried)
-    expireSession(retried.code, retried.msg)
+    expireSession(retried.code, retried.msg, suppressLoginRedirect)
   }
-  expireSession(payload.code, payload.msg)
+  expireSession(payload.code, payload.msg, suppressLoginRedirect)
 }

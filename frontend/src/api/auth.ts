@@ -23,7 +23,7 @@ export function logout(): Promise<null> {
   return request<null>('/auth/logout', { method: 'POST' })
 }
 
-/** 查询当前登录用户信息（2.5） */
+/** 查询当前登录用户信息（2.5）：启动探活允许匿名失败，不能失败即跳登录页 */
 export function fetchMe(): Promise<UserInfo> {
-  return request<UserInfo>('/user/me')
+  return request<UserInfo>('/user/me', undefined, undefined, { suppressLoginRedirect: true })
 }
