@@ -10,9 +10,8 @@ import com.dayixia.ai.support.archive.model.ArchiveDownloadResult;
 import com.dayixia.ai.support.archive.service.ZipballDownloader;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.kohsuke.github.GitHub;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.OutputStream;
@@ -20,21 +19,12 @@ import java.net.URI;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class RemoteSkillFetcher {
 
     private final SkillImportProperties properties;
     private final SkillSourceLocator locator;
-    private final GitHub github;
     private final ZipballDownloader downloader;
-
-    @Autowired
-    public RemoteSkillFetcher(SkillImportProperties properties, SkillSourceLocator locator, GitHub github,
-                              ZipballDownloader downloader) {
-        this.properties = properties;
-        this.locator = locator;
-        this.github = github;
-        this.downloader = downloader;
-    }
 
     private static BusinessException mapArchiveException(ArchiveException exception) {
         ErrorCode errorCode = switch (exception.kind()) {
@@ -51,7 +41,7 @@ public class RemoteSkillFetcher {
         SkillSourceLocation location = locator.locate(url, ref, path);
         try {
             if (location.sourceType() == SkillSourceType.GITHUB) {
-                ArchiveDownloadResult result = downloader.downloadGitHub(github, location.owner(),
+                ArchiveDownloadResult result = downloader.downloadGitHub(location.owner(),
                         location.repo(), location.ref(), target, properties.archiveLimits());
                 log.info("Skill package downloaded source=GITHUB repo={}/{} ref={} bytes={}",
                         location.owner(), location.repo(), result.resolvedRef(), result.bytes());

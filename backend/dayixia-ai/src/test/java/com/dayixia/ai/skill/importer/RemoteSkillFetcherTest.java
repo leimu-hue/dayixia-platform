@@ -79,7 +79,7 @@ class RemoteSkillFetcherTest {
         when(locator.locate(anyString(), any(), any())).thenAnswer(invocation -> new SkillSourceLocation(
                 SkillSourceType.GITHUB, "https://github.com/vercel-labs/agent-skills", "vercel-labs", "agent-skills",
                 text(invocation.getArgument(1)), text(invocation.getArgument(2)), "agent-skills.zip"));
-        return new RemoteSkillFetcher(properties(maxPackageSize), locator, github(), new ZipballDownloader());
+        return new RemoteSkillFetcher(properties(maxPackageSize), locator, new ZipballDownloader(github()));
     }
 
     /**

@@ -30,6 +30,11 @@ public class ZipballDownloader {
     private static final int REDIRECT_MAX = 399;
     private static final int OK = 200;
     private final ArchiveUrlValidator urlValidator = new ArchiveUrlValidator();
+    private final GitHub github;
+
+    public ZipballDownloader(GitHub github) {
+        this.github = github;
+    }
 
     private static boolean containsTimeout(Throwable throwable) {
         for (Throwable cause = throwable; cause != null; cause = cause.getCause()) {
@@ -92,10 +97,10 @@ public class ZipballDownloader {
         throw new ArchiveException(Kind.FORBIDDEN, "redirect limit exceeded");
     }
 
-    public ArchiveDownloadResult downloadGitHub(GitHub github, String owner, String repository, String ref,
+    public ArchiveDownloadResult downloadGitHub(String owner, String repository, String ref,
                                                 OutputStream target, ArchiveLimits limits) {
         try {
-            GHRepository repo = github.getRepository(owner + "/" + repository);
+            GHRepository repo = this.github.getRepository(owner + "/" + repository);
             String resolvedRef = ref == null || ref.isBlank() ? repo.getDefaultBranch() : ref;
             if (resolvedRef == null || resolvedRef.isBlank()) {
                 throw new ArchiveException(Kind.FAILED, "repository default branch is missing");
