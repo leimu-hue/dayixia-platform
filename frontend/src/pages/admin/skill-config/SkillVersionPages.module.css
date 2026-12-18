@@ -97,24 +97,40 @@
   align-items: start;
 }
 
-.fileList {
+.fileTree {
+  min-width: 0;
+}
+
+/* 节点内容默认是行内流，标题里的块级 flex 会把文件名挤到图标下一行 */
+.fileTree :global(.ant-tree-node-content-wrapper) {
   display: flex;
-  max-height: 380px;
-  flex-direction: column;
-  gap: 4px;
-  overflow: auto;
+  align-items: center;
+  min-width: 0;
 }
 
-.fileButton {
-  justify-content: flex-start;
-  overflow: hidden;
-  text-align: left;
+.fileTree :global(.ant-tree-title) {
+  flex: 1;
+  min-width: 0;
 }
 
-.filePath {
+.fileNode {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fileName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.fileSize {
+  flex: none;
+  color: var(--ant-color-text-tertiary);
+  font-size: 12px;
 }
 
 .mono {

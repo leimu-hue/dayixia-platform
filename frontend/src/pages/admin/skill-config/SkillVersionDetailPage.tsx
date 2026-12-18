@@ -13,6 +13,7 @@ import {
   Spin,
   Tabs,
   Tag,
+  Tree,
   Typography,
 } from 'antd'
 import { useState } from 'react'
@@ -34,6 +35,12 @@ import { SkillVersionStatus, type SkillVersionDetail } from '@/api/types/skill'
 import FilePreview from '@/components/common/preview/FilePreview'
 import { formatMetadataValue, formatSkillSize } from '@/components/skill/format'
 import { SOURCE_TYPE_LABELS, SKILL_ENTRY_FILE } from '@/components/skill/constants'
+import {
+  buildResourceTree,
+  resourceFileKey,
+  resourcePathFromKey,
+  type ResourceTreeNode,
+} from '@/components/skill/resourceTree'
 import styles from '@/pages/admin/skill-config/SkillVersionPages.module.css'
 
 const {
@@ -41,9 +48,10 @@ const {
   breadcrumbs = '',
   pageHead = '',
   resourceGrid = '',
-  fileList = '',
-  fileButton = '',
-  filePath = '',
+  fileTree = '',
+  fileNode = '',
+  fileName = '',
+  fileSize = '',
   mono = '',
   metadataValue = '',
   actions: actionsClass = '',
@@ -55,6 +63,8 @@ const {
 type DetailTab = 'instructions' | 'files' | 'metadata'
 type ConfirmAction = 'publish' | 'discard' | 'disable' | 'delete'
 
+const RESOURCE_TREE_HEIGHT = 380
+
 interface SkillVersionDetailPageProps {
   skillId: number
   versionId?: number
@@ -62,6 +72,16 @@ interface SkillVersionDetailPageProps {
 
 function versionLabel(version: SkillVersionDetail): string {
   return version.status === SkillVersionStatus.Edit ? 'edit' : `v${version.revision}`
+}
+
+function renderResourceTitle(node: ResourceTreeNode) {
+  if (!node.isLeaf) return node.title
+  return (
+    <span className={fileNode}>
+      <span className={fileName}>{node.title}</span>
+      <span className={fileSize}>{formatSkillSize(node.size)}</span>
+    </span>
+  )
 }
 
 function errorAlert(title: string, error: unknown, retry: () => void) {
@@ -107,13 +127,13 @@ export default function SkillVersionDetailPage({
   })
   const detail = versionQuery.data
   const activePath =
-    detail?.files.some((file) => file.path === pickedPath) === true
+    pickedPath !== null && detail?.files.some((file) => file.path === pickedPath) === true
       ? pickedPath
-      : (detail?.files[0]?.path ?? null)
+      : null
   const resourceQuery = useQuery({
     queryKey: cacheKey.skillVersionResource(skillId, effectiveVersionId ?? 0, activePath ?? ''),
     queryFn: () => fetchSkillVersionResource(skillId, effectiveVersionId ?? 0, activePath ?? ''),
-    enabled: effectiveVersionId !== undefined && activePath !== null,
+    enabled: tab === 'files' && effectiveVersionId !== undefined && activePath !== null,
     placeholderData: (previous) => previous,
   })
 
@@ -267,28 +287,32 @@ export default function SkillVersionDetailPage({
     }
     return (
       <div className={resourceGrid}>
-        <div className={fileList} role="list" aria-label="版本资源文件">
-          {detail.files.map((file) => (
-            <div key={file.path} role="listitem">
-              <Button
-                type={file.path === activePath ? 'primary' : 'default'}
-                ghost={file.path === activePath}
-                className={fileButton}
-                onClick={() => setPickedPath(file.path)}
-                aria-current={file.path === activePath ? 'true' : undefined}
-              >
-                <span className={filePath}>{file.path}</span>
-                <Typography.Text type="secondary">{formatSkillSize(file.size)}</Typography.Text>
-              </Button>
-            </div>
-          ))}
-        </div>
+        <Tree.DirectoryTree<ResourceTreeNode>
+          key={detail.id}
+          className={fileTree}
+          treeData={buildResourceTree(detail.files)}
+          defaultExpandAll
+          height={RESOURCE_TREE_HEIGHT}
+          virtual
+          motion={false}
+          blockNode
+          selectedKeys={activePath ? [resourceFileKey(activePath)] : []}
+          onSelect={(keys) => {
+            const path = resourcePathFromKey(String(keys[0] ?? ''))
+            if (path !== null) setPickedPath(path)
+          }}
+          titleRender={renderResourceTitle}
+        />
         <div>
-          {resourceQuery.error
-            ? errorAlert('资源读取失败', resourceQuery.error, () => void resourceQuery.refetch())
-            : resourceQuery.data
-              ? <FilePreview path={resourceQuery.data.path} content={resourceQuery.data.content} />
-              : <Flex justify="center" style={{ padding: 32 }}><Spin /></Flex>}
+          {activePath === null ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="从左侧选择一个资源文件查看内容" />
+          ) : resourceQuery.error ? (
+            errorAlert('资源读取失败', resourceQuery.error, () => void resourceQuery.refetch())
+          ) : resourceQuery.data ? (
+            <FilePreview path={resourceQuery.data.path} content={resourceQuery.data.content} />
+          ) : (
+            <Flex justify="center" style={{ padding: 32 }}><Spin /></Flex>
+          )}
         </div>
       </div>
     )
