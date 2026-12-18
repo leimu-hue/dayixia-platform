@@ -27,6 +27,6 @@ export default defineConfig({
     url: 'http://localhost:5199',
     reuseExistingServer: true,
     timeout: 120_000,
-    env: { VITE_API_TARGET: 'http://localhost:18080' },
+    env: { VITE_API_TARGET: 'http://localhost:8080' },
   },
 })
