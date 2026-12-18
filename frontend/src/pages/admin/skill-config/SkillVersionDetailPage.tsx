@@ -31,7 +31,7 @@ import {
 } from '@/api/skill'
 import { EnabledStatus } from '@/api/types/common'
 import { SkillVersionStatus, type SkillVersionDetail } from '@/api/types/skill'
-import FilePreview from '@/components/common/FilePreview'
+import FilePreview from '@/components/common/preview/FilePreview'
 import { formatMetadataValue, formatSkillSize } from '@/components/skill/format'
 import { SOURCE_TYPE_LABELS, SKILL_ENTRY_FILE } from '@/components/skill/constants'
 import styles from '@/pages/admin/skill-config/SkillVersionPages.module.css'

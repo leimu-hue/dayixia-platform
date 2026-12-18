@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import FilePreview from '@/components/common/FilePreview'
+import FilePreview from '@/components/common/preview/FilePreview'
 
 /** 技能正文的入口文件名，与实际调用方保持一致 */
 const SKILL_ENTRY = 'SKILL.md'
@@ -88,6 +88,33 @@ describe('FilePreview', () => {
 
     const target = screen.getByRole('heading', { level: 2, name: '📦 包概述' })
     expect(target.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
+  })
+
+  it('大 Markdown 先渲染首屏内容，剩余章节异步补齐', () => {
+    vi.useFakeTimers()
+    const content = Array.from(
+      { length: 40 },
+      (_, index) => `## 章节 ${index}\n\n${'正文内容'.repeat(400)}`,
+    ).join('\n\n')
+    try {
+      render(<FilePreview path={SKILL_ENTRY} content={content} />)
+
+      expect(screen.getByRole('heading', { level: 2, name: '章节 0' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { level: 2, name: '章节 39' })).toBeNull()
+      expect(screen.getByText('正在加载剩余内容…')).toBeInTheDocument()
+
+      for (let step = 0; step < 100; step += 1) {
+        if (screen.queryByText('正在加载剩余内容…') === null) break
+        act(() => {
+          vi.runOnlyPendingTimers()
+        })
+      }
+
+      expect(screen.getByRole('heading', { level: 2, name: '章节 39' })).toBeInTheDocument()
+      expect(screen.queryByText('正在加载剩余内容…')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

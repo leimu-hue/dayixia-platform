@@ -4,14 +4,16 @@ import { Flex, Segmented } from 'antd'
 import {
   createElement,
   isValidElement,
+  useEffect,
   useRef,
   useState,
   type MouseEvent,
   type ReactNode,
 } from 'react'
 
-import styles from '@/components/common/FilePreview.module.css'
-import { normalizeCodeLang, PreviewKind, resolvePreview } from '@/components/common/previewKind'
+import styles from '@/components/common/preview/FilePreview.module.css'
+import { splitMarkdownSections } from '@/components/common/preview/markdownSections'
+import { normalizeCodeLang, PreviewKind, resolvePreview } from '@/components/common/preview/previewKind'
 
 // CSS Modules 的类型是索引签名，配合 noPropertyAccessFromIndexSignature 只能解构取值
 const {
@@ -25,6 +27,7 @@ const {
   codeBlock,
   codeHighlight,
   imagePlaceholder,
+  loadingMore,
 } = styles
 
 /** 「预览 / 源码」两态：只影响 Markdown 与代码类文件，纯文本恒为源码 */
@@ -157,6 +160,64 @@ const MARKDOWN_COMPONENTS: NonNullable<XMarkdownProps['components']> = {
 /** pre / code 的默认样式由本组件的样式表接管；引用固定，避免 XMarkdown 内部 memo 每次失效 */
 const OWNED_STYLE_TAGS: ('pre' | 'code')[] = ['pre', 'code']
 
+/** 大文件首屏约渲染这么多字符，随后每个宏任务继续追加，避免一次同步渲染整篇文档 */
+const INITIAL_RENDER_CHARS = 8 * 1024
+const NEXT_RENDER_CHARS = 4 * 1024
+
+function nextSectionCount(sections: string[], start: number, budget: number): number {
+  let count = start
+  let chars = 0
+  while (count < sections.length) {
+    chars += sections[count]?.length ?? 0
+    count += 1
+    if (chars >= budget) break
+  }
+  return count
+}
+
+function contentIdentity(path: string, content: string): string {
+  let hash = 2166136261
+  for (let index = 0; index < content.length; index += 1) {
+    hash ^= content.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return `${path}:${content.length}:${hash >>> 0}`
+}
+
+/** 大文件分片渐进渲染；小文件仍只有单个 XMarkdown 实例 */
+function ProgressiveMarkdown({ content }: { content: string }) {
+  const [sections] = useState(() => splitMarkdownSections(content))
+  const [renderedCount, setRenderedCount] = useState(() =>
+    nextSectionCount(sections, 0, INITIAL_RENDER_CHARS),
+  )
+  useEffect(() => {
+    if (renderedCount >= sections.length) return
+    const timer = window.setTimeout(() => {
+      setRenderedCount((current) => nextSectionCount(sections, current, NEXT_RENDER_CHARS))
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [renderedCount, sections])
+
+  const visibleSections = sections.slice(0, renderedCount)
+  return (
+    <>
+      {visibleSections.map((section, index) => (
+        <XMarkdown
+          key={index}
+          content={section}
+          components={MARKDOWN_COMPONENTS}
+          disableDefaultStyles={OWNED_STYLE_TAGS}
+        />
+      ))}
+      {renderedCount < sections.length ? (
+        <div className={loadingMore} role="status">
+          正在加载剩余内容…
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 interface FilePreviewProps {
   /** 用于判定预览方式，内容本身来自 content */
   path: string
@@ -200,11 +261,7 @@ export default function FilePreview({ path, content }: FilePreviewProps) {
           className={`${pane} ${markdownPane} ${markdown}`}
           onClick={handleAnchorClick}
         >
-          <XMarkdown
-            content={content}
-            components={MARKDOWN_COMPONENTS}
-            disableDefaultStyles={OWNED_STYLE_TAGS}
-          />
+          <ProgressiveMarkdown key={contentIdentity(path, content)} content={content} />
         </div>
       )
     }
