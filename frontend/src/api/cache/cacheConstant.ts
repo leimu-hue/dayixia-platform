@@ -63,8 +63,8 @@ export const cacheKey = {
   skillResource: (skillId: number, path: string) =>
     [...AI_CACHE_PREFIX.skills, skillId, 'resource', path] as const,
 
-  skillVersions: (skillId: number, page: number, size: number) =>
-    [...AI_CACHE_PREFIX.skillVersions, skillId, page, size] as const,
+  skillVersions: (skillId: number, page: number, size: number, status = 'ALL') =>
+    [...AI_CACHE_PREFIX.skillVersions, skillId, page, size, status] as const,
   skillVersionsBySkill: (skillId: number) => [...AI_CACHE_PREFIX.skillVersions, skillId] as const,
   skillVersionDetail: (skillId: number, versionId: number) =>
     [...AI_CACHE_PREFIX.skillVersions, skillId, 'detail', versionId] as const,

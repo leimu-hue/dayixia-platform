@@ -258,7 +258,9 @@ export default function SkillImportModal({
     try {
       const detail = await fetchSkillBatch(batch.batchId, nextPage, CANDIDATE_PAGE_SIZE)
       setBatch(detail)
-      setSelected((prev) => Array.from(new Set([...prev, ...defaultSelection(detail)])))
+      setSelected((prev) =>
+        Array.from(new Set([...prev, ...defaultSelection(detail, targetSkillName)])),
+      )
     } catch (caught) {
       handleBatchError(caught)
     } finally {
@@ -458,9 +460,9 @@ export default function SkillImportModal({
             <Flex vertical gap={8}>
               {batch.candidates.map((candidate) => {
                 const checked = selected.includes(candidate.candidateId)
-                const disabled =
-                  candidate.status !== SkillCandidateStatus.Ready ||
-                  (targetSkillName !== undefined && candidate.name !== targetSkillName)
+                const nameMismatch =
+                  targetSkillName !== undefined && candidate.name !== targetSkillName
+                const disabled = candidate.status !== SkillCandidateStatus.Ready || nameMismatch
                 return (
                   <Flex
                     key={candidate.candidateId}
@@ -490,9 +492,7 @@ export default function SkillImportModal({
                         </div>
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                           {candidate.path || '技能包根目录'} · {candidate.fileCount} 个文件
-                          {targetSkillName && candidate.name !== targetSkillName
-                            ? ' · 与当前技能名称不匹配'
-                            : ''}
+                          {nameMismatch ? ' · 与当前技能名称不匹配' : ''}
                         </Typography.Text>
                       </div>
                     </Checkbox>
@@ -502,7 +502,9 @@ export default function SkillImportModal({
                           {ITEM_STATUS_LABELS[candidate.lastResult]}
                         </Tag>
                       ) : null}
-                      {disabled ? (
+                      {nameMismatch && candidate.status === SkillCandidateStatus.Ready ? (
+                        <Tag color="error">名称不匹配</Tag>
+                      ) : disabled ? (
                         <Tag color="error">{CANDIDATE_STATUS_LABELS[candidate.status]}</Tag>
                       ) : null}
                     </Flex>

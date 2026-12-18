@@ -1,5 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Breadcrumb, Button, Card, Empty, Flex, Modal, Spin, Tag, Typography } from 'antd'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Alert,
+  App,
+  Breadcrumb,
+  Button,
+  Card,
+  Empty,
+  Flex,
+  Modal,
+  Pagination,
+  Spin,
+  Tag,
+  Typography,
+} from 'antd'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { apiErrorMessage } from '@/api/client'
@@ -26,6 +39,8 @@ interface SkillVersionsPageProps {
   skillId: number
 }
 
+const VERSION_PAGE_SIZE = 10
+
 type VersionAction =
   | { kind: 'discard' }
   | { kind: 'rollback'; version: SkillVersion }
@@ -37,18 +52,35 @@ export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
   const queryClient = useQueryClient()
   const { message } = App.useApp()
   const [action, setAction] = useState<VersionAction>(null)
+  const [versionPage, setVersionPage] = useState(1)
 
   const skillQuery = useQuery({
     queryKey: cacheKey.skillDetail(skillId),
     queryFn: () => fetchSkill(skillId),
   })
-  const versionsQuery = useQuery({
-    queryKey: cacheKey.skillVersions(skillId, 1, 100),
-    queryFn: () => fetchSkillVersions(skillId, { page: 1, size: 100 }),
+  const editVersionQuery = useQuery({
+    queryKey: cacheKey.skillVersions(skillId, 1, 1, SkillVersionStatus.Edit),
+    queryFn: () =>
+      fetchSkillVersions(skillId, { page: 1, size: 1, status: SkillVersionStatus.Edit }),
   })
+  const versionsQuery = useQuery({
+    queryKey: cacheKey.skillVersions(
+      skillId,
+      versionPage,
+      VERSION_PAGE_SIZE,
+      SkillVersionStatus.Published,
+    ),
+    queryFn: () =>
+      fetchSkillVersions(skillId, {
+        page: versionPage,
+        size: VERSION_PAGE_SIZE,
+        status: SkillVersionStatus.Published,
+      }),
+    placeholderData: keepPreviousData,
+  })
+  const editVersion = editVersionQuery.data?.list[0]
   const versions = versionsQuery.data?.list ?? []
-  const editVersion = versions.find((version) => version.status === SkillVersionStatus.Edit)
-  const publishedVersions = versions.filter((version) => version.status === SkillVersionStatus.Published)
+  const publishedTotal = versionsQuery.data?.total ?? 0
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: AI_CACHE_PREFIX.skills })
@@ -87,26 +119,37 @@ export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
     onError: (error) => message.error(apiErrorMessage(error)),
   })
 
-  if (skillQuery.isLoading || versionsQuery.isLoading) {
+  if (skillQuery.isLoading || editVersionQuery.isLoading || versionsQuery.isLoading) {
     return <Flex justify="center" style={{ padding: 48 }}><Spin size="large" /></Flex>
   }
-  if (skillQuery.error || versionsQuery.error) {
-    const error = skillQuery.error ?? versionsQuery.error
+  if (skillQuery.error || editVersionQuery.error || versionsQuery.error) {
+    const error = skillQuery.error ?? editVersionQuery.error ?? versionsQuery.error
     return (
       <div className={page}>
         <Alert
           type="error"
           showIcon
-          title="版本列表加载失败"
+          title={skillQuery.error ? '技能信息加载失败' : '版本列表加载失败'}
           description={apiErrorMessage(error)}
-          action={<Button size="small" onClick={() => void versionsQuery.refetch()}>重试</Button>}
+          action={
+            <Button
+              size="small"
+              onClick={() => {
+                if (skillQuery.error) void skillQuery.refetch()
+                if (editVersionQuery.error) void editVersionQuery.refetch()
+                if (versionsQuery.error) void versionsQuery.refetch()
+              }}
+            >
+              重试
+            </Button>
+          }
         />
       </div>
     )
   }
   if (!skillQuery.data) return null
 
-  const currentVersion = publishedVersions.find((version) => version.current)
+  const skill = skillQuery.data
   const pending = rollbackMutation.isPending || discardMutation.isPending
 
   return (
@@ -115,13 +158,13 @@ export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
         className={breadcrumbs}
         items={[
           { title: <Link to="/admin/skills">技能管理</Link> },
-          { title: <Link to={`/admin/skills/${skillId}`}>{skillQuery.data.name}</Link> },
+          { title: <Link to={`/admin/skills/${skillId}`}>{skill.name}</Link> },
           { title: '版本列表' },
         ]}
       />
       <div className={pageHead}>
         <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>{skillQuery.data.name} · 版本列表</Typography.Title>
+          <Typography.Title level={4} style={{ margin: 0 }}>{skill.name} · 版本列表</Typography.Title>
           <Typography.Text type="secondary">
             已发布版本只读；如需回滚，请先将历史版本带入 edit，再检查并发布。
           </Typography.Text>
@@ -132,9 +175,9 @@ export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
       <Card size="small" style={{ marginBottom: 16 }}>
         <Flex wrap gap={8} align="center">
           <Tag color="processing">
-            当前版本 {currentVersion ? `v${currentVersion.revision}` : '尚未发布'}
+            当前版本 {skill.revision > 0 ? `v${skill.revision}` : '尚未发布'}
           </Tag>
-          <Tag>已发布 {publishedVersions.length}</Tag>
+          <Tag>已发布 {publishedTotal}</Tag>
           <Tag color="warning">编辑版本 {editVersion ? 'edit 编辑中' : '未创建'}</Tag>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             版本号单调递增；回滚通过历史版本带入 edit 后再次发布。
@@ -193,10 +236,10 @@ export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
               </Typography.Paragraph>
             </div>
             <Flex gap={8}>
-              {currentVersion ? (
+              {skill.currentVersionId > 0 ? (
                 <Button
                   loading={editMutation.isPending}
-                  onClick={() => editMutation.mutate(currentVersion.id)}
+                  onClick={() => editMutation.mutate(skill.currentVersionId)}
                 >
                   基于当前版本编辑
                 </Button>
@@ -209,10 +252,10 @@ export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
         </Card>
       )}
 
-      {publishedVersions.length === 0 ? (
+      {versions.length === 0 ? (
         <Card><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="尚无已发布版本" /></Card>
       ) : (
-        publishedVersions.map((version) => (
+        versions.map((version) => (
           <Card
             key={version.id}
             className={versionCard}
@@ -260,6 +303,18 @@ export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
           </Card>
         ))
       )}
+
+      {publishedTotal > VERSION_PAGE_SIZE ? (
+        <Flex justify="flex-end" style={{ marginTop: 16 }}>
+          <Pagination
+            current={versionPage}
+            pageSize={VERSION_PAGE_SIZE}
+            total={publishedTotal}
+            showSizeChanger={false}
+            onChange={setVersionPage}
+          />
+        </Flex>
+      ) : null}
 
       <Modal
         open={action !== null}

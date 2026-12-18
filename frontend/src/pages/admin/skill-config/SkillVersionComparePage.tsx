@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Alert, Breadcrumb, Button, Card, Empty, Flex, Select, Spin, Table, Tag, Typography, type TableProps } from 'antd'
-import { useState } from 'react'
+import { useState, type UIEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { apiErrorMessage } from '@/api/client'
 import { cacheKey } from '@/api/cache/cacheConstant'
@@ -31,6 +31,8 @@ interface SkillVersionComparePageProps {
   skillId: number
   versionId: number
 }
+
+const VERSION_PAGE_SIZE = 100
 
 const CHANGE_LABELS: Record<SkillVersionResourceChangeType, string> = {
   [SkillVersionResourceChangeType.Added]: '新增',
@@ -63,9 +65,22 @@ export default function SkillVersionComparePage({
     queryKey: cacheKey.skillDetail(skillId),
     queryFn: () => fetchSkill(skillId),
   })
-  const versionsQuery = useQuery({
-    queryKey: cacheKey.skillVersions(skillId, 1, 100),
-    queryFn: () => fetchSkillVersions(skillId, { page: 1, size: 100 }),
+  const versionsQuery = useInfiniteQuery({
+    queryKey: cacheKey.skillVersions(
+      skillId,
+      1,
+      VERSION_PAGE_SIZE,
+      SkillVersionStatus.Published,
+    ),
+    queryFn: ({ pageParam }) =>
+      fetchSkillVersions(skillId, {
+        page: pageParam,
+        size: VERSION_PAGE_SIZE,
+        status: SkillVersionStatus.Published,
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.page * lastPage.size < lastPage.total ? lastPage.page + 1 : undefined,
   })
   const compareQuery = useQuery({
     queryKey: cacheKey.skillVersionCompare(skillId, versionId, baseVersionId),
@@ -78,14 +93,30 @@ export default function SkillVersionComparePage({
 
   const error = skillQuery.error ?? versionsQuery.error ?? compareQuery.error
   if (error) {
+    const errorTitle = skillQuery.error
+      ? '技能信息加载失败'
+      : versionsQuery.error
+        ? '版本列表加载失败'
+        : '版本对比加载失败'
     return (
       <div className={page}>
         <Alert
           type="error"
           showIcon
-          title="版本对比加载失败"
+          title={errorTitle}
           description={apiErrorMessage(error)}
-          action={<Button size="small" onClick={() => void compareQuery.refetch()}>重试</Button>}
+          action={
+            <Button
+              size="small"
+              onClick={() => {
+                if (skillQuery.error) void skillQuery.refetch()
+                if (versionsQuery.error) void versionsQuery.refetch()
+                if (compareQuery.error) void compareQuery.refetch()
+              }}
+            >
+              重试
+            </Button>
+          }
         />
       </div>
     )
@@ -93,9 +124,17 @@ export default function SkillVersionComparePage({
   if (!skillQuery.data || !compareQuery.data) return null
 
   const comparison = compareQuery.data
-  const publishedVersions = (versionsQuery.data?.list ?? []).filter(
-    (version) => version.status === SkillVersionStatus.Published,
-  )
+  const publishedVersions = versionsQuery.data?.pages.flatMap((page) => page.list) ?? []
+  const handleBaseSelectScroll = (event: UIEvent<HTMLDivElement>) => {
+    const target = event.currentTarget
+    if (
+      versionsQuery.hasNextPage &&
+      !versionsQuery.isFetchingNextPage &&
+      target.scrollTop + target.clientHeight >= target.scrollHeight - 16
+    ) {
+      void versionsQuery.fetchNextPage()
+    }
+  }
   const columns: TableProps<SkillVersionResourceChange>['columns'] = [
     {
       title: '资源路径',
@@ -183,6 +222,7 @@ export default function SkillVersionComparePage({
               placeholder="自动选择"
               value={baseVersionId ?? null}
               style={{ width: 180 }}
+              onPopupScroll={handleBaseSelectScroll}
               options={publishedVersions
                 .filter((version) => version.id !== versionId)
                 .map((version: SkillVersion) => ({
