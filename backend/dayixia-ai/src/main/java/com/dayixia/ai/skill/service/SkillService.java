@@ -66,10 +66,12 @@ public class SkillService {
                 query.keyword(), EnabledStatus.ofCodeOrThrow(query.status(), "status"),
                 sourceTypeOf(query.sourceType()));
         List<AiSkill> skills = result.getRecords();
-        Map<Long, Long> editVersionIds = versionMapper.selectEditVersionIds(
+        Map<Long, AiSkillVersion> editVersions = versionMapper.selectEditVersionsBySkillIds(
                 skills.stream().map(AiSkill::getId).toList());
         List<SkillVO> list = skills.stream().map(skill -> {
-            skill.setEditVersionId(editVersionIds.getOrDefault(skill.getId(), 0L));
+            AiSkillVersion editVersion = editVersions.get(skill.getId());
+            skill.setEditVersionId(editVersion == null ? 0L : editVersion.getId());
+            applyEditSummaryIfUnpublished(skill, editVersion);
             return converter.toVO(skill);
         }).toList();
         return new PageResult<>(result.getTotal(), params.page(), params.size(), list);
@@ -78,12 +80,13 @@ public class SkillService {
     @Transactional(readOnly = true)
     public SkillDetailVO detail(Long id) {
         AiSkill skill = requireSkill(id);
+        AiSkillVersion edit = versionMapper.selectEditVersionsBySkillIds(List.of(id)).get(id);
+        skill.setEditVersionId(edit == null ? 0L : edit.getId());
+        applyEditSummaryIfUnpublished(skill, edit);
         AiSkillVersion current = currentVersion(skill);
         if (current == null) {
-            skill.setEditVersionId(versionMapper.selectEditVersionIds(List.of(id)).getOrDefault(id, 0L));
             return converter.toDetailVO(skill, "", List.of());
         }
-        skill.setEditVersionId(versionMapper.selectEditVersionIds(List.of(id)).getOrDefault(id, 0L));
         List<AiSkillFile> files = fileMapper.selectByVersionId(current.getId());
         String content = versionService.readVersionEntry(id, current.getId());
         return converter.toDetailVO(skill, content, files);
@@ -150,5 +153,17 @@ public class SkillService {
         }
         AiSkillVersion version = versionMapper.selectById(versionId);
         return version != null && version.getPublishStatus() == SkillVersionStatus.PUBLISHED ? version : null;
+    }
+
+    /**
+     * 未发布技能没有当前快照，资源统计回退到编辑版本草稿；只改内存出参，不写当前快照列。
+     */
+    private static void applyEditSummaryIfUnpublished(AiSkill skill, AiSkillVersion edit) {
+        Long currentVersionId = skill.getCurrentVersionId();
+        if (edit == null || (currentVersionId != null && currentVersionId != 0)) {
+            return;
+        }
+        skill.setFileCount(edit.getFileCount());
+        skill.setTotalSize(edit.getTotalSize());
     }
 }

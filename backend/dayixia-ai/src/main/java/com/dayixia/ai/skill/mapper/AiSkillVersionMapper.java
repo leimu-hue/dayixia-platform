@@ -158,4 +158,23 @@ public interface AiSkillVersionMapper extends BaseMapper<AiSkillVersion> {
                 .eq(AiSkillVersion::getPublishStatus, SkillVersionStatus.EDIT))
                 .stream().collect(Collectors.toMap(AiSkillVersion::getSkillId, AiSkillVersion::getId));
     }
+
+    /**
+     * 批量查询技能当前编辑版本的精简行（ID 与资源统计），用于未发布技能展示草稿资源数。
+     *
+     * @param skillIds 技能 ID 集合
+     * @return 技能 ID 到编辑版本行的映射
+     */
+    default Map<Long, AiSkillVersion> selectEditVersionsBySkillIds(Collection<Long> skillIds) {
+        if (skillIds == null || skillIds.isEmpty()) {
+            return Map.of();
+        }
+        return selectList(Wrappers.<AiSkillVersion>lambdaQuery()
+                .select(AiSkillVersion::getSkillId, AiSkillVersion::getId,
+                        AiSkillVersion::getFileCount, AiSkillVersion::getTotalSize)
+                .in(AiSkillVersion::getSkillId, skillIds)
+                .eq(AiSkillVersion::getRevision, 0)
+                .eq(AiSkillVersion::getPublishStatus, SkillVersionStatus.EDIT))
+                .stream().collect(Collectors.toMap(AiSkillVersion::getSkillId, version -> version));
+    }
 }

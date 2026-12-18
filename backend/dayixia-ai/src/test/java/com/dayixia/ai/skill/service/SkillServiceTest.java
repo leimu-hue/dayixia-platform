@@ -89,7 +89,12 @@ class SkillServiceTest {
         page.setRecords(List.of(skill));
         page.setTotal(1);
         when(skillMapper.selectPageByCondition(any(), isNull(), isNull(), isNull())).thenReturn(page);
-        when(versionMapper.selectEditVersionIds(List.of(1L))).thenReturn(Map.of(1L, 15L));
+        AiSkillVersion edit = new AiSkillVersion();
+        edit.setId(15L);
+        edit.setSkillId(1L);
+        edit.setFileCount(75);
+        edit.setTotalSize(1024);
+        when(versionMapper.selectEditVersionsBySkillIds(List.of(1L))).thenReturn(Map.of(1L, edit));
         when(converter.toVO(skill)).thenReturn(null);
 
         var result = skillService.page(new SkillPageQuery(0, 500, null, null, null));
@@ -101,6 +106,31 @@ class SkillServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void page_unpublishedSkillFallsBackToEditResourceSummary() {
+        Page<AiSkill> page = new Page<>(1, 10);
+        AiSkill skill = skill(0L);
+        skill.setFileCount(0);
+        skill.setTotalSize(0);
+        page.setRecords(List.of(skill));
+        page.setTotal(1);
+        when(skillMapper.selectPageByCondition(any(), isNull(), isNull(), isNull())).thenReturn(page);
+        AiSkillVersion edit = new AiSkillVersion();
+        edit.setId(15L);
+        edit.setSkillId(1L);
+        edit.setFileCount(75);
+        edit.setTotalSize(102400);
+        when(versionMapper.selectEditVersionsBySkillIds(List.of(1L))).thenReturn(Map.of(1L, edit));
+        when(converter.toVO(skill)).thenReturn(null);
+
+        skillService.page(new SkillPageQuery(1, 10, null, null, null));
+
+        assertThat(skill.getEditVersionId()).isEqualTo(15L);
+        assertThat(skill.getFileCount()).isEqualTo(75);
+        assertThat(skill.getTotalSize()).isEqualTo(102400);
+    }
+
+    @Test
     void detail_readsOnlyCurrentPublishedVersion() {
         AiSkill skill = skill(13L);
         AiSkillVersion version = new AiSkillVersion();
@@ -108,7 +138,9 @@ class SkillServiceTest {
         version.setPublishStatus(SkillVersionStatus.PUBLISHED);
         when(skillMapper.selectDetailById(1L)).thenReturn(skill);
         when(versionMapper.selectById(13L)).thenReturn(version);
-        when(versionMapper.selectEditVersionIds(List.of(1L))).thenReturn(Map.of(1L, 15L));
+        AiSkillVersion edit = new AiSkillVersion();
+        edit.setId(15L);
+        when(versionMapper.selectEditVersionsBySkillIds(List.of(1L))).thenReturn(Map.of(1L, edit));
         when(fileMapper.selectByVersionId(13L)).thenReturn(List.of());
         when(versionService.readVersionEntry(1L, 13L)).thenReturn("# body");
 
