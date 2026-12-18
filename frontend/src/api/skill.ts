@@ -1,6 +1,5 @@
 import { IMPORT_TIMEOUT_MS, request } from '@/api/client'
 import type {
-  Skill,
   SkillBatch,
   SkillBatchCommitPayload,
   SkillBatchCommitResult,
@@ -11,7 +10,13 @@ import type {
   SkillPageResult,
   SkillResyncResult,
   SkillResource,
-  SkillUpdatePayload,
+  SkillVersion,
+  SkillVersionCompare,
+  SkillVersionDetail,
+  SkillVersionPageQuery,
+  SkillVersionPageResult,
+  EnsureSkillEditVersionPayload,
+  PublishSkillEditVersionPayload,
 } from '@/api/types/skill'
 import type { EnabledStatus } from '@/api/types/common'
 
@@ -96,14 +101,6 @@ export function commitSkillBatch(
   )
 }
 
-/** 编辑描述、使用提示与排序（2.5）：名称、正文、资源与来源不可改 */
-export function updateSkill(id: number, payload: SkillUpdatePayload): Promise<Skill> {
-  return request<Skill>(`/admin/ai/skills/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(payload),
-  })
-}
-
 /** 启用 / 停用技能（2.6） */
 export function updateSkillStatus(id: number, status: EnabledStatus): Promise<null> {
   return request<null>(`/admin/ai/skills/${id}/status`, {
@@ -125,4 +122,73 @@ export function resyncSkill(id: number): Promise<SkillResyncResult> {
 /** 预览技能文本资源（2.8）：路径必须属于该技能，单文件不超过 1 MB */
 export function fetchSkillResource(id: number, path: string): Promise<SkillResource> {
   return request<SkillResource>(`/admin/ai/skills/${id}/files/${encodeResourcePath(path)}`)
+}
+
+/** 查询技能版本列表 */
+export function fetchSkillVersions(
+  id: number,
+  params: SkillVersionPageQuery,
+): Promise<SkillVersionPageResult> {
+  const query = new URLSearchParams()
+  query.set('page', String(params.page))
+  query.set('size', String(params.size))
+  if (params.status) query.set('status', params.status)
+  return request<SkillVersionPageResult>(`/admin/ai/skills/${id}/versions?${query.toString()}`)
+}
+
+/** 查询技能版本快照 */
+export function fetchSkillVersion(id: number, versionId: number): Promise<SkillVersionDetail> {
+  return request<SkillVersionDetail>(`/admin/ai/skills/${id}/versions/${versionId}`)
+}
+
+/** 预览技能版本资源 */
+export function fetchSkillVersionResource(
+  id: number,
+  versionId: number,
+  path: string,
+): Promise<SkillResource> {
+  return request<SkillResource>(
+    `/admin/ai/skills/${id}/versions/${versionId}/files/${encodeResourcePath(path)}`,
+  )
+}
+
+/** 对比技能版本；省略基线时由服务端按基线/当前版本规则自动选择 */
+export function compareSkillVersions(
+  id: number,
+  versionId: number,
+  baseVersionId?: number,
+): Promise<SkillVersionCompare> {
+  const query = new URLSearchParams()
+  if (baseVersionId !== undefined) query.set('baseVersionId', String(baseVersionId))
+  const suffix = query.size > 0 ? `?${query.toString()}` : ''
+  return request<SkillVersionCompare>(
+    `/admin/ai/skills/${id}/versions/${versionId}/compare${suffix}`,
+  )
+}
+
+/** 从当前或指定的已发布版本创建 / 覆盖唯一编辑版本 */
+export function ensureSkillEditVersion(
+  id: number,
+  payload: EnsureSkillEditVersionPayload = {},
+): Promise<SkillVersionDetail> {
+  return request<SkillVersionDetail>(`/admin/ai/skills/${id}/edit-version`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 发布唯一编辑版本 */
+export function publishSkillEditVersion(
+  id: number,
+  payload: PublishSkillEditVersionPayload = {},
+): Promise<SkillVersion> {
+  return request<SkillVersion>(`/admin/ai/skills/${id}/edit-version/publish`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 放弃唯一编辑版本 */
+export function discardSkillEditVersion(id: number): Promise<null> {
+  return request<null>(`/admin/ai/skills/${id}/edit-version`, { method: 'DELETE' })
 }

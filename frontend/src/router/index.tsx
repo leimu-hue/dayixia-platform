@@ -116,7 +116,7 @@ export default function AppRouter() {
                 ) : (
                   <Route
                     key={item.path}
-                    path={item.path.replace(LEADING_SLASH, '')}
+                    path={(item.routePath ?? item.path).replace(LEADING_SLASH, '')}
                     element={guardedPage(item)}
                   />
                 ),

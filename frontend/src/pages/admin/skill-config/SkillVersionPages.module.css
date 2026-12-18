@@ -1,0 +1,152 @@
+.page {
+  box-sizing: border-box;
+  padding: 24px;
+}
+
+.pageHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.breadcrumbs {
+  margin-bottom: 12px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat {
+  min-width: 0;
+}
+
+.statLabel {
+  color: var(--ant-color-text-tertiary);
+  font-size: 12px;
+}
+
+.statValue {
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section {
+  margin-top: 16px;
+}
+
+.versionCard {
+  margin-bottom: 12px;
+}
+
+.versionMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  color: var(--ant-color-text-tertiary);
+  font-size: 12px;
+}
+
+.diff {
+  max-height: 520px;
+  margin: 0;
+  overflow: auto;
+  border: 1px solid var(--ant-color-split);
+  border-radius: 6px;
+  background: var(--ant-color-bg-container);
+  font-family: var(--app-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre;
+}
+
+.diffLine {
+  display: block;
+  min-width: max-content;
+  padding: 0 12px;
+}
+
+.diffAdd {
+  background: var(--ant-color-success-bg);
+  color: var(--ant-color-success-text);
+}
+
+.diffRemove {
+  background: var(--ant-color-error-bg);
+  color: var(--ant-color-error-text);
+}
+
+.diffHeader {
+  color: var(--ant-color-text-tertiary);
+}
+
+.resourceGrid {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.fileList {
+  display: flex;
+  max-height: 380px;
+  flex-direction: column;
+  gap: 4px;
+  overflow: auto;
+}
+
+.fileButton {
+  justify-content: flex-start;
+  overflow: hidden;
+  text-align: left;
+}
+
+.filePath {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--app-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  overflow-wrap: anywhere;
+}
+
+.metadataValue {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 16px;
+  }
+
+  .pageHead {
+    flex-direction: column;
+  }
+
+  .stats {
+    grid-template-columns: 1fr;
+  }
+
+  .resourceGrid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -18,6 +18,8 @@ const remoteSkill: Skill = {
   fileCount: 3,
   totalSize: 3180,
   revision: 2,
+  currentVersionId: 11,
+  editVersionId: 0,
   createTime: '2026-12-06 10:00:00',
   updateTime: '2026-12-06 11:20:00',
 }
@@ -29,6 +31,7 @@ const uploadSkill: Skill = {
   sourceType: 'UPLOAD',
   sourceUrl: '',
   revision: 1,
+  currentVersionId: 12,
 }
 
 function renderTable(skills: Skill[]) {
@@ -39,12 +42,8 @@ function renderTable(skills: Skill[]) {
       page={1}
       size={10}
       loading={false}
-      statusPendingId={null}
       onPageChange={noop}
-      onToggle={noop}
       onDetail={noop}
-      onEdit={noop}
-      onResync={noop}
       onDelete={noop}
     />,
   )
@@ -61,15 +60,10 @@ describe('SkillTable', () => {
     expect(screen.getByText('github.com/dayixia/skills/tree/main/admin-page-builder')).toBeInTheDocument()
   })
 
-  it('远程来源提供「同步」操作', () => {
+  it('提供详情与删除操作', () => {
     renderTable([remoteSkill])
-    // antd Table 会额外渲染一行测量行，同一按钮可能出现多次，只断言有无
-    expect(screen.getAllByRole('button', { name: '同步' }).length).toBeGreaterThan(0)
-  })
-
-  it('上传来源没有「同步」操作', () => {
-    renderTable([uploadSkill])
-    expect(screen.queryByRole('button', { name: '同步' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: '详情' }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: '删除' }).length).toBeGreaterThan(0)
   })
 
   it('上传来源没有来源地址时只显示类型标签，不渲染空占位', () => {
@@ -83,5 +77,11 @@ describe('SkillTable', () => {
     expect(
       screen.getByText('没有符合条件的技能。调整筛选，或点击右上角「导入技能」开始。'),
     ).toBeInTheDocument()
+  })
+
+  it('显示当前发布版本与编辑版本状态', () => {
+    renderTable([{ ...remoteSkill, editVersionId: 13 }])
+    expect(screen.getByText('v2')).toBeInTheDocument()
+    expect(screen.getByText('edit 编辑中')).toBeInTheDocument()
   })
 })

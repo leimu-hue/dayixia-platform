@@ -52,6 +52,8 @@ export type NavRole = (typeof NavRole)[keyof typeof NavRole]
 export interface NavItem {
   /** 站内路径 */
   path: string
+  /** 路由匹配路径；用于带子页面的菜单项，菜单仍使用 path */
+  routePath?: string
   /** 菜单名，同时用作浏览器标题 */
   name: string
   icon?: ReactNode
@@ -92,6 +94,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     path: '/admin/skills',
+    routePath: '/admin/skills/*',
     name: '技能管理',
     icon: <ThunderboltOutlined />,
     ...skillConfigPage,

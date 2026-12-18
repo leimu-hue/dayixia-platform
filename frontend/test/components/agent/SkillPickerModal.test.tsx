@@ -24,6 +24,8 @@ const skill: Skill = {
   fileCount: 0,
   totalSize: 0,
   revision: 1,
+  currentVersionId: 1,
+  editVersionId: 0,
   createTime: '2026-12-10T10:00:00+08:00',
   updateTime: '2026-12-10T10:00:00+08:00',
 }

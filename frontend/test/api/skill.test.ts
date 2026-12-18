@@ -8,9 +8,15 @@ vi.mock('@/api/client', () => ({
 import { request } from '@/api/client'
 import {
   commitSkillBatch,
+  compareSkillVersions,
+  discardSkillEditVersion,
   encodeResourcePath,
+  ensureSkillEditVersion,
   fetchSkillBatch,
+  fetchSkillVersionResource,
+  fetchSkillVersions,
   prepareSkillBatchRemote,
+  publishSkillEditVersion,
 } from '@/api/skill'
 
 describe('encodeResourcePath', () => {
@@ -75,5 +81,59 @@ describe('批次接口', () => {
     await fetchSkillBatch('abc', 2, 5)
 
     expect(request).toHaveBeenCalledWith('/admin/ai/skills/imports/abc?candidatePage=2&candidateSize=5')
+  })
+})
+
+describe('技能版本接口', () => {
+  it('查询版本列表时传递分页与状态筛选', async () => {
+    vi.mocked(request).mockClear()
+
+    await fetchSkillVersions(7, { page: 2, size: 20, status: 'PUBLISHED' })
+
+    expect(request).toHaveBeenCalledWith(
+      '/admin/ai/skills/7/versions?page=2&size=20&status=PUBLISHED',
+    )
+  })
+
+  it('版本资源路径逐段编码并保留分隔符', async () => {
+    vi.mocked(request).mockClear()
+
+    await fetchSkillVersionResource(7, 42, '参考资料/table patterns.md')
+
+    expect(request).toHaveBeenCalledWith(
+      '/admin/ai/skills/7/versions/42/files/%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99/table%20patterns.md',
+    )
+  })
+
+  it('版本对比可选传基线版本', async () => {
+    vi.mocked(request).mockClear()
+
+    await compareSkillVersions(7, 42, 39)
+
+    expect(request).toHaveBeenCalledWith(
+      '/admin/ai/skills/7/versions/42/compare?baseVersionId=39',
+    )
+  })
+
+  it('创建、发布与放弃编辑版本使用对应接口和方法', async () => {
+    vi.mocked(request).mockClear()
+
+    await ensureSkillEditVersion(7, { baseVersionId: 39, overwrite: true })
+    await publishSkillEditVersion(7, { note: 'release' })
+    await discardSkillEditVersion(7)
+
+    expect(request).toHaveBeenNthCalledWith(
+      1,
+      '/admin/ai/skills/7/edit-version',
+      { method: 'POST', body: JSON.stringify({ baseVersionId: 39, overwrite: true }) },
+    )
+    expect(request).toHaveBeenNthCalledWith(
+      2,
+      '/admin/ai/skills/7/edit-version/publish',
+      { method: 'POST', body: JSON.stringify({ note: 'release' }) },
+    )
+    expect(request).toHaveBeenNthCalledWith(3, '/admin/ai/skills/7/edit-version', {
+      method: 'DELETE',
+    })
   })
 })

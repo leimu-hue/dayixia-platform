@@ -1,5 +1,7 @@
 package com.dayixia.ai.skill.api;
 
+import org.springframework.stereotype.Service;
+
 import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
@@ -24,4 +26,21 @@ public interface SkillPinQuery {
      * @return 技能版本 ID 与固定会话数量的映射
      */
     Map<Long, Long> countActivePinnedSessionsByVersions(Collection<Long> versionIds);
+
+    /**
+     * Mock 数据，后续实现真实类必须删除
+     */
+    @Service
+    class SkillPinQueryMock implements SkillPinQuery {
+
+        @Override
+        public Set<Long> findActivePinnedVersionIds(Collection<Long> versionIds) {
+            return Set.of();
+        }
+
+        @Override
+        public Map<Long, Long> countActivePinnedSessionsByVersions(Collection<Long> versionIds) {
+            return Map.of();
+        }
+    }
 }

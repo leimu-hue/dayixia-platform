@@ -30,8 +30,119 @@ export interface Skill {
   totalSize: number
   /** 覆盖导入版本号 */
   revision: number
+  /** 当前已发布版本 ID；未发布为 0 */
+  currentVersionId: number
+  /** 唯一编辑版本 ID；不存在为 0 */
+  editVersionId: number
   createTime: string
   updateTime: string
+}
+
+/** 技能版本状态 */
+export const SkillVersionStatus = {
+  Published: 'PUBLISHED',
+  Edit: 'EDIT',
+} as const
+
+export type SkillVersionStatus = (typeof SkillVersionStatus)[keyof typeof SkillVersionStatus]
+
+/** 技能版本摘要 */
+export interface SkillVersion {
+  id: number
+  revision: number
+  status: SkillVersionStatus
+  current: boolean
+  description: string
+  entrySize: number
+  fileCount: number
+  totalSize: number
+  activeSessionCount: number
+  baseVersionId: number
+  baseRevision: number
+  publishNote: string
+  publishedTime: string
+  createTime: string
+}
+
+/** 技能版本资源索引 */
+export type SkillVersionFile = SkillFile
+
+/** 技能版本详情：内容与来源均为不可变快照 */
+export interface SkillVersionDetail extends SkillVersion {
+  skillId: number
+  name: string
+  whenToUse: string
+  metadata: Record<string, unknown>
+  entryContent: string
+  entrySha256: string
+  packageDigest: string
+  sourceType: SkillSourceType
+  sourceUrl: string
+  sourceRef: string
+  sourcePath: string
+  files: SkillVersionFile[]
+}
+
+/** 版本列表分页参数 */
+export interface SkillVersionPageQuery {
+  page: number
+  size: number
+  status?: SkillVersionStatus
+}
+
+/** 版本列表分页结果 */
+export interface SkillVersionPageResult {
+  total: number
+  page: number
+  size: number
+  list: SkillVersion[]
+}
+
+/** 版本对比接口返回的摘要 */
+export interface SkillVersionSummary {
+  id: number
+  revision: number
+  status: SkillVersionStatus
+  description: string
+}
+
+/** 版本资源变更类型 */
+export const SkillVersionResourceChangeType = {
+  Added: 'ADDED',
+  Removed: 'REMOVED',
+  Modified: 'MODIFIED',
+} as const
+
+export type SkillVersionResourceChangeType =
+  (typeof SkillVersionResourceChangeType)[keyof typeof SkillVersionResourceChangeType]
+
+/** 版本资源变更 */
+export interface SkillVersionResourceChange {
+  path: string
+  change: SkillVersionResourceChangeType
+  baseSize: number
+  targetSize: number
+}
+
+/** 版本对比结果 */
+export interface SkillVersionCompare {
+  base: SkillVersionSummary
+  target: SkillVersionSummary
+  entryChanged: boolean
+  entryDiff: string
+  diffTruncated: boolean
+  resourceChanges: SkillVersionResourceChange[]
+}
+
+/** 创建或覆盖编辑版本的请求 */
+export interface EnsureSkillEditVersionPayload {
+  baseVersionId?: number
+  overwrite?: boolean
+}
+
+/** 发布编辑版本请求 */
+export interface PublishSkillEditVersionPayload {
+  note?: string
 }
 
 /** 技能资源索引（API 文档 2.2） */
@@ -224,16 +335,6 @@ export interface SkillResyncResult {
   /** 摘要相同且覆盖时为 false */
   changed: boolean
   warnings: SkillImportWarning[]
-}
-
-/** 编辑技能元数据入参（API 文档 2.5）：省略表示不修改 */
-export interface SkillUpdatePayload {
-  /** 1–1024 字符 */
-  description?: string
-  /** 0–2048 字符 */
-  whenToUse?: string
-  /** 0–9999 */
-  sort?: number
 }
 
 /** 技能资源文本内容（API 文档 2.8） */

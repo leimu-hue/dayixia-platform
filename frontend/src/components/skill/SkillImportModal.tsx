@@ -65,18 +65,23 @@ interface PrepareFormValues {
 }
 
 interface SkillImportModalProps {
+  /** 传入时仅允许提交名称完全匹配的候选，用于更新指定技能的 edit 草稿 */
+  targetSkillName?: string
+  /** 编辑页固定覆盖该技能的编辑草稿 */
+  forceOverwrite?: boolean
   onClose: () => void
   /** 有技能写入平台：调用方负责刷新列表 */
   onImported: () => void
   /** 结果页「查看详情」：关闭弹窗并打开详情抽屉 */
-  onOpenDetail: (skillId: number) => void
+  onOpenDetail: (skillId: number, versionId?: number) => void
 }
 
 /** 首次勾选口径：全部可提交候选；`PARTIAL` 批次按候选的最近结果只勾失败项 */
-function defaultSelection(batch: SkillBatch): string[] {
+function defaultSelection(batch: SkillBatch, targetSkillName?: string): string[] {
   const retryOnly = batch.status === SkillBatchStatus.Partial
   return batch.candidates
     .filter((candidate) => candidate.status === SkillCandidateStatus.Ready)
+    .filter((candidate) => !targetSkillName || candidate.name === targetSkillName)
     .filter((candidate) => !retryOnly || isItemRetryable(candidate.lastResult))
     .map((candidate) => candidate.candidateId)
 }
@@ -94,7 +99,13 @@ function candidateLabel(candidate: SkillBatchCandidate): string {
  * <p>打开时先查可继续批次；`batchId` 只保留在组件内，页面刷新或换设备后由列表接口重新取回，
  * 不做浏览器持久化。候选分页按 `candidatePage` 从服务端取回，勾选状态只在前端记录。
  */
-export default function SkillImportModal({ onClose, onImported, onOpenDetail }: SkillImportModalProps) {
+export default function SkillImportModal({
+  targetSkillName,
+  forceOverwrite = false,
+  onClose,
+  onImported,
+  onOpenDetail,
+}: SkillImportModalProps) {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const [form] = Form.useForm<PrepareFormValues>()
@@ -103,7 +114,7 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
   const [batch, setBatch] = useState<SkillBatch | null>(null)
   const [commit, setCommit] = useState<SkillBatchCommitResult | null>(null)
   const [selected, setSelected] = useState<string[]>([])
-  const [overwrite, setOverwrite] = useState(false)
+  const [overwrite, setOverwrite] = useState(forceOverwrite)
   const [error, setError] = useState<string | null>(null)
   const [pageLoading, setPageLoading] = useState(false)
 
@@ -151,7 +162,7 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
       setError(null)
       setBatch(prepared)
       setCommit(null)
-      setSelected(defaultSelection(prepared))
+      setSelected(defaultSelection(prepared, targetSkillName))
       refreshResumable()
     },
     onError: (caught) => {
@@ -167,7 +178,7 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
       setError(null)
       setCommit(null)
       setBatch(detail)
-      setSelected(defaultSelection(detail))
+      setSelected(defaultSelection(detail, targetSkillName))
     },
     onError: handleBatchError,
   })
@@ -184,7 +195,10 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
   const commitMutation = useMutation({
     mutationFn: (candidateIds: string[]) => {
       if (!batch) throw new ApiError(-1, '暂存批次已失效，请重新准备')
-      return commitSkillBatch(batch.batchId, { candidateIds, overwrite })
+      return commitSkillBatch(batch.batchId, {
+        candidateIds,
+        overwrite: forceOverwrite || overwrite,
+      })
     },
     onSuccess: (result) => {
       setError(null)
@@ -194,7 +208,7 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
       void fetchSkillBatch(batch?.batchId ?? '', batch?.candidatePage ?? 1, CANDIDATE_PAGE_SIZE)
         .then((detail) => {
           setBatch(detail)
-          setSelected(defaultSelection(detail))
+          setSelected(defaultSelection(detail, targetSkillName))
         })
         .catch(() => refreshResumable())
     },
@@ -371,9 +385,9 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
 
   const renderCandidates = () => {
     if (!batch) return null
-    const submittable = batch.candidates.filter(
-      (candidate) => candidate.status === SkillCandidateStatus.Ready,
-    )
+    const submittable = batch.candidates
+      .filter((candidate) => candidate.status === SkillCandidateStatus.Ready)
+      .filter((candidate) => !targetSkillName || candidate.name === targetSkillName)
     const totalPages = Math.max(1, Math.ceil(batch.candidateTotal / CANDIDATE_PAGE_SIZE))
     return (
       <Flex vertical gap={12}>
@@ -409,7 +423,11 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
             type="warning"
             showIcon
             title="没有可提交的候选技能"
-            description="技能包内没有找到可解析的 SKILL.md；请放弃本次准备后重新上传或调整来源。"
+            description={
+              targetSkillName
+                ? `当前来源中没有找到名称为「${targetSkillName}」的可提交技能。`
+                : '技能包内没有找到可解析的 SKILL.md；请放弃本次准备后重新上传或调整来源。'
+            }
           />
         ) : (
           <>
@@ -439,7 +457,9 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
             <Flex vertical gap={8}>
               {batch.candidates.map((candidate) => {
                 const checked = selected.includes(candidate.candidateId)
-                const disabled = candidate.status !== SkillCandidateStatus.Ready
+                const disabled =
+                  candidate.status !== SkillCandidateStatus.Ready ||
+                  (targetSkillName !== undefined && candidate.name !== targetSkillName)
                 return (
                   <Flex
                     key={candidate.candidateId}
@@ -469,6 +489,9 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
                         </div>
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                           {candidate.path || '技能包根目录'} · {candidate.fileCount} 个文件
+                          {targetSkillName && candidate.name !== targetSkillName
+                            ? ' · 与当前技能名称不匹配'
+                            : ''}
                         </Typography.Text>
                       </div>
                     </Checkbox>
@@ -513,11 +536,20 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
             ) : null}
 
             <Flex align="center" gap={8}>
-              <Switch size="small" checked={overwrite} onChange={setOverwrite} />
-              <Typography.Text style={{ fontSize: 13 }}>覆盖同名技能</Typography.Text>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                默认关闭；关闭时同名项记为冲突
+              <Switch
+                size="small"
+                checked={forceOverwrite || overwrite}
+                disabled={forceOverwrite}
+                onChange={setOverwrite}
+              />
+              <Typography.Text style={{ fontSize: 13 }}>
+                {forceOverwrite ? `覆盖技能「${targetSkillName}」的 edit 草稿` : '覆盖同名技能'}
               </Typography.Text>
+              {!forceOverwrite ? (
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  默认关闭；关闭时同名项记为冲突
+                </Typography.Text>
+              ) : null}
             </Flex>
           </>
         )}
@@ -567,6 +599,7 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
 
   const renderResult = (result: SkillBatchCommitResult) => {
     const retryable = result.items.filter((item) => isItemRetryable(item.status))
+    const hasNameConflict = result.items.some((item) => item.errorCode === 40906)
     return (
       <Flex vertical gap={12}>
         <Flex align="flex-start" gap={12}>
@@ -602,6 +635,21 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
           {result.items.map((item) => renderItem(item))}
         </Flex>
 
+        {retryable.length > 0 && hasNameConflict ? (
+          <Flex align="center" gap={8}>
+            <Switch
+              size="small"
+              checked={forceOverwrite || overwrite}
+              disabled={forceOverwrite}
+              onChange={setOverwrite}
+            />
+            <Typography.Text style={{ fontSize: 13 }}>覆盖同名技能</Typography.Text>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              开启后重试会覆盖同名技能的 edit 草稿
+            </Typography.Text>
+          </Flex>
+        ) : null}
+
         {retryable.length > 0 ? (
           <Flex justify="flex-end">
             <Button loading={commitMutation.isPending} onClick={retryFailed}>
@@ -617,13 +665,17 @@ export default function SkillImportModal({ onClose, onImported, onOpenDetail }: 
 
   const footer = () => {
     if (commit) {
-      const created = commit.items.find((item) => item.skill)
+      const created = commit.items.find((item) => item.skill !== null)?.skill
       return [
         <Button key="close" onClick={onClose}>
           完成
         </Button>,
-        created?.skill ? (
-          <Button key="detail" type="primary" onClick={() => onOpenDetail(created.skill?.id ?? 0)}>
+        created ? (
+          <Button
+            key="detail"
+            type="primary"
+            onClick={() => onOpenDetail(created.id, created.editVersionId || undefined)}
+          >
             查看详情
           </Button>
         ) : null,

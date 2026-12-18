@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ComponentProps } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -74,11 +75,11 @@ const batch: SkillBatch = {
   warnings: [],
 }
 
-function renderModal() {
+function renderModal(props: Partial<ComponentProps<typeof SkillImportModal>> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <SkillImportModal onClose={noop} onImported={noop} onOpenDetail={noop} />
+      <SkillImportModal onClose={noop} onImported={noop} onOpenDetail={noop} {...props} />
     </QueryClientProvider>,
   )
 }
@@ -112,6 +113,8 @@ beforeEach(() => {
           fileCount: 3,
           totalSize: 1024,
           revision: 1,
+          currentVersionId: 0,
+          editVersionId: 13,
           createTime: '',
           updateTime: '',
         },
@@ -180,6 +183,23 @@ describe('SkillImportModal', () => {
     expect(await screen.findByText('已写入 1 个技能')).toBeInTheDocument()
     expect(screen.getByText('新建')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '查看详情' })).toBeInTheDocument()
+  })
+
+  it('编辑指定技能时只选中同名候选并强制覆盖 edit 草稿', async () => {
+    vi.mocked(fetchResumableSkillBatches).mockResolvedValue({ batches: [summary] })
+    const onOpenDetail = vi.fn()
+    renderModal({ targetSkillName: 'a', forceOverwrite: true, onOpenDetail })
+
+    fireEvent.click(await screen.findByRole('button', { name: '继续上次准备' }))
+    expect(await screen.findByText('已勾选 1 项')).toBeInTheDocument()
+    expect(screen.getByText('覆盖技能「a」的 edit 草稿')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /提交 1 项/ }))
+
+    await waitFor(() =>
+      expect(commitSkillBatch).toHaveBeenCalledWith('b1', { candidateIds: ['1'], overwrite: true }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '查看详情' }))
+    expect(onOpenDetail).toHaveBeenCalledWith(12, 13)
   })
 
   it('准备中的批次不给继续入口，只提示放弃后重新准备', async () => {

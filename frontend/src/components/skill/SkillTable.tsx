@@ -1,4 +1,4 @@
-import { Button, Empty, Flex, Space, Switch, Table, Tag, Tooltip, Typography, type TableProps } from 'antd'
+import { Button, Empty, Space, Table, Tag, Tooltip, Typography, type TableProps } from 'antd'
 import { EnabledStatus } from '@/api/types/common'
 import type { Skill } from '@/api/types/skill'
 import { MONO_FONT_FAMILY, SOURCE_TYPE_LABELS } from '@/components/skill/constants'
@@ -18,39 +18,31 @@ interface SkillTableProps {
   page: number
   size: number
   loading: boolean
-  /** 正在切换状态的行 ID：只让该行的开关转圈 */
-  statusPendingId: number | null
   onPageChange: (page: number, size: number) => void
-  onToggle: (skill: Skill) => void
   onDetail: (skill: Skill) => void
-  onEdit: (skill: Skill) => void
-  onResync: (skill: Skill) => void
   onDelete: (skill: Skill) => void
 }
 
-/** 技能清单：名称与描述、来源、资源统计、启停开关与行内操作 */
+/** 技能清单：突出当前发布版本与草稿状态，编辑操作进入详情和版本管理 */
 export default function SkillTable({
   skills,
   total,
   page,
   size,
   loading,
-  statusPendingId,
   onPageChange,
-  onToggle,
   onDetail,
-  onEdit,
-  onResync,
   onDelete,
 }: SkillTableProps) {
-  // 名称与描述不限宽，由固定布局把剩余空间给它；其余列定宽，避免内容把它们挤成竖排文字
   const columns: TableProps<Skill>['columns'] = [
     {
       title: '技能',
       key: 'skill',
       render: (_, record) => (
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 600 }}>{record.name}</div>
+          <Button type="link" size="small" onClick={() => onDetail(record)} style={{ padding: 0, fontWeight: 600 }}>
+            {record.name}
+          </Button>
           <Tooltip title={record.description}>
             <div
               style={{
@@ -70,6 +62,29 @@ export default function SkillTable({
           >
             #{record.id} · rev {record.revision}
           </Typography.Text>
+        </div>
+      ),
+    },
+    {
+      title: '当前版本',
+      key: 'version',
+      width: 130,
+      render: (_, record) => (
+        <div>
+          <Typography.Text strong>
+            {record.currentVersionId ? `v${record.revision}` : '未发布'}
+          </Typography.Text>
+          {record.editVersionId ? (
+            <div>
+              <Tag color="warning" style={{ marginInlineEnd: 0 }}>
+                edit 编辑中
+              </Tag>
+            </div>
+          ) : (
+            <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+              无编辑版本
+            </Typography.Text>
+          )}
         </div>
       ),
     },
@@ -115,20 +130,11 @@ export default function SkillTable({
     {
       title: '状态',
       key: 'status',
-      width: 110,
+      width: 100,
       render: (_, record) => (
-        <Flex align="center" gap={6}>
-          <Switch
-            size="small"
-            checked={record.status === EnabledStatus.Enabled}
-            loading={statusPendingId === record.id}
-            onChange={() => onToggle(record)}
-            aria-label={`切换技能「${record.name}」状态`}
-          />
-          <span style={{ color: 'var(--ant-color-text-secondary)', fontSize: 12 }}>
-            {record.status === EnabledStatus.Enabled ? '启用' : '停用'}
-          </span>
-        </Flex>
+        <Tag color={record.status === EnabledStatus.Enabled ? 'success' : 'default'}>
+          {record.status === EnabledStatus.Enabled ? '已启用' : '已停用'}
+        </Tag>
       ),
     },
     {
@@ -144,19 +150,11 @@ export default function SkillTable({
     {
       title: '操作',
       key: 'action',
-      width: 195,
+      width: 120,
       render: (_, record) => (
         <Space size={0}>
-          {isRemoteSkill(record.sourceType) ? (
-            <Button type="link" size="small" onClick={() => onResync(record)}>
-              同步
-            </Button>
-          ) : null}
           <Button type="link" size="small" onClick={() => onDetail(record)}>
             详情
-          </Button>
-          <Button type="link" size="small" onClick={() => onEdit(record)}>
-            编辑
           </Button>
           <Button type="link" size="small" danger onClick={() => onDelete(record)}>
             删除
@@ -175,7 +173,7 @@ export default function SkillTable({
       locale={{ emptyText: EMPTY_SKILLS }}
       // 固定布局：列宽按 columns 的 width 生效，长描述只在自己的列里省略，不会把相邻列压成竖排
       tableLayout="fixed"
-      scroll={{ x: 1020 }}
+      scroll={{ x: 1120 }}
       pagination={{
         current: page,
         pageSize: size,
