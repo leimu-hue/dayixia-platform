@@ -466,6 +466,7 @@ export default function SkillVersionDetailPage({
           <>
             <Typography.Paragraph>{confirmText[confirmAction].body}</Typography.Paragraph>
             {confirmAction === 'publish' ? (
+              // 字数统计绝对定位在输入框下方，留出空间避免压到弹窗按钮
               <Input.TextArea
                 aria-label="发布说明（选填）"
                 placeholder="如：优化分页与空状态描述"
@@ -474,6 +475,7 @@ export default function SkillVersionDetailPage({
                 value={publishNote}
                 onChange={(event) => setPublishNote(event.target.value)}
                 autoSize={{ minRows: 2, maxRows: 4 }}
+                style={{ marginBottom: 22 }}
               />
             ) : null}
           </>
