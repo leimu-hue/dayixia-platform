@@ -109,6 +109,10 @@ public class SkillService {
         }
         lockTemplate.executeInNewTransaction(id, () -> {
             AiSkill skill = requireSkill(id);
+            if (!target.isEnabled() && skillReferenceChecker.countBySkillId(id) > 0) {
+                log.info("Skill disable rejected, mounted by agent skillId={}", id);
+                throw new BusinessException(ErrorCode.SKILL_IN_USE_BY_AGENT);
+            }
             AiSkill patch = new AiSkill();
             patch.setId(id);
             patch.setStatus(target);

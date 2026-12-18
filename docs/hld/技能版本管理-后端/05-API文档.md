@@ -94,8 +94,8 @@
 | `POST /api/admin/ai/skills/imports/{batchId}/commit`、`POST /api/admin/ai/skills/{id}/resync` | 行为变更：新建技能导入创建技能与编辑版本（不创建已发布版本，`currentVersionId=0`）；覆盖导入与重新同步只创建或覆盖编辑版本，不切换当前版本、不直接发布；返回结果中的 `changed` 表示已写入/覆盖编辑版本；管理员需发布编辑版本后才生成新的已发布版本 |
 | `GET /api/admin/ai/skills`、`GET /api/admin/ai/skills/{id}` | 响应追加 `currentVersionId`（当前已发布版本 ID，未发布为 0）与 `editVersionId`（编辑版本 ID，无编辑版本为 0）；`revision` 表示当前已发布版本号，未发布为 0；技能详情正文与资源取当前已发布版本，未发布时为空 |
 | `PUT /api/admin/ai/skills/{id}` | 本期下线：不提供描述、使用提示、元数据的在线字段编辑，统一由技能包导入/同步或历史版本带入写入编辑版本；该路由返回 404 |
-| `PUT /api/admin/ai/skills/{id}/status` | 停用不再因技能被智能体挂载而拒绝（不再返回 42221）；停用成功时在同一事务内通过 Spring 事件发布 `SkillDisabledEvent`，会话侧冻结失效与 `SKILL_INVALIDATED` 通知由项目与会话管理专题监听处理 |
-| `DELETE /api/admin/ai/skills/{id}` | 仍要求技能未被智能体挂载，命中返回 42221；删除成功后该技能全部版本（含编辑版本）不可再查看，并在同一事务内发布 `SkillDeletedEvent` 供会话领域处理 |
+| `PUT /api/admin/ai/skills/{id}/status` | 停用要求技能未被未删除智能体挂载，命中返回 42221；停用成功时在同一事务内通过 Spring 事件发布 `SkillDisabledEvent`，会话侧冻结失效与 `SKILL_INVALIDATED` 通知由项目与会话管理专题监听处理 |
+| `DELETE /api/admin/ai/skills/{id}` | 删除同样要求技能未被未删除智能体挂载，命中返回 42221；删除成功后该技能全部版本（含编辑版本）不可再查看，并在同一事务内发布 `SkillDeletedEvent` 供会话领域处理 |
 | 领域边界 | 编辑版本创建/覆盖、发布、放弃只修改技能版本与当前快照，不直接读写会话冻结表或消息表；会话技能目录、加载、失效通知与历史回放契约见 `docs/hld/项目与会话管理-后端/05-API文档.md` |
 
 ## 二、接口定义

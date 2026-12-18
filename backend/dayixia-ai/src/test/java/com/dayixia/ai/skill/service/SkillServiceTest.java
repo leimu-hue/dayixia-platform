@@ -173,9 +173,25 @@ class SkillServiceTest {
     }
 
     @Test
-    void changeStatus_disablingPublishesSpringEventWithoutReferenceCheck() {
+    void changeStatus_disablingMountedSkillIsRejectedWithoutUpdateOrEvent() {
         runLockedActions();
         when(skillMapper.selectDetailById(1L)).thenReturn(skill(13L));
+        when(skillReferenceChecker.countBySkillId(1L)).thenReturn(1L);
+
+        assertThatThrownBy(() -> skillService.changeStatus(1L, 0))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(e -> assertThat(((BusinessException) e).getErrorCode())
+                        .isEqualTo(ErrorCode.SKILL_IN_USE_BY_AGENT));
+
+        verify(skillMapper, never()).updateById(any(AiSkill.class));
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void changeStatus_disablingUnmountedSkillPublishesSpringEvent() {
+        runLockedActions();
+        when(skillMapper.selectDetailById(1L)).thenReturn(skill(13L));
+        when(skillReferenceChecker.countBySkillId(1L)).thenReturn(0L);
         when(skillMapper.updateById(any(AiSkill.class))).thenReturn(1);
 
         skillService.changeStatus(1L, 0);
@@ -183,7 +199,19 @@ class SkillServiceTest {
         ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
         verify(eventPublisher).publishEvent(event.capture());
         assertThat(event.getValue()).isEqualTo(new SkillDisabledEvent(1L, "admin-page-builder"));
-        verifyNoInteractions(skillReferenceChecker);
+    }
+
+    @Test
+    void changeStatus_enablingSkillSkipsReferenceCheck() {
+        runLockedActions();
+        AiSkill skill = skill(13L);
+        skill.setStatus(EnabledStatus.DISABLED);
+        when(skillMapper.selectDetailById(1L)).thenReturn(skill);
+        when(skillMapper.updateById(any(AiSkill.class))).thenReturn(1);
+
+        skillService.changeStatus(1L, 1);
+
+        verifyNoInteractions(skillReferenceChecker, eventPublisher);
     }
 
     @Test
