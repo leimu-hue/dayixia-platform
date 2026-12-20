@@ -123,10 +123,12 @@ export default function App() {
           colorTextMenuSelected: token.colorLink,
         },
       }}
-      // 个人中心不在菜单里，ProLayout 拿不到页面名，这里直接补上浏览器标题
-      pageTitleRender={(props, defaultTitle) =>
-        props.pathname === '/profile' ? '个人中心 - 搭一下' : (defaultTitle ?? '搭一下')
-      }
+      // 个人中心与项目工作台不在菜单里，ProLayout 拿不到页面名，这里直接补上浏览器标题
+      pageTitleRender={(props, defaultTitle) => {
+        if (props.pathname === '/profile') return '个人中心 - 搭一下'
+        if ((props.pathname ?? '').startsWith('/projects/')) return '项目工作台 - 搭一下'
+        return defaultTitle ?? '搭一下'
+      }}
       // 账号区由 ProLayout 摆放（桌面侧栏底部、窄屏顶栏），内容自绘：
       // 它自带的 actions-avatar 容器有自己的内边距和 hover 底色，会和菜单项对不齐、叠出深灰
       avatarProps={{

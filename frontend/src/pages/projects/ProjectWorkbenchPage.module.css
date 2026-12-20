@@ -1,0 +1,101 @@
+.page {
+  box-sizing: border-box;
+  height: calc(100dvh - 56px);
+  padding: 4px;
+}
+
+.page :global(.ant-agentic-layout) {
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+}
+
+.headerTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.headerName {
+  overflow: hidden;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid transparent;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.stripImporting {
+  border-bottom-color: var(--ant-color-warning-border);
+  background: var(--ant-color-warning-bg);
+  color: var(--ant-color-warning-text);
+}
+
+.stripFailed {
+  border-bottom-color: var(--ant-color-error-border);
+  background: var(--ant-color-error-bg);
+  color: var(--ant-color-error-text);
+}
+
+.progress {
+  flex: none;
+  width: 148px;
+  margin: 0;
+}
+
+.centerStack {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.chatHost {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: calc(100dvh - 56px);
+  min-height: 420px;
+  padding: 24px;
+}
+
+.errorBox {
+  width: 100%;
+  max-width: 560px;
+}
+
+@media (min-width: 768px) {
+  .page,
+  .center {
+    height: 100dvh;
+  }
+}
+
+@media (max-width: 859.98px) {
+  .progress {
+    display: none;
+  }
+}

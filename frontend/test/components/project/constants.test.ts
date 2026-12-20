@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import {
+  extensionOf,
+  FilePreviewKind,
+  formatSize,
+  githubRepoName,
+  GITHUB_URL_PATTERN,
+  isImagePath,
+  resolveFilePreview,
+} from '@/components/project/constants'
+
+describe('项目展示常量与格式化', () => {
+  it('从 GitHub 地址末段派生默认项目名并去掉 .git', () => {
+    expect(githubRepoName('https://github.com/owner/demo-repo')).toBe('demo-repo')
+    expect(githubRepoName('https://github.com/owner/demo-repo.git/')).toBe('demo-repo')
+    expect(githubRepoName('')).toBe('')
+    expect(githubRepoName(`https://github.com/owner/${'a'.repeat(80)}`)).toHaveLength(64)
+  })
+
+  it('GitHub 地址只接受 https://github.com/{owner}/{repo}', () => {
+    expect(GITHUB_URL_PATTERN.test('https://github.com/owner/repo')).toBe(true)
+    expect(GITHUB_URL_PATTERN.test('https://github.com/owner/repo/')).toBe(true)
+    expect(GITHUB_URL_PATTERN.test('http://github.com/owner/repo')).toBe(false)
+    expect(GITHUB_URL_PATTERN.test('https://github.com/owner')).toBe(false)
+    expect(GITHUB_URL_PATTERN.test('https://github.com/owner/repo/tree/main')).toBe(false)
+  })
+
+  it('按扩展名白名单判定文本、图片与不支持预览', () => {
+    expect(extensionOf('README.md')).toBe('md')
+    expect(extensionOf('.env')).toBe('')
+    expect(extensionOf('src/组件/logo.PNG')).toBe('png')
+    expect(resolveFilePreview('README.md')).toBe(FilePreviewKind.Text)
+    expect(resolveFilePreview('src/data.json')).toBe(FilePreviewKind.Text)
+    expect(resolveFilePreview('assets/logo.png')).toBe(FilePreviewKind.Image)
+    expect(resolveFilePreview('assets/logo.svg')).toBe(FilePreviewKind.Unsupported)
+    expect(resolveFilePreview('archive.zip')).toBe(FilePreviewKind.Unsupported)
+    expect(isImagePath('assets/logo.webp')).toBe(true)
+    expect(isImagePath('assets/logo.svg')).toBe(false)
+  })
+
+  it('格式化文件大小', () => {
+    expect(formatSize(512)).toBe('512 B')
+    expect(formatSize(1024)).toBe('1 KB')
+    expect(formatSize(3180)).toBe('3.1 KB')
+    expect(formatSize(2 * 1024 * 1024)).toBe('2 MB')
+    expect(formatSize(null)).toBe('')
+  })
+})

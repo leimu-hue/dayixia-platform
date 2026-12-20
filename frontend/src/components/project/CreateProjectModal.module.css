@@ -1,0 +1,44 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  color: var(--ant-color-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.required {
+  margin-left: 2px;
+  color: var(--ant-color-error);
+}
+
+.hint {
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+}
+
+.draggerIcon {
+  margin: 0 0 4px;
+  color: var(--ant-color-text-secondary);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.draggerTitle {
+  margin: 0;
+  font-weight: 600;
+}
+
+.draggerHint {
+  margin: 4px 0 0;
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+}
+
+.pickedFile {
+  color: var(--ant-color-primary);
+  font-size: 12.5px;
+}

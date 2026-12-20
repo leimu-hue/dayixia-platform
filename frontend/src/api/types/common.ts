@@ -58,6 +58,64 @@ export const ErrorCode = {
   ChannelAccountKeyExists: 40909,
   /** 原密码错误 */
   OldPasswordWrong: 42201,
+  /** 文件大小超过限制 */
+  FileTooLarge: 40003,
+  /** 消息内容超过长度限制 */
+  MessageContentTooLong: 40015,
+  /** 当前渠道账号未绑定智能体 */
+  ChannelNotBound: 40407,
+  /** 渠道账号不存在 */
+  ChannelAccountNotFound: 40409,
+  /** 项目不存在 */
+  ProjectNotFound: 40410,
+  /** 会话不存在 */
+  SessionNotFound: 40411,
+  /** 项目文件不存在 */
+  ProjectFileNotFound: 40412,
+  /** 项目名称已存在 */
+  ProjectNameExists: 40910,
+  /** 该会话正在生成回复 */
+  SessionGenerating: 40911,
+  /** 模型或所属通道未启用 */
+  ModelOrChannelDisabled: 42206,
+  /** 智能体已停用或不可用 */
+  AgentDisabled: 42214,
+  /** 渠道账号不可用 */
+  ChannelAccountUnavailable: 42215,
+  /** 智能体模型不可用 */
+  AgentModelUnavailable: 42216,
+  /** 智能体挂载的技能全部不可用 */
+  AgentSkillAllUnavailable: 42218,
+  /** 历史会话只读，不能继续对话 */
+  HistorySessionReadonly: 42234,
+  /** 项目初始内容导入中 */
+  ProjectImporting: 42235,
+  /** 项目初始内容导入失败 */
+  ProjectInitFailed: 42236,
+  /** 项目数量已达上限 */
+  ProjectLimitReached: 42237,
+  /** 会话数量已达上限 */
+  SessionLimitReached: 42238,
+  /** 项目文件总大小超过上限 */
+  ProjectFileSizeExceeded: 42239,
+  /** 导入内容不合法 */
+  ImportInvalid: 42240,
+  /** 导入来源不允许访问 */
+  ImportSourceForbidden: 42241,
+  /** 工具调用轮数超过上限 */
+  ToolRoundLimit: 42242,
+  /** 文件超过预览大小上限 */
+  FilePreviewTooLarge: 42243,
+  /** 文件不支持预览 */
+  FilePreviewUnsupported: 42244,
+  /** 当前状态不允许该操作 */
+  StateNotAllowed: 42245,
+  /** 初始内容导入失败 */
+  ImportFailed: 50202,
+  /** 对话生成失败 */
+  ChatFailed: 50203,
+  /** 初始内容导入超时 */
+  ImportTimeout: 50402,
 } as const
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]

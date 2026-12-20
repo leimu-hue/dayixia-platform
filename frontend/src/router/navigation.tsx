@@ -2,6 +2,7 @@ import {
   AppstoreOutlined,
   ClusterOutlined,
   DeploymentUnitOutlined,
+  FolderOutlined,
   HomeOutlined,
   RobotOutlined,
   TeamOutlined,
@@ -27,7 +28,10 @@ function lazyPage(loader: () => Promise<PageModule>) {
 
 const homePage = lazyPage(() => import('@/pages/home/HomePage'))
 const profilePage = lazyPage(() => import('@/pages/user/ProfilePage'))
+const projectListPage = lazyPage(() => import('@/pages/projects/ProjectListPage'))
+const projectWorkbenchPage = lazyPage(() => import('@/pages/projects/ProjectWorkbenchPage'))
 const adminUsersPage = lazyPage(() => import('@/pages/admin/AdminUsersPage'))
+const adminProjectsPage = lazyPage(() => import('@/pages/admin/AdminProjectsPage'))
 const modelConfigPage = lazyPage(() => import('@/pages/admin/model-config/ModelConfigPage'))
 const skillConfigPage = lazyPage(() => import('@/pages/admin/skill-config/SkillConfigPage'))
 const channelConfigPage = lazyPage(() => import('@/pages/admin/channel-config/ChannelConfigPage'))
@@ -86,6 +90,13 @@ export const NAV_ITEMS: NavItem[] = [
     roles: [NavRole.Admin],
   },
   {
+    path: '/admin/projects',
+    name: '项目管理',
+    icon: <FolderOutlined />,
+    ...adminProjectsPage,
+    roles: [NavRole.Admin],
+  },
+  {
     path: '/admin/models',
     name: '模型管理',
     icon: <DeploymentUnitOutlined />,
@@ -125,8 +136,15 @@ export const NAV_ITEMS: NavItem[] = [
     path: '/projects',
     name: '我的项目',
     icon: <AppstoreOutlined />,
-    roles: [NavRole.Guest, NavRole.User],
-    disabled: true,
+    ...projectListPage,
+    roles: [NavRole.User, NavRole.Admin],
+  },
+  {
+    path: '/projects/:id',
+    name: '项目工作台',
+    ...projectWorkbenchPage,
+    roles: [NavRole.User, NavRole.Admin],
+    hidden: true,
   },
 ]
 

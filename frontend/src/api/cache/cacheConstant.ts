@@ -8,6 +8,8 @@ export const CACHE_DOMAIN = {
   Auth: 'auth',
   Admin: 'admin-users',
   Ai: 'ai',
+  Project: 'projects',
+  AdminProject: 'admin-projects',
 } as const
 
 /** auth 领域缓存前缀 */
@@ -36,11 +38,43 @@ export const ADMIN_USER_CACHE_PREFIX = {
   list: [CACHE_DOMAIN.Admin] as const,
 } as const
 
+/** 用户项目与会话缓存前缀：all 用于项目新增 / 删除后的整体失效 */
+export const PROJECT_CACHE_PREFIX = {
+  all: [CACHE_DOMAIN.Project] as const,
+  list: [CACHE_DOMAIN.Project, 'list'] as const,
+  detail: [CACHE_DOMAIN.Project, 'detail'] as const,
+  sessions: [CACHE_DOMAIN.Project, 'sessions'] as const,
+  messages: [CACHE_DOMAIN.Project, 'messages'] as const,
+  files: [CACHE_DOMAIN.Project, 'files'] as const,
+  textPreview: [CACHE_DOMAIN.Project, 'text-preview'] as const,
+} as const
+
+/** 管理端项目只读缓存前缀 */
+export const ADMIN_PROJECT_CACHE_PREFIX = {
+  list: [CACHE_DOMAIN.AdminProject, 'list'] as const,
+  detail: [CACHE_DOMAIN.AdminProject, 'detail'] as const,
+} as const
+
 /** 具体查询键构造：详情挂在资源前缀下，失效时直接使用上面的前缀 */
 export const cacheKey = {
   authMe: AUTH_CACHE_PREFIX.me,
 
   adminUsers: (query: unknown) => [...ADMIN_USER_CACHE_PREFIX.list, query] as const,
+
+  projects: (query: unknown) => [...PROJECT_CACHE_PREFIX.list, query] as const,
+  projectDetail: (projectId: number) => [...PROJECT_CACHE_PREFIX.detail, projectId] as const,
+  projectSessions: (projectId: number) =>
+    [...PROJECT_CACHE_PREFIX.sessions, projectId] as const,
+  projectMessages: (projectId: number, sessionId: number) =>
+    [...PROJECT_CACHE_PREFIX.messages, projectId, sessionId] as const,
+  projectFiles: (projectId: number, path: string) =>
+    [...PROJECT_CACHE_PREFIX.files, projectId, path] as const,
+  projectTextPreview: (projectId: number, path: string) =>
+    [...PROJECT_CACHE_PREFIX.textPreview, projectId, path] as const,
+
+  adminProjects: (query: unknown) => [...ADMIN_PROJECT_CACHE_PREFIX.list, query] as const,
+  adminProjectDetail: (projectId: number) =>
+    [...ADMIN_PROJECT_CACHE_PREFIX.detail, projectId] as const,
 
   tools: AI_CACHE_PREFIX.tools,
   agentList: (query: unknown) => [...AI_CACHE_PREFIX.agentList, query] as const,
