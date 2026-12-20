@@ -49,6 +49,13 @@ spring:
   ai:
     model:
       chat: none
+      embedding: none
+      decision: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
 
 # 用户模块 / AI 模型配置
 # 运维端点：只对外暴露健康与信息两个端点；健康检查启用就绪 / 存活分组，
