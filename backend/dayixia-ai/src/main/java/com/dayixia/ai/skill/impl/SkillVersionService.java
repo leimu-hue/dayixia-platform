@@ -465,6 +465,25 @@ public class SkillVersionService implements SkillVersionQuery {
     }
 
     /**
+     * 按名称查询未删除技能快照，供会话按技能名解析冻结版本。
+     *
+     * @param name 技能名称
+     * @return 技能快照；不存在或已删除返回 null
+     */
+    @Override
+    public SkillRuntimeSnapshot findSkillRawByName(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        AiSkill skill = skillMapper.selectByName(name);
+        if (skill == null) {
+            return null;
+        }
+        return new SkillRuntimeSnapshot(skill.getId(), skill.getName(), skill.getStatus(), false,
+                valueOrZero(skill.getCurrentVersionId()), skill.getDescription());
+    }
+
+    /**
      * 在当前事务中加锁并读取技能快照，供会话冻结使用。
      *
      * @param skillId 技能 ID
@@ -550,6 +569,12 @@ public class SkillVersionService implements SkillVersionQuery {
         }
         SkillResourceVO resource = readResource(version, normalized);
         return resource.content();
+    }
+
+    @Override
+    public String findVersionDigest(Long versionId) {
+        AiSkillVersion version = versionMapper.selectRawById(versionId);
+        return version == null || version.getPackageDigest() == null ? "" : version.getPackageDigest();
     }
 
     private SkillWriteResult createSkillWithEdit(SkillPackage pkg, SkillSourcePayload source, String sourcePath,

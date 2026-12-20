@@ -22,7 +22,7 @@ public record PageParams(int page, int size) {
     public static PageParams normalize(Integer page, Integer size) {
         int normalizedPage = page == null || page < 1 ? Constants.DEFAULT_PAGE : page;
         int normalizedSize = size == null ? Constants.DEFAULT_PAGE_SIZE
-                : Math.min(Math.max(size, 1), Constants.MAX_PAGE_SIZE);
+                : Math.clamp(size, 1, Constants.MAX_PAGE_SIZE);
         return new PageParams(normalizedPage, normalizedSize);
     }
 }

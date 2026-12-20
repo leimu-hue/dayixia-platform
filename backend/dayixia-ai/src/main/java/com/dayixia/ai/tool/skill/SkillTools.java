@@ -1,10 +1,14 @@
 package com.dayixia.ai.tool.skill;
 
-import com.dayixia.ai.skill.api.SkillCatalog;
 import com.dayixia.ai.tool.annotations.ToolGroup;
+import com.dayixia.ai.tool.support.SkillUseRecorder;
+import com.dayixia.ai.skill.api.model.SkillUseMeta;
 import com.dayixia.ai.tool.support.ToolContexts;
 import com.dayixia.ai.tool.support.ToolErrors;
 import com.dayixia.ai.tool.support.ToolRunner;
+import com.dayixia.ai.workspace.api.SessionSkillCatalog;
+import com.dayixia.ai.workspace.api.model.SkillLoadResult;
+import com.dayixia.ai.workspace.api.model.SkillResourceResult;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -14,11 +18,10 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Set;
 
 /**
- * 技能工具：无状态单例，挂载集合由服务端经 {@link ToolContext} 按调用传入。
+ * 技能工具：无状态单例，挂载集合与会话标识由服务端经 {@link ToolContext} 按调用传入。
  *
  * <p>工具只读，不写库、不发外部请求；未挂载技能直接拒绝，不进入服务层。
  */
@@ -28,7 +31,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class SkillTools {
 
-    private final SkillCatalog catalog;
+    private final SessionSkillCatalog catalog;
 
     private static String unmounted(String name) {
         return "Error: skill \"" + name + "\" is not mounted for this agent";
@@ -61,8 +64,15 @@ public class SkillTools {
                 log.warn("Skill tool rejected unmounted skill name={}", name);
                 return unmounted(name);
             }
+            Long sessionId = ToolContexts.sessionId(context);
+            SkillUseRecorder recorder = ToolContexts.skillUseRecorder(context);
             try {
-                return catalog.renderForNames(List.of(name), mounted);
+                SkillLoadResult result = catalog.loadForSession(sessionId, name, mounted);
+                SkillUseMeta usage = result.usage();
+                if (usage != null) {
+                    recorder.record(usage);
+                }
+                return result.rendered();
             } catch (BusinessException e) {
                 log.warn("Skill tool failed name={} errorCode={}", name, e.getErrorCode());
                 return errorOf(name, e.getErrorCode());
@@ -90,8 +100,15 @@ public class SkillTools {
                 log.warn("Skill resource tool rejected unmounted skill name={}", name);
                 return unmounted(name);
             }
+            Long sessionId = ToolContexts.sessionId(context);
+            SkillUseRecorder recorder = ToolContexts.skillUseRecorder(context);
             try {
-                return catalog.readResource(name, path, mounted);
+                SkillResourceResult result = catalog.readResourceForSession(sessionId, name, path, mounted);
+                SkillUseMeta usage = result.usage();
+                if (usage != null) {
+                    recorder.record(usage);
+                }
+                return result.content();
             } catch (BusinessException e) {
                 log.warn("Skill resource tool failed name={} path={} errorCode={}", name, path, e.getErrorCode());
                 if (e.getErrorCode() == ErrorCode.SKILL_NOT_FOUND) {

@@ -1,6 +1,7 @@
 package com.dayixia.ai.modelconfig.api;
 
 import com.dayixia.ai.modelconfig.api.model.ModelAvailability;
+import com.dayixia.ai.modelconfig.api.model.ModelCallConfig;
 
 import java.util.Collection;
 import java.util.Map;
@@ -43,6 +44,14 @@ public interface ModelCatalog {
      * @return 模型 ID 到通道名称的映射；已删除或不存在的模型不在结果中
      */
     Map<Long, String> findChannelNames(Collection<Long> modelIds);
+
+    /**
+     * 查询运行时模型调用配置。
+     *
+     * @param modelId 模型 ID
+     * @return 调用配置；模型或通道不存在、停用、配置缺失或密钥不可解密时返回 null
+     */
+    ModelCallConfig findCallConfig(Long modelId);
 
     /**
      * 锁定模型行，用于智能体保存时与被引用模型停用 / 删除串行化。

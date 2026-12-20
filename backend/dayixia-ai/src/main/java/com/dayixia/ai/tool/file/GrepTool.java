@@ -2,7 +2,7 @@ package com.dayixia.ai.tool.file;
 
 import com.dayixia.ai.tool.config.ToolProperties;
 import com.dayixia.ai.tool.support.*;
-import com.dayixia.ai.tool.workspace.Workspace;
+import com.dayixia.ai.tool.sandbox.Sandbox;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import com.google.re2j.Pattern;
@@ -62,7 +62,7 @@ public class GrepTool {
             @ToolParam(required = false, description = "Treat pattern as a regular expression") Boolean regex,
             ToolContext context) {
         return ToolRunner.run("grep", () -> {
-            Workspace workspace = ToolContexts.workspace(context);
+            Sandbox sandbox = ToolContexts.sandbox(context);
             boolean useRegex = Boolean.TRUE.equals(regex);
             String literal = pattern == null ? "" : pattern;
             Pattern compiled = useRegex ? RegexSupport.compile(pattern, properties.regexMaxLength()) : null;
@@ -70,7 +70,7 @@ public class GrepTool {
                 throw new BusinessException(ErrorCode.AGENT_TOOL_PATTERN_INVALID);
             }
             var filePattern = glob == null || glob.isBlank() ? null : GlobMatcher.compile(glob);
-            Path base = workspace.resolve(path == null || path.isBlank() ? "" : path);
+            Path base = sandbox.resolve(path == null || path.isBlank() ? "" : path);
             if (!Files.isDirectory(base)) {
                 return "No matches found.";
             }
@@ -79,7 +79,7 @@ public class GrepTool {
             boolean[] truncated = {false};
             boolean[] timedOut = {false};
             FileTraversal.walk(base, MAX_WALK_DEPTH, properties.maxSearchFiles(), file -> {
-                String relative = workspace.relativize(file);
+                String relative = sandbox.relativize(file);
                 if (filePattern != null && !filePattern.matcher(relative).matches()) {
                     return true;
                 }

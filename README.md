@@ -226,6 +226,7 @@ curl http://localhost:8080/actuator/health/readiness
 | `DB_USERNAME` | `root` | 数据库账号（同上） |
 | `DB_PASSWORD` | 见 `application.yml` | 数据库口令；默认值只在配置文件定义一处，部署环境必须显式注入 |
 | `SQLITE_DB_PATH` | `/app/data/db/dayixia.db` | SQLite 单机编排的数据库文件路径，须位于 `app-db` 数据卷内 |
+| `SANDBOX_ROOT` | `./data/sandboxes` | 项目沙箱根目录（`{root}/{userId}/{projectId}`）；Compose 挂载到 `app-sandboxes` 卷，升级时由旧变量显式迁移 |
 | `AI_CONFIG_SECRET` | （无） | 模型配置 API Key 的加密主密钥（Base64 编码的 32 字节），缺失或长度不符时启动失败 |
 | `JWT_SECRET` | （无） | 登录令牌签名密钥（不少于 32 字符），缺失时启动失败 |
 | `GITHUB_TOKEN` | （无） | 技能导入读取 GitHub 用的 PAT；留空为匿名配额（60 次/小时），配置后 5000 次/小时 |

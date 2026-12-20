@@ -5,7 +5,7 @@ import com.dayixia.ai.tool.support.AtomicFileWriter;
 import com.dayixia.ai.tool.support.TextFileSupport;
 import com.dayixia.ai.tool.support.ToolContexts;
 import com.dayixia.ai.tool.support.ToolRunner;
-import com.dayixia.ai.tool.workspace.Workspace;
+import com.dayixia.ai.tool.sandbox.Sandbox;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -41,18 +41,18 @@ public class WriteFileTool {
             @ToolParam(description = "Full file content") String content,
             ToolContext context) {
         return ToolRunner.run("write_file", () -> {
-            Workspace workspace = ToolContexts.workspace(context);
+            Sandbox sandbox = ToolContexts.sandbox(context);
             byte[] bytes = content == null ? new byte[0] : content.getBytes(StandardCharsets.UTF_8);
             if (bytes.length > properties.maxFileSizeBytes()) {
                 throw new BusinessException(ErrorCode.AGENT_TOOL_FILE_TOO_LARGE);
             }
-            Path target = workspace.resolve(path);
+            Path target = sandbox.resolve(path);
             if (Files.isDirectory(target)) {
                 throw new BusinessException(ErrorCode.AGENT_TOOL_FILE_NOT_FOUND);
             }
             AtomicFileWriter.write(target, bytes);
             return "Wrote " + TextFileSupport.utf8Length(content == null ? "" : content)
-                    + " bytes to " + workspace.relativize(target) + ".";
+                    + " bytes to " + sandbox.relativize(target) + ".";
         });
     }
 }

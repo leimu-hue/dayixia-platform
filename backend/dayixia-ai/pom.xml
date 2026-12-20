@@ -27,10 +27,9 @@
             <groupId>com.dayixia</groupId>
             <artifactId>dayixia-file-resource</artifactId>
         </dependency>
-        <!-- OpenAI 兼容 ChatModel：按数据库通道配置临时构建，不使用 starter 自动装配 -->
         <dependency>
             <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-openai</artifactId>
+            <artifactId>spring-ai-starter-model-openai</artifactId>
         </dependency>
         <!-- 管理端接口（HTTP 入参/出参） -->
         <dependency>

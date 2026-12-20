@@ -3,7 +3,7 @@ package com.dayixia.ai.tool.file;
 import com.dayixia.ai.tool.config.ToolProperties;
 import com.dayixia.ai.tool.support.ToolContexts;
 import com.dayixia.ai.tool.support.ToolRunner;
-import com.dayixia.ai.tool.workspace.Workspace;
+import com.dayixia.ai.tool.sandbox.Sandbox;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -45,13 +45,13 @@ public class ListDirTool {
             @ToolParam(required = false, description = "Listing depth, default 1") Integer depth,
             ToolContext context) {
         return ToolRunner.run("list_dir", () -> {
-            Workspace workspace = ToolContexts.workspace(context);
+            Sandbox sandbox = ToolContexts.sandbox(context);
             int requested = depth == null ? 1 : depth;
             if (requested < 1) {
                 throw new BusinessException(ErrorCode.PARAM_INVALID, "depth");
             }
             int maxDepth = Math.min(requested, properties.maxListDepth());
-            Path base = workspace.resolve(path == null || path.isBlank() ? "" : path);
+            Path base = sandbox.resolve(path == null || path.isBlank() ? "" : path);
             if (!Files.exists(base)) {
                 return "Directory not found.";
             }
@@ -69,7 +69,7 @@ public class ListDirTool {
                             truncated[0] = true;
                             return FileVisitResult.TERMINATE;
                         }
-                        directories.add(workspace.relativize(dir) + "/");
+                        directories.add(sandbox.relativize(dir) + "/");
                     }
                     return FileVisitResult.CONTINUE;
                 }
@@ -82,7 +82,7 @@ public class ListDirTool {
                             truncated[0] = true;
                             return FileVisitResult.TERMINATE;
                         }
-                        directories.add(workspace.relativize(file) + "/");
+                        directories.add(sandbox.relativize(file) + "/");
                         return FileVisitResult.CONTINUE;
                     }
                     if (!attrs.isRegularFile()) {
@@ -92,7 +92,7 @@ public class ListDirTool {
                         truncated[0] = true;
                         return FileVisitResult.TERMINATE;
                     }
-                    files.add(workspace.relativize(file) + " (" + attrs.size() + " bytes)");
+                    files.add(sandbox.relativize(file) + " (" + attrs.size() + " bytes)");
                     return FileVisitResult.CONTINUE;
                 }
             });

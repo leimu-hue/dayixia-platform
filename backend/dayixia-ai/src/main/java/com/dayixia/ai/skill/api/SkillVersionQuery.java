@@ -22,6 +22,14 @@ public interface SkillVersionQuery {
     SkillRuntimeSnapshot findSkillRaw(Long skillId);
 
     /**
+     * 按技能名称查询未删除技能的运行时快照。
+     *
+     * @param name 技能名称
+     * @return 技能快照；技能不存在或已删除时返回 null
+     */
+    SkillRuntimeSnapshot findSkillRawByName(String name);
+
+    /**
      * 锁定技能当前已发布版本，用于会话冻结。
      *
      * @param skillId 技能 ID
@@ -61,4 +69,12 @@ public interface SkillVersionQuery {
      * @return 资源文本
      */
     String readVersionResource(Long versionId, String path);
+
+    /**
+     * 查询技能版本包摘要。
+     *
+     * @param versionId 技能版本 ID
+     * @return 包摘要；版本不存在返回空串
+     */
+    String findVersionDigest(Long versionId);
 }

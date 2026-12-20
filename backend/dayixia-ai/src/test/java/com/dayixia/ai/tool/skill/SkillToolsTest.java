@@ -1,20 +1,24 @@
 package com.dayixia.ai.tool.skill;
 
-import com.dayixia.ai.skill.api.SkillCatalog;
+import com.dayixia.ai.tool.sandbox.SandboxResolver;
+import com.dayixia.ai.tool.support.SkillUseRecorder;
+import com.dayixia.ai.skill.api.model.SkillUseMeta;
 import com.dayixia.ai.tool.support.ToolContexts;
-import com.dayixia.ai.tool.workspace.Workspace;
+import com.dayixia.ai.workspace.api.SessionSkillCatalog;
+import com.dayixia.ai.workspace.api.model.SkillLoadResult;
+import com.dayixia.ai.workspace.api.model.SkillResourceResult;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.chat.model.ToolContext;
 
 import java.nio.file.Path;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -24,7 +28,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
- * 技能工具测试（对应测试计划 2.7）：未挂载、未启用、资源缺失与上下文缺失的稳定错误文本。
+ * 技能工具测试：未挂载、未启用、资源缺失、上下文缺失与版本元信息记录。
  */
 @ExtendWith(MockitoExtension.class)
 class SkillToolsTest {
@@ -32,16 +36,21 @@ class SkillToolsTest {
     private static final String NAME = "admin-page-builder";
 
     @Mock
-    private SkillCatalog catalog;
+    private SessionSkillCatalog catalog;
 
     private SkillTools tools;
     private ToolContext context;
+    private SkillUseRecorder recorder;
+
+    @TempDir
+    Path root;
 
     @BeforeEach
     void setUp() {
         tools = new SkillTools(catalog);
-        Workspace workspace = new Workspace(1L, "session-1", Path.of("workspaces", "1", "session-1"));
-        context = ToolContexts.of(workspace, Set.of(NAME), 7L);
+        recorder = new SkillUseRecorder();
+        context = ToolContexts.of(new SandboxResolver(root.toString()).resolve(1L, 1L), Set.of(NAME), 7L,
+                501L, recorder);
     }
 
     @Test
@@ -49,27 +58,31 @@ class SkillToolsTest {
         String text = tools.skill("other-skill", context);
 
         assertThat(text).isEqualTo("Error: skill \"other-skill\" is not mounted for this agent");
-        verify(catalog, never()).renderForNames(any(), any());
+        verifyNoInteractions(catalog);
     }
 
     @Test
-    void skill_mountedNameReturnsRenderedContent() {
-        when(catalog.renderForNames(List.of(NAME), Set.of(NAME))).thenReturn("<skill_content/>");
+    void skill_mountedNameReturnsRenderedContentAndRecordsUsage() {
+        SkillUseMeta usage = new SkillUseMeta(1L, NAME, 13L, 2, "digest", "");
+        when(catalog.loadForSession(501L, NAME, Set.of(NAME)))
+                .thenReturn(new SkillLoadResult("<skill_content/>", usage));
 
         assertThat(tools.skill(NAME, context)).isEqualTo("<skill_content/>");
+        assertThat(recorder.drain()).isEqualTo(usage);
     }
 
     @Test
     void skill_disabledSkillReturnsNotEnabledError() {
-        when(catalog.renderForNames(List.of(NAME), Set.of(NAME)))
+        when(catalog.loadForSession(501L, NAME, Set.of(NAME)))
                 .thenThrow(new BusinessException(ErrorCode.SKILL_NOT_AVAILABLE));
 
         assertThat(tools.skill(NAME, context)).isEqualTo("Error: skill \"" + NAME + "\" is not enabled");
+        assertThat(recorder.drain()).isNull();
     }
 
     @Test
     void skill_unknownSkillReturnsUnavailableError() {
-        when(catalog.renderForNames(List.of(NAME), Set.of(NAME)))
+        when(catalog.loadForSession(501L, NAME, Set.of(NAME)))
                 .thenThrow(new BusinessException(ErrorCode.SKILL_NOT_FOUND, NAME));
 
         assertThat(tools.skill(NAME, context)).isEqualTo("Error: skill \"" + NAME + "\" is unknown or no longer available");
@@ -79,12 +92,21 @@ class SkillToolsTest {
     void skill_missingContextFailsClosed() {
         assertThat(tools.skill(NAME, new ToolContext(new HashMap<>(Map.of()))))
                 .isEqualTo("Error: SYSTEM_BUSY tool execution failed");
-        verify(catalog, never()).renderForNames(any(), any());
+        verifyNoInteractions(catalog);
+    }
+
+    @Test
+    void skill_missingSessionIdFailsClosed() {
+        ToolContext noSession = ToolContexts.of(new SandboxResolver(root.toString()).resolve(1L, 1L),
+                Set.of(NAME), 7L);
+
+        assertThat(tools.skill(NAME, noSession)).isEqualTo("Error: SYSTEM_BUSY tool execution failed");
+        verifyNoInteractions(catalog);
     }
 
     @Test
     void skillResource_missingResourceReturnsResourceError() {
-        when(catalog.readResource(NAME, "references/missing.md", Set.of(NAME)))
+        when(catalog.readResourceForSession(501L, NAME, "references/missing.md", Set.of(NAME)))
                 .thenThrow(new BusinessException(ErrorCode.SKILL_NOT_FOUND, "references/missing.md"));
 
         assertThat(tools.skillResource(NAME, "references/missing.md", context))
@@ -95,13 +117,16 @@ class SkillToolsTest {
     void skillResource_unmountedNameIsRejected() {
         assertThat(tools.skillResource("other-skill", "references/a.md", context))
                 .isEqualTo("Error: skill \"other-skill\" is not mounted for this agent");
-        verify(catalog, never()).readResource(any(), any(), eq(Set.of(NAME)));
+        verify(catalog, never()).readResourceForSession(any(), any(), any(), eq(Set.of(NAME)));
     }
 
     @Test
-    void skillResource_returnsText() {
-        when(catalog.readResource(NAME, "references/a.md", Set.of(NAME))).thenReturn("# 表格");
+    void skillResource_returnsTextAndRecordsPathUsage() {
+        SkillUseMeta usage = new SkillUseMeta(1L, NAME, 13L, 2, "digest", "references/a.md");
+        when(catalog.readResourceForSession(501L, NAME, "references/a.md", Set.of(NAME)))
+                .thenReturn(new SkillResourceResult("# 表格", usage));
 
         assertThat(tools.skillResource(NAME, "references/a.md", context)).isEqualTo("# 表格");
+        assertThat(recorder.drain()).isEqualTo(usage);
     }
 }

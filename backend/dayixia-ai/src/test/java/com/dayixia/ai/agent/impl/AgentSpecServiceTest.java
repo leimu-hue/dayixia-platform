@@ -67,52 +67,76 @@ class AgentSpecServiceTest {
     }
 
     @Test
-    void resolveByChannelRejectsMissingIdentity() {
-        assertThatThrownBy(() -> service.resolveByChannel(" ", "bot-1"))
+    void resolveByChannelAccountIdRejectsNonPositiveId() {
+        assertThatThrownBy(() -> service.resolveByChannelAccountId(0L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+        assertThatThrownBy(() -> service.resolveByChannelAccountId(null))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
     }
 
     @Test
-    void resolveByChannelRejectsMissingAccount() {
-        when(channelAccountCatalog.checkAvailable("QQ", "bot-1")).thenReturn(null);
+    void resolveByChannelAccountIdRejectsMissingAccount() {
+        when(channelAccountCatalog.checkAvailable(2L)).thenReturn(null);
 
-        assertThatThrownBy(() -> service.resolveByChannel("QQ", "bot-1"))
+        assertThatThrownBy(() -> service.resolveByChannelAccountId(2L))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND));
     }
 
     @Test
-    void resolveByChannelRejectsDisabledAccount() {
-        when(channelAccountCatalog.checkAvailable("QQ", "bot-1"))
+    void resolveByChannelAccountIdRejectsDisabledAccount() {
+        when(channelAccountCatalog.checkAvailable(2L))
                 .thenReturn(new ChannelAccountAvailability(2L, "QQ", "bot-1", "bot", 0, false));
 
-        assertThatThrownBy(() -> service.resolveByChannel("QQ", "bot-1"))
+        assertThatThrownBy(() -> service.resolveByChannelAccountId(2L))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE));
     }
 
     @Test
-    void resolveByChannelRejectsUnboundAccount() {
-        when(channelAccountCatalog.checkAvailable("PLATFORM", "platform-default"))
+    void resolveByChannelAccountIdRejectsUnboundAccount() {
+        when(channelAccountCatalog.checkAvailable(1L))
                 .thenReturn(new ChannelAccountAvailability(1L, "PLATFORM", "platform-default", "平台", 1, true));
         when(bindingMapper.selectActiveByChannelAccountId(1L)).thenReturn(List.of());
 
-        assertThatThrownBy(() -> service.resolveByChannel("PLATFORM", "platform-default"))
+        assertThatThrownBy(() -> service.resolveByChannelAccountId(1L))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_NOT_BOUND));
     }
 
     @Test
-    void resolveByChannelRejectsConflictingBindings() {
-        when(channelAccountCatalog.checkAvailable("PLATFORM", "platform-default"))
+    void resolveByChannelAccountIdRejectsConflictingBindings() {
+        when(channelAccountCatalog.checkAvailable(1L))
                 .thenReturn(new ChannelAccountAvailability(1L, "PLATFORM", "platform-default", "平台", 1, true));
         when(bindingMapper.selectActiveByChannelAccountId(1L))
                 .thenReturn(List.of(binding(1L, 7L), binding(1L, 8L)));
 
-        assertThatThrownBy(() -> service.resolveByChannel("PLATFORM", "platform-default"))
+        assertThatThrownBy(() -> service.resolveByChannelAccountId(1L))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_BINDING_CONFLICT));
+    }
+
+    @Test
+    void resolveByChannelAccountIdReturnsBoundAgentSpec() {
+        when(channelAccountCatalog.checkAvailable(1L))
+                .thenReturn(new ChannelAccountAvailability(1L, "PLATFORM", "platform-default", "平台", 1, true));
+        when(bindingMapper.selectActiveByChannelAccountId(1L)).thenReturn(List.of(binding(1L, 7L)));
+        givenAvailableAgentAndModel();
+        when(agentSkillMapper.selectActiveByAgentId(7L)).thenReturn(List.of(skill(7L, "skill-a")));
+        when(skillCatalog.listEnabled(List.of("skill-a")))
+                .thenReturn(List.of(new SkillCatalogItemVO("skill-a", "desc")));
+        when(agentToolMapper.selectActiveByAgentId(7L)).thenReturn(List.of(tool(7L, "read_file")));
+        when(toolRegistry.findKnown(List.of("read_file"))).thenReturn(List.of("read_file"));
+
+        AgentSpec spec = service.resolveByChannelAccountId(1L);
+
+        assertThat(spec.agentId()).isEqualTo(7L);
+        assertThat(spec.modelId()).isEqualTo(11L);
+        assertThat(spec.modelName()).isEqualTo("m");
+        assertThat(spec.skillNames()).containsExactly("skill-a");
+        assertThat(spec.toolKeys()).containsExactly("read_file");
     }
 
     @Test

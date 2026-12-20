@@ -5,14 +5,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.nio.file.Path;
 
 /**
- * 会话工作区配置（dayixia.ai.agent.workspace.*）。
+ * 沙箱根目录配置（dayixia.ai.sandbox.*）。
  *
- * @param root 工作区根目录，默认 {@code ./data/workspaces}；支持相对路径与绝对路径
+ * @param root 沙箱根目录，默认 {@code ./data/sandboxes}；支持相对路径与绝对路径
  */
-@ConfigurationProperties(prefix = "dayixia.ai.agent.workspace")
+@ConfigurationProperties(prefix = "dayixia.ai.sandbox")
 public record AgentWorkspaceProperties(String root) {
 
-    private static final String DEFAULT_ROOT = "./data/workspaces";
+    private static final String DEFAULT_ROOT = "./data/sandboxes";
 
     public AgentWorkspaceProperties {
         String configured = root == null || root.isBlank() ? DEFAULT_ROOT : root.trim();

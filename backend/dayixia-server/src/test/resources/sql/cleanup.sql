@@ -4,6 +4,20 @@
 -- 物理删除而非逻辑删除：逻辑删除行仍占用唯一索引，会让后续用例的同名写入冲突
 -- 新增表时必须在此追加清理语句，否则用例间数据污染
 DELETE
+FROM ai_session_skill;
+DELETE
+FROM ai_model_usage_event;
+DELETE
+FROM ai_context_snapshot;
+DELETE
+FROM ai_message;
+DELETE
+FROM ai_session;
+DELETE
+FROM ai_project;
+DELETE
+FROM ai_workspace;
+DELETE
 FROM ai_skill_file;
 DELETE
 FROM ai_skill_version;

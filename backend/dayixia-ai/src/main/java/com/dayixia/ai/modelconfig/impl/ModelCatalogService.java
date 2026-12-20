@@ -4,25 +4,36 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.dayixia.ai.modelconfig.api.ModelCatalog;
 import com.dayixia.ai.modelconfig.api.enums.Modality;
 import com.dayixia.ai.modelconfig.api.model.ModelAvailability;
+import com.dayixia.ai.modelconfig.api.model.ModelCallConfig;
+import com.dayixia.ai.modelconfig.crypto.ApiKeyCipher;
 import com.dayixia.ai.modelconfig.entity.AiChannel;
 import com.dayixia.ai.modelconfig.entity.AiModel;
 import com.dayixia.ai.modelconfig.mapper.AiChannelMapper;
 import com.dayixia.ai.modelconfig.mapper.AiModelMapper;
+import com.dayixia.ai.support.ExtParamsCodec;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * 模型运行契约实现：只读取模型与所属通道的状态，不解密密钥、不发起连通性测试。
+ * 模型运行契约实现：读取模型与所属通道状态，并在运行时调用配置查询时解密密钥。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ModelCatalogService implements ModelCatalog {
 
+    private static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(120);
+
     private final AiModelMapper modelMapper;
     private final AiChannelMapper channelMapper;
+    private final ApiKeyCipher apiKeyCipher;
+    private final ExtParamsCodec extParamsCodec;
 
     @Override
     public ModelAvailability checkAvailable(Long modelId) {
@@ -105,6 +116,46 @@ public class ModelCatalogService implements ModelCatalog {
             result.put(model.getId(), channelNames.getOrDefault(model.getChannelId(), ""));
         }
         return result;
+    }
+
+    @Override
+    public ModelCallConfig findCallConfig(Long modelId) {
+        if (modelId == null) {
+            return null;
+        }
+        AiModel model = modelMapper.selectById(modelId);
+        if (model == null || !model.isEnabled()) {
+            log.warn("Model call config unavailable modelId={} reason=model-missing-or-disabled", modelId);
+            return null;
+        }
+        AiChannel channel = channelMapper.selectById(model.getChannelId());
+        if (channel == null || !channel.isEnabled()) {
+            log.warn("Model call config unavailable modelId={} reason=channel-missing-or-disabled", modelId);
+            return null;
+        }
+
+        if (channel.getProtocol() == null || StringUtils.isBlank(channel.getBaseUrl())
+                || StringUtils.isBlank(channel.getApiKeyCipher()) || StringUtils.isBlank(model.getModelKey())) {
+            log.warn("Model call config incomplete modelId={}", modelId);
+            return null;
+        }
+        String apiKey;
+        try {
+            apiKey = apiKeyCipher.decrypt(channel.getApiKeyCipher());
+        } catch (IllegalStateException e) {
+            log.error("Failed to decrypt api key for model call modelId={} channelId={}",
+                    modelId, channel.getId(), e);
+            return null;
+        }
+        return new ModelCallConfig(
+                channel.getProtocol(),
+                channel.getBaseUrl(),
+                model.getModelKey(),
+                apiKey,
+                model.getTemperature(),
+                model.getMaxTokens(),
+                extParamsCodec.decode(model.getExtParams()),
+                DEFAULT_REQUEST_TIMEOUT);
     }
 
     @Override

@@ -20,7 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -47,28 +46,18 @@ public class AgentSpecService implements AgentSpecProvider {
 
     @Override
     @Transactional(readOnly = true)
-    public AgentSpec resolveByChannel(String channelType, String accountKey) {
-        String normalizedType = channelType == null ? "" : channelType.trim().toUpperCase(Locale.ROOT);
-        String normalizedKey = accountKey == null ? "" : accountKey.trim();
-        if (normalizedType.isEmpty() || normalizedKey.isEmpty()) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "channelAccount");
+    public AgentSpec resolveByChannelAccountId(Long channelAccountId) {
+        if (channelAccountId == null || channelAccountId <= 0) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "channelAccountId");
         }
-        ChannelAccountAvailability availability = channelAccountCatalog.checkAvailable(normalizedType, normalizedKey);
+        ChannelAccountAvailability availability = channelAccountCatalog.checkAvailable(channelAccountId);
         if (availability == null) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, normalizedKey);
+            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, channelAccountId);
         }
         if (!availability.available()) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE, normalizedKey);
+            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE, channelAccountId);
         }
-        List<AiAgentBinding> bindings = bindingMapper.selectActiveByChannelAccountId(availability.id());
-        if (bindings.isEmpty()) {
-            throw new BusinessException(ErrorCode.AGENT_NOT_BOUND, normalizedKey);
-        }
-        if (bindings.size() > 1) {
-            log.warn("Multiple active bindings for channel account accountId={}", availability.id());
-            throw new BusinessException(ErrorCode.AGENT_BINDING_CONFLICT, availability.id());
-        }
-        return resolve(bindings.get(0).getAgentId());
+        return resolveBinding(channelAccountId);
     }
 
     @Override
@@ -89,6 +78,7 @@ public class AgentSpecService implements AgentSpecProvider {
         if (modelAvailability == null || !modelAvailability.available()) {
             throw new BusinessException(ErrorCode.AGENT_MODEL_UNAVAILABLE, defaultModel.getModelId());
         }
+        String modelName = modelAvailability.displayName() == null ? "" : modelAvailability.displayName();
         List<String> skillNames = resolveSkillNames(agentId);
         List<String> toolKeys = toolRegistry.findKnown(agentToolMapper.selectActiveByAgentId(agentId).stream()
                 .map(AiAgentTool::getToolKey)
@@ -98,6 +88,7 @@ public class AgentSpecService implements AgentSpecProvider {
                 agent.getName(),
                 agent.getSystemPrompt(),
                 defaultModel.getModelId(),
+                modelName,
                 skillNames,
                 toolKeys,
                 agent.getWelcomeMessage(),
@@ -125,5 +116,17 @@ public class AgentSpecService implements AgentSpecProvider {
                     mounted.size(), usable.size());
         }
         return usable;
+    }
+
+    private AgentSpec resolveBinding(Long channelAccountId) {
+        List<AiAgentBinding> bindings = bindingMapper.selectActiveByChannelAccountId(channelAccountId);
+        if (bindings.isEmpty()) {
+            throw new BusinessException(ErrorCode.AGENT_NOT_BOUND, channelAccountId);
+        }
+        if (bindings.size() > 1) {
+            log.warn("Multiple active bindings for channel account accountId={}", channelAccountId);
+            throw new BusinessException(ErrorCode.AGENT_BINDING_CONFLICT, channelAccountId);
+        }
+        return resolve(bindings.getFirst().getAgentId());
     }
 }

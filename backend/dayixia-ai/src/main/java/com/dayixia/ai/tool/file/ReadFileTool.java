@@ -4,7 +4,7 @@ import com.dayixia.ai.tool.config.ToolProperties;
 import com.dayixia.ai.tool.support.TextFileSupport;
 import com.dayixia.ai.tool.support.ToolContexts;
 import com.dayixia.ai.tool.support.ToolRunner;
-import com.dayixia.ai.tool.workspace.Workspace;
+import com.dayixia.ai.tool.sandbox.Sandbox;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +41,7 @@ public class ReadFileTool {
             @ToolParam(required = false, description = "Number of lines to read") Integer limit,
             ToolContext context) {
         return ToolRunner.run("read_file", () -> {
-            Workspace workspace = ToolContexts.workspace(context);
+            Sandbox sandbox = ToolContexts.sandbox(context);
             int start = offset == null ? 1 : offset;
             if (start < 1) {
                 throw new BusinessException(ErrorCode.PARAM_INVALID, "offset");
@@ -52,7 +52,7 @@ public class ReadFileTool {
                 throw new BusinessException(ErrorCode.PARAM_INVALID, "limit");
             }
             size = Math.min(size, maxLines);
-            Path target = workspace.resolve(path);
+            Path target = sandbox.resolve(path);
             String text = TextFileSupport.readText(target, properties.maxFileSizeBytes());
             if (text.isEmpty()) {
                 return "";

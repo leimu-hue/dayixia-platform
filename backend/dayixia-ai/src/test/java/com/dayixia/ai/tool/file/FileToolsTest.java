@@ -2,8 +2,8 @@ package com.dayixia.ai.tool.file;
 
 import com.dayixia.ai.tool.config.ToolProperties;
 import com.dayixia.ai.tool.support.ToolContexts;
-import com.dayixia.ai.tool.workspace.Workspace;
-import com.dayixia.ai.tool.workspace.WorkspaceResolver;
+import com.dayixia.ai.tool.sandbox.Sandbox;
+import com.dayixia.ai.tool.sandbox.SandboxResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,7 +42,7 @@ class FileToolsTest {
         findTool = new FindFilesTool(properties);
         grepTool = new GrepTool(properties);
         listTool = new ListDirTool(properties);
-        Workspace workspace = new WorkspaceResolver(root.toString()).resolve(1L, "session-1");
+        Sandbox workspace = new SandboxResolver(root.toString()).resolve(1L, 1L);
         context = ToolContexts.of(workspace, Set.of("admin-page-builder"), 9L);
     }
 

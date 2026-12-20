@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 连通性测试器测试：ChatModel 请求构造、成功判定、失败分类、详情截断与脱敏（对应测试计划 2.5）。
+ * 连通性测试器测试：ChatClient 请求构造、成功判定、失败分类、详情截断与脱敏（对应测试计划 2.5）。
  */
 class ModelConnectivityTesterTest {
 

@@ -73,6 +73,10 @@ public enum ErrorCode {
      */
     AGENT_TOOL_SANDBOX_UNAVAILABLE(40014, HttpStatus.BAD_REQUEST),
     /**
+     * 消息内容超过长度限制。
+     */
+    MSG_CONTENT_TOO_LONG(40015, HttpStatus.BAD_REQUEST),
+    /**
      * 未登录或登录凭证无效。
      */
     NOT_LOGGED_IN(40101, HttpStatus.UNAUTHORIZED),
@@ -149,6 +153,18 @@ public enum ErrorCode {
      */
     CHANNEL_ACCOUNT_NOT_FOUND(40409, HttpStatus.NOT_FOUND),
     /**
+     * 项目不存在。
+     */
+    PROJECT_NOT_FOUND(40410, HttpStatus.NOT_FOUND),
+    /**
+     * 会话不存在。
+     */
+    SESSION_NOT_FOUND(40411, HttpStatus.NOT_FOUND),
+    /**
+     * 项目文件不存在。
+     */
+    PROJECT_FILE_NOT_FOUND(40412, HttpStatus.NOT_FOUND),
+    /**
      * 数据已存在（唯一约束冲突的通用兜底，不区分具体字段）。
      */
     DATA_CONFLICT(40900, HttpStatus.CONFLICT),
@@ -188,6 +204,14 @@ public enum ErrorCode {
      * 同类型下渠道账号标识已存在。
      */
     CHANNEL_ACCOUNT_KEY_EXISTS(40909, HttpStatus.CONFLICT),
+    /**
+     * 项目名称已存在。
+     */
+    PROJECT_NAME_EXISTS(40910, HttpStatus.CONFLICT),
+    /**
+     * 该会话正在生成回复。
+     */
+    SESSION_GENERATING(40911, HttpStatus.CONFLICT),
     /**
      * 原密码错误。
      */
@@ -321,6 +345,54 @@ public enum ErrorCode {
      */
     SKILL_BATCH_ALREADY_ACTIVE(42233, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
+     * 历史会话只读，不能继续对话。
+     */
+    SESSION_NOT_ACTIVE(42234, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 项目初始内容导入中。
+     */
+    PROJECT_IMPORTING(42235, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 项目初始内容导入失败。
+     */
+    PROJECT_INIT_FAILED(42236, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 项目数量已达上限。
+     */
+    PROJECT_QUOTA_EXCEEDED(42237, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 会话数量已达上限。
+     */
+    SESSION_QUOTA_EXCEEDED(42238, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 项目文件总大小超过上限。
+     */
+    PROJECT_DATA_TOO_LARGE(42239, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 导入内容不合法。
+     */
+    PROJECT_IMPORT_INVALID(42240, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 导入来源不允许访问。
+     */
+    PROJECT_IMPORT_SOURCE_FORBIDDEN(42241, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 工具调用轮数超过上限。
+     */
+    AI_CHAT_TOOL_LIMIT(42242, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 文件超过预览大小上限。
+     */
+    PROJECT_FILE_TOO_LARGE(42243, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 文件不支持预览。
+     */
+    PROJECT_FILE_UNSUPPORTED(42244, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 当前状态不允许该操作。
+     */
+    PROJECT_IMPORT_STATE_INVALID(42245, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
      * Skill version state does not allow the requested operation.
      */
     SKILL_VERSION_STATE_INVALID(42246, HttpStatus.UNPROCESSABLE_CONTENT),
@@ -353,9 +425,21 @@ public enum ErrorCode {
      */
     SKILL_IMPORT_FAILED(50201, HttpStatus.BAD_GATEWAY),
     /**
+     * 初始内容导入失败。
+     */
+    PROJECT_IMPORT_FAILED(50202, HttpStatus.BAD_GATEWAY),
+    /**
+     * 对话生成失败。
+     */
+    AI_CHAT_FAILED(50203, HttpStatus.BAD_GATEWAY),
+    /**
      * 技能导入超时。
      */
-    SKILL_IMPORT_TIMEOUT(50401, HttpStatus.GATEWAY_TIMEOUT);
+    SKILL_IMPORT_TIMEOUT(50401, HttpStatus.GATEWAY_TIMEOUT),
+    /**
+     * 初始内容导入超时。
+     */
+    PROJECT_IMPORT_TIMEOUT(50402, HttpStatus.GATEWAY_TIMEOUT);
 
     private final int code;
     private final HttpStatus httpStatus;

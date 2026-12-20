@@ -5,7 +5,9 @@ import com.dayixia.ai.tool.annotations.ToolGroup;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.ApplicationContext;
@@ -105,7 +107,7 @@ public class ToolRegistry {
             throw new IllegalStateException("Tool class with multiple @Tool methods must declare @ToolGroup: "
                     + type.getName());
         }
-        return toolMethods.get(0).getAnnotation(Tool.class).name().trim();
+        return toolMethods.getFirst().getAnnotation(Tool.class).name().trim();
     }
 
     /**
@@ -254,6 +256,53 @@ public class ToolRegistry {
         return List.copyOf(beans);
     }
 
+    /**
+     * 运行期按挂载工具键解析可执行工具回调；遵循与 {@link #toolsOf(Collection)} 相同的过滤规则，
+     * 未知名、半组与需要沙箱的工具均丢弃并记 WARN。
+     *
+     * @param names 挂载工具名
+     * @return 工具名到 Spring AI 工具回调的映射
+     */
+    public Map<String, ToolCallback> toolCallbacks(Collection<String> names) {
+        List<Object> beans = toolsOf(names);
+        if (beans.isEmpty()) {
+            return Map.of();
+        }
+        Set<String> requested = new HashSet<>();
+        if (names != null) {
+            for (String raw : names) {
+                String name = raw == null ? "" : raw.trim();
+                if (!name.isEmpty()) {
+                    requested.add(name);
+                }
+            }
+        }
+        Map<String, ToolCallback> callbacks = new LinkedHashMap<>();
+        ToolCallback[] resolved = MethodToolCallbackProvider.builder().toolObjects(beans.toArray()).build()
+                .getToolCallbacks();
+        for (ToolCallback callback : resolved) {
+            String name = callback.getToolDefinition().name();
+            if (!requested.contains(name)) {
+                continue;
+            }
+            ToolEntry entry = entries.get(name);
+            if (entry == null) {
+                continue;
+            }
+            // 工具方法均返回纯文本，运行时按原文回填模型而非默认的 JSON 字符串包装
+            ToolCallback raw = org.springframework.ai.tool.method.MethodToolCallback.builder()
+                    .toolDefinition(callback.getToolDefinition())
+                    .toolMetadata(callback.getToolMetadata())
+                    .toolMethod(entry.method())
+                    .toolObject(entry.bean())
+                    .toolCallResultConverter((result, returnType) -> result == null ? ""
+                            : result instanceof String text ? text : String.valueOf(result))
+                    .build();
+            callbacks.put(name, raw);
+        }
+        return Map.copyOf(callbacks);
+    }
+
     private BuiltRegistry build(ApplicationContext applicationContext, String basePackage) {
         ClassPathScanningCandidateComponentProvider scanner =
                 new ClassPathScanningCandidateComponentProvider(false);
@@ -277,7 +326,7 @@ public class ToolRegistry {
             List<String> names = new ArrayList<>(toolMethods.size());
             for (Method method : toolMethods) {
                 Tool annotation = method.getAnnotation(Tool.class);
-                String name = annotation.name() == null ? "" : annotation.name().trim();
+                String name = annotation.name().trim();
                 if (name.isEmpty()) {
                     throw new IllegalStateException("Tool name must not be empty: " + className + "#" + method.getName());
                 }
@@ -300,12 +349,12 @@ public class ToolRegistry {
                 ToolEntry entry = entries.get(name);
                 groupSandbox = groupSandbox || entry.requiresSandbox();
                 String fallback = entry.method().getAnnotation(Tool.class).description();
-                if (fallback == null || fallback.isBlank()) {
+                if (fallback.isBlank()) {
                     log.warn("Missing tool description annotation name={}", name);
                 }
-                tools.add(new ToolInfo(name, fallback == null ? "" : fallback, entry.requiresSandbox()));
+                tools.add(new ToolInfo(name, fallback, entry.requiresSandbox()));
             }
-            String groupFallback = tools.isEmpty() ? "" : tools.get(0).description();
+            String groupFallback = tools.isEmpty() ? "" : tools.getFirst().description();
             groups.add(new ToolGroupInfo(group.getKey(), groupFallback, groupSandbox, List.copyOf(tools)));
         }
         groups.sort(Comparator.comparing(ToolGroupInfo::group));

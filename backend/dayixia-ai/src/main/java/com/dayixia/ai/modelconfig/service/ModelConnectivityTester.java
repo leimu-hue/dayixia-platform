@@ -13,9 +13,8 @@ import com.dayixia.common.exception.BusinessException;
 import com.openai.errors.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.http.HttpStatus;
@@ -30,9 +29,9 @@ import java.util.Locale;
 /**
  * 连通性测试器。
  *
- * <p>按库内通道与模型配置临时构建 {@link ChatModel}，发起一次最小对话请求（单条 user 消息、最大输出 1、
+ * <p>按库内通道与模型配置临时构建 {@link ChatClient}，发起一次最小对话请求（单条 user 消息、最大输出 1、
  * 温度 0、非流式）；超时来自 {@link AiConnectivityProperties}，不重试。结果只用于即时反馈，
- * 不落库、不改变模型状态。按 {@link ModelProtocol} 分支构建不同厂商的 ChatModel，新增协议只扩展该分支。
+ * 不落库、不改变模型状态。按 {@link ModelProtocol} 分支构建不同厂商的 ChatClient，新增协议只扩展该分支。
  */
 @Slf4j
 @Component
@@ -74,12 +73,12 @@ public class ModelConnectivityTester {
                     channel.getId(), model.getId(), e);
             throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);
         }
-        ChatModel chatModel = createChatModel(channel, model, apiKey);
+        ChatClient chatClient = createChatClient(channel, model, apiKey);
         long startNanos = System.nanoTime();
         try {
-            ChatResponse response = chatModel.call(new Prompt("ping"));
+            ChatResponse response = chatClient.prompt("ping").call().chatResponse();
             long latencyMs = elapsedMillis(startNanos);
-            if (response.getResults().isEmpty()) {
+            if (response == null || response.getResults().isEmpty()) {
                 log.warn("Connectivity test failed modelId={} category={} reason=no-choices",
                         model.getId(), ConnectivityCategory.SERVER_ERROR);
                 return new ModelTestResultVO(false, ConnectivityCategory.SERVER_ERROR, latencyMs,
@@ -121,22 +120,25 @@ public class ModelConnectivityTester {
     }
 
     /**
-     * 按协议构建 ChatModel；新增厂商协议时在此扩展分支。
+     * 按协议构建 ChatClient；新增厂商协议时在此扩展分支。
      */
-    private ChatModel createChatModel(AiChannel channel, AiModel model, String apiKey) {
+    private ChatClient createChatClient(AiChannel channel, AiModel model, String apiKey) {
         ModelProtocol protocol = protocolOf(channel);
         return switch (protocol) {
-            case OPENAI_COMPATIBLE -> OpenAiChatModel.builder()
-                    .options(OpenAiChatOptions.builder()
-                            .baseUrl(channel.getBaseUrl())
-                            .apiKey(apiKey)
-                            .model(model.getModelKey())
-                            .temperature(TEMPERATURE)
-                            .maxTokens(MAX_TOKENS)
-                            .maxRetries(MAX_RETRIES)
-                            .timeout(properties.timeout())
-                            .build())
-                    .build();
+            case OPENAI_COMPATIBLE -> {
+                OpenAiChatModel chatModel = OpenAiChatModel.builder()
+                        .options(OpenAiChatOptions.builder()
+                                .baseUrl(channel.getBaseUrl())
+                                .apiKey(apiKey)
+                                .model(model.getModelKey())
+                                .temperature(TEMPERATURE)
+                                .maxTokens(MAX_TOKENS)
+                                .maxRetries(MAX_RETRIES)
+                                .timeout(properties.timeout())
+                                .build())
+                        .build();
+                yield ChatClient.builder(chatModel).build();
+            }
         };
     }
 

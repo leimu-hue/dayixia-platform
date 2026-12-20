@@ -5,7 +5,7 @@ import com.dayixia.ai.tool.support.AtomicFileWriter;
 import com.dayixia.ai.tool.support.TextFileSupport;
 import com.dayixia.ai.tool.support.ToolContexts;
 import com.dayixia.ai.tool.support.ToolRunner;
-import com.dayixia.ai.tool.workspace.Workspace;
+import com.dayixia.ai.tool.sandbox.Sandbox;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -49,11 +49,11 @@ public class EditFileTool {
             @ToolParam(required = false, description = "Replace every occurrence when true") Boolean replaceAll,
             ToolContext context) {
         return ToolRunner.run("edit_file", () -> {
-            Workspace workspace = ToolContexts.workspace(context);
+            Sandbox sandbox = ToolContexts.sandbox(context);
             if (oldString == null || oldString.isEmpty()) {
                 throw new BusinessException(ErrorCode.AGENT_TOOL_EDIT_EMPTY_OLD);
             }
-            Path target = workspace.resolve(path);
+            Path target = sandbox.resolve(path);
             String text = TextFileSupport.readText(target, properties.maxFileSizeBytes());
             int occurrences = TextFileSupport.countOccurrences(text, oldString);
             if (occurrences == 0) {
@@ -72,7 +72,7 @@ public class EditFileTool {
             }
             AtomicFileWriter.write(target, bytes);
             int replaced = all ? occurrences : 1;
-            return "Replaced " + replaced + " occurrence(s) in " + workspace.relativize(target) + ".";
+            return "Replaced " + replaced + " occurrence(s) in " + sandbox.relativize(target) + ".";
         });
     }
 }

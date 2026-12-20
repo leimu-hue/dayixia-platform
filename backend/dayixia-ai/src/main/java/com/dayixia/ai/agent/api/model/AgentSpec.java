@@ -9,6 +9,7 @@ import java.util.List;
  * @param name               名称
  * @param systemPrompt       系统提示词
  * @param modelId            默认模型 ID
+ * @param modelName          默认模型展示名快照
  * @param skillNames         可用技能名（未删除 + 已启用 + 已挂载）
  * @param toolKeys           可用工具名（{@code @Tool#name}，已过滤未知项）
  * @param welcomeMessage     欢迎语
@@ -20,6 +21,7 @@ public record AgentSpec(
         String name,
         String systemPrompt,
         Long modelId,
+        String modelName,
         List<String> skillNames,
         List<String> toolKeys,
         String welcomeMessage,

@@ -5,7 +5,7 @@ import com.dayixia.ai.tool.support.FileTraversal;
 import com.dayixia.ai.tool.support.GlobMatcher;
 import com.dayixia.ai.tool.support.ToolContexts;
 import com.dayixia.ai.tool.support.ToolRunner;
-import com.dayixia.ai.tool.workspace.Workspace;
+import com.dayixia.ai.tool.sandbox.Sandbox;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
@@ -43,16 +43,16 @@ public class FindFilesTool {
             @ToolParam(required = false, description = "Directory relative to the session workspace root") String path,
             ToolContext context) {
         return ToolRunner.run("find_files", () -> {
-            Workspace workspace = ToolContexts.workspace(context);
+            Sandbox sandbox = ToolContexts.sandbox(context);
             Pattern pattern = GlobMatcher.compile(glob);
-            Path base = workspace.resolve(path == null || path.isBlank() ? "" : path);
+            Path base = sandbox.resolve(path == null || path.isBlank() ? "" : path);
             if (!Files.isDirectory(base)) {
                 return "No files matched.";
             }
             List<String> matches = new ArrayList<>();
             boolean[] truncated = {false};
             FileTraversal.walk(base, MAX_WALK_DEPTH, properties.maxSearchFiles(), file -> {
-                String relative = workspace.relativize(file);
+                String relative = sandbox.relativize(file);
                 if (!pattern.matcher(relative).matches()) {
                     return true;
                 }

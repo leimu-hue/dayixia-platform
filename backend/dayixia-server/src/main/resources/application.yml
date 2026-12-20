@@ -24,7 +24,6 @@ spring:
       minimum-idle: ${DB_MIN_IDLE:5}
       connection-timeout: 30000
       idle-timeout: 600000
-
   # 库结构唯一来源：版本化脚本随产物打包，启动期校验并执行
   flyway:
     enabled: true
@@ -42,11 +41,14 @@ spring:
     init:
       mode: never
 
-  # 技能包上传上限：必须 ≥ dayixia.ai.skill.import.max-package-size，请求体再留 2MB 表单余量
+  # 项目 zip 上传上限 50MB，请求体再留 2MB 表单余量；技能包业务上限仍由模块配置校验
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 12MB
+      max-file-size: 50MB
+      max-request-size: 52MB
+  ai:
+    model:
+      chat: none
 
 # 用户模块 / AI 模型配置
 # 运维端点：只对外暴露健康与信息两个端点；健康检查启用就绪 / 存活分组，
@@ -113,10 +115,90 @@ dayixia:
     connectivity:
       # 单次连通性测试总超时
       timeout: 10s
-    agent:
-      workspace:
-        # 会话工作区根目录：{root}/{userId}/{sessionId}
-        root: ${AGENT_WORKSPACE_ROOT:./data/workspaces}
+    sandbox:
+      # 项目沙箱根目录：{root}/{userId}/{projectId}
+      root: ${SANDBOX_ROOT:./data/sandboxes}
+    chat:
+      # 单轮对话总超时
+      timeout: 120s
+      # 生成中标志超时回收阈值，必须大于 timeout
+      stale-after: 10m
+      # 单轮工具循环最大轮数
+      max-tool-iterations: 8
+      # 用户消息正文 UTF-8 字节上限
+      max-content-bytes: 32768
+      # 默认会话标题自动截取的码点上限
+      title-max-code-points: 20
+      # 工具结果回填模型与界面展示截断上限
+      tool-result-max-bytes: 16384
+      # 工具结果落库单条上限
+      tool-result-store-max-bytes: 65536
+      history:
+        # 历史回放最大完整回合数
+        max-turns: 20
+        # 历史回放 token 预算
+        max-tokens: 24000
+        # 字符估算 token 的除数
+        chars-per-token: 2
+    project:
+      quota:
+        # 每用户未删除项目上限
+        max-per-user: 20
+        # 每项目未删除会话上限
+        max-sessions-per-project: 50
+        # 项目目录总大小上限（字节）
+        max-data-bytes: 104857600
+      import:
+        # 上传 zip 与下载包大小上限（字节）
+        max-zip-bytes: 52428800
+        # 解压后总大小上限（字节）
+        max-extracted-bytes: 104857600
+        # 解压后文件数上限
+        max-files: 5000
+        # 解压后单文件大小上限（字节）
+        max-single-file-bytes: 10485760
+        connect-timeout: 5s
+        read-timeout: 180s
+        max-redirects: 3
+        total-timeout: 5m
+        allowed-hosts:
+          - github.com
+          - api.github.com
+          - codeload.github.com
+        # 生产保持 false；仅本地开发显式打开
+        allow-local-address: false
+        user-agent: dayixia-project-importer/1.0
+      file:
+        # 文本预览最大字节数
+        max-text-bytes: 2097152
+        text-extensions:
+          - md
+          - markdown
+          - txt
+          - json
+          - yaml
+          - yml
+          - csv
+          - tsv
+          - xml
+          - html
+          - css
+          - js
+          - ts
+          - tsx
+          - jsx
+          - java
+          - py
+          - go
+          - sql
+          - sh
+          - properties
+        image-extensions:
+          - png
+          - jpg
+          - jpeg
+          - gif
+          - webp
     tool:
       # 单次读写文件上限
       max-file-size: 1MB
