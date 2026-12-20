@@ -1,8 +1,41 @@
 .chatLayout {
   height: 100%;
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
   border-radius: 0;
   background: var(--ant-color-bg-container);
+  /* 对话区按自身宽度响应：侧栏展开、浏览器缩放都走容器查询，避免按整屏视口错判 */
+  container-type: inline-size;
+}
+
+.chatLayout :global(.ant-layout-header) {
+  gap: 8px;
+  min-width: 0;
+}
+
+.chatLayout :global(.ant-layout-header-left) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.chatLayout :global(.ant-layout-header-left-title) {
+  min-width: 0;
+}
+
+.chatLayout :global(.ant-layout-header-right) {
+  flex: none;
+  min-width: 0;
+}
+
+.chatLayout :global(.ant-chat-layout-content-scrollable) {
+  padding-inline: var(--padding-6x);
+}
+
+.chatLayout :global(.ant-chat-layout-footer) {
+  padding-inline: var(--padding-6x);
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
 }
 
 .sessionTitle {
@@ -25,7 +58,14 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
   min-height: 100%;
+  overflow-wrap: anywhere;
+}
+
+.messages > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .center {
@@ -76,4 +116,44 @@
   color: var(--ant-color-text-secondary);
   font-size: 13px;
   line-height: 1.65;
+}
+
+@container (max-width: 640px) {
+  .sessionTitle {
+    max-width: 56cqw;
+  }
+
+  .agentHint {
+    display: none;
+  }
+
+  .chatLayout :global(.ant-layout-header) {
+    padding-inline: 12px;
+  }
+
+  .chatLayout :global(.ant-chat-layout-content-scrollable) {
+    padding-inline: 12px;
+  }
+
+  .chatLayout :global(.ant-chat-layout-footer) {
+    padding-inline: 12px;
+  }
+}
+
+@container (max-width: 420px) {
+  .sessionTitle {
+    max-width: 48cqw;
+  }
+
+  .chatLayout :global(.ant-layout-header) {
+    padding-inline: 8px;
+  }
+
+  .chatLayout :global(.ant-chat-layout-content-scrollable) {
+    padding-inline: 8px;
+  }
+
+  .chatLayout :global(.ant-chat-layout-footer) {
+    padding-inline: 8px;
+  }
 }

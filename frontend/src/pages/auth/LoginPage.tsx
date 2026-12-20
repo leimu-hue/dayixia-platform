@@ -3,6 +3,7 @@ import { App, Button } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { apiErrorMessage, ApiError, takeLoginNotice } from '@/api/client'
+import { UserRole } from '@/api/types/user'
 import ThemeSwitcher from '@/components/common/theme/ThemeSwitcher'
 import { useAuth } from '@/context/AuthContext'
 import styles from '@/pages/auth/LoginPage.module.css'
@@ -17,10 +18,10 @@ interface AuthFormValues {
   confirm: string
 }
 
-/** 仅接受站内路径（以 / 开头且非 //），防开放重定向 */
-function safeRedirect(raw: string | null): string {
+/** 仅接受站内路径（以 / 开头且非 //），防开放重定向；无回跳目标时用默认落地页 */
+function safeRedirect(raw: string | null, fallback: string): string {
   if (raw?.startsWith('/') && !raw.startsWith('//')) return raw
-  return '/'
+  return fallback
 }
 
 export default function LoginPage() {
@@ -56,12 +57,13 @@ export default function LoginPage() {
 
   const handleSubmit = async (values: AuthFormValues) => {
     try {
-      if (mode === 'login') {
-        await login(values.account.trim(), values.password)
-      } else {
-        await register(values.username.trim(), values.email.trim(), values.password)
-      }
-      navigate(safeRedirect(searchParams.get('redirect')), { replace: true })
+      const currentUser =
+        mode === 'login'
+          ? await login(values.account.trim(), values.password)
+          : await register(values.username.trim(), values.email.trim(), values.password)
+      // 管理员默认落到管理后台；用户端路由不再拦截管理员，需要时可从侧栏显式切换
+      const fallback = currentUser.role === UserRole.Admin ? '/admin/users' : '/'
+      navigate(safeRedirect(searchParams.get('redirect'), fallback), { replace: true })
       return true
     } catch (error) {
       // 40901-用户名已存在 / 40902-邮箱已存在：定位到对应字段，其余直接展示后端文案

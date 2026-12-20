@@ -6,6 +6,7 @@ import {
   githubRepoName,
   GITHUB_URL_PATTERN,
   isImagePath,
+  quickProjectName,
   resolveFilePreview,
 } from '@/components/project/constants'
 
@@ -15,6 +16,12 @@ describe('项目展示常量与格式化', () => {
     expect(githubRepoName('https://github.com/owner/demo-repo.git/')).toBe('demo-repo')
     expect(githubRepoName('')).toBe('')
     expect(githubRepoName(`https://github.com/owner/${'a'.repeat(80)}`)).toHaveLength(64)
+  })
+
+  it('首页快捷创建项目名取提示词前 30 个字符且不拆坏 emoji', () => {
+    expect(quickProjectName('  做一个记账工具  ')).toBe('做一个记账工具')
+    expect(quickProjectName('啊'.repeat(40))).toHaveLength(30)
+    expect(quickProjectName(`${'啊'.repeat(29)}😀😀`)).toBe(`${'啊'.repeat(29)}😀`)
   })
 
   it('GitHub 地址只接受 https://github.com/{owner}/{repo}', () => {

@@ -1,13 +1,20 @@
-import { LoginOutlined } from '@ant-design/icons'
+import { LoginOutlined, SwapOutlined } from '@ant-design/icons'
 import { ProLayout, type ProLayoutProps } from '@ant-design/pro-components'
 import { Avatar, Button, Dropdown, Spin, Tooltip, theme, type MenuProps } from 'antd'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { Suspense, useEffect, useState } from 'react'
+import { UserRole } from '@/api/types/user'
 import { themeMenuItems } from '@/components/common/theme/ThemeSwitcher'
 import PageLoading from '@/components/common/feedback/PageLoading'
 import { useAuth } from '@/context/AuthContext'
 import { ThemeMode, useThemeMode } from '@/context/ThemeContext'
-import { menuItemsForRole, preloadPage } from '@/router/navigation'
+import {
+  menuItemsForArea,
+  navAreaForPath,
+  NavArea,
+  preloadPage,
+  type NavItem,
+} from '@/router/navigation'
 import styles from '@/App.module.css'
 
 /** ProLayout 路由项（对外未导出，经 ProLayoutProps 索引取用） */
@@ -16,13 +23,33 @@ type MenuRoute = NonNullable<NonNullable<ProLayoutProps['route']>['routes']>[num
 /** 与 ProLayout 的移动端判定一致：窄于 768 时侧栏收进抽屉 */
 const MOBILE_QUERY = '(max-width: 767px)'
 
+/** 把导航配置转成 ProLayout 的菜单路由树，目录节点映射为子菜单 */
+function toMenuRoute(item: NavItem): MenuRoute {
+  return {
+    path: item.path,
+    name: item.name,
+    ...(item.icon ? { icon: item.icon } : {}),
+    ...(item.disabled ? { disabled: true } : {}),
+    ...(item.children ? { routes: item.children.map(toMenuRoute) } : {}),
+  }
+}
+
 /**
  * 全站唯一外壳：侧边导航 + 账号区，页面内容经 Outlet 渲染。
  * 菜单来自 router/navigation 的导航配置（与路由同源），这里只负责按角色取菜单并补上展示属性。
  * 内容区不留内边距，由各页面自己决定留白。
  */
 export default function App() {
-  const { brandMark, account, accountName, guestLogin, guestLoginText } = styles
+  const {
+    brandMark,
+    account,
+    accountName,
+    guestLogin,
+    guestLoginText,
+    navSwitch,
+    navSwitchCollapsed,
+    navAreaLabel,
+  } = styles
   const { user, status, logout } = useAuth()
   const { mode, setMode } = useThemeMode()
   const { token } = theme.useToken()
@@ -30,12 +57,16 @@ export default function App() {
   const navigate = useNavigate()
 
   const displayName = user ? user.nickname || user.username : ''
-  const menuRoutes: MenuRoute[] = menuItemsForRole(user?.role).map((item) => ({
-    path: item.path,
-    name: item.name,
-    ...(item.icon ? { icon: item.icon } : {}),
-    ...(item.disabled ? { disabled: true } : {}),
-  }))
+  const area = navAreaForPath(location.pathname)
+  const inAdminArea = area === NavArea.Admin
+  const menuRoutes: MenuRoute[] = menuItemsForArea(area, user?.role).map(toMenuRoute)
+  // 管理员在用户端可切回管理后台；管理端统一回到用户端项目列表
+  const switchTarget = inAdminArea
+    ? '/projects'
+    : user?.role === UserRole.Admin
+      ? '/admin/users'
+      : null
+  const switchLabel = inAdminArea ? '进入用户端' : '返回管理后台'
   // 折叠态自己控制：ProLayout 默认在 md（768–991）折成纯图标栏，
   // 菜单看不出是什么、账号区也放不下；这里桌面端默认展开，移动端默认收起抽屉
   const [collapsed, setCollapsed] = useState(() => window.matchMedia(MOBILE_QUERY).matches)
@@ -95,6 +126,8 @@ export default function App() {
 
   return (
     <ProLayout
+      // 两端菜单不同，切换使用场景时重建外壳，确保 ProLayout 按当前端的菜单路由重新生成
+      key={area}
       title="搭一下"
       logo={
         <span className={brandMark} aria-hidden="true">
@@ -110,6 +143,37 @@ export default function App() {
       onCollapse={setCollapsed}
       location={{ pathname: location.pathname }}
       route={{ path: '/', routes: menuRoutes }}
+      menuExtraRender={() =>
+        switchTarget ? (
+          <div className={`${navSwitch} ${collapsed ? navSwitchCollapsed : ''}`}>
+            {collapsed ? (
+              <Tooltip title={switchLabel} placement="right">
+                <Button
+                  type="text"
+                  block
+                  icon={<SwapOutlined />}
+                  aria-label={switchLabel}
+                  onClick={() => navigate(switchTarget)}
+                />
+              </Tooltip>
+            ) : (
+              <>
+                <span className={navAreaLabel}>
+                  {inAdminArea ? '管理后台' : '用户端'}
+                </span>
+                <Button
+                  size="small"
+                  block
+                  icon={<SwapOutlined />}
+                  onClick={() => navigate(switchTarget)}
+                >
+                  {switchLabel}
+                </Button>
+              </>
+            )}
+          </div>
+        ) : null
+      }
       contentStyle={{ padding: 0 }}
       // ProLayout 会用自己的 token 覆盖 Menu 的选中态，品牌色要在这里给
       token={{
@@ -123,10 +187,9 @@ export default function App() {
           colorTextMenuSelected: token.colorLink,
         },
       }}
-      // 个人中心与项目工作台不在菜单里，ProLayout 拿不到页面名，这里直接补上浏览器标题
+      // 个人中心不在菜单里，ProLayout 拿不到页面名，这里直接补上浏览器标题
       pageTitleRender={(props, defaultTitle) => {
         if (props.pathname === '/profile') return '个人中心 - 搭一下'
-        if ((props.pathname ?? '').startsWith('/projects/')) return '项目工作台 - 搭一下'
         return defaultTitle ?? '搭一下'
       }}
       // 账号区由 ProLayout 摆放（桌面侧栏底部、窄屏顶栏），内容自绘：

@@ -1,8 +1,14 @@
 import ButtonTabGroup from '@ant-design/agentic-ui/dist/ChatBootPage/ButtonTabGroup.js'
 import Title from '@ant-design/agentic-ui/dist/ChatBootPage/Title.js'
 import { MarkdownInputField } from '@ant-design/agentic-ui/dist/MarkdownInputField/MarkdownInputField.js'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { App } from 'antd'
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
+import { PROJECT_CACHE_PREFIX } from '@/api/cache/cacheConstant'
+import { apiErrorMessage } from '@/api/client'
+import { createBlankProject } from '@/api/project'
+import { quickProjectName } from '@/components/project/constants'
 import { useAuth } from '@/context/AuthContext'
 import { useAuthAction } from '@/context/useAuthAction'
 import styles from '@/pages/home/HomePage.module.css'
@@ -18,26 +24,55 @@ const APP_TYPE_ITEMS = APP_TYPES.map((item) => ({ key: item, label: item }))
  */
 export default function HomePage() {
   const { content, greeting, composer } = styles
-  const { user } = useAuth()
+  const { user, status } = useAuth()
   const { runWithLogin } = useAuthAction()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [prompt, setPrompt] = useState('')
   const [appType, setAppType] = useState('网页')
   const { message } = App.useApp()
 
+  const createProjectMutation = useMutation({
+    mutationFn: (content: string) =>
+      createBlankProject({ name: quickProjectName(content) }),
+    onSuccess: (project, content) => {
+      void queryClient.invalidateQueries({ queryKey: PROJECT_CACHE_PREFIX.all })
+      navigate(`/projects/${project.id}`, { state: { initialPrompt: content } })
+    },
+    onError: (error) => {
+      message.error(apiErrorMessage(error))
+    },
+  })
+
   const displayName = user ? user.nickname || user.username : ''
   const greetingText = user ? `你好，${displayName}` : '你好，访客'
 
-  const handleSend = async () => {
-    runWithLogin(
-      () => message.info('生成能力即将上线，这里很快就能直接搭建应用。'),
-      '登录后即可开始搭建',
-    )
+  const startProject = async (content: string) => {
+    try {
+      await createProjectMutation.mutateAsync(content)
+    } catch {
+      // onError 已提示接口错误，保留首页输入内容方便重试
+    }
+  }
+
+  const handleSend = async (rawValue: string) => {
+    const content = rawValue.trim()
+    if (!content) {
+      message.error('请输入想搭建的内容')
+      return
+    }
+    if (status !== 'authenticated') {
+      runWithLogin(() => undefined, '登录后即可开始搭建')
+      return
+    }
+    if (createProjectMutation.isPending) return
+    await startProject(content)
   }
 
   return (
     <div className={content}>
       <p className={greeting}>{greetingText}</p>
-      <Title title="想搭点什么？" subtitle="一句话描述你想搭的应用，其余的交给搭一下。" />
+      <Title title="想搭点什么？" subtitle="一句话描述想搭的应用，其余的交给搭一下。" />
 
       <div className={composer}>
         <MarkdownInputField

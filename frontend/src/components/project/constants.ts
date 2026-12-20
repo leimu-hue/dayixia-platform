@@ -30,6 +30,8 @@ export const PROJECT_PAGE_SIZE = 20
 
 export const PROJECT_NAME_MAX_LENGTH = 64
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 512
+/** 首页对话快捷创建项目时，取首条提示词前 30 个字符作为项目名称 */
+export const QUICK_PROJECT_NAME_LENGTH = 30
 
 /** 压缩包上传上限 50MB，与后端 40003 口径一致 */
 export const PROJECT_ZIP_MAX_BYTES = 50 * 1024 * 1024
@@ -46,6 +48,11 @@ export function githubRepoName(url: string): string {
     .pop()
   if (!segment) return ''
   return segment.replace(/\.git$/i, '').slice(0, PROJECT_NAME_MAX_LENGTH)
+}
+
+/** 首页快捷创建的项目名：取提示词去空白后的前 30 个字符，按码点截断避免拆坏 emoji */
+export function quickProjectName(prompt: string): string {
+  return Array.from(prompt.trim()).slice(0, QUICK_PROJECT_NAME_LENGTH).join('')
 }
 
 /** 文本预览白名单，与接口 2.16 保持一致；不在名单内的文件不走文本预览 */

@@ -173,7 +173,9 @@ function LocationProbe() {
   return <div data-testid="location">{location.pathname}</div>
 }
 
-function renderWorkbench(initialEntry = '/projects/1') {
+function renderWorkbench(
+  initialEntry: string | { pathname: string; state?: { initialPrompt?: string } } = '/projects/1',
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -189,6 +191,10 @@ function renderWorkbench(initialEntry = '/projects/1') {
       </AntdApp>
     </QueryClientProvider>,
   )
+}
+
+function openPanel(name: '会话' | '文件') {
+  fireEvent.click(screen.getByRole('button', { name: `展开${name}` }))
 }
 
 function byTitle(title: string): HTMLElement {
@@ -273,6 +279,8 @@ describe('ProjectWorkbenchPage', () => {
       await projectHeading('渠道接入说明'),
     ).toBeInTheDocument()
     expect(screen.getByText('就绪')).toBeInTheDocument()
+    openPanel('会话')
+    openPanel('文件')
     await waitForTitle('仓库结构梳理')
     expect(await screen.findByText('先看下仓库结构')).toBeInTheDocument()
     expect(await screen.findByText('src 下分四块')).toBeInTheDocument()
@@ -301,6 +309,7 @@ describe('ProjectWorkbenchPage', () => {
   it('切换历史会话后展示只读提示并禁用输入', async () => {
     renderWorkbench()
     await projectHeading('渠道接入说明')
+    openPanel('会话')
     await waitFor(() => expect(mockedFetchMessages).toHaveBeenCalledWith(1, 101, { size: 50 }))
 
     fireEvent.click(byTitle('依赖升级评估'))
@@ -309,7 +318,9 @@ describe('ProjectWorkbenchPage', () => {
     expect(await screen.findByText('历史会话只读：不能继续对话，可以重命名或删除。')).toBeInTheDocument()
     expect(screen.getByLabelText('消息内容')).toBeDisabled()
     expect(
-      screen.getByText('项目文件已就绪。给智能体发第一条消息开始，或先在右侧看看文件。'),
+      screen.getByText(
+        '项目文件已就绪。给智能体发第一条消息开始，或从顶部打开「文件」查看项目文件。',
+      ),
     ).toBeInTheDocument()
     expect(screen.getAllByText('依赖升级评估').length).toBeGreaterThan(0)
   })
@@ -440,6 +451,7 @@ describe('ProjectWorkbenchPage', () => {
     renderWorkbench()
 
     await projectHeading('渠道接入说明')
+    openPanel('会话')
     await waitForTitle('仓库结构梳理')
     fireEvent.click(screen.getByRole('button', { name: /新\s*建/ }))
 
@@ -457,6 +469,7 @@ describe('ProjectWorkbenchPage', () => {
     ])
     renderWorkbench()
     await projectHeading('渠道接入说明')
+    openPanel('会话')
     await waitForTitle('仓库结构梳理')
 
     fireEvent.click(screen.getByRole('button', { name: /新\s*建/ }))
@@ -473,6 +486,7 @@ describe('ProjectWorkbenchPage', () => {
     })
     renderWorkbench()
     await projectHeading('渠道接入说明')
+    openPanel('会话')
     await waitForTitle('仓库结构梳理')
 
     fireEvent.click(screen.getByRole('button', { name: /新\s*建/ }))
@@ -491,6 +505,7 @@ describe('ProjectWorkbenchPage', () => {
     mockedFetchSessions.mockResolvedValue(manySessions)
     renderWorkbench()
     await projectHeading('渠道接入说明')
+    openPanel('会话')
     await waitForTitle('历史会话 1')
 
     fireEvent.click(screen.getByRole('button', { name: /新\s*建/ }))
@@ -516,6 +531,7 @@ describe('ProjectWorkbenchPage', () => {
     mockedDeleteSession.mockResolvedValue({ activeSessionId: 103 })
     renderWorkbench()
     await projectHeading('渠道接入说明')
+    openPanel('会话')
     await waitForTitle('仓库结构梳理')
 
     fireEvent.click(screen.getAllByRole('button', { name: '删除会话' })[0]!)
@@ -533,6 +549,7 @@ describe('ProjectWorkbenchPage', () => {
     mockedDeleteSession.mockResolvedValue({ activeSessionId: 101 })
     renderWorkbench()
     await projectHeading('渠道接入说明')
+    openPanel('会话')
     await waitForTitle('依赖升级评估')
 
     fireEvent.click(screen.getAllByRole('button', { name: '删除会话' })[1]!)
@@ -554,6 +571,7 @@ describe('ProjectWorkbenchPage', () => {
     mockedRenameSession.mockResolvedValue({ ...activeSession, title: '新的会话标题' })
     renderWorkbench()
     await projectHeading('渠道接入说明')
+    openPanel('会话')
     await waitForTitle('仓库结构梳理')
 
     fireEvent.click(screen.getByRole('button', { name: '重命名' }))
@@ -628,6 +646,112 @@ describe('ProjectWorkbenchPage', () => {
     expect(
       await screen.findByText('正在导入初始内容：拉取仓库 zipball，完成后才能发送消息'),
     ).toBeInTheDocument()
+  })
+
+  it('会话栏与文件树默认收起，可通过边缘把手展开、收起与键盘调宽', async () => {
+    renderWorkbench()
+    await projectHeading('渠道接入说明')
+
+    expect(screen.getByRole('button', { name: '展开会话' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '展开文件' })).toBeInTheDocument()
+    expect(screen.queryByText('同一项目同时只有一个进行中的会话')).toBeNull()
+    expect(screen.queryByText('不提供上传、下载与删除')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '展开会话' }))
+    expect(screen.getByText('同一项目同时只有一个进行中的会话')).toBeInTheDocument()
+    const sessionsSeparator = screen.getByRole('separator', { name: '调整会话栏宽度' })
+    expect(sessionsSeparator).toHaveAttribute('aria-valuenow', '240')
+    fireEvent.keyDown(sessionsSeparator, { key: 'ArrowRight' })
+    expect(sessionsSeparator).toHaveAttribute('aria-valuenow', '256')
+
+    fireEvent.click(screen.getByRole('button', { name: '收起会话' }))
+    expect(screen.queryByText('同一项目同时只有一个进行中的会话')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '展开文件' }))
+    expect(await screen.findByText('不提供上传、下载与删除')).toBeInTheDocument()
+    expect(screen.getByRole('separator', { name: '调整文件栏宽度' })).toBeInTheDocument()
+    await waitFor(() => expect(mockedFetchProjectFiles).toHaveBeenCalledWith(1, ''))
+    fireEvent.click(screen.getByRole('button', { name: '收起文件' }))
+    expect(screen.queryByText('不提供上传、下载与删除')).toBeNull()
+  })
+
+  it('移动端使用底部抽屉展开会话与文件，重命名和删除收进更多菜单', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === '(max-width: 899.98px)',
+          media: query,
+          onchange: null,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          addListener: () => undefined,
+          removeListener: () => undefined,
+          dispatchEvent: () => false,
+        }) as MediaQueryList,
+    )
+    const { container } = renderWorkbench()
+    await projectHeading('渠道接入说明')
+
+    expect(container.querySelector('[data-layout="compact"]')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: '重命名' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '删除' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '更多操作' }))
+    expect(await screen.findByText('重命名')).toBeInTheDocument()
+    expect(screen.getByText('删除')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '展开会话' }))
+    const sessionsDrawer = await screen.findByRole('dialog', { name: '会话面板' })
+    expect(within(sessionsDrawer).getByText('同一项目同时只有一个进行中的会话')).toBeInTheDocument()
+    expect(screen.getByLabelText('消息内容')).toBeInTheDocument()
+    fireEvent.click(within(sessionsDrawer).getByRole('button', { name: '收起会话' }))
+    expect(screen.queryByRole('dialog', { name: '会话面板' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '展开文件' }))
+    const filesDrawer = await screen.findByRole('dialog', { name: '项目文件面板' })
+    expect(within(filesDrawer).getByText('不提供上传、下载与删除')).toBeInTheDocument()
+    await waitFor(() => expect(mockedFetchProjectFiles).toHaveBeenCalledWith(1, ''))
+    fireEvent.click(within(filesDrawer).getByRole('button', { name: '收起文件' }))
+    expect(screen.queryByRole('dialog', { name: '项目文件面板' })).toBeNull()
+  })
+
+  it('从首页快捷创建进入时自动发送首条提示词一次', async () => {
+    const newProject: ProjectDetail = {
+      ...readyProject,
+      id: 9,
+      name: '做一个记账工具',
+      initSource: InitSource.Blank,
+      sessionCount: 1,
+      activeSessionId: 103,
+    }
+    const newSession: ProjectSession = {
+      id: 103,
+      title: '新会话',
+      status: SessionStatus.Active,
+      lastMessageAt: null,
+      createTime: '2026-12-14 11:00:00',
+      updateTime: '2026-12-14 11:00:00',
+    }
+    mockedFetchProject.mockResolvedValue(newProject)
+    mockedFetchSessions.mockResolvedValue([newSession])
+    mockedSendMessage.mockResolvedValue({
+      messages: [
+        message({ id: 30, type: MessageType.UserInput, content: '做一个记账工具' }),
+        message({ id: 31, content: '好的，先帮你搭一个记账页面。' }),
+      ],
+    })
+
+    renderWorkbench({
+      pathname: '/projects/9',
+      state: { initialPrompt: '做一个记账工具' },
+    })
+
+    await projectHeading('做一个记账工具')
+    await waitFor(() =>
+      expect(mockedSendMessage).toHaveBeenCalledWith(9, 103, { content: '做一个记账工具' }),
+    )
+    expect(await screen.findByText('好的，先帮你搭一个记账页面。')).toBeInTheDocument()
+    expect(mockedSendMessage).toHaveBeenCalledTimes(1)
   })
 
   it('非法项目 ID 重定向到项目列表', async () => {

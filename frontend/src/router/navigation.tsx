@@ -4,8 +4,9 @@ import {
   DeploymentUnitOutlined,
   FolderOutlined,
   HomeOutlined,
+  ProjectOutlined,
   RobotOutlined,
-  TeamOutlined,
+  SettingOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons'
 import { lazy, type ComponentType, type ReactNode } from 'react'
@@ -43,6 +44,7 @@ const agentDetailPage = lazyPage(() => import('@/pages/admin/agent-config/AgentD
  *
  * 一条 NavItem 同时描述侧边菜单项与页面路由——路径、名称、图标、准入角色只写一次，
  * 由 App（渲染菜单）与 router（生成 Route 与守卫）各自派生，避免两边各维护一份而漂移。
+ * 目录节点带 children，只用于菜单分组，不生成页面路由。
  *
  * 后端下发菜单后，只需把 NAV_ITEMS 换成「服务端菜单 → NavItem」的映射，
  * 菜单与路由的派生逻辑都不用改。
@@ -53,15 +55,23 @@ export const NavRole = { ...UserRole, Guest: 'guest' } as const
 
 export type NavRole = (typeof NavRole)[keyof typeof NavRole]
 
+/** 使用场景：用户端（工作台）与管理端（管理后台）菜单分开，不按角色混排 */
+export const NavArea = {
+  Workspace: 'workspace',
+  Admin: 'admin',
+} as const
+
+export type NavArea = (typeof NavArea)[keyof typeof NavArea]
+
 export interface NavItem {
-  /** 站内路径 */
+  /** 站内路径；目录节点使用不参与路由匹配的占位路径 */
   path: string
   /** 路由匹配路径；用于带子页面的菜单项，菜单仍使用 path */
   routePath?: string
   /** 菜单名，同时用作浏览器标题 */
   name: string
   icon?: ReactNode
-  /** 页面组件；缺省表示只有菜单入口、暂无页面（即将上线） */
+  /** 页面组件；缺省表示只有菜单入口（目录节点）或暂无页面（即将上线） */
   component?: ComponentType
   /** 提前加载页面 chunk 的加载器；有 component 时由 lazyPage 一并给出 */
   preload?: () => Promise<void>
@@ -71,66 +81,19 @@ export interface NavItem {
   hidden?: boolean
   /** 菜单可见但不可进入（即将上线） */
   disabled?: boolean
+  /** 独立全屏页面：不套 ProLayout 外壳，直接按顶层路由渲染（如项目工作台） */
+  fullscreen?: boolean
+  /** 子菜单：目录节点只做分组，不生成路由 */
+  children?: NavItem[]
 }
 
-export const NAV_ITEMS: NavItem[] = [
-  { path: '/', name: '首页', icon: <HomeOutlined />, ...homePage, roles: [NavRole.Guest, NavRole.User] },
+const workspaceItems: NavItem[] = [
   {
-    path: '/profile',
-    name: '个人中心',
-    ...profilePage,
-    roles: [NavRole.User, NavRole.Admin],
-    hidden: true,
-  },
-  {
-    path: '/admin/users',
-    name: '用户管理',
-    icon: <TeamOutlined />,
-    ...adminUsersPage,
-    roles: [NavRole.Admin],
-  },
-  {
-    path: '/admin/projects',
-    name: '项目管理',
-    icon: <FolderOutlined />,
-    ...adminProjectsPage,
-    roles: [NavRole.Admin],
-  },
-  {
-    path: '/admin/models',
-    name: '模型管理',
-    icon: <DeploymentUnitOutlined />,
-    ...modelConfigPage,
-    roles: [NavRole.Admin],
-  },
-  {
-    path: '/admin/skills',
-    routePath: '/admin/skills/*',
-    name: '技能管理',
-    icon: <ThunderboltOutlined />,
-    ...skillConfigPage,
-    roles: [NavRole.Admin],
-  },
-  {
-    path: '/admin/channels',
-    name: '渠道管理',
-    icon: <ClusterOutlined />,
-    ...channelConfigPage,
-    roles: [NavRole.Admin],
-  },
-  {
-    path: '/admin/agents',
-    name: '智能体管理',
-    icon: <RobotOutlined />,
-    ...agentConfigPage,
-    roles: [NavRole.Admin],
-  },
-  {
-    path: '/admin/agents/:id',
-    name: '智能体详情',
-    ...agentDetailPage,
-    roles: [NavRole.Admin],
-    hidden: true,
+    path: '/',
+    name: '首页',
+    icon: <HomeOutlined />,
+    ...homePage,
+    roles: [NavRole.Guest, NavRole.User, NavRole.Admin],
   },
   {
     path: '/projects',
@@ -140,27 +103,137 @@ export const NAV_ITEMS: NavItem[] = [
     roles: [NavRole.User, NavRole.Admin],
   },
   {
+    path: '/profile',
+    name: '个人中心',
+    ...profilePage,
+    roles: [NavRole.User, NavRole.Admin],
+    hidden: true,
+  },
+  {
     path: '/projects/:id',
     name: '项目工作台',
     ...projectWorkbenchPage,
     roles: [NavRole.User, NavRole.Admin],
     hidden: true,
+    fullscreen: true,
   },
 ]
+
+const adminItems: NavItem[] = [
+  {
+    path: '/admin/system',
+    name: '系统管理',
+    icon: <SettingOutlined />,
+    roles: [NavRole.Admin],
+    children: [
+      {
+        path: '/admin/users',
+        name: '用户管理',
+        ...adminUsersPage,
+        roles: [NavRole.Admin],
+      },
+    ],
+  },
+  {
+    path: '/admin/business',
+    name: '业务管理',
+    icon: <ProjectOutlined />,
+    roles: [NavRole.Admin],
+    children: [
+      {
+        path: '/admin/projects',
+        name: '项目管理',
+        icon: <FolderOutlined />,
+        ...adminProjectsPage,
+        roles: [NavRole.Admin],
+      },
+    ],
+  },
+  {
+    path: '/admin/ai',
+    name: '智能体平台',
+    icon: <RobotOutlined />,
+    roles: [NavRole.Admin],
+    children: [
+      {
+        path: '/admin/agents',
+        name: '智能体管理',
+        icon: <RobotOutlined />,
+        ...agentConfigPage,
+        roles: [NavRole.Admin],
+      },
+      {
+        path: '/admin/models',
+        name: '模型管理',
+        icon: <DeploymentUnitOutlined />,
+        ...modelConfigPage,
+        roles: [NavRole.Admin],
+      },
+      {
+        path: '/admin/skills',
+        routePath: '/admin/skills/*',
+        name: '技能管理',
+        icon: <ThunderboltOutlined />,
+        ...skillConfigPage,
+        roles: [NavRole.Admin],
+      },
+      {
+        path: '/admin/channels',
+        name: '渠道管理',
+        icon: <ClusterOutlined />,
+        ...channelConfigPage,
+        roles: [NavRole.Admin],
+      },
+      {
+        path: '/admin/agents/:id',
+        name: '智能体详情',
+        ...agentDetailPage,
+        roles: [NavRole.Admin],
+        hidden: true,
+      },
+    ],
+  },
+]
+
+const NAV_ITEMS: NavItem[] = [...workspaceItems, ...adminItems]
+
+/** 当前路径属于用户端还是管理端：/admin 前缀统一走管理端外壳 */
+export function navAreaForPath(pathname: string): NavArea {
+  return pathname === '/admin' || pathname.startsWith('/admin/')
+    ? NavArea.Admin
+    : NavArea.Workspace
+}
 
 /** 当前角色能否看到并进入该导航 */
 export function canAccess(item: NavItem, role: UserRole | undefined): boolean {
   return item.roles === undefined || item.roles.includes(role ?? NavRole.Guest)
 }
 
-/** 侧边菜单：按角色过滤，隐藏项不出现 */
-export function menuItemsForRole(role: UserRole | undefined): NavItem[] {
-  return NAV_ITEMS.filter((item) => !item.hidden && canAccess(item, role))
+/** 过滤菜单树：隐藏项与无权限项剔除，子项全部不可见的目录节点整组隐藏 */
+function visibleMenuItems(items: NavItem[], role: UserRole | undefined): NavItem[] {
+  return items.flatMap((item) => {
+    if (item.hidden || !canAccess(item, role)) return []
+    if (item.children) {
+      const children = visibleMenuItems(item.children, role)
+      return children.length > 0 ? [{ ...item, children }] : []
+    }
+    return [item]
+  })
 }
 
-/** 路由表：只有带页面组件的导航才生成路由 */
+/** 指定端的侧边菜单：按角色过滤，隐藏项不出现 */
+export function menuItemsForArea(area: NavArea, role: UserRole | undefined): NavItem[] {
+  return visibleMenuItems(area === NavArea.Admin ? adminItems : workspaceItems, role)
+}
+
+/** 把目录节点展开成页面节点列表 */
+function flattenPages(items: NavItem[]): NavItem[] {
+  return items.flatMap((item) => (item.children ? flattenPages(item.children) : [item]))
+}
+
+/** 路由表：只有带页面组件的叶子导航才生成路由 */
 export function routedItems(): NavItem[] {
-  return NAV_ITEMS.filter((item) => item.component !== undefined)
+  return flattenPages(NAV_ITEMS).filter((item) => item.component !== undefined)
 }
 
 /**
@@ -168,6 +241,6 @@ export function routedItems(): NavItem[] {
  * 失败不提示，真正进入页面时 lazy 会重新加载并展示加载态。
  */
 export function preloadPage(path: string): void {
-  const item = NAV_ITEMS.find((entry) => entry.path === path)
+  const item = flattenPages(NAV_ITEMS).find((entry) => entry.path === path)
   void item?.preload?.().catch(() => undefined)
 }

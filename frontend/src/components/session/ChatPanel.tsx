@@ -9,6 +9,7 @@ import {
   type InfiniteData,
 } from '@tanstack/react-query'
 import { Alert, App, Button, Spin, Tag } from 'antd'
+import { useEffect, useRef } from 'react'
 import { PROJECT_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/client'
 import { fetchMessages, sendMessage } from '@/api/project'
@@ -49,15 +50,13 @@ const BUBBLE_LIST_STYLES: NonNullable<BubbleProps['styles']> = {
   content: { maxWidth: 'min(80%, 720px)' },
 }
 
-// ChatLayout 默认只给滚动区左右各 8px 留白，这里用组件 styles 插槽补到官方 24px 间距
-const CHAT_LAYOUT_STYLES = {
-  scrollable: { paddingInline: 'var(--padding-6x)' },
-}
-
 interface ChatPanelProps {
   projectId: number
   project: ProjectDetail
   session: ProjectSession | null
+  /** 首页快捷创建项目带入的首条提示词，就绪后自动作为第一条消息发送一次 */
+  initialPrompt?: string | null
+  onInitialPromptConsumed?: () => void
 }
 
 interface SendMessageVariables {
@@ -69,11 +68,17 @@ interface SendMessageVariables {
 function emptyHintFor(status: InitStatus): string {
   if (status === InitStatus.Importing) return '初始内容导入完成后即可开始对话。'
   if (status === InitStatus.Failed) return '先重试导入，导入成功后即可开始对话。'
-  return '项目文件已就绪。给智能体发第一条消息开始，或先在右侧看看文件。'
+  return '项目文件已就绪。给智能体发第一条消息开始，或从顶部打开「文件」查看项目文件。'
 }
 
 /** 对话区：ChatLayout 承载头部、消息滚动与输入区，BubbleList + MarkdownInputField 负责消息与输入 */
-export default function ChatPanel({ projectId, project, session }: ChatPanelProps) {
+export default function ChatPanel({
+  projectId,
+  project,
+  session,
+  initialPrompt = null,
+  onInitialPromptConsumed,
+}: ChatPanelProps) {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const sessionId = session?.id ?? 0
@@ -129,6 +134,28 @@ export default function ChatPanel({ projectId, project, session }: ChatPanelProp
     },
   })
 
+  const autoSentRef = useRef(false)
+  useEffect(() => {
+    if (!initialPrompt || autoSentRef.current) return
+    if (!session || session.status !== SessionStatus.Active) return
+    if (project.initStatus !== InitStatus.Ready) return
+    // 等消息缓存就绪再发送，确保本轮结果能追加到已有消息页
+    if (!messagesQuery.isSuccess) return
+    autoSentRef.current = true
+    onInitialPromptConsumed?.()
+    void sendMutation
+      .mutateAsync({ projectId, sessionId: session.id, content: initialPrompt })
+      .catch(() => undefined)
+  }, [
+    initialPrompt,
+    onInitialPromptConsumed,
+    project.initStatus,
+    messagesQuery.isSuccess,
+    projectId,
+    session,
+    sendMutation,
+  ])
+
   const pages = messagesQuery.data?.pages ?? []
   const messages: MessageVO[] = [...pages].reverse().flatMap((page) => page.list)
   const pendingVariables =
@@ -170,7 +197,6 @@ export default function ChatPanel({ projectId, project, session }: ChatPanelProp
   return (
     <ChatLayout
       className={chatLayout ?? ''}
-      styles={CHAT_LAYOUT_STYLES}
       showFooterBackground={false}
       header={{
         title: (

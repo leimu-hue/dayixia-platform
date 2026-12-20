@@ -59,14 +59,6 @@ function GuestOnly({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-/** 工作台首页：管理员的主职责是管理，直接送进管理台 */
-function HomeEntry({ children }: { children: ReactNode }) {
-  const { user, status } = useAuth()
-  if (status === 'loading') return <PageLoading />
-  if (user?.role === UserRole.Admin) return <Navigate to="/admin/users" replace />
-  return <>{children}</>
-}
-
 /** 去掉导航路径的前导斜杠，供路由表生成相对子路由 */
 const LEADING_SLASH = /^\//
 
@@ -104,23 +96,31 @@ export default function AppRouter() {
                 </GuestOnly>
               }
             />
-            {/* 全站共用一套外壳：菜单与路由都来自 router/navigation */}
+            {/* 独立全屏页面（如项目工作台）不套 ProLayout 外壳，仍复用同一份登录守卫 */}
+            {routedItems()
+              .filter((item) => item.fullscreen)
+              .map((item) => (
+                <Route
+                  key={item.path}
+                  path={(item.routePath ?? item.path).replace(LEADING_SLASH, '')}
+                  element={guardedPage(item)}
+                />
+              ))}
+            {/* 其余页面共用 ProLayout 外壳：菜单与路由都来自 router/navigation */}
             <Route path="/" element={<App />}>
-              {routedItems().map((item) =>
-                item.path === '/' ? (
-                  <Route
-                    key={item.path}
-                    index
-                    element={<HomeEntry>{guardedPage(item)}</HomeEntry>}
-                  />
-                ) : (
-                  <Route
-                    key={item.path}
-                    path={(item.routePath ?? item.path).replace(LEADING_SLASH, '')}
-                    element={guardedPage(item)}
-                  />
-                ),
-              )}
+              {routedItems()
+                .filter((item) => !item.fullscreen)
+                .map((item) =>
+                  item.path === '/' ? (
+                    <Route key={item.path} index element={guardedPage(item)} />
+                  ) : (
+                    <Route
+                      key={item.path}
+                      path={(item.routePath ?? item.path).replace(LEADING_SLASH, '')}
+                      element={guardedPage(item)}
+                    />
+                  ),
+                )}
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
