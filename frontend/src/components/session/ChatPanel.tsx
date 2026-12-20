@@ -1,7 +1,4 @@
 import { InfoCircleOutlined, ToolOutlined } from '@ant-design/icons'
-import { ChatLayout } from '@ant-design/agentic-ui/dist/ChatLayout/index.js'
-import type { BubbleProps } from '@ant-design/agentic-ui/Bubble'
-import { BubbleList } from '@ant-design/agentic-ui/Bubble/List'
 import {
   useInfiniteQuery,
   useMutation,
@@ -22,33 +19,30 @@ import {
   type ProjectDetail,
   type ProjectSession,
 } from '@/api/types/project'
-import {
-  pendingUserBubble,
-  PROJECT_BUBBLE_RENDER_CONFIG,
-  toMessageBubble,
-} from '@/components/session/bubbleData'
 import ChatInput from '@/components/session/ChatInput'
+import ChatMessage, { PendingUserMessage } from '@/components/session/ChatMessage'
 import { PendingTypingIndicator } from '@/components/session/MessageBlocks'
+import VirtualMessageList from '@/components/session/VirtualMessageList'
 import { MESSAGE_PAGE_SIZE, SESSION_CHAT_TAG_LABELS } from '@/components/session/constants'
 import styles from '@/components/session/ChatPanel.module.css'
 
 const {
-  chatLayout,
+  conversation,
+  sessionHeader,
+  headerLeft,
   sessionTitle,
   agentHint,
-  messages: messagesClass,
+  body,
   center,
+  listHeader: listHeaderRow,
   loadMore,
   empty,
   emptyBadge,
   emptyTitle,
   emptyText,
+  composerArea,
+  composerShell,
 } = styles
-
-// 通过 BubbleList 的 styles 插槽约束正文最大宽度，避免长回复撑满中间栏贴到边缘
-const BUBBLE_LIST_STYLES: NonNullable<BubbleProps['styles']> = {
-  content: { maxWidth: 'min(80%, 720px)' },
-}
 
 interface ChatPanelProps {
   projectId: number
@@ -65,13 +59,17 @@ interface SendMessageVariables {
   content: string
 }
 
+type ChatListItem =
+  | { key: string; message: MessageVO }
+  | { key: 'pending-user'; pendingContent: string }
+
 function emptyHintFor(status: InitStatus): string {
   if (status === InitStatus.Importing) return '初始内容导入完成后即可开始对话。'
   if (status === InitStatus.Failed) return '先重试导入，导入成功后即可开始对话。'
   return '项目文件已就绪。给智能体发第一条消息开始，或从顶部打开「文件」查看项目文件。'
 }
 
-/** 对话区：ChatLayout 承载头部、消息滚动与输入区，BubbleList + MarkdownInputField 负责消息与输入 */
+/** 对话区：自研会话容器，消息列表虚拟化，Markdown 只复用 MarkdownRenderer */
 export default function ChatPanel({
   projectId,
   project,
@@ -189,101 +187,112 @@ export default function ChatPanel({
   const active = session?.status === SessionStatus.Active
   const showEmpty =
     messagesQuery.isSuccess && messages.length === 0 && pendingVariables === undefined
-  const bubbleItems = messages.map(toMessageBubble)
+
+  const listItems: ChatListItem[] = messages.map((item) => ({
+    key: `msg-${item.id}`,
+    message: item,
+  }))
   if (pendingVariables) {
-    bubbleItems.push(pendingUserBubble(pendingVariables.content))
+    listItems.push({ key: 'pending-user', pendingContent: pendingVariables.content })
   }
 
+  const listHeader =
+    messagesQuery.error || messagesQuery.hasNextPage ? (
+      <div className={listHeaderRow}>
+        {messagesQuery.error ? (
+          <Alert
+            type="error"
+            showIcon
+            title="消息加载失败"
+            description={apiErrorMessage(messagesQuery.error)}
+            action={
+              <Button size="small" onClick={() => void messagesQuery.refetch()}>
+                重试
+              </Button>
+            }
+          />
+        ) : null}
+        {messagesQuery.hasNextPage ? (
+          <Button
+            size="small"
+            className={loadMore ?? ''}
+            loading={messagesQuery.isFetchingNextPage}
+            onClick={handleLoadMore}
+          >
+            加载更早的消息
+          </Button>
+        ) : null}
+      </div>
+    ) : null
+
   return (
-    <ChatLayout
-      className={chatLayout ?? ''}
-      showFooterBackground={false}
-      header={{
-        title: (
-          <span className={sessionTitle} title={session?.title ?? '会话'}>
+    <section className={conversation} aria-label="项目会话">
+      <header className={sessionHeader}>
+        <div className={headerLeft}>
+          <h2 className={sessionTitle} title={session?.title ?? '会话'}>
             {session?.title ?? '会话'}
-          </span>
-        ),
-        leftExtra: session ? (
-          <Tag color={active ? 'processing' : 'default'} style={{ marginInlineEnd: 0 }}>
-            {SESSION_CHAT_TAG_LABELS[session.status]}
-          </Tag>
-        ) : null,
-        rightExtra: session ? (
+          </h2>
+          {session ? (
+            <Tag color={active ? 'processing' : 'default'} style={{ marginInlineEnd: 0 }}>
+              {SESSION_CHAT_TAG_LABELS[session.status]}
+            </Tag>
+          ) : null}
+        </div>
+        {session ? (
           <span className={agentHint}>
             <InfoCircleOutlined aria-hidden />
             {agentName
               ? `执行者：${agentName} · 由渠道绑定决定`
               : '由渠道绑定的智能体执行'}
           </span>
-        ) : null,
-        leftCollapsible: false,
-        rightCollapsible: false,
-        showShare: false,
-      }}
-      footer={
-        <ChatInput
-          key={session?.id ?? 'no-session'}
-          session={session}
-          project={project}
-          generating={generating}
-          onSend={handleSend}
-        />
-      }
-    >
-      <div className={messagesClass}>
+        ) : null}
+      </header>
+
+      <div className={body}>
         {messagesQuery.isLoading ? (
           <div className={center}>
             <Spin />
           </div>
         ) : (
-          <>
-            {messagesQuery.error ? (
-              <Alert
-                type="error"
-                showIcon
-                title="消息加载失败"
-                description={apiErrorMessage(messagesQuery.error)}
-                action={
-                  <Button size="small" onClick={() => void messagesQuery.refetch()}>
-                    重试
-                  </Button>
-                }
-              />
-            ) : null}
-            {messagesQuery.hasNextPage ? (
-              <Button
-                size="small"
-                className={loadMore ?? ''}
-                loading={messagesQuery.isFetchingNextPage}
-                onClick={handleLoadMore}
-              >
-                加载更早的消息
-              </Button>
-            ) : null}
-            {showEmpty ? (
-              <div className={empty}>
-                <div className={emptyBadge} aria-hidden="true">
-                  <ToolOutlined />
+          <VirtualMessageList
+            key={sessionId}
+            items={listItems}
+            getKey={(item) => item.key}
+            renderItem={(item) =>
+              'message' in item ? (
+                <ChatMessage message={item.message} />
+              ) : (
+                <PendingUserMessage content={item.pendingContent} />
+              )
+            }
+            header={listHeader}
+            footer={pendingVariables ? <PendingTypingIndicator /> : null}
+            empty={
+              showEmpty ? (
+                <div className={empty}>
+                  <div className={emptyBadge} aria-hidden="true">
+                    <ToolOutlined />
+                  </div>
+                  <h3 className={emptyTitle}>还没有消息</h3>
+                  <p className={emptyText}>{emptyHintFor(project.initStatus)}</p>
                 </div>
-                <h3 className={emptyTitle}>还没有消息</h3>
-                <p className={emptyText}>{emptyHintFor(project.initStatus)}</p>
-              </div>
-            ) : (
-              <>
-                <BubbleList
-                  bubbleList={bubbleItems}
-                  bubbleRenderConfig={PROJECT_BUBBLE_RENDER_CONFIG}
-                  styles={BUBBLE_LIST_STYLES}
-                  shouldShowCopy={false}
-                  shouldShowVoice={false}
-                />
-                {pendingVariables ? <PendingTypingIndicator /> : null}
-              </>
-            )}
-          </>
+              ) : null
+            }
+          />
         )}
       </div>
-    </ChatLayout>
+
+      <div className={composerArea}>
+        <div className={composerShell}>
+          <ChatInput
+            key={session?.id ?? 'no-session'}
+            session={session}
+            project={project}
+            generating={generating}
+            onSend={handleSend}
+          />
+        </div>
+      </div>
+    </section>
   )
 }

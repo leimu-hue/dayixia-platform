@@ -1,4 +1,3 @@
-import { MarkdownInputField } from '@ant-design/agentic-ui/dist/MarkdownInputField/MarkdownInputField.js'
 import { App } from 'antd'
 import { useState } from 'react'
 import {
@@ -7,6 +6,7 @@ import {
   type ProjectDetail,
   type ProjectSession,
 } from '@/api/types/project'
+import Composer from '@/components/common/composer/Composer'
 import {
   MESSAGE_MAX_BYTES,
   utf8ByteLength,
@@ -34,7 +34,7 @@ function composerPlaceholder(
   return '输入消息，Enter 发送，Shift + Enter 换行'
 }
 
-/** 对话输入区：基于 agentic-ui MarkdownInputField，Enter 发送、Shift+Enter 换行、空内容与字节上限校验 */
+/** 对话输入区：自研 Composer 承载自适应 textarea，负责只读/字节校验与发送 */
 export default function ChatInput({
   session,
   project,
@@ -56,28 +56,23 @@ export default function ChatInput({
     }
     if (utf8ByteLength(content) > MESSAGE_MAX_BYTES) {
       message.error('消息内容超过长度限制')
-      // MarkdownInputField 会在 onSend resolve 后清空内部内容，这里恢复草稿避免用户丢失超长输入
-      window.setTimeout(() => setDraft(content), 0)
       return
     }
     await onSend(content)
+    setDraft('')
   }
 
   return (
     <div className={composer}>
-      <MarkdownInputField
+      <Composer
         value={draft}
         onChange={setDraft}
-        onSend={handleSend}
+        onSubmit={handleSend}
         placeholder={placeholder}
         disabled={disabled}
-        triggerSendKey="Enter"
+        inputLabel="消息内容"
+        submitLabel="发送消息"
         maxHeight={180}
-        allowEmptySubmit
-        attachment={{ enable: false }}
-        suggestionProps={{ enabled: false }}
-        sendButtonProps={{ disabled }}
-        testId="project-chat-input"
       />
       {readonly ? (
         <p className={composerNote}>历史会话只读：不能继续对话，可以重命名或删除。</p>

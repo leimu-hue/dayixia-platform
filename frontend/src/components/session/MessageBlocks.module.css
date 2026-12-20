@@ -12,13 +12,15 @@
 .msg {
   display: flex;
   flex-direction: column;
-  align-self: flex-start;
+  align-items: flex-start;
   gap: 5px;
-  max-width: 86%;
+  width: 100%;
+  min-width: 0;
 }
 
 .toolStep {
-  max-width: 86%;
+  width: 100%;
+  max-width: 640px;
 }
 
 .toolChip {
@@ -96,12 +98,14 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  max-width: 100%;
   padding: 9px 12px;
   border-radius: 8px;
   background: var(--ant-color-error-bg);
   color: var(--ant-color-error-text);
   font-size: 13px;
   line-height: 1.65;
+  overflow-wrap: anywhere;
 }
 
 .failIcon {
@@ -118,6 +122,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  max-width: 100%;
   padding: 8px 12px;
   border: 1px solid var(--ant-color-border-secondary);
   border-radius: 8px;
@@ -125,6 +130,7 @@
   color: var(--ant-color-text-secondary);
   font-size: 12.5px;
   line-height: 1.65;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -154,12 +160,11 @@
 }
 
 .streamBubble {
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: var(--ant-color-fill-quaternary);
+  max-width: 100%;
   color: var(--ant-color-text);
-  font-size: 13px;
-  line-height: 1.65;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   word-break: break-word;
 }

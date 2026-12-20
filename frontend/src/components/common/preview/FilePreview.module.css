@@ -1,6 +1,6 @@
 /*
  * 源码态与预览外框：使用 antd token 和项目语义变量，随主题切换。
- * Markdown 正文排版由 agentic-ui 的 MarkdownRenderer 使用 antd token 自行渲染。
+ * Markdown 正文排版由共享 MarkdownContent 负责。
  */
 
 /* 源码态：与改造前的 <pre> 完全一致，是「切回源码」的回归基线 */
@@ -33,20 +33,4 @@
 
 .codePane {
   padding: 0;
-}
-
-.markdown {
-  font-size: 14px;
-  line-height: 1.75;
-  color: var(--ant-color-text);
-}
-
-.imagePlaceholder {
-  display: inline-flex;
-  padding: 2px 8px;
-  border: 1px dashed var(--ant-color-fill);
-  border-radius: 6px;
-  background: var(--ant-color-fill-quaternary);
-  color: var(--ant-color-text-tertiary);
-  font-size: 12.5px;
 }

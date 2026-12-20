@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App } from 'antd'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,35 +10,6 @@ vi.mock('@/context/AuthContext', () => ({
 
 vi.mock('@/api/project', () => ({
   createBlankProject: vi.fn(),
-}))
-
-vi.mock('@ant-design/agentic-ui/dist/MarkdownInputField/MarkdownInputField.js', () => ({
-  MarkdownInputField: (props: {
-    value?: string
-    onChange?: (value: string) => void
-    onSend?: (value: string) => Promise<void>
-    placeholder?: string
-    toolsRender?: () => ReactNode
-  }) => (
-    <div>
-      {props.toolsRender?.()}
-      <textarea
-        aria-label="创作输入"
-        placeholder={props.placeholder}
-        value={props.value ?? ''}
-        onChange={(event) => props.onChange?.(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault()
-            void props.onSend?.(props.value ?? '')
-          }
-        }}
-      />
-      <button type="button" onClick={() => void props.onSend?.(props.value ?? '')}>
-        发送
-      </button>
-    </div>
-  ),
 }))
 
 import { createBlankProject } from '@/api/project'
@@ -102,7 +72,7 @@ describe('HomePage', () => {
     } as ReturnType<typeof useAuth>)
   })
 
-  it('使用 agentic-ui 对话启动组件与 Markdown 输入框渲染首页', () => {
+  it('使用自研 Conversation Composer 与标题渲染首页', () => {
     renderHome()
 
     expect(screen.getByText('想搭点什么？')).toBeInTheDocument()

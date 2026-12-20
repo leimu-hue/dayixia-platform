@@ -1,0 +1,33 @@
+/*
+ * 共享 Markdown 内容容器：字号与行距由外层场景覆盖，
+ * 正文排版交给 agentic-ui MarkdownRenderer，使用 antd token 随主题变化。
+ */
+.markdown {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ant-color-text);
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.markdown img {
+  max-width: 100%;
+  height: auto;
+}
+
+.markdown :global(.ant-agentic-md-editor-content) {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.imagePlaceholder {
+  display: inline-flex;
+  padding: 2px 8px;
+  border: 1px dashed var(--ant-color-fill);
+  border-radius: 6px;
+  background: var(--ant-color-fill-quaternary);
+  color: var(--ant-color-text-tertiary);
+  font-size: 12.5px;
+}

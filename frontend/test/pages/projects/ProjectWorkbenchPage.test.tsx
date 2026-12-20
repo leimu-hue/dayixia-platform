@@ -26,47 +26,6 @@ vi.mock('@/components/common/preview/FilePreview', () => ({
   ),
 }))
 
-// 测试环境不驱动 Slate 富文本编辑器，用等价受控 textarea 验证输入区的状态与发送契约
-vi.mock('@ant-design/agentic-ui/dist/MarkdownInputField/MarkdownInputField.js', () => ({
-  MarkdownInputField: (props: {
-    value?: string
-    onChange?: (value: string) => void
-    onSend?: (value: string) => Promise<void>
-    placeholder?: string
-    disabled?: boolean
-    allowEmptySubmit?: boolean
-    sendButtonProps?: { disabled?: boolean }
-  }) => {
-    const value = props.value ?? ''
-    const disabled = Boolean(props.disabled || props.sendButtonProps?.disabled)
-    const triggerSend = () => {
-      if (disabled) return
-      if (!props.allowEmptySubmit && !value.trim()) return
-      void Promise.resolve(props.onSend?.(value)).then(() => props.onChange?.(''))
-    }
-    return (
-      <div>
-        <textarea
-          aria-label="消息内容"
-          placeholder={props.placeholder}
-          value={value}
-          disabled={disabled}
-          onChange={(event) => props.onChange?.(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault()
-              triggerSend()
-            }
-          }}
-        />
-        <button type="button" aria-label="发送消息" disabled={disabled} onClick={triggerSend}>
-          发送
-        </button>
-      </div>
-    )
-  },
-}))
-
 import { ApiError } from '@/api/client'
 import {
   createSession,

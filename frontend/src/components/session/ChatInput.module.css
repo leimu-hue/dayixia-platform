@@ -4,10 +4,7 @@
   gap: 6px;
   box-sizing: border-box;
   width: 100%;
-}
-
-.composer :global(.ant-agentic-md-input-field) {
-  width: 100%;
+  min-width: 0;
 }
 
 .composerNote {
