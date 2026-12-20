@@ -8,9 +8,9 @@ import com.dayixia.ai.skill.service.SkillService;
 import com.dayixia.ai.skill.staging.service.SkillBatchCommitService;
 import com.dayixia.ai.skill.staging.service.SkillStagingService;
 import com.dayixia.common.ErrorCode;
-import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.Result;
+import com.dayixia.common.annotation.CurrentUser;
 import com.dayixia.common.exception.BusinessException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +34,6 @@ public class AdminSkillController {
     private final SkillImportService importService;
     private final SkillStagingService stagingService;
     private final SkillBatchCommitService commitService;
-    private final OperatorProvider operatorProvider;
 
     @PutMapping("/{id:[0-9]+}")
     public Result<Void> updateRemoved(@PathVariable("id") Long id) {
@@ -65,44 +64,48 @@ public class AdminSkillController {
      * 上传技能包创建暂存批次，返回可勾选的候选技能。
      */
     @PostMapping("/imports/upload")
-    public Result<SkillBatchVO> prepareUpload(@RequestPart("file") MultipartFile file) {
+    public Result<SkillBatchVO> prepareUpload(@CurrentUser Long userId,
+                                              @RequestPart("file") MultipartFile file) {
         SkillSourceCommand command = new SkillSourceCommand(file, null, null, null);
-        return Result.ok(stagingService.prepare(command, operatorId()));
+        return Result.ok(stagingService.prepare(command, userId));
     }
 
     /**
      * 从 GitHub / HTTPS 地址创建暂存批次。
      */
     @PostMapping("/imports/remote")
-    public Result<SkillBatchVO> prepareRemote(@Valid @RequestBody SkillBatchRemoteRequest request) {
+    public Result<SkillBatchVO> prepareRemote(@CurrentUser Long userId,
+                                              @Valid @RequestBody SkillBatchRemoteRequest request) {
         SkillSourceCommand command = new SkillSourceCommand(null, request.url(), request.ref(), request.path());
-        return Result.ok(stagingService.prepare(command, operatorId()));
+        return Result.ok(stagingService.prepare(command, userId));
     }
 
     /**
      * 查询可继续的准备批次，供「继续上次准备」展示。
      */
     @GetMapping("/imports")
-    public Result<SkillBatchListVO> resumableBatches() {
-        return Result.ok(new SkillBatchListVO(stagingService.listResumable(operatorId())));
+    public Result<SkillBatchListVO> resumableBatches(@CurrentUser Long userId) {
+        return Result.ok(new SkillBatchListVO(stagingService.listResumable(userId)));
     }
 
     /**
      * 查询批次状态与候选清单。
      */
     @GetMapping("/imports/{batchId}")
-    public Result<SkillBatchVO> batch(@PathVariable("batchId") String batchId,
+    public Result<SkillBatchVO> batch(@CurrentUser Long userId,
+                                      @PathVariable("batchId") String batchId,
                                       @RequestParam(defaultValue = "1") int candidatePage,
                                       @RequestParam(required = false) Integer candidateSize) {
-        return Result.ok(stagingService.get(batchId, candidatePage, candidateSize, operatorId()));
+        return Result.ok(stagingService.get(batchId, candidatePage, candidateSize, userId));
     }
 
     /**
      * 放弃未提交的暂存批次。
      */
     @DeleteMapping("/imports/{batchId}")
-    public Result<Void> abandonBatch(@PathVariable("batchId") String batchId) {
-        stagingService.abandon(batchId, operatorId());
+    public Result<Void> abandonBatch(@CurrentUser Long userId,
+                                     @PathVariable("batchId") String batchId) {
+        stagingService.abandon(batchId, userId);
         return Result.ok();
     }
 
@@ -110,9 +113,10 @@ public class AdminSkillController {
      * 勾选多个技能一次写入平台。
      */
     @PostMapping("/imports/{batchId}/commit")
-    public Result<SkillBatchCommitResultVO> commitBatch(@PathVariable("batchId") String batchId,
+    public Result<SkillBatchCommitResultVO> commitBatch(@CurrentUser Long userId,
+                                                        @PathVariable("batchId") String batchId,
                                                         @Valid @RequestBody SkillBatchCommitRequest request) {
-        return Result.ok(commitService.commit(batchId, request, operatorId()));
+        return Result.ok(commitService.commit(batchId, request, userId));
     }
 
     /**
@@ -178,9 +182,10 @@ public class AdminSkillController {
     }
 
     @PostMapping("/{id:[0-9]+}/edit-version/publish")
-    public Result<SkillVersionVO> publishEditVersion(@PathVariable("id") Long id,
+    public Result<SkillVersionVO> publishEditVersion(@CurrentUser Long userId,
+                                                     @PathVariable("id") Long id,
                                                      @Valid @RequestBody(required = false) SkillVersionPublishRequest request) {
-        return Result.ok(versionService.publishEditVersion(id, request == null ? null : request.note(), operatorId()));
+        return Result.ok(versionService.publishEditVersion(id, request == null ? null : request.note(), userId));
     }
 
     @DeleteMapping("/{id:[0-9]+}/edit-version")
@@ -195,9 +200,5 @@ public class AdminSkillController {
     @GetMapping("/{id:[0-9]+}/files/{*path}")
     public Result<SkillResourceVO> resource(@PathVariable("id") Long id, @PathVariable("path") String path) {
         return Result.ok(skillService.readResource(id, path));
-    }
-
-    private Long operatorId() {
-        return operatorProvider.currentUserId();
     }
 }

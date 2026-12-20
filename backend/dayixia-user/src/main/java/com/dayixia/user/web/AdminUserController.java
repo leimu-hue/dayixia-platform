@@ -2,7 +2,7 @@ package com.dayixia.user.web;
 
 import com.dayixia.common.PageResult;
 import com.dayixia.common.Result;
-import com.dayixia.user.api.annotation.CurrentUser;
+import com.dayixia.common.annotation.CurrentUser;
 import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.UserPageQuery;
 import com.dayixia.user.api.model.UserPrincipal;

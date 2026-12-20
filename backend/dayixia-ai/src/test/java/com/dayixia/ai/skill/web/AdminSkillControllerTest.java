@@ -8,8 +8,8 @@ import com.dayixia.ai.skill.service.SkillService;
 import com.dayixia.ai.skill.staging.service.SkillBatchCommitService;
 import com.dayixia.ai.skill.staging.service.SkillStagingService;
 import com.dayixia.common.GlobalExceptionHandler;
-import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.PageResult;
+import com.dayixia.common.annotation.CurrentUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,10 +17,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.support.WebDataBinderFactory;
+import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.method.support.ModelAndViewContainer;
 
 import java.util.List;
 import java.util.Locale;
@@ -53,8 +58,6 @@ class AdminSkillControllerTest {
     private SkillStagingService stagingService;
     @Mock
     private SkillBatchCommitService commitService;
-    @Mock
-    private OperatorProvider operatorProvider;
 
     private MockMvc mockMvc;
 
@@ -76,11 +79,10 @@ class AdminSkillControllerTest {
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
         Locale.setDefault(Locale.ENGLISH);
-        // 仅批次链路读取当前操作人，其余用例不触发该桩方法，故不加严格校验
-        lenient().when(operatorProvider.currentUserId()).thenReturn(7L);
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new AdminSkillController(skillService, versionService, importService, stagingService,
-                                commitService, operatorProvider))
+                                commitService))
+                .setCustomArgumentResolvers(new StubCurrentUserResolver(7L))
                 .setControllerAdvice(new GlobalExceptionHandler(messageSource))
                 .build();
     }
@@ -292,5 +294,22 @@ class AdminSkillControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.changed").value(true))
                 .andExpect(jsonPath("$.data.skill.name").value("admin-page-builder"));
+    }
+
+    /**
+     * 测试桩：模拟登录态参数解析，ai 模块不依赖 user 模块的参数解析实现。
+     */
+    private record StubCurrentUserResolver(Long userId) implements HandlerMethodArgumentResolver {
+
+        @Override
+        public boolean supportsParameter(MethodParameter parameter) {
+            return parameter.hasParameterAnnotation(CurrentUser.class);
+        }
+
+        @Override
+        public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer container,
+                                      NativeWebRequest request, WebDataBinderFactory factory) {
+            return userId;
+        }
     }
 }

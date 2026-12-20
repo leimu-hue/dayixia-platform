@@ -1,6 +1,6 @@
 package com.dayixia.user.config;
 
-import com.dayixia.user.api.annotation.CurrentUser;
+import com.dayixia.common.annotation.CurrentUser;
 import com.dayixia.user.web.support.CurrentUserArgumentResolver;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;

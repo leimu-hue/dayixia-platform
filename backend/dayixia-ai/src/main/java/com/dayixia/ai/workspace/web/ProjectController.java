@@ -3,9 +3,9 @@ package com.dayixia.ai.workspace.web;
 import com.dayixia.ai.workspace.api.ProjectService;
 import com.dayixia.ai.workspace.api.model.*;
 import com.dayixia.common.ErrorCode;
-import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.Result;
+import com.dayixia.common.annotation.CurrentUser;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -23,35 +23,28 @@ import java.io.InputStream;
 public class ProjectController {
 
     private final ProjectService projectService;
-    private final OperatorProvider operatorProvider;
-
-    private Long currentUserId() {
-        Long userId = operatorProvider.currentUserId();
-        if (userId == null || userId <= 0) {
-            throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
-        }
-        return userId;
-    }
 
     /**
      * 分页查询当前用户的项目。
      */
     @GetMapping
     public Result<PageResult<ProjectSummary>> page(
+            @CurrentUser Long userId,
             @RequestParam(value = "page", required = false) Integer page,
             @RequestParam(value = "size", required = false) Integer size,
             @RequestParam(value = "keyword", required = false) String keyword) {
-        return Result.ok(projectService.listOwned(currentUserId(), new ProjectPageQuery(page, size, keyword)));
+        return Result.ok(projectService.listOwned(userId, new ProjectPageQuery(page, size, keyword)));
     }
 
     /**
      * 创建空白项目。
      */
     @PostMapping
-    public Result<ProjectDetail> createBlank(@RequestBody(required = false) ProjectCreateRequest request) {
+    public Result<ProjectDetail> createBlank(@CurrentUser Long userId,
+                                            @RequestBody(required = false) ProjectCreateRequest request) {
         ProjectCreateCommand command = request == null ? new ProjectCreateCommand(null, null)
                 : new ProjectCreateCommand(request.name(), request.description());
-        return Result.ok(projectService.createBlank(currentUserId(), command));
+        return Result.ok(projectService.createBlank(userId, command));
     }
 
     /**
@@ -59,10 +52,10 @@ public class ProjectController {
      */
     @PostMapping("/zip")
     public Result<ProjectDetail> createWithZip(
+            @CurrentUser Long userId,
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "name", required = false) String name,
             @RequestParam(value = "description", required = false) String description) {
-        Long userId = currentUserId();
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "file");
         }
@@ -78,37 +71,39 @@ public class ProjectController {
      * 通过 GitHub 公开仓库链接创建项目。
      */
     @PostMapping("/github")
-    public Result<ProjectDetail> createWithGithub(@RequestBody ProjectGithubRequest request) {
+    public Result<ProjectDetail> createWithGithub(@CurrentUser Long userId,
+                                                 @RequestBody ProjectGithubRequest request) {
         ProjectGithubCommand command = request == null ? new ProjectGithubCommand(null, null, null)
                 : new ProjectGithubCommand(request.url(), request.name(), request.description());
-        return Result.ok(projectService.createWithGithub(currentUserId(), command));
+        return Result.ok(projectService.createWithGithub(userId, command));
     }
 
     /**
      * 查询项目详情。
      */
     @GetMapping("/{id}")
-    public Result<ProjectDetail> detail(@PathVariable("id") Long id) {
-        return Result.ok(projectService.getOwned(currentUserId(), id));
+    public Result<ProjectDetail> detail(@CurrentUser Long userId, @PathVariable("id") Long id) {
+        return Result.ok(projectService.getOwned(userId, id));
     }
 
     /**
      * 修改项目名称与描述。
      */
     @PutMapping("/{id}")
-    public Result<ProjectDetail> update(@PathVariable("id") Long id,
+    public Result<ProjectDetail> update(@CurrentUser Long userId,
+                                       @PathVariable("id") Long id,
                                        @RequestBody(required = false) ProjectUpdateRequest request) {
         ProjectUpdateCommand command = request == null ? new ProjectUpdateCommand(null, null)
                 : new ProjectUpdateCommand(request.name(), request.description());
-        return Result.ok(projectService.rename(currentUserId(), id, command));
+        return Result.ok(projectService.rename(userId, id, command));
     }
 
     /**
      * 逻辑删除项目。
      */
     @DeleteMapping("/{id}")
-    public Result<Void> delete(@PathVariable("id") Long id) {
-        projectService.delete(currentUserId(), id);
+    public Result<Void> delete(@CurrentUser Long userId, @PathVariable("id") Long id) {
+        projectService.delete(userId, id);
         return Result.ok();
     }
 
@@ -116,7 +111,7 @@ public class ProjectController {
      * 重试失败的初始内容导入。
      */
     @PostMapping("/{id}/init/retry")
-    public Result<ProjectDetail> retryImport(@PathVariable("id") Long id) {
-        return Result.ok(projectService.retryImport(currentUserId(), id));
+    public Result<ProjectDetail> retryImport(@CurrentUser Long userId, @PathVariable("id") Long id) {
+        return Result.ok(projectService.retryImport(userId, id));
     }
 }

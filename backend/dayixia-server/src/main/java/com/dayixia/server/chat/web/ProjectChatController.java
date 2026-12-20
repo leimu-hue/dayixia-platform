@@ -1,9 +1,7 @@
 package com.dayixia.server.chat.web;
 
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.Result;
-import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.annotation.CurrentUser;
 import com.dayixia.server.chat.ProjectChatService;
 import com.dayixia.server.chat.model.MessageSendResult;
 import com.dayixia.server.chat.model.SendMessageRequest;
@@ -19,19 +17,15 @@ import org.springframework.web.bind.annotation.*;
 public class ProjectChatController {
 
     private final ProjectChatService projectChatService;
-    private final OperatorProvider operatorProvider;
 
     /**
      * 发送一条用户消息并同步完成一轮对话。
      */
     @PostMapping
-    public Result<MessageSendResult> send(@PathVariable("id") Long projectId,
+    public Result<MessageSendResult> send(@CurrentUser Long userId,
+                                          @PathVariable("id") Long projectId,
                                           @PathVariable("sid") Long sessionId,
                                           @RequestBody(required = false) SendMessageRequest request) {
-        Long userId = operatorProvider.currentUserId();
-        if (userId == null || userId <= 0) {
-            throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
-        }
         return Result.ok(projectChatService.send(userId, projectId, sessionId,
                 request == null ? null : request.content(),
                 request == null ? null : request.clientMessageId()));

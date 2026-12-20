@@ -1,9 +1,9 @@
 package com.dayixia.user.web.support;
 
 import com.dayixia.common.ErrorCode;
+import com.dayixia.common.annotation.CurrentUser;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.user.api.CurrentUserContext;
-import com.dayixia.user.api.annotation.CurrentUser;
 import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.api.model.UserPrincipal;
 import org.junit.jupiter.api.Test;
@@ -67,9 +67,25 @@ class CurrentUserArgumentResolverTest {
         assertThat(resolved).isEqualTo(Optional.empty());
     }
 
+    @Test
+    void resolveArgument_userIdParameter_injectsUserId() throws Exception {
+        when(currentUserContext.require())
+                .thenReturn(new UserPrincipal(9L, "dayixia_001", Role.USER));
+        CurrentUserArgumentResolver resolver = new CurrentUserArgumentResolver(currentUserContext);
+
+        Object resolved = resolver.resolveArgument(parameter("handleUserId"), null, null, null);
+
+        assertThat(resolved).isEqualTo(9L);
+    }
+
     private MethodParameter parameter(String methodName, int index) throws NoSuchMethodException {
         Method method = SampleHandler.class.getMethod(methodName, UserPrincipal.class, Optional.class);
         return new MethodParameter(method, index);
+    }
+
+    private MethodParameter parameter(String methodName) throws NoSuchMethodException {
+        Method method = SampleHandler.class.getMethod(methodName, Long.class);
+        return new MethodParameter(method, 0);
     }
 
     /**
@@ -78,6 +94,9 @@ class CurrentUserArgumentResolverTest {
     public static class SampleHandler {
 
         public void handle(@CurrentUser UserPrincipal principal, @CurrentUser Optional<UserPrincipal> optional) {
+        }
+
+        public void handleUserId(@CurrentUser Long userId) {
         }
 
         public void plain(UserPrincipal principal, Optional<UserPrincipal> optional) {

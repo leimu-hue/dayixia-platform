@@ -1,7 +1,7 @@
 package com.dayixia.user.web.support;
 
+import com.dayixia.common.annotation.CurrentUser;
 import com.dayixia.user.api.CurrentUserContext;
-import com.dayixia.user.api.annotation.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.MethodParameter;
 import org.springframework.stereotype.Component;
@@ -13,7 +13,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import java.util.Optional;
 
 /**
- * {@link CurrentUser} 参数解析：按参数可空性注入登录态快照（Optional 可选，其余必需）。
+ * {@link CurrentUser} 参数解析：按参数类型注入登录态（Optional 可选，Long 仅注入用户 ID，其余必需）。
  */
 @Component
 @RequiredArgsConstructor
@@ -31,6 +31,9 @@ public class CurrentUserArgumentResolver implements HandlerMethodArgumentResolve
                                   NativeWebRequest request, WebDataBinderFactory factory) {
         if (parameter.getParameterType() == Optional.class) {
             return currentUserContext.find();
+        }
+        if (parameter.getParameterType() == Long.class) {
+            return currentUserContext.require().id();
         }
         return currentUserContext.require();
     }

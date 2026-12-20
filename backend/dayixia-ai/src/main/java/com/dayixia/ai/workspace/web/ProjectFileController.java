@@ -4,10 +4,8 @@ import com.dayixia.ai.workspace.api.ProjectFileService;
 import com.dayixia.ai.workspace.api.model.FileNode;
 import com.dayixia.ai.workspace.api.model.RawFileContent;
 import com.dayixia.ai.workspace.api.model.TextPreview;
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.Result;
-import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.annotation.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpStatus;
@@ -26,41 +24,35 @@ import java.util.List;
 public class ProjectFileController {
 
     private final ProjectFileService projectFileService;
-    private final OperatorProvider operatorProvider;
-
-    private Long currentUserId() {
-        Long userId = operatorProvider.currentUserId();
-        if (userId == null || userId <= 0) {
-            throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
-        }
-        return userId;
-    }
 
     /**
      * 列出项目目录直接子项。
      */
     @GetMapping
-    public Result<List<FileNode>> list(@PathVariable("id") Long projectId,
+    public Result<List<FileNode>> list(@CurrentUser Long userId,
+                                       @PathVariable("id") Long projectId,
                                        @RequestParam(value = "path", required = false) String path) {
-        return Result.ok(projectFileService.list(currentUserId(), projectId, path == null ? "" : path));
+        return Result.ok(projectFileService.list(userId, projectId, path == null ? "" : path));
     }
 
     /**
      * 读取项目文本文件预览。
      */
     @GetMapping("/content")
-    public Result<TextPreview> content(@PathVariable("id") Long projectId,
+    public Result<TextPreview> content(@CurrentUser Long userId,
+                                       @PathVariable("id") Long projectId,
                                        @RequestParam("path") String path) {
-        return Result.ok(projectFileService.readText(currentUserId(), projectId, path));
+        return Result.ok(projectFileService.readText(userId, projectId, path));
     }
 
     /**
      * 读取项目图片原始文件流。
      */
     @GetMapping("/raw")
-    public ResponseEntity<InputStreamResource> raw(@PathVariable("id") Long projectId,
+    public ResponseEntity<InputStreamResource> raw(@CurrentUser Long userId,
+                                                   @PathVariable("id") Long projectId,
                                                    @RequestParam("path") String path) {
-        RawFileContent raw = projectFileService.readRaw(currentUserId(), projectId, path);
+        RawFileContent raw = projectFileService.readRaw(userId, projectId, path);
         MediaType mediaType = MediaType.parseMediaType(raw.contentType());
         return ResponseEntity.status(HttpStatus.OK)
                 .contentType(mediaType)

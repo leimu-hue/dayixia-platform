@@ -1,7 +1,7 @@
 package com.dayixia.user.web;
 
 import com.dayixia.common.Result;
-import com.dayixia.user.api.annotation.CurrentUser;
+import com.dayixia.common.annotation.CurrentUser;
 import com.dayixia.user.api.model.ChangePasswordRequest;
 import com.dayixia.user.api.model.UpdateProfileRequest;
 import com.dayixia.user.api.model.UserPrincipal;
