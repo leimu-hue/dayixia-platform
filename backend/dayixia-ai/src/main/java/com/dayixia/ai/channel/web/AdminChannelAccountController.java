@@ -79,13 +79,4 @@ public class AdminChannelAccountController {
         accountService.setAgentBinding(id, request);
         return Result.ok();
     }
-
-    /**
-     * 逻辑删除渠道账号。
-     */
-    @DeleteMapping("/{id}")
-    public Result<Void> delete(@PathVariable("id") Long id) {
-        accountService.delete(id);
-        return Result.ok();
-    }
 }

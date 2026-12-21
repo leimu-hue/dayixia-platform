@@ -7,12 +7,31 @@ vi.mock('@/api/project', () => ({
   createBlankProject: vi.fn(),
   createZipProject: vi.fn(),
   createGithubProject: vi.fn(),
+  fetchProjectChannels: vi.fn(),
 }))
 
 import { ApiError } from '@/api/client'
-import { createBlankProject, createGithubProject, createZipProject } from '@/api/project'
-import { InitSource, InitStatus, type ProjectDetail } from '@/api/types/project'
+import {
+  createBlankProject,
+  createGithubProject,
+  createZipProject,
+  fetchProjectChannels,
+} from '@/api/project'
+import {
+  InitSource,
+  InitStatus,
+  type ProjectChannelOption,
+  type ProjectDetail,
+} from '@/api/types/project'
 import CreateProjectModal from '@/components/project/CreateProjectModal'
+
+const platformChannel: ProjectChannelOption = {
+  id: 1,
+  channelType: 'PLATFORM',
+  accountKey: 'platform-default',
+  displayName: '平台用户端',
+  isDefault: true,
+}
 
 const detail: ProjectDetail = {
   id: 1,
@@ -42,21 +61,33 @@ function renderModal(onCreated = vi.fn(), onClose = vi.fn()) {
   return { onCreated, onClose }
 }
 
+async function waitForCreateEnabled() {
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /创\s*建/ })).toBeEnabled(),
+  )
+}
+
 describe('CreateProjectModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(fetchProjectChannels).mockResolvedValue([platformChannel])
   })
 
   it('空白项目提交名称与描述，成功后提示并通知父级', async () => {
     vi.mocked(createBlankProject).mockResolvedValue(detail)
     const { onCreated } = renderModal()
+    await waitForCreateEnabled()
 
     fireEvent.change(screen.getByLabelText('项目名称'), { target: { value: '新项目' } })
     fireEvent.change(screen.getByLabelText('项目描述'), { target: { value: '描述' } })
     fireEvent.click(screen.getByRole('button', { name: /创\s*建/ }))
 
     await waitFor(() =>
-      expect(createBlankProject).toHaveBeenCalledWith({ name: '新项目', description: '描述' }),
+      expect(createBlankProject).toHaveBeenCalledWith({
+        name: '新项目',
+        description: '描述',
+        channelAccountId: 1,
+      }),
     )
     expect(await screen.findByText('项目已创建')).toBeInTheDocument()
     expect(onCreated).toHaveBeenCalledWith(detail, InitSource.Blank)
@@ -64,6 +95,7 @@ describe('CreateProjectModal', () => {
 
   it('上传压缩包未选文件时拦截提交', async () => {
     renderModal()
+    await waitForCreateEnabled()
 
     fireEvent.click(screen.getByRole('tab', { name: '上传压缩包' }))
     fireEvent.click(screen.getByRole('button', { name: /创\s*建/ }))
@@ -79,6 +111,7 @@ describe('CreateProjectModal', () => {
       initSource: InitSource.Github,
     })
     const { onCreated } = renderModal()
+    await waitForCreateEnabled()
 
     fireEvent.click(screen.getByRole('tab', { name: 'GitHub 仓库' }))
     const urlInput = screen.getByPlaceholderText('https://github.com/owner/repo')
@@ -95,6 +128,7 @@ describe('CreateProjectModal', () => {
         url: 'https://github.com/dayixia/demo.git',
         name: 'demo',
         description: '',
+        channelAccountId: 1,
       }),
     )
     expect(await screen.findByText('项目已创建，正在导入初始内容')).toBeInTheDocument()
@@ -107,9 +141,20 @@ describe('CreateProjectModal', () => {
   it('接口失败时展示错误文案', async () => {
     vi.mocked(createBlankProject).mockRejectedValue(new ApiError(40910, '项目名称已存在'))
     renderModal()
+    await waitForCreateEnabled()
 
     fireEvent.click(screen.getByRole('button', { name: /创\s*建/ }))
 
     expect(await screen.findByText('项目名称已存在')).toBeInTheDocument()
+  })
+
+  it('可用渠道加载失败时禁用创建并展示错误与重试', async () => {
+    vi.mocked(fetchProjectChannels).mockRejectedValue(new ApiError(50000, '系统繁忙'))
+    renderModal()
+
+    expect(await screen.findByText('可用渠道加载失败')).toBeInTheDocument()
+    expect(screen.getByText('系统繁忙')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /创\s*建/ })).toBeDisabled()
+    expect(createBlankProject).not.toHaveBeenCalled()
   })
 })

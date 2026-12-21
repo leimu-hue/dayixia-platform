@@ -14,7 +14,8 @@ import java.util.List;
  */
 public interface AiProjectMapper extends BaseMapper<AiProject> {
 
-    String RAW_COLUMNS = "id, workspace_id, name, description, init_source, init_status, init_source_url, "
+    String RAW_COLUMNS = "id, workspace_id, channel_account_id, name, description, init_source, init_status, "
+            + "init_source_url, "
             + "init_error_code, init_error_detail, init_attempts, init_claim_token, init_claim_expires_at, "
             + "data_purge_status, data_purge_attempts, data_purge_next_at, data_purge_error, "
             + "data_purge_claim_token, data_purge_claim_expires_at, create_time, update_time, "

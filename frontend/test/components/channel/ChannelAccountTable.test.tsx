@@ -62,8 +62,20 @@ const qqAccount: ChannelAccount = {
   boundAgentName: null,
 }
 
-function renderTable(accounts: ChannelAccount[]) {
-  return render(
+const enabledBoundQq: ChannelAccount = {
+  ...qqAccount,
+  bound: true,
+  boundAgentId: 1,
+  boundAgentName: '代码助手',
+}
+
+const disabledBoundQq: ChannelAccount = {
+  ...enabledBoundQq,
+  status: EnabledStatus.Disabled,
+}
+
+function renderTable(accounts: ChannelAccount[], onTrial = vi.fn()) {
+  render(
     <ChannelAccountTable
       accounts={accounts}
       total={accounts.length}
@@ -77,11 +89,12 @@ function renderTable(accounts: ChannelAccount[]) {
       onReset={noop}
       onPageChange={noop}
       onToggle={noop}
+      onTrial={onTrial}
       onBind={noop}
       onEdit={noop}
-      onDelete={noop}
     />,
   )
+  return { onTrial }
 }
 
 describe('ChannelAccountTable', () => {
@@ -95,16 +108,34 @@ describe('ChannelAccountTable', () => {
     expect(screen.getByText('未绑定')).toBeInTheDocument()
   })
 
-  it('平台账号只读：不出现编辑与删除，状态开关禁用', () => {
+  it('平台账号只读：不出现编辑，状态开关禁用', () => {
     renderTable([platformAccount])
 
     expect(screen.getByText('内置')).toBeInTheDocument()
-    // 「只读」同时出现在状态列说明与操作列标记里，只断言存在
     expect(screen.getAllByText('只读').length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: '编辑' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '删除' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '绑定管理' })).toBeInTheDocument()
     expect(screen.getByRole('switch')).toBeDisabled()
+  })
+
+  it('已启用且已绑定的账号可点击试聊，且不出现删除按钮', () => {
+    const { onTrial } = renderTable([enabledBoundQq])
+
+    expect(screen.queryByRole('button', { name: '删除' })).not.toBeInTheDocument()
+    const trialButton = screen.getByRole('button', { name: '试聊' })
+    expect(trialButton).toBeEnabled()
+    fireEvent.click(trialButton)
+    expect(onTrial).toHaveBeenCalledWith(enabledBoundQq)
+  })
+
+  it('停用或未绑定账号的试聊按钮禁用并说明原因', () => {
+    renderTable([disabledBoundQq, qqAccount])
+
+    const trialButtons = screen.getAllByRole('button', { name: '试聊' })
+    expect(trialButtons).toHaveLength(2)
+    expect(trialButtons[0]).toBeDisabled()
+    expect(trialButtons[1]).toBeDisabled()
   })
 
   it('不要求凭证的类型显示占位符，不当成未配置', () => {
@@ -137,9 +168,9 @@ describe('ChannelAccountTable', () => {
         onReset={noop}
         onPageChange={noop}
         onToggle={noop}
+        onTrial={noop}
         onBind={noop}
         onEdit={noop}
-        onDelete={noop}
       />,
     )
 
@@ -173,9 +204,9 @@ describe('ChannelAccountTable', () => {
         onReset={onReset}
         onPageChange={noop}
         onToggle={noop}
+        onTrial={noop}
         onBind={noop}
         onEdit={noop}
-        onDelete={noop}
       />,
     )
 

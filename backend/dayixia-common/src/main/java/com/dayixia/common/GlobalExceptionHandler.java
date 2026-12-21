@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
@@ -84,7 +85,8 @@ public class GlobalExceptionHandler {
     /**
      * 未映射的 URI 按 404 返回：已下线的接口与拼错的路径都属于这一类，不能被兜底成 500。
      */
-    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class,
+            HttpRequestMethodNotSupportedException.class})
     public ResponseEntity<Result<Void>> handleNotMapped(Exception e, Locale locale) {
         log.warn("No handler mapped path={}", e.getMessage());
         return build(ErrorCode.API_NOT_FOUND, new Object[0], locale);

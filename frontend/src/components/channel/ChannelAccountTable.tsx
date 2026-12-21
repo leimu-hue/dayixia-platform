@@ -34,9 +34,9 @@ interface ChannelAccountTableProps {
   onReset: () => void
   onPageChange: (page: number, size: number) => void
   onToggle: (account: ChannelAccount) => void
+  onTrial: (account: ChannelAccount) => void
   onBind: (account: ChannelAccount) => void
   onEdit: (account: ChannelAccount) => void
-  onDelete: (account: ChannelAccount) => void
 }
 
 /** 状态筛选项：与接口取值同源，不另手写数字 */
@@ -59,9 +59,9 @@ export default function ChannelAccountTable({
   onReset,
   onPageChange,
   onToggle,
+  onTrial,
   onBind,
   onEdit,
-  onDelete,
 }: ChannelAccountTableProps) {
   const searchFormRef = useRef<ProFormInstance | undefined>(undefined)
   const describe = (type: string) => descriptors.find((descriptor) => descriptor.type === type)
@@ -240,27 +240,43 @@ export default function ChannelAccountTable({
       title: '操作',
       key: 'action',
       valueType: 'option',
-      width: 185,
+      width: 230,
       search: false,
-      render: (_, record) => (
-        <Space size={0}>
-          <Button type="link" size="small" onClick={() => onBind(record)}>
-            绑定管理
-          </Button>
-          {record.manageable ? (
-            <>
+      render: (_, record) => {
+        const trialDisabledReason =
+          record.status !== EnabledStatus.Enabled
+            ? '渠道账号已停用，请先启用'
+            : !record.bound
+              ? '请先绑定智能体'
+              : null
+        return (
+          <Space size={0}>
+            {trialDisabledReason ? (
+              <Tooltip title={trialDisabledReason}>
+                <span className="inline-block">
+                  <Button type="link" size="small" disabled>
+                    试聊
+                  </Button>
+                </span>
+              </Tooltip>
+            ) : (
+              <Button type="link" size="small" onClick={() => onTrial(record)}>
+                试聊
+              </Button>
+            )}
+            <Button type="link" size="small" onClick={() => onBind(record)}>
+              绑定管理
+            </Button>
+            {record.manageable ? (
               <Button type="link" size="small" onClick={() => onEdit(record)}>
                 编辑
               </Button>
-              <Button type="link" size="small" danger onClick={() => onDelete(record)}>
-                删除
-              </Button>
-            </>
-          ) : (
-            <Tag>只读</Tag>
-          )}
-        </Space>
-      ),
+            ) : (
+              <Tag>只读</Tag>
+            )}
+          </Space>
+        )
+      },
     },
   ]
 

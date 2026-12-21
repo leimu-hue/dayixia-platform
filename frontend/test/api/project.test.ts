@@ -18,6 +18,7 @@ import {
   fetchAdminProjects,
   fetchMessages,
   fetchProject,
+  fetchProjectChannels,
   fetchProjectFiles,
   fetchProjects,
   fetchSessions,
@@ -45,19 +46,28 @@ describe('项目接口', () => {
     )
   })
 
+  it('查询当前身份可用入口渠道', async () => {
+    mockedRequest.mockClear()
+
+    await fetchProjectChannels()
+
+    expect(mockedRequest).toHaveBeenCalledWith('/projects/channels')
+  })
+
   it('创建三种来源的项目走各自路径与超时', async () => {
     mockedRequest.mockClear()
 
-    await createBlankProject({ name: '空白项目', description: '描述' })
+    await createBlankProject({ name: '空白项目', description: '描述', channelAccountId: 1 })
     await createGithubProject({
       url: 'https://github.com/owner/repo',
       name: '仓库',
       description: '',
+      channelAccountId: 1,
     })
 
     expect(mockedRequest).toHaveBeenNthCalledWith(1, '/projects', {
       method: 'POST',
-      body: JSON.stringify({ name: '空白项目', description: '描述' }),
+      body: JSON.stringify({ name: '空白项目', description: '描述', channelAccountId: 1 }),
     })
     expect(mockedRequest).toHaveBeenNthCalledWith(
       2,
@@ -68,6 +78,7 @@ describe('项目接口', () => {
           url: 'https://github.com/owner/repo',
           name: '仓库',
           description: '',
+          channelAccountId: 1,
         }),
       },
       180_000,
@@ -78,7 +89,11 @@ describe('项目接口', () => {
     mockedRequest.mockClear()
     const file = new File(['zip-content'], 'demo.zip', { type: 'application/zip' })
 
-    await createZipProject(file, { name: '导入项目', description: '来自压缩包' })
+    await createZipProject(file, {
+      name: '导入项目',
+      description: '来自压缩包',
+      channelAccountId: 1,
+    })
 
     expect(mockedRequest).toHaveBeenCalledWith(
       '/projects/zip',
@@ -91,6 +106,7 @@ describe('项目接口', () => {
     expect((body.get('file') as File).name).toBe('demo.zip')
     expect(body.get('name')).toBe('导入项目')
     expect(body.get('description')).toBe('来自压缩包')
+    expect(body.get('channelAccountId')).toBe('1')
   })
 
   it('项目详情、修改、删除与重试导入使用对应方法与路径', async () => {

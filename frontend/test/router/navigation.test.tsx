@@ -47,6 +47,7 @@ describe('navigation', () => {
         '/',
         '/projects',
         '/profile',
+        '/projects/start',
         '/projects/:id',
         '/admin/users',
         '/admin/projects',
@@ -61,7 +62,9 @@ describe('navigation', () => {
     expect(paths).not.toContain('/admin/business')
     expect(paths).not.toContain('/admin/ai')
     expect(routedItems().find((item) => item.path === '/projects/:id')?.fullscreen).toBe(true)
+    expect(routedItems().find((item) => item.path === '/projects/start')?.fullscreen).toBe(true)
     expect(routedItems().filter((item) => item.fullscreen).map((item) => item.path)).toEqual([
+      '/projects/start',
       '/projects/:id',
     ])
   })

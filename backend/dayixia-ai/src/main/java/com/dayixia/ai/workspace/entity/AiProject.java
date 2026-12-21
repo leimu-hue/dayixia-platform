@@ -29,6 +29,11 @@ public class AiProject {
     private Long workspaceId;
 
     /**
+     * 入口渠道账号 ID，创建时确定后不可修改。
+     */
+    private Long channelAccountId;
+
+    /**
      * 项目名称；同一工作区未删除项目内唯一。
      */
     private String name;

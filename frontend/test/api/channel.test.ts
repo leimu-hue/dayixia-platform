@@ -5,6 +5,7 @@ vi.mock('@/api/client', () => ({
 }))
 
 import { request } from '@/api/client'
+import * as channelApi from '@/api/channel'
 import {
   createChannelAccount,
   fetchChannelAccounts,
@@ -57,6 +58,12 @@ describe('createChannelAccount', () => {
       method: 'POST',
       body: JSON.stringify(payload),
     })
+  })
+})
+
+describe('channel api exports', () => {
+  it('不再导出删除渠道账号请求函数', () => {
+    expect('deleteChannelAccount' in channelApi).toBe(false)
   })
 })
 

@@ -30,6 +30,7 @@ function lazyPage(loader: () => Promise<PageModule>) {
 const homePage = lazyPage(() => import('@/pages/home/HomePage'))
 const profilePage = lazyPage(() => import('@/pages/user/ProfilePage'))
 const projectListPage = lazyPage(() => import('@/pages/projects/ProjectListPage'))
+const projectStartPage = lazyPage(() => import('@/pages/projects/ProjectStartPage'))
 const projectWorkbenchPage = lazyPage(() => import('@/pages/projects/ProjectWorkbenchPage'))
 const adminUsersPage = lazyPage(() => import('@/pages/admin/AdminUsersPage'))
 const adminProjectsPage = lazyPage(() => import('@/pages/admin/AdminProjectsPage'))
@@ -108,6 +109,14 @@ const workspaceItems: NavItem[] = [
     ...profilePage,
     roles: [NavRole.User, NavRole.Admin],
     hidden: true,
+  },
+  {
+    path: '/projects/start',
+    name: '项目创建',
+    ...projectStartPage,
+    roles: [NavRole.User, NavRole.Admin],
+    hidden: true,
+    fullscreen: true,
   },
   {
     path: '/projects/:id',

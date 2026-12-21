@@ -137,6 +137,19 @@ class WorkspaceConverterTest {
     }
 
     @Test
+    void newProjectCarriesEntryChannelAccount() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 21, 10, 0, 0);
+        AiProject project = converter.newProject(5L, 9L, "项目", "描述", ProjectInitSource.BLANK,
+                ProjectInitStatus.READY, "", now);
+
+        assertThat(project.getWorkspaceId()).isEqualTo(5L);
+        assertThat(project.getChannelAccountId()).isEqualTo(9L);
+        assertThat(project.getName()).isEqualTo("项目");
+        assertThat(project.getInitSourceUrl()).isEmpty();
+        assertThat(project.getInitClaimExpiresAt()).isEqualTo(now);
+    }
+
+    @Test
     void projectRetryPatchResetsClaimAndExpiry() {
         LocalDateTime now = LocalDateTime.of(2026, 12, 21, 10, 0, 0);
         AiProject patch = converter.toProjectRetryPatch(7L, 3, now);

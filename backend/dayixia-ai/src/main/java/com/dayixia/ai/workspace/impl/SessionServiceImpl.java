@@ -48,8 +48,6 @@ import java.util.*;
 public class SessionServiceImpl implements SessionService {
 
     private static final String DEFAULT_TITLE = "新会话";
-    private static final String DEFAULT_CHANNEL_TYPE = "PLATFORM";
-    private static final String DEFAULT_CHANNEL_KEY = "platform-default";
     private static final int MAX_CLAIM_TOKEN_LENGTH = 36;
 
     private final AiProjectMapper projectMapper;
@@ -82,11 +80,11 @@ public class SessionServiceImpl implements SessionService {
         if (project.getInitStatus() == ProjectInitStatus.FAILED) {
             throw new BusinessException(ErrorCode.PROJECT_INIT_FAILED);
         }
+        Long channelAccountId = requireAvailableProjectChannel(project);
         AiSession active = selectActive(projectId);
         if (active != null && countSessionMessages(active.getId()) == 0) {
             return converter.toSessionVO(active);
         }
-        Long channelAccountId = resolveDefaultChannelAccountId();
         try {
             return transactionHelper.executeInTransaction(() -> {
                 AiSession current = selectActive(projectId);
@@ -135,7 +133,7 @@ public class SessionServiceImpl implements SessionService {
 
     @Override
     public SessionDeleteResult deleteAndEnsureActive(Long ownerUserId, Long projectId, Long sessionId) {
-        requireOwnedProject(ownerUserId, projectId);
+        AiProject project = requireOwnedProject(ownerUserId, projectId);
         try {
             Long activeSessionId = transactionHelper.executeInTransaction(() -> {
                 AiSession target = selectOwnedSession(sessionId, projectId);
@@ -143,6 +141,10 @@ public class SessionServiceImpl implements SessionService {
                     throw new BusinessException(ErrorCode.SESSION_NOT_FOUND);
                 }
                 boolean wasActive = target.getStatus() == SessionStatus.ACTIVE;
+                Long projectChannelId = null;
+                if (wasActive) {
+                    projectChannelId = requireAvailableProjectChannel(project);
+                }
                 sessionMapper.deleteById(target.getId());
                 sessionSkillServiceProvider.getObject().removeForSessions(List.of(target.getId()));
                 if (!wasActive) {
@@ -156,8 +158,10 @@ public class SessionServiceImpl implements SessionService {
                 if (remaining >= properties.quota().maxSessionsPerProject()) {
                     throw new BusinessException(ErrorCode.SESSION_QUOTA_EXCEEDED);
                 }
-                Long channelAccountId = resolveReplacementChannel(target.getChannelAccountId());
-                AiSession created = insertSession(projectId, channelAccountId);
+                if (projectChannelId == null) {
+                    projectChannelId = requireAvailableProjectChannel(project);
+                }
+                AiSession created = insertSession(projectId, projectChannelId);
                 return created.getId();
             });
             return new SessionDeleteResult(activeSessionId);
@@ -319,25 +323,15 @@ public class SessionServiceImpl implements SessionService {
         return session;
     }
 
-    private Long resolveDefaultChannelAccountId() {
-        ChannelAccountAvailability availability = channelAccountCatalog.checkAvailable(
-                DEFAULT_CHANNEL_TYPE, DEFAULT_CHANNEL_KEY);
+    private Long requireAvailableProjectChannel(AiProject project) {
+        Long channelAccountId = project.getChannelAccountId();
+        ChannelAccountAvailability availability = channelAccountCatalog.checkAvailable(channelAccountId);
         if (availability == null) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, DEFAULT_CHANNEL_KEY);
+            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, channelAccountId);
         }
         if (!availability.available()) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE, DEFAULT_CHANNEL_KEY);
+            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE, channelAccountId);
         }
         return availability.id();
-    }
-
-    private Long resolveReplacementChannel(Long previousChannelAccountId) {
-        if (previousChannelAccountId != null && previousChannelAccountId > 0) {
-            ChannelAccountAvailability previous = channelAccountCatalog.checkAvailable(previousChannelAccountId);
-            if (previous != null && previous.available()) {
-                return previous.id();
-            }
-        }
-        return resolveDefaultChannelAccountId();
     }
 }

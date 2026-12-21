@@ -1,9 +1,8 @@
-import { LoginOutlined, SwapOutlined } from '@ant-design/icons'
+import { LoginOutlined } from '@ant-design/icons'
 import { ProLayout, type ProLayoutProps } from '@ant-design/pro-components'
 import { Avatar, Button, Dropdown, Spin, Tooltip, theme, type MenuProps } from 'antd'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { Suspense, useEffect, useState } from 'react'
-import { UserRole } from '@/api/types/user'
 import { themeMenuItems } from '@/components/common/theme/ThemeSwitcher'
 import PageLoading from '@/components/common/feedback/PageLoading'
 import { useAuth } from '@/context/AuthContext'
@@ -11,7 +10,6 @@ import { ThemeMode, useThemeMode } from '@/context/ThemeContext'
 import {
   menuItemsForArea,
   navAreaForPath,
-  NavArea,
   preloadPage,
   type NavItem,
 } from '@/router/navigation'
@@ -46,9 +44,6 @@ export default function App() {
     accountName,
     guestLogin,
     guestLoginText,
-    navSwitch,
-    navSwitchCollapsed,
-    navAreaLabel,
   } = styles
   const { user, status, logout } = useAuth()
   const { mode, setMode } = useThemeMode()
@@ -58,15 +53,7 @@ export default function App() {
 
   const displayName = user ? user.nickname || user.username : ''
   const area = navAreaForPath(location.pathname)
-  const inAdminArea = area === NavArea.Admin
   const menuRoutes: MenuRoute[] = menuItemsForArea(area, user?.role).map(toMenuRoute)
-  // 管理员在用户端可切回管理后台；管理端统一回到用户端项目列表
-  const switchTarget = inAdminArea
-    ? '/projects'
-    : user?.role === UserRole.Admin
-      ? '/admin/users'
-      : null
-  const switchLabel = inAdminArea ? '进入用户端' : '返回管理后台'
   // 折叠态自己控制：ProLayout 默认在 md（768–991）折成纯图标栏，
   // 菜单看不出是什么、账号区也放不下；这里桌面端默认展开，移动端默认收起抽屉
   const [collapsed, setCollapsed] = useState(() => window.matchMedia(MOBILE_QUERY).matches)
@@ -126,7 +113,7 @@ export default function App() {
 
   return (
     <ProLayout
-      // 两端菜单不同，切换使用场景时重建外壳，确保 ProLayout 按当前端的菜单路由重新生成
+      // 两端菜单不同，按当前端重建外壳，确保 ProLayout 按当前端的菜单路由生成
       key={area}
       title="搭一下"
       logo={
@@ -143,37 +130,6 @@ export default function App() {
       onCollapse={setCollapsed}
       location={{ pathname: location.pathname }}
       route={{ path: '/', routes: menuRoutes }}
-      menuExtraRender={() =>
-        switchTarget ? (
-          <div className={`${navSwitch} ${collapsed ? navSwitchCollapsed : ''}`}>
-            {collapsed ? (
-              <Tooltip title={switchLabel} placement="right">
-                <Button
-                  type="text"
-                  block
-                  icon={<SwapOutlined />}
-                  aria-label={switchLabel}
-                  onClick={() => navigate(switchTarget)}
-                />
-              </Tooltip>
-            ) : (
-              <>
-                <span className={navAreaLabel}>
-                  {inAdminArea ? '管理后台' : '用户端'}
-                </span>
-                <Button
-                  size="small"
-                  block
-                  icon={<SwapOutlined />}
-                  onClick={() => navigate(switchTarget)}
-                >
-                  {switchLabel}
-                </Button>
-              </>
-            )}
-          </div>
-        ) : null
-      }
       contentStyle={{ padding: 0 }}
       // ProLayout 会用自己的 token 覆盖 Menu 的选中态，品牌色要在这里给
       token={{

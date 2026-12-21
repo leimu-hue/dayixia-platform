@@ -11,6 +11,8 @@ import { cn } from '@/components/common/shared/cn'
 
 const BOX_CLASS =
   'flex w-full flex-col gap-2 rounded-2xl border border-border-secondary bg-container px-3 pt-2.5 pb-2 transition-[border-color,box-shadow] duration-200 ease-out focus-within:border-primary-border focus-within:ring-3 focus-within:ring-primary-bg motion-reduce:transition-none'
+const TEXTAREA_CLASS =
+  'm-0 max-h-45 min-h-6 w-full resize-none overflow-y-hidden bg-transparent px-0.5 pt-0.5 text-sm leading-relaxed text-fg outline-none placeholder:text-fg-placeholder disabled:cursor-not-allowed disabled:text-fg-disabled'
 
 interface ComposerProps {
   value: string
@@ -23,6 +25,9 @@ interface ComposerProps {
   maxHeight?: number
   footer?: ReactNode
   className?: string
+  disableWhenEmpty?: boolean
+  submitSize?: 'small' | 'middle' | 'large'
+  textareaClassName?: string
 }
 
 /**
@@ -40,6 +45,9 @@ export default function Composer({
   maxHeight = 180,
   footer,
   className,
+  disableWhenEmpty = false,
+  submitSize = 'small',
+  textareaClassName,
 }: ComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const composingRef = useRef(false)
@@ -75,7 +83,7 @@ export default function Composer({
     <div className={cn(BOX_CLASS, disabled && 'bg-fill-quaternary', className)}>
       <textarea
         ref={textareaRef}
-        className="m-0 max-h-45 min-h-6 w-full resize-none overflow-y-hidden bg-transparent px-0.5 pt-0.5 text-sm leading-relaxed text-fg outline-none placeholder:text-fg-placeholder disabled:cursor-not-allowed disabled:text-fg-disabled"
+        className={cn(TEXTAREA_CLASS, textareaClassName)}
         aria-label={inputLabel}
         placeholder={placeholder}
         value={value}
@@ -96,10 +104,10 @@ export default function Composer({
           className="flex-none"
           type="primary"
           shape="circle"
-          size="small"
+          size={submitSize}
           icon={<ArrowUpOutlined aria-hidden />}
           loading={pending}
-          disabled={disabled}
+          disabled={disabled || (disableWhenEmpty ? value.trim().length === 0 : false)}
           aria-label={submitLabel}
           onClick={() => void submit()}
         />

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  defaultProjectChannelId,
   extensionOf,
   FilePreviewKind,
   formatSize,
@@ -8,6 +9,7 @@ import {
   isImagePath,
   quickProjectName,
   resolveFilePreview,
+  trialProjectBaseName,
 } from '@/components/project/constants'
 
 describe('项目展示常量与格式化', () => {
@@ -43,6 +45,32 @@ describe('项目展示常量与格式化', () => {
     expect(resolveFilePreview('archive.zip')).toBe(FilePreviewKind.Unsupported)
     expect(isImagePath('assets/logo.webp')).toBe(true)
     expect(isImagePath('assets/logo.svg')).toBe(false)
+  })
+
+  it('默认渠道优先取 isDefault，否则取首项，空列表返回 null', () => {
+    expect(
+      defaultProjectChannelId([
+        { id: 2, channelType: 'QQ', accountKey: 'bot', displayName: 'QQ', isDefault: false },
+        { id: 1, channelType: 'PLATFORM', accountKey: 'platform-default', displayName: '平台', isDefault: true },
+      ]),
+    ).toBe(1)
+    expect(
+      defaultProjectChannelId([
+        { id: 2, channelType: 'QQ', accountKey: 'bot', displayName: 'QQ', isDefault: false },
+      ]),
+    ).toBe(2)
+    expect(defaultProjectChannelId([])).toBeNull()
+  })
+
+  it('试聊项目名按码点截断且为序号预留空间，空名有兜底', () => {
+    expect(trialProjectBaseName('QQ 机器人 10001')).toBe('试聊 · QQ 机器人 10001')
+    expect(trialProjectBaseName('')).toBe('试聊 · 渠道账号')
+    expect(trialProjectBaseName('   ')).toBe('试聊 · 渠道账号')
+    const longName = trialProjectBaseName('啊'.repeat(128))
+    expect(Array.from(longName).length).toBeLessThanOrEqual(61)
+    const emojiName = trialProjectBaseName(`${'😀'.repeat(60)}`)
+    expect(Array.from(emojiName).length).toBeLessThanOrEqual(61)
+    expect(emojiName).not.toContain('\uFFFD')
   })
 
   it('格式化文件大小', () => {

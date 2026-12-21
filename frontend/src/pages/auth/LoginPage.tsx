@@ -61,7 +61,7 @@ export default function LoginPage() {
         mode === 'login'
           ? await login(values.account.trim(), values.password)
           : await register(values.username.trim(), values.email.trim(), values.password)
-      // 管理员默认落到管理后台；用户端路由不再拦截管理员，需要时可从侧栏显式切换
+      // 管理员默认落到管理后台；试聊统一从渠道管理入口在新标签页进入项目工作台
       const fallback = currentUser.role === UserRole.Admin ? '/admin/users' : '/'
       navigate(safeRedirect(searchParams.get('redirect'), fallback), { replace: true })
       return true

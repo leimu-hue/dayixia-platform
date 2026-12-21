@@ -57,11 +57,6 @@ export function updateChannelAccountStatus(id: number, status: EnabledStatus): P
   })
 }
 
-/** 逻辑删除渠道账号（2.7）：被智能体绑定时服务端拒绝 */
-export function deleteChannelAccount(id: number): Promise<null> {
-  return request<null>(`/admin/ai/channel-accounts/${id}`, { method: 'DELETE' })
-}
-
 /** 绑定 / 改绑 / 解绑智能体（2.8） */
 export function setChannelAccountAgentBinding(
   id: number,

@@ -10,6 +10,8 @@ import com.dayixia.common.enums.EnabledStatus;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
+import java.util.List;
+
 /**
  * 渠道账号数据访问。
  *
@@ -24,6 +26,11 @@ public interface AiChannelAccountMapper extends BaseMapper<AiChannelAccount> {
     String SUMMARY_COLUMNS = "id, channel_type, account_key, display_name, status, ext_params, sort, "
             + "create_time, update_time, "
             + "CASE WHEN credential_cipher <> '' THEN 1 ELSE 0 END AS credential_configured";
+
+    /**
+     * 身份渠道策略使用的元数据列：不读取凭证密文与扩展参数。
+     */
+    String ACCESS_COLUMNS = "id, channel_type, account_key, display_name, status, sort";
 
     /**
      * 按渠道类型、状态、关键字分页，按类型、排序值、ID 升序。
@@ -51,6 +58,20 @@ public interface AiChannelAccountMapper extends BaseMapper<AiChannelAccount> {
         }
         wrapper.orderByAsc("channel_type").orderByAsc("sort").orderByAsc("id");
         return selectPage(page, wrapper);
+    }
+
+    /**
+     * 查询全部已启用渠道账号摘要列，按渠道类型、排序值、ID 升序。
+     *
+     * @return 已启用账号列表，不包含凭证密文
+     */
+    default List<AiChannelAccount> selectEnabledAccessSummaries() {
+        return selectList(new QueryWrapper<AiChannelAccount>()
+                .select(ACCESS_COLUMNS)
+                .eq("status", EnabledStatus.ENABLED.code())
+                .orderByAsc("channel_type")
+                .orderByAsc("sort")
+                .orderByAsc("id"));
     }
 
     /**

@@ -5,7 +5,9 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dayixia.ai.agent.config.AgentWorkspaceProperties;
-import com.dayixia.ai.channel.api.ChannelAccountCatalog;
+import com.dayixia.ai.channel.api.ChannelAccessPolicy;
+import com.dayixia.ai.channel.api.model.ChannelAccessIdentity;
+import com.dayixia.ai.channel.api.model.ChannelAccessibleAccount;
 import com.dayixia.ai.channel.api.model.ChannelAccountAvailability;
 import com.dayixia.ai.workspace.api.ProjectService;
 import com.dayixia.ai.workspace.api.SessionSkillService;
@@ -66,8 +68,6 @@ public class ProjectServiceImpl implements ProjectService {
 
     private static final String DEFAULT_PROJECT_NAME = "未命名项目";
     private static final String DEFAULT_SESSION_TITLE = "新会话";
-    private static final String DEFAULT_CHANNEL_TYPE = "PLATFORM";
-    private static final String DEFAULT_CHANNEL_KEY = "platform-default";
     private static final int MAX_NAME_LENGTH = 64;
     private static final int MAX_DESCRIPTION_LENGTH = 512;
     private static final int MAX_KEYWORD_LENGTH = 64;
@@ -80,7 +80,7 @@ public class ProjectServiceImpl implements ProjectService {
     private final AiSessionMapper sessionMapper;
     private final AiMessageMapper messageMapper;
     private final WorkspaceService workspaceService;
-    private final ChannelAccountCatalog channelAccountCatalog;
+    private final ChannelAccessPolicy channelAccessPolicy;
     private final ProjectProperties properties;
     private final AgentWorkspaceProperties workspaceProperties;
     private final ProjectImportService projectImportService;
@@ -91,14 +91,16 @@ public class ProjectServiceImpl implements ProjectService {
     private final ClaimTokenGranter claimTokenGranter;
 
     @Override
-    public ProjectDetail createBlank(Long ownerUserId, ProjectCreateCommand command) {
-        return createProject(ownerUserId, command == null ? null : command.name(),
+    public ProjectDetail createBlank(Long ownerUserId, ChannelAccessIdentity identity, ProjectCreateCommand command) {
+        return createProject(ownerUserId, identity, command == null ? null : command.channelAccountId(),
+                command == null ? null : command.name(),
                 command == null ? null : command.description(), ProjectInitSource.BLANK,
                 ProjectInitStatus.READY, "", null, 0L);
     }
 
     @Override
-    public ProjectDetail createWithZip(Long ownerUserId, ProjectZipCommand command, InputStream zip, long zipBytes) {
+    public ProjectDetail createWithZip(Long ownerUserId, ChannelAccessIdentity identity, ProjectZipCommand command,
+                                       InputStream zip, long zipBytes) {
         if (zip == null || zipBytes <= 0) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "file");
         }
@@ -106,22 +108,38 @@ public class ProjectServiceImpl implements ProjectService {
             throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
         }
         PushbackInputStream checked = verifyZipMagic(zip);
-        return createProject(ownerUserId, command == null ? null : command.name(),
+        return createProject(ownerUserId, identity, command == null ? null : command.channelAccountId(),
+                command == null ? null : command.name(),
                 command == null ? null : command.description(), ProjectInitSource.ZIP,
                 ProjectInitStatus.IMPORTING, "", checked, zipBytes);
     }
 
     @Override
-    public ProjectDetail createWithGithub(Long ownerUserId, ProjectGithubCommand command) {
+    public ProjectDetail createWithGithub(Long ownerUserId, ChannelAccessIdentity identity,
+                                          ProjectGithubCommand command) {
         if (command == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "url");
         }
         String normalizedUrl = normalizeGithubUrl(command.url());
-        return createProject(ownerUserId, command.name(), command.description(), ProjectInitSource.GITHUB,
-                ProjectInitStatus.IMPORTING, normalizedUrl, null, 0L);
+        return createProject(ownerUserId, identity, command.channelAccountId(), command.name(), command.description(),
+                ProjectInitSource.GITHUB, ProjectInitStatus.IMPORTING, normalizedUrl, null, 0L);
     }
 
-    private ProjectDetail createProject(Long ownerUserId, String rawName, String rawDescription,
+    @Override
+    public List<ProjectChannelOption> listEntryChannels(ChannelAccessIdentity identity) {
+        List<ChannelAccessibleAccount> accessible = channelAccessPolicy.listAccessible(identity);
+        return accessible.stream()
+                .map(account -> new ProjectChannelOption(
+                        account.id(),
+                        account.channelType(),
+                        account.accountKey(),
+                        account.displayName(),
+                        account.isDefault()))
+                .toList();
+    }
+
+    private ProjectDetail createProject(Long ownerUserId, ChannelAccessIdentity identity, Long channelAccountId,
+                                        String rawName, String rawDescription,
                                         ProjectInitSource source, ProjectInitStatus initialStatus,
                                         String sourceUrl, InputStream zip, long zipBytes) {
         if (ownerUserId == null || ownerUserId <= 0) {
@@ -140,21 +158,14 @@ public class ProjectServiceImpl implements ProjectService {
                 .eq(AiProject::getName, name)) > 0) {
             throw new BusinessException(ErrorCode.PROJECT_NAME_EXISTS);
         }
-        ChannelAccountAvailability channel = channelAccountCatalog.checkAvailable(
-                DEFAULT_CHANNEL_TYPE, DEFAULT_CHANNEL_KEY);
-        if (channel == null) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, DEFAULT_CHANNEL_KEY);
-        }
-        if (!channel.available()) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE, DEFAULT_CHANNEL_KEY);
-        }
+        ChannelAccountAvailability channel = channelAccessPolicy.requireAccessible(identity, channelAccountId);
         AtomicReference<Path> importDirHolder = new AtomicReference<>();
         try {
             Path importDir = rootPath().resolve(String.valueOf(ownerUserId));
             ProjectDetail detail = transactionHelper.executeInTransaction(() -> {
-                LocalDateTime now = LocalDateTime.now();
-                AiProject project = converter.newProject(workspaceId, name, description, source, initialStatus,
-                        sourceUrl, now);
+                LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+                AiProject project = converter.newProject(workspaceId, channel.id(), name, description, source,
+                        initialStatus, sourceUrl, now);
                 projectMapper.insert(project);
                 if (source == ProjectInitSource.ZIP) {
                     Path staging = importDir.resolve(project.getId() + ".import");

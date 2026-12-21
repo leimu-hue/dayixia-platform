@@ -1,4 +1,4 @@
-import { InitSource, InitStatus } from '@/api/types/project'
+import { InitSource, InitStatus, type ProjectChannelOption } from '@/api/types/project'
 
 /**
  * 项目的展示口径：来源与导入状态文案、配额、名称限制、文件预览白名单与格式化辅助集中在这里，
@@ -53,6 +53,20 @@ export function githubRepoName(url: string): string {
 /** 首页快捷创建的项目名：取提示词去空白后的前 30 个字符，按码点截断避免拆坏 emoji */
 export function quickProjectName(prompt: string): string {
   return Array.from(prompt.trim()).slice(0, QUICK_PROJECT_NAME_LENGTH).join('')
+}
+
+/** 选择默认入口渠道：优先 isDefault 标记，否则取首项；空列表返回 null */
+export function defaultProjectChannelId(options: ProjectChannelOption[]): number | null {
+  const preferred = options.find((option) => option.isDefault) ?? options[0]
+  return preferred ? preferred.id : null
+}
+
+/** 试聊项目基础名称：截断展示名并按码点为重名序号预留空间，总长度不超过 64 字符 */
+export function trialProjectBaseName(displayName: string): string {
+  const prefix = '试聊 · '
+  const sanitized = displayName.trim() || '渠道账号'
+  const maxDisplayLength = PROJECT_NAME_MAX_LENGTH - ' 20'.length - Array.from(prefix).length
+  return `${prefix}${Array.from(sanitized).slice(0, maxDisplayLength).join('')}`
 }
 
 /** 文本预览白名单，与接口 2.16 保持一致；不在名单内的文件不走文本预览 */

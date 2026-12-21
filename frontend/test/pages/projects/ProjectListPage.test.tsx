@@ -6,6 +6,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/api/project', () => ({
   fetchProjects: vi.fn(),
+  fetchProjectChannels: vi.fn(async () => [
+    {
+      id: 1,
+      channelType: 'PLATFORM',
+      accountKey: 'platform-default',
+      displayName: '平台用户端',
+      isDefault: true,
+    },
+  ]),
   createBlankProject: vi.fn(),
   createZipProject: vi.fn(),
   createGithubProject: vi.fn(),
@@ -196,12 +205,18 @@ describe('ProjectListPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /新建第一个项目/ }))
     expect(await screen.findByRole('dialog', { name: '新建项目' })).toBeInTheDocument()
+    const createButton = screen.getByRole('button', { name: /创\s*建/ })
+    await waitFor(() => expect(createButton).toBeEnabled())
     fireEvent.change(screen.getByLabelText('项目名称'), { target: { value: '新项目' } })
     const callsBeforeCreate = mockedFetchProjects.mock.calls.length
-    fireEvent.click(screen.getByRole('button', { name: /创\s*建/ }))
+    fireEvent.click(createButton)
 
     await waitFor(() =>
-      expect(createBlankProject).toHaveBeenCalledWith({ name: '新项目', description: '' }),
+      expect(createBlankProject).toHaveBeenCalledWith({
+        name: '新项目',
+        description: '',
+        channelAccountId: 1,
+      }),
     )
     expect(await screen.findByText('项目已创建')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '新建项目' })).toBeNull())

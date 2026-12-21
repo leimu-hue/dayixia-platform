@@ -136,12 +136,10 @@ class AdminChannelAccountControllerTest {
     }
 
     @Test
-    void deleteDelegatesToService() throws Exception {
+    void deleteEndpointIsNoLongerAvailable() throws Exception {
         mockMvc.perform(delete("/api/admin/ai/channel-accounts/2"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(0));
-
-        verify(accountService).delete(2L);
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40400));
     }
 
     @Test

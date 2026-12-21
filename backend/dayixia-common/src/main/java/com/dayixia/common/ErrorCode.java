@@ -269,7 +269,7 @@ public enum ErrorCode {
      */
     AGENT_NOT_AVAILABLE(42214, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
-     * 渠道账号未启用。
+     * 渠道不可用（停用、当前身份无权使用或运行期不可用）。
      */
     CHANNEL_ACCOUNT_NOT_AVAILABLE(42215, HttpStatus.UNPROCESSABLE_CONTENT),
     /**

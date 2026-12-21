@@ -48,14 +48,23 @@ class WorkspaceIT extends IntegrationTestBase {
     void blankProjectChatFilesAndAdminReadOnlyFlow() throws Exception {
         LoginSession admin = login(SEED_ADMIN_ACCOUNT, SEED_ADMIN_PASSWORD);
         Long modelId = seedModelAndAgent(admin, "ws-agent");
+        Long platformId = platformChannelAccountId();
         String username = uniqueName("ws_user_");
         LoginSession user = register(username, emailOf(username), "Passw0rd!");
+
+        // 普通用户可用渠道只有平台渠道
+        mockMvc.perform(get("/api/projects/channels").with(user.authorize()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(platformId))
+                .andExpect(jsonPath("$.data[0].isDefault").value(true));
 
         // 创建空白项目
         var createResult = mockMvc.perform(post("/api/projects")
                         .with(user.authorize())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"示例项目\",\"description\":\"用于整理资料\"}"))
+                        .content("{\"name\":\"示例项目\",\"description\":\"用于整理资料\",\"channelAccountId\":"
+                                + platformId + "}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.initSource").value("BLANK"))
@@ -69,6 +78,12 @@ class WorkspaceIT extends IntegrationTestBase {
         long activeSessionId = created.at("/data/activeSessionId").asLong();
         assertThat(projectId).isPositive();
         assertThat(activeSessionId).isPositive();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT channel_account_id FROM ai_project WHERE id = ?", Long.class, projectId))
+                .isEqualTo(platformId);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT channel_account_id FROM ai_session WHERE id = ?", Long.class, activeSessionId))
+                .isEqualTo(platformId);
 
         // 列表与详情
         mockMvc.perform(get("/api/projects").param("page", "1").param("size", "10").param("keyword", "示例")
@@ -207,6 +222,7 @@ class WorkspaceIT extends IntegrationTestBase {
     void zipProjectImportsAsynchronouslyAndCleansStaging() throws Exception {
         String username = uniqueName("ws_zip_");
         LoginSession user = register(username, emailOf(username), "Passw0rd!");
+        Long platformId = platformChannelAccountId();
         byte[] zip = zipBytes();
         MockMultipartFile file = new MockMultipartFile("file", "demo.zip", "application/zip", zip);
 
@@ -214,6 +230,7 @@ class WorkspaceIT extends IntegrationTestBase {
                         .file(file)
                         .param("name", "压缩包项目")
                         .param("description", "从压缩包创建")
+                        .param("channelAccountId", String.valueOf(platformId))
                         .with(user.authorize()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.initSource").value("ZIP"))
@@ -241,9 +258,154 @@ class WorkspaceIT extends IntegrationTestBase {
         mockMvc.perform(post("/api/projects/github")
                         .with(user.authorize())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"url\":\"http://github.com/a/b\"}"))
+                        .content("{\"url\":\"http://github.com/a/b\",\"channelAccountId\":" + platformId + "}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
+    void adminTrialProjectInheritsChannelAndDisabledChannelBlocksNewConversations() throws Exception {
+        LoginSession admin = login(SEED_ADMIN_ACCOUNT, SEED_ADMIN_PASSWORD);
+        Long platformId = platformChannelAccountId();
+        mockMvc.perform(post("/api/admin/ai/channel-accounts")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"channelType":"QQ","accountKey":"it-trial-bot","displayName":"IT 试聊机器人",
+                                 "credential":{"appId":"app-1","appSecret":"secret-1"}}
+                                """))
+                .andExpect(status().isOk());
+        Long qqId = jdbcTemplate.queryForObject(
+                "SELECT id FROM ai_channel_account WHERE channel_type = 'QQ' AND account_key = 'it-trial-bot'",
+                Long.class);
+        String username = uniqueName("ws_trial_");
+        LoginSession user = register(username, emailOf(username), "Passw0rd!");
+
+        mockMvc.perform(get("/api/projects/channels").with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].id").value(platformId))
+                .andExpect(jsonPath("$.data[0].isDefault").value(true))
+                .andExpect(jsonPath("$.data[1].id").value(qqId))
+                .andExpect(jsonPath("$.data[1].isDefault").value(false));
+
+        // 缺少渠道参数、不存在、普通用户越权与停用渠道均拒绝且不写项目
+        mockMvc.perform(post("/api/projects")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"缺少渠道\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+        mockMvc.perform(post("/api/projects")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"渠道不存在\",\"channelAccountId\":999999}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40409));
+        mockMvc.perform(post("/api/projects")
+                        .with(user.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"越权渠道\",\"channelAccountId\":" + qqId + "}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value(42215));
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ai_project", Integer.class)).isZero();
+
+        var createResult = mockMvc.perform(post("/api/projects")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"试聊 · IT 试聊机器人\",\"channelAccountId\":" + qqId + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.sessionCount").value(1))
+                .andReturn();
+        JsonNode created = objectMapper.readTree(createResult.getResponse().getContentAsString());
+        long projectId = created.at("/data/id").asLong();
+        long activeSessionId = created.at("/data/activeSessionId").asLong();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT channel_account_id FROM ai_project WHERE id = ?", Long.class, projectId))
+                .isEqualTo(qqId);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT channel_account_id FROM ai_session WHERE id = ?", Long.class, activeSessionId))
+                .isEqualTo(qqId);
+        mockMvc.perform(get("/api/projects").with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.list[0].name").value("试聊 · IT 试聊机器人"));
+        mockMvc.perform(get("/api/admin/projects").param("keyword", "试聊").with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1));
+
+        // 首个空会话复用；写入消息后新建会话继承项目渠道
+        String sessionResult = mockMvc.perform(post("/api/projects/" + projectId + "/sessions")
+                        .with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(objectMapper.readTree(sessionResult).at("/data/id").asLong()).isEqualTo(activeSessionId);
+        jdbcTemplate.update("INSERT INTO ai_message (session_id, message_type, content) VALUES (?, 'USER_INPUT', 'seed')",
+                activeSessionId);
+        String newSessionResult = mockMvc.perform(post("/api/projects/" + projectId + "/sessions")
+                        .with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long newSessionId = objectMapper.readTree(newSessionResult).at("/data/id").asLong();
+        assertThat(newSessionId).isNotEqualTo(activeSessionId);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT channel_account_id FROM ai_session WHERE id = ?", Long.class, newSessionId))
+                .isEqualTo(qqId);
+
+        // 停用渠道后：创建项目、新建会话、删除进行中会话、发送消息均返回渠道不可用；读取与删除项目仍可用
+        mockMvc.perform(put("/api/admin/ai/channel-accounts/" + qqId + "/status")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":0}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/projects")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"停用渠道试聊\",\"channelAccountId\":" + qqId + "}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value(42215))
+                .andExpect(jsonPath("$.msg").value("渠道不可用"));
+        mockMvc.perform(post("/api/projects/" + projectId + "/sessions").with(admin.authorize()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value(42215))
+                .andExpect(jsonPath("$.msg").value("渠道不可用"));
+        mockMvc.perform(delete("/api/projects/" + projectId + "/sessions/" + newSessionId)
+                        .with(admin.authorize()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value(42215));
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT is_deleted FROM ai_session WHERE id = ?", Integer.class, newSessionId)).isZero();
+        mockMvc.perform(post("/api/projects/" + projectId + "/sessions/" + newSessionId + "/messages")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"hello\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value(42215))
+                .andExpect(jsonPath("$.msg").value("渠道不可用"));
+        mockMvc.perform(get("/api/projects/" + projectId).with(admin.authorize()))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/projects/" + projectId + "/sessions").with(admin.authorize()))
+                .andExpect(status().isOk());
+
+        // 重新启用后恢复新建会话
+        mockMvc.perform(put("/api/admin/ai/channel-accounts/" + qqId + "/status")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":1}"))
+                .andExpect(status().isOk());
+        String recovered = mockMvc.perform(post("/api/projects/" + projectId + "/sessions")
+                        .with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long recoveredId = objectMapper.readTree(recovered).at("/data/id").asLong();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT channel_account_id FROM ai_session WHERE id = ?", Long.class, recoveredId))
+                .isEqualTo(qqId);
+    }
+
+    private Long platformChannelAccountId() {
+        return jdbcTemplate.queryForObject(
+                "SELECT id FROM ai_channel_account WHERE channel_type = 'PLATFORM' AND account_key = 'platform-default'",
+                Long.class);
     }
 
     private static byte[] zipBytes() throws Exception {

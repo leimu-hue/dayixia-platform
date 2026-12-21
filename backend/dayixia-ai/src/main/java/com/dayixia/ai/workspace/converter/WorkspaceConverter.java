@@ -231,17 +231,19 @@ public interface WorkspaceConverter extends MappingSupport {
     /**
      * 构造待插入的项目实体，并初始化导入与清理状态字段。
      *
-     * @param workspaceId    工作区 ID
-     * @param name           项目名称
-     * @param description    项目描述
-     * @param initSource     初始内容来源
-     * @param initStatus     初始内容状态
-     * @param initSourceUrl  归一化后的来源地址，可为 null
-     * @param now            当前时间
+     * @param workspaceId      工作区 ID
+     * @param channelAccountId 入口渠道账号 ID
+     * @param name             项目名称
+     * @param description      项目描述
+     * @param initSource       初始内容来源
+     * @param initStatus       初始内容状态
+     * @param initSourceUrl    归一化后的来源地址，可为 null
+     * @param now              当前时间
      * @return 未持久化项目实体
      */
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "workspaceId", source = "workspaceId")
+    @Mapping(target = "channelAccountId", source = "channelAccountId")
     @Mapping(target = "name", source = "name")
     @Mapping(target = "description", source = "description")
     @Mapping(target = "initSource", source = "initSource")
@@ -258,8 +260,9 @@ public interface WorkspaceConverter extends MappingSupport {
     @Mapping(target = "dataPurgeError", constant = "")
     @Mapping(target = "dataPurgeClaimToken", constant = "")
     @Mapping(target = "dataPurgeClaimExpiresAt", source = "now")
-    AiProject newProject(Long workspaceId, String name, String description, ProjectInitSource initSource,
-                         ProjectInitStatus initStatus, String initSourceUrl, LocalDateTime now);
+    AiProject newProject(Long workspaceId, Long channelAccountId, String name, String description,
+                         ProjectInitSource initSource, ProjectInitStatus initStatus, String initSourceUrl,
+                         LocalDateTime now);
 
     /**
      * 构造项目改名局部更新实体。

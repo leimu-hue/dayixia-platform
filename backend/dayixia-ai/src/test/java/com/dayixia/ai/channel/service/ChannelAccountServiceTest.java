@@ -242,18 +242,6 @@ class ChannelAccountServiceTest {
     }
 
     @Test
-    void deleteBoundAccountIsRejected() {
-        when(accountMapper.selectActiveById(2L))
-                .thenReturn(account(2L, "QQ", "bot-1", EnabledStatus.ENABLED));
-        when(referenceChecker.countActiveByChannelAccountId(2L)).thenReturn(1L);
-
-        assertThatThrownBy(() -> service.delete(2L))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CHANNEL_ACCOUNT_BOUND));
-        verify(accountMapper, never()).deleteById(anyLong());
-    }
-
-    @Test
     void setBindingRejectsDisabledAccount() {
         AiChannelAccount disabled = account(2L, "QQ", "bot-1", EnabledStatus.DISABLED);
         when(accountMapper.selectActiveById(2L)).thenReturn(disabled);

@@ -74,8 +74,11 @@ class ChannelAccountIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.boundAgentName").value("IT Agent"));
 
         mockMvc.perform(delete("/api/admin/ai/channel-accounts/" + qqId).with(admin.authorize()))
-                .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value(42227));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40400));
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM ai_channel_account WHERE id = ? AND is_deleted = 0", Integer.class, qqId))
+                .isEqualTo(1);
 
         mockMvc.perform(put("/api/admin/ai/channel-accounts/" + qqId + "/agent-binding")
                         .with(admin.authorize())
@@ -119,9 +122,16 @@ class ChannelAccountIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.bound").value(true))
                 .andExpect(jsonPath("$.data.boundAgentName").value("IT Agent"));
 
-        mockMvc.perform(delete("/api/admin/ai/channel-accounts/" + platformId).with(admin.authorize()))
+        mockMvc.perform(put("/api/admin/ai/channel-accounts/" + platformId + "/status")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":0}"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value(42228));
+
+        mockMvc.perform(delete("/api/admin/ai/channel-accounts/" + platformId).with(admin.authorize()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40400));
 
         mockMvc.perform(put("/api/admin/ai/channel-accounts/" + platformId + "/agent-binding")
                         .with(admin.authorize())
@@ -129,17 +139,15 @@ class ChannelAccountIT extends IntegrationTestBase {
                         .content("{\"bound\":false}"))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(delete("/api/admin/ai/channel-accounts/" + qqId).with(admin.authorize()))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(post("/api/admin/ai/channel-accounts")
+        mockMvc.perform(put("/api/admin/ai/channel-accounts/" + qqId + "/status")
                         .with(admin.authorize())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"channelType":"QQ","accountKey":"it-bot-1",
-                                 "credential":{"appId":"app-1","appSecret":"secret-1"}}
-                                """))
+                        .content("{\"status\":1}"))
                 .andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/ai/channel-accounts/" + qqId).with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value(1))
+                .andExpect(jsonPath("$.data.accountKey").value("it-bot-1"));
     }
 
     private Long seedAvailableAgent() {

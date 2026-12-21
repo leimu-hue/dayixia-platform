@@ -41,6 +41,7 @@ export const ADMIN_USER_CACHE_PREFIX = {
 /** 用户项目与会话缓存前缀：all 用于项目新增 / 删除后的整体失效 */
 export const PROJECT_CACHE_PREFIX = {
   all: [CACHE_DOMAIN.Project] as const,
+  channels: [CACHE_DOMAIN.Project, 'channels'] as const,
   list: [CACHE_DOMAIN.Project, 'list'] as const,
   detail: [CACHE_DOMAIN.Project, 'detail'] as const,
   sessions: [CACHE_DOMAIN.Project, 'sessions'] as const,
@@ -61,6 +62,7 @@ export const cacheKey = {
 
   adminUsers: (query: unknown) => [...ADMIN_USER_CACHE_PREFIX.list, query] as const,
 
+  projectChannels: PROJECT_CACHE_PREFIX.channels,
   projects: (query: unknown) => [...PROJECT_CACHE_PREFIX.list, query] as const,
   projectDetail: (projectId: number) => [...PROJECT_CACHE_PREFIX.detail, projectId] as const,
   projectSessions: (projectId: number) =>

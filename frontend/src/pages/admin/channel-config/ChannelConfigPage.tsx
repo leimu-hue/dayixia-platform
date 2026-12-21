@@ -1,10 +1,9 @@
 import { PlusOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Modal, Typography } from 'antd'
+import { Alert, App, Button, Typography } from 'antd'
 import { Suspense, lazy, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
-  deleteChannelAccount,
   fetchChannelAccounts,
   fetchChannelTypes,
   updateChannelAccountStatus,
@@ -94,7 +93,6 @@ export default function ChannelConfigPage() {
   const query = readQuery(searchParams)
   const [formState, setFormState] = useState<FormState | null>(null)
   const [bindTarget, setBindTarget] = useState<ChannelAccount | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<ChannelAccount | null>(null)
   const { message } = App.useApp()
 
   /** 写回 URL：调用方只关心新的查询条件，序列化交给 toSearchParams */
@@ -125,24 +123,12 @@ export default function ChannelConfigPage() {
       if (vars.status === EnabledStatus.Disabled) {
         message.success(
           vars.account.bound
-            ? '渠道账号已停用；绑定保留，运行时会提示「渠道账号未启用」'
+            ? '渠道账号已停用；绑定保留，运行时会提示「渠道不可用」'
             : '渠道账号已停用',
         )
       } else {
         message.success('渠道账号已启用')
       }
-      refreshList()
-    },
-    onError: (error) => {
-      message.error(apiErrorMessage(error))
-      refreshList()
-    },
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: number) => deleteChannelAccount(id),
-    onSuccess: () => {
-      message.success('渠道账号已删除')
       refreshList()
     },
     onError: (error) => {
@@ -190,22 +176,9 @@ export default function ChannelConfigPage() {
     })
   }
 
-  const requestDelete = (account: ChannelAccount) => {
-    if (account.bound) {
-      message.warning('该账号已被智能体绑定，请先在当前页解绑或改绑')
-      return
-    }
-    setDeleteTarget(account)
-  }
-
-  const handleDeleteConfirm = async () => {
-    if (!deleteTarget) return
-    // 失败文案由 mutation 的 onError 统一展示；成功才关闭确认弹窗
-    const deleted = await deleteMutation.mutateAsync(deleteTarget.id).then(
-      () => true,
-      () => false,
-    )
-    if (deleted) setDeleteTarget(null)
+  const handleTrial = (account: ChannelAccount) => {
+    if (account.status !== EnabledStatus.Enabled || !account.bound) return
+    window.open(`/projects/start?channelAccountId=${account.id}`, '_blank', 'noopener,noreferrer')
   }
 
   return (
@@ -216,7 +189,7 @@ export default function ChannelConfigPage() {
             渠道管理
           </Typography.Title>
           <Typography.Text type="secondary">
-            维护平台与 QQ 机器人账号；一个渠道账号绑定一个智能体，删除前需先解绑。
+            维护平台与 QQ 机器人账号；一个渠道账号绑定一个智能体，渠道账号仅支持停用，不支持删除；停用后保留绑定，对话将提示渠道不可用。
           </Typography.Text>
         </div>
         <Button
@@ -277,9 +250,9 @@ export default function ChannelConfigPage() {
           applyQuery({ ...query, page: nextPage, size: nextSize || query.size })
         }
         onToggle={handleToggle}
+        onTrial={handleTrial}
         onBind={setBindTarget}
         onEdit={openEdit}
-        onDelete={requestDelete}
       />
 
       {formState ? (
@@ -315,20 +288,6 @@ export default function ChannelConfigPage() {
         </Suspense>
       ) : null}
 
-      <Modal
-        open={deleteTarget !== null}
-        title="删除渠道账号？"
-        okText="删除"
-        okButtonProps={{ danger: true }}
-        cancelText="取消"
-        confirmLoading={deleteMutation.isPending}
-        onCancel={() => setDeleteTarget(null)}
-        onOk={() => void handleDeleteConfirm()}
-      >
-        {deleteTarget
-          ? `删除「${deleteTarget.displayName || deleteTarget.accountKey}」为逻辑删除；删除后账号标识可在同类型下重新使用。`
-          : null}
-      </Modal>
     </div>
   )
 }

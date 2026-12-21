@@ -1,9 +1,11 @@
 package com.dayixia.ai.workspace.api;
 
+import com.dayixia.ai.channel.api.model.ChannelAccessIdentity;
 import com.dayixia.ai.workspace.api.model.*;
 import com.dayixia.common.PageResult;
 
 import java.io.InputStream;
+import java.util.List;
 
 /**
  * 项目领域契约。
@@ -14,30 +16,42 @@ public interface ProjectService {
      * 创建空白项目并初始化默认进行中会话。
      *
      * @param ownerUserId 项目属主用户 ID
+     * @param identity    当前身份快照
      * @param command     创建命令
      * @return 项目详情
      */
-    ProjectDetail createBlank(Long ownerUserId, ProjectCreateCommand command);
+    ProjectDetail createBlank(Long ownerUserId, ChannelAccessIdentity identity, ProjectCreateCommand command);
 
     /**
      * 上传 zip 创建项目，校验魔数与大小后异步导入初始内容。
      *
      * @param ownerUserId 项目属主用户 ID
+     * @param identity    当前身份快照
      * @param command     创建命令
      * @param zip         zip 输入流
      * @param zipBytes    zip 字节数
      * @return 项目详情
      */
-    ProjectDetail createWithZip(Long ownerUserId, ProjectZipCommand command, InputStream zip, long zipBytes);
+    ProjectDetail createWithZip(Long ownerUserId, ChannelAccessIdentity identity, ProjectZipCommand command,
+                                InputStream zip, long zipBytes);
 
     /**
      * 通过 GitHub 公开仓库链接创建项目，并异步下载导入初始内容。
      *
      * @param ownerUserId 项目属主用户 ID
+     * @param identity    当前身份快照
      * @param command     GitHub 创建命令
      * @return 项目详情
      */
-    ProjectDetail createWithGithub(Long ownerUserId, ProjectGithubCommand command);
+    ProjectDetail createWithGithub(Long ownerUserId, ChannelAccessIdentity identity, ProjectGithubCommand command);
+
+    /**
+     * 按当前身份查询可用入口渠道。
+     *
+     * @param identity 当前身份快照
+     * @return 可用入口渠道选项列表
+     */
+    List<ProjectChannelOption> listEntryChannels(ChannelAccessIdentity identity);
 
     /**
      * 分页查询当前用户的项目，支持名称关键字。

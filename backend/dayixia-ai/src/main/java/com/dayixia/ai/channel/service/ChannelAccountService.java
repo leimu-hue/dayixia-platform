@@ -33,8 +33,8 @@ import java.util.regex.Pattern;
 /**
  * 渠道账号管理（具体类，不建接口）。
  *
- * <p>负责类型与凭证校验、凭证加密、扩展参数校验、平台账号保护与绑定引用保护；
- * 任何日志都不记录凭证、扩展参数原文与主密钥。
+ * <p>负责类型与凭证校验、凭证加密、扩展参数校验、平台账号保护与绑定管理；
+ * 渠道账号只支持启用 / 停用，不提供删除能力；任何日志都不记录凭证、扩展参数原文与主密钥。
  */
 @Slf4j
 @Service
@@ -216,31 +216,6 @@ public class ChannelAccountService {
             throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, id);
         }
         log.info("Channel account status updated accountId={} status={}", id, target.code());
-    }
-
-    /**
-     * 逻辑删除渠道账号；平台账号与存在有效智能体绑定的账号禁止删除。
-     *
-     * @param id 渠道账号 ID
-     * @throws BusinessException 账号不存在 / 平台账号只读 / 账号被绑定
-     */
-    @Transactional
-    public void delete(Long id) {
-        accountMapper.lockById(id);
-        AiChannelAccount existing = accountMapper.selectActiveById(id);
-        if (existing == null) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, id);
-        }
-        assertManageable(existing, id);
-        long bindingCount = referenceChecker.countActiveByChannelAccountId(id);
-        if (bindingCount > 0) {
-            log.info("Channel account delete rejected accountId={} bindingCount={}", id, bindingCount);
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_BOUND, id, bindingCount);
-        }
-        if (accountMapper.deleteById(id) == 0) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, id);
-        }
-        log.info("Channel account deleted accountId={}", id);
     }
 
     /**

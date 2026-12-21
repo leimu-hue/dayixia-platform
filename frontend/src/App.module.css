@@ -17,25 +17,6 @@
   line-height: 1;
 }
 
-/* 侧栏顶部：当前使用场景 + 用户端 / 管理后台切换入口 */
-.navSwitch {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 4px 12px 12px;
-}
-
-.navSwitchCollapsed {
-  padding-inline: 4px;
-}
-
-.navAreaLabel {
-  padding-inline: 4px;
-  color: var(--ant-color-text-secondary);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-}
-
 /*
  * 账号行按菜单项的尺寸自绘：左右各留 8px、圆角 10px、hover 用同一层浅灰，
  * 这样它和工作区菜单是同一套节奏；ProLayout 自带的 actions-avatar 容器不使用。

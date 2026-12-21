@@ -7,6 +7,7 @@ import type {
   MessagePage,
   MessagePageQuery,
   MessageSendResult,
+  ProjectChannelOption,
   ProjectCreatePayload,
   ProjectDetail,
   ProjectGithubPayload,
@@ -24,6 +25,11 @@ export const CHAT_TIMEOUT_MS = 180_000
 
 function projectPath(projectId: number): string {
   return `/projects/${projectId}`
+}
+
+/** 查询当前身份可用入口渠道 */
+export function fetchProjectChannels(): Promise<ProjectChannelOption[]> {
+  return request<ProjectChannelOption[]>('/projects/channels')
 }
 
 /** 分页查询我的项目（2.1） */
@@ -52,6 +58,7 @@ export function createZipProject(
   form.append('file', file)
   if (payload.name) form.append('name', payload.name)
   if (payload.description) form.append('description', payload.description)
+  form.append('channelAccountId', String(payload.channelAccountId))
   return request<ProjectDetail>(
     '/projects/zip',
     { method: 'POST', body: form },

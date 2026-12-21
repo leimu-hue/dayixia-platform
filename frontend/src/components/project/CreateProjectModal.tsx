@@ -1,15 +1,18 @@
 import { InboxOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Flex, Input, Modal, Tabs, Typography, Upload, type UploadFile } from 'antd'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/errors'
 import {
   createBlankProject,
   createGithubProject,
   createZipProject,
+  fetchProjectChannels,
 } from '@/api/project'
 import { InitSource, type ProjectDetail } from '@/api/types/project'
 import {
+  defaultProjectChannelId,
   formatSize,
   GITHUB_URL_PATTERN,
   githubRepoName,
@@ -32,6 +35,7 @@ interface CreateProjectVars {
   description: string
   githubUrl: string
   file: File | null
+  channelAccountId: number
 }
 
 /** 新建项目：空白 / 上传 zip / GitHub 仓库三种来源共用名称与描述 */
@@ -43,9 +47,19 @@ export default function CreateProjectModal({ onClose, onCreated }: CreateProject
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
 
+  const channelsQuery = useQuery({
+    queryKey: cacheKey.projectChannels,
+    queryFn: fetchProjectChannels,
+  })
+  const channelAccountId = defaultProjectChannelId(channelsQuery.data ?? [])
+
   const createMutation = useMutation({
     mutationFn: (vars: CreateProjectVars): Promise<ProjectDetail> => {
-      const payload = { name: vars.name, description: vars.description }
+      const payload = {
+        name: vars.name,
+        description: vars.description,
+        channelAccountId: vars.channelAccountId,
+      }
       if (vars.source === InitSource.Zip) {
         if (!vars.file) throw new Error('请选择压缩包')
         return createZipProject(vars.file, payload)
@@ -55,6 +69,7 @@ export default function CreateProjectModal({ onClose, onCreated }: CreateProject
           url: vars.githubUrl,
           name: vars.name,
           description: vars.description,
+          channelAccountId: vars.channelAccountId,
         })
       }
       return createBlankProject(payload)
@@ -94,6 +109,10 @@ export default function CreateProjectModal({ onClose, onCreated }: CreateProject
 
   const handleCreate = () => {
     const trimmedUrl = githubUrl.trim()
+    if (channelAccountId === null) {
+      message.error('当前没有可用渠道，请稍后重试')
+      return
+    }
     if (tab === InitSource.Zip && !file) {
       message.error('请选择压缩包')
       return
@@ -111,6 +130,7 @@ export default function CreateProjectModal({ onClose, onCreated }: CreateProject
       description: description.trim(),
       githubUrl: trimmedUrl,
       file,
+      channelAccountId,
     })
   }
 
@@ -126,12 +146,37 @@ export default function CreateProjectModal({ onClose, onCreated }: CreateProject
         <Button key="cancel" disabled={createMutation.isPending} onClick={handleClose}>
           取消
         </Button>,
-        <Button key="create" type="primary" loading={createMutation.isPending} onClick={handleCreate}>
+        <Button
+          key="create"
+          type="primary"
+          loading={createMutation.isPending}
+          disabled={channelAccountId === null}
+          onClick={handleCreate}
+        >
           创建
         </Button>,
       ]}
     >
       <Flex vertical gap={16}>
+        {channelsQuery.isLoading ? (
+          <Alert type="info" showIcon title="正在加载可用渠道…" />
+        ) : null}
+        {channelsQuery.error ? (
+          <Alert
+            type="error"
+            showIcon
+            title="可用渠道加载失败"
+            description={apiErrorMessage(channelsQuery.error)}
+            action={
+              <Button size="small" onClick={() => void channelsQuery.refetch()}>
+                重试
+              </Button>
+            }
+          />
+        ) : null}
+        {!channelsQuery.isLoading && !channelsQuery.error && channelAccountId === null ? (
+          <Alert type="warning" showIcon title="当前没有可用渠道" />
+        ) : null}
         <Tabs
           activeKey={tab}
           onChange={(key) => setTab(key as InitSource)}

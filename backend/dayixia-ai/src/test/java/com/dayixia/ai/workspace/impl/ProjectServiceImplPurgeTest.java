@@ -1,7 +1,7 @@
 package com.dayixia.ai.workspace.impl;
 
 import com.dayixia.ai.agent.config.AgentWorkspaceProperties;
-import com.dayixia.ai.channel.api.ChannelAccountCatalog;
+import com.dayixia.ai.channel.api.ChannelAccessPolicy;
 import com.dayixia.ai.workspace.api.SessionSkillService;
 import com.dayixia.ai.workspace.api.WorkspaceService;
 import com.dayixia.ai.workspace.config.ProjectProperties;
@@ -62,7 +62,7 @@ class ProjectServiceImplPurgeTest {
     @Mock
     private WorkspaceService workspaceService;
     @Mock
-    private ChannelAccountCatalog channelAccountCatalog;
+    private ChannelAccessPolicy channelAccessPolicy;
     @Mock
     private ProjectProperties properties;
     @Mock
@@ -83,7 +83,7 @@ class ProjectServiceImplPurgeTest {
     @BeforeEach
     void setUp() {
         service = new ProjectServiceImpl(projectMapper, workspaceMapper, sessionMapper, messageMapper,
-                workspaceService, channelAccountCatalog, properties,
+                workspaceService, channelAccessPolicy, properties,
                 new AgentWorkspaceProperties(sandboxRoot.toString()), projectImportService, sessionSkillService,
                 converter, transactionHelper, messageHelper, claimTokenGranter);
     }

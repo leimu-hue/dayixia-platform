@@ -92,6 +92,15 @@ export interface MessageNoticeData {
   message?: string
 }
 
+/** 项目可用入口渠道选项 */
+export interface ProjectChannelOption {
+  id: number
+  channelType: string
+  accountKey: string
+  displayName: string
+  isDefault: boolean
+}
+
 /** 项目摘要（API 文档 2.1） */
 export interface ProjectSummary {
   id: number
@@ -139,6 +148,8 @@ export interface ProjectCreatePayload {
   /** 省略或去空白后为空时由服务端使用「未命名项目」 */
   name?: string
   description?: string
+  /** 入口渠道账号 ID，必填 */
+  channelAccountId: number
 }
 
 /** GitHub 仓库创建项目入参（API 文档 2.4） */
@@ -147,6 +158,8 @@ export interface ProjectGithubPayload {
   url: string
   name?: string
   description?: string
+  /** 入口渠道账号 ID，必填 */
+  channelAccountId: number
 }
 
 /** 修改项目入参（API 文档 2.6）：不传 description 保持原值，空串表示清空 */

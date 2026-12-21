@@ -4,10 +4,18 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.dayixia.ai.channel.api.ChannelAccountCatalog;
+import com.dayixia.ai.channel.api.model.ChannelAccountAvailability;
 import com.dayixia.ai.workspace.api.SessionSkillService;
+import com.dayixia.ai.workspace.api.enums.ProjectInitStatus;
+import com.dayixia.ai.workspace.api.enums.SessionStatus;
+import com.dayixia.ai.workspace.api.model.SessionDeleteResult;
+import com.dayixia.ai.workspace.api.model.SessionVO;
 import com.dayixia.ai.workspace.config.ProjectProperties;
+import com.dayixia.ai.workspace.config.ProjectQuotaProperties;
 import com.dayixia.ai.workspace.converter.WorkspaceConverter;
+import com.dayixia.ai.workspace.entity.AiProject;
 import com.dayixia.ai.workspace.entity.AiSession;
+import com.dayixia.ai.workspace.entity.AiWorkspace;
 import com.dayixia.ai.workspace.mapper.AiMessageMapper;
 import com.dayixia.ai.workspace.mapper.AiProjectMapper;
 import com.dayixia.ai.workspace.mapper.AiSessionMapper;
@@ -30,7 +38,9 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -153,5 +163,138 @@ class SessionServiceImplTest {
         service.releaseGenerating(7L, " ");
 
         verify(sessionMapper, never()).update(any(AiSession.class), any());
+    }
+
+    @Test
+    void createSessionInheritsProjectEntryChannel() {
+        AiProject project = project(2L);
+        stubOwnedProject(project);
+        when(properties.quota()).thenReturn(new ProjectQuotaProperties(20, 50, 1024L));
+        when(channelAccountCatalog.checkAvailable(2L)).thenReturn(available(2L, true));
+        AiSession active = session(11L, SessionStatus.ACTIVE);
+        when(sessionMapper.selectOne(any())).thenReturn(active);
+        when(messageMapper.selectCount(any())).thenReturn(1L);
+        when(sessionMapper.selectCount(any())).thenReturn(1L);
+        when(transactionHelper.executeInTransaction(any())).thenAnswer(invocation ->
+                ((java.util.function.Supplier<?>) invocation.getArgument(0)).get());
+        AiSession created = session(21L, SessionStatus.ACTIVE);
+        created.setChannelAccountId(2L);
+        when(converter.newSession(eq(10L), eq("新会话"), eq(2L), any(LocalDateTime.class))).thenReturn(created);
+        SessionVO vo = new SessionVO(21L, "新会话", "ACTIVE", null, "", "");
+        when(converter.toSessionVO(created)).thenReturn(vo);
+
+        SessionVO result = service.createOrReuseActive(7L, 10L);
+
+        assertThat(result).isEqualTo(vo);
+        verify(converter).newSession(eq(10L), eq("新会话"), eq(2L), any(LocalDateTime.class));
+        verify(sessionMapper).insert(created);
+    }
+
+    @Test
+    void createOrReuseActiveRejectsDisabledProjectChannelBeforeReusingEmptySession() {
+        stubOwnedProject(project(2L));
+        when(channelAccountCatalog.checkAvailable(2L)).thenReturn(available(2L, false));
+
+        assertThatThrownBy(() -> service.createOrReuseActive(7L, 10L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE));
+        verify(sessionMapper, never()).selectOne(any());
+        verify(sessionMapper, never()).insert(any(AiSession.class));
+    }
+
+    @Test
+    void createOrReuseActiveRejectsMissingProjectChannelWithoutFallback() {
+        stubOwnedProject(project(0L));
+        when(channelAccountCatalog.checkAvailable(0L)).thenReturn(null);
+
+        assertThatThrownBy(() -> service.createOrReuseActive(7L, 10L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND));
+        verify(sessionMapper, never()).insert(any(AiSession.class));
+    }
+
+    @Test
+    void deleteActiveSessionRebuildInheritsProjectChannel() {
+        stubOwnedProject(project(2L));
+        when(properties.quota()).thenReturn(new ProjectQuotaProperties(20, 50, 1024L));
+        when(transactionHelper.executeInTransaction(any())).thenAnswer(invocation ->
+                ((java.util.function.Supplier<?>) invocation.getArgument(0)).get());
+        AiSession target = session(11L, SessionStatus.ACTIVE);
+        when(sessionMapper.selectOne(any())).thenReturn(target);
+        when(channelAccountCatalog.checkAvailable(2L)).thenReturn(available(2L, true));
+        SessionSkillService skillService = mock(SessionSkillService.class);
+        when(sessionSkillServiceProvider.getObject()).thenReturn(skillService);
+        when(sessionMapper.selectCount(any())).thenReturn(0L);
+        AiSession created = session(21L, SessionStatus.ACTIVE);
+        created.setChannelAccountId(2L);
+        when(converter.newSession(eq(10L), eq("新会话"), eq(2L), any(LocalDateTime.class))).thenReturn(created);
+
+        SessionDeleteResult result = service.deleteAndEnsureActive(7L, 10L, 11L);
+
+        assertThat(result.activeSessionId()).isEqualTo(21L);
+        verify(sessionMapper).deleteById(11L);
+        verify(converter).newSession(eq(10L), eq("新会话"), eq(2L), any(LocalDateTime.class));
+    }
+
+    @Test
+    void deleteActiveSessionIsRejectedWhenProjectChannelDisabled() {
+        stubOwnedProject(project(2L));
+        when(transactionHelper.executeInTransaction(any())).thenAnswer(invocation ->
+                ((java.util.function.Supplier<?>) invocation.getArgument(0)).get());
+        AiSession target = session(11L, SessionStatus.ACTIVE);
+        when(sessionMapper.selectOne(any())).thenReturn(target);
+        when(channelAccountCatalog.checkAvailable(2L)).thenReturn(available(2L, false));
+
+        assertThatThrownBy(() -> service.deleteAndEnsureActive(7L, 10L, 11L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE));
+        verify(sessionMapper, never()).deleteById(anyLong());
+    }
+
+    @Test
+    void deleteHistorySessionDoesNotRequireAvailableChannel() {
+        stubOwnedProject(project(2L));
+        when(transactionHelper.executeInTransaction(any())).thenAnswer(invocation ->
+                ((java.util.function.Supplier<?>) invocation.getArgument(0)).get());
+        AiSession history = session(12L, SessionStatus.HISTORY);
+        AiSession active = session(11L, SessionStatus.ACTIVE);
+        when(sessionMapper.selectOne(any())).thenReturn(history, active);
+        SessionSkillService skillService = mock(SessionSkillService.class);
+        when(sessionSkillServiceProvider.getObject()).thenReturn(skillService);
+
+        SessionDeleteResult result = service.deleteAndEnsureActive(7L, 10L, 12L);
+
+        assertThat(result.activeSessionId()).isEqualTo(11L);
+        verify(channelAccountCatalog, never()).checkAvailable(anyLong());
+        verify(sessionMapper, never()).insert(any(AiSession.class));
+    }
+
+    private AiProject project(Long channelAccountId) {
+        AiProject project = new AiProject();
+        project.setId(10L);
+        project.setWorkspaceId(5L);
+        project.setChannelAccountId(channelAccountId);
+        project.setInitStatus(ProjectInitStatus.READY);
+        return project;
+    }
+
+    private void stubOwnedProject(AiProject project) {
+        when(projectMapper.selectById(10L)).thenReturn(project);
+        AiWorkspace workspace = new AiWorkspace();
+        workspace.setId(5L);
+        workspace.setOwnerUserId(7L);
+        when(workspaceMapper.selectById(5L)).thenReturn(workspace);
+    }
+
+    private ChannelAccountAvailability available(Long id, boolean available) {
+        return new ChannelAccountAvailability(id, "QQ", "bot-1", "展示名", 1, available);
+    }
+
+    private AiSession session(Long id, SessionStatus status) {
+        AiSession session = new AiSession();
+        session.setId(id);
+        session.setProjectId(10L);
+        session.setStatus(status);
+        return session;
     }
 }
