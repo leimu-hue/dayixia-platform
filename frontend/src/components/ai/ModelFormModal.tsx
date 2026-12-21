@@ -9,7 +9,7 @@ import {
 import { App, Form, Typography, theme } from 'antd'
 import { useRef, useState } from 'react'
 import { createModel, updateModel } from '@/api/ai'
-import { ApiError, apiErrorMessage } from '@/api/client'
+import { ApiError, apiErrorMessage } from '@/api/errors'
 import { Modality, type AiChannel, type AiModel, type ModelUpdatePayload } from '@/api/types/ai'
 import { trimText } from '@/components/common/form/formValues'
 import { MODALITY_OPTIONS } from '@/components/ai/constants'

@@ -44,6 +44,8 @@
         <github-api.version>1.330</github-api.version>
         <!-- RE2/J：线性时间正则引擎，用于智能体 grep 工具 -->
         <re2j.version>1.8</re2j.version>
+        <!-- ArchUnit：测试期校验模块依赖方向与分层边界 -->
+        <archunit.version>1.3.0</archunit.version>
     </properties>
 
     <dependencyManagement>

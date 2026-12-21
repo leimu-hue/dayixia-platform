@@ -32,13 +32,16 @@
 
 | 模块 | 职责 |
 | --- | --- |
-| `dayixia-common` | 公共能力：统一响应规范、错误码体系、全局异常处理、国际化消息 |
+| `dayixia-common` | 公共能力：统一响应规范、错误码体系、全局异常处理、国际化消息与跨模块公共契约 |
 | `dayixia-cache` | 缓存模块：缓存基础设施自动装配、Caffeine 规格配置与缓存名常量，业务模块引入即用 |
-| `dayixia-ai` | AI 能力：模型渠道与模型配置管理、密钥加密存储与连通性测试（基于 Spring AI）；智能体编排与工作流随主链路落地 |
-| `dayixia-user` | 用户模块：账号、认证鉴权（JWT）、个人资料、头像上传与管理端用户管理 |
-| `dayixia-server` | 服务入口：启动类、全局配置、跨模块装配（唯一可执行 jar） |
+| `dayixia-file-resource` | 文件资源模块：统一管理头像、技能版本包和暂存包的存储、登记与异步清理 |
+| `dayixia-ai` | AI 能力：模型渠道与配置、技能及版本、智能体、项目/会话工作区与 AI 运行时 |
+| `dayixia-user` | 用户模块：账号、认证鉴权、令牌治理、个人资料、头像与管理端用户管理 |
+| `dayixia-server` | 服务入口：启动类、全局配置、跨模块装配与跨领域对话编排（唯一可执行 jar） |
 
-前端基于 Vite + React 19 + Ant Design 6，并使用 Ant Design Pro 组件体系（ProComponents 3，ProLayout / ProForm / ProTable 等）搭建中后台界面；组件 API 可通过 `pnpm exec antd info <Component>` 查询。开发环境通过代理与后端联调；数据层使用 MySQL + MyBatis-Plus；AI 侧通过 OpenAI 兼容协议接入，可平滑切换 DeepSeek、OpenAI 等模型服务。
+模块依赖与分层见 `docs/architecture/backend-modules.md`，前端分层见 `docs/architecture/frontend-modules.md`，跨模块数据流见 `docs/architecture/key-data-flows.md`；分主题规则集中在 `docs/constraints/`。
+
+前端基于 Vite + React 19 + Ant Design 6，并使用 Ant Design Pro 组件体系（ProComponents 3，ProLayout / ProForm / ProTable 等）搭建中后台界面；组件 API 可通过 `pnpm exec antd info <Component>` 查询。开发环境通过代理与后端联调；数据层默认使用 MySQL + MyBatis-Plus，并支持 SQLite 文件库部署；AI 侧通过 OpenAI 兼容协议接入，可平滑切换 DeepSeek、OpenAI 等模型服务。
 
 ## 技术栈
 
@@ -64,6 +67,17 @@
 | 前端 | @ant-design/cli（组件 API 查询） | 6.6.0 |
 | 前端 | React Compiler（自动 memo 化） | 已启用 |
 
+### 最低支持版本与命令基线
+
+| 工具 | 最低支持版本 | CLI / CI 基线 | 说明 |
+| --- | --- | --- | --- |
+| JDK | 21+ | CI 与后端镜像使用 21 | `backend/pom.xml` 的 `java.version` 为 21 |
+| Maven | 3.6+ | 后端镜像使用 3.9；CI 使用 runner 自带 Maven | 构建命令统一在 `backend/` 执行 |
+| Node.js | 20+ | CI 与前端构建镜像使用 22 | 本地最低 20，CI 以 22 回归 |
+| pnpm | 随 Node 20 自带 Corepack 可用 | CI 与前端构建镜像使用 12 | 依赖只用 pnpm 安装并锁定 `pnpm-lock.yaml` |
+
+框架与依赖的实际版本以 `backend/pom.xml`、`frontend/package.json` 为准，不在文档中重复维护。
+
 ## 目录结构
 
 ```
@@ -74,22 +88,28 @@ dayixia-platform/
 │   ├── pom.xml                       # 父 POM：版本统一管理
 │   ├── dayixia-common/               # 公共能力：统一响应、错误码、全局异常处理
 │   ├── dayixia-cache/                # 缓存模块：缓存基础设施自动装配、规格配置与缓存名常量
-│   ├── dayixia-ai/                   # AI 能力：Spring AI 模型接入与封装
+│   ├── dayixia-file-resource/        # 文件资源模块：统一存储契约、登记与异步清理
+│   ├── dayixia-ai/                   # AI 能力：模型、技能、智能体、项目会话与运行时
 │   ├── dayixia-user/                 # 用户模块：账号、认证鉴权与用户管理
-│   └── dayixia-server/               # 服务入口：启动类、全局配置与跨模块装配
+│   └── dayixia-server/               # 服务入口：启动类、全局配置、跨模块装配与编排
 ├── frontend/                         # 前端（Vite + React + TS + Ant Design 6）
 │   ├── AGENTS.md                     # 前端 AI Agent 约定
 │   ├── src/App.tsx                   # ProLayout 外壳与页面入口
+│   ├── src/router/navigation.tsx     # 菜单与路由单一来源
 │   ├── vite.config.ts                # 开发环境 /api 代理到 8080
 │   ├── .env.example                  # 前端环境变量清单（复制为 .env.local）
-│   ├── tsconfig.json                 # TypeScript 严格检查
-│   ├── eslint.config.js              # 代码检查
+│   ├── playwright.config.ts          # 端到端测试配置（本地真实后端 + 本机 Chrome）
 │   ├── nginx.conf                    # 生产静态资源服务与 /api 反向代理
 │   └── package.json
 ├── docs/
-│   ├── hld/                          # 需求、设计与接口文档（每专题 01 需求 / 02 概要 / 03 详细 / 05 接口）
-│   └── demo/                         # 前端 demo 界面（原型、示例页面）
-├── .github/workflows/ci.yml           # 持续集成：后端双方言验证、前端检查与构建，失败阻断合并
+│   ├── architecture/                 # 模块边界、依赖方向、关键数据流
+│   ├── constraints/                  # 分主题现行约束
+│   ├── apis/                         # 现行接口契约，一个业务模块一份
+│   ├── hld/                          # 历史设计快照，落地合并后归档只读
+│   ├── demo/                         # 前端原型页面，只确认布局和元素位置
+│   └── 项目配置说明.md                # 配置项、环境变量与画像差异说明
+├── script/verify-docs.mjs             # 本地/CI 校验现行文档路径、引用与孤儿文档
+├── .github/workflows/ci.yml           # 持续集成：后端 MySQL 验证、前端检查/测试/构建、文档校验，失败阻断合并
 ├── docker-compose.yml                # 一键拉起数据库、后端与前端
 ├── docker-compose.sqlite.yml         # SQLite 单机部署：无数据库服务，数据落 app-db 卷，单实例
 ├── .env.example                      # 环境变量样板（复制为 .env 后填写，不入库）
@@ -126,11 +146,11 @@ cp .env.example .env
 
 ### 3. 启动后端
 
-要求 JDK 21+、Maven 3.6+。
+要求 JDK 21+、Maven 3.6+（最低版本与命令基线见上文）。
 
 ```bash
 cd backend
-mvn -DskipTests -DskipITs install   # 首次：安装各模块到本地仓库（集成用例需容器，跳过）
+mvn -DskipTests -DskipITs install   # 仅首次：安装各模块后启动服务，不能替代提交前验收
 mvn -pl dayixia-server spring-boot:run
 ```
 
@@ -152,7 +172,7 @@ DB_POOL_SIZE=1 DB_MIN_IDLE=1 mvn -B verify
 
 ### 4. 启动前端
 
-要求 Node 20+。开发服务默认端口 `5173`，`/api` 请求代理到后端 `8080`。后端不在 `8080` 时改 `.env.local` 里的 `VITE_API_TARGET`（变量清单见 `frontend/.env.example`）。
+要求 Node 20+，CI 与构建镜像基线为 Node 22、pnpm 12。开发服务默认端口 `5173`，`/api` 请求代理到后端 `8080`。后端不在 `8080` 时改 `.env.local` 里的 `VITE_API_TARGET`（变量清单见 `frontend/.env.example`）。
 
 ```bash
 cd frontend
@@ -161,6 +181,8 @@ cp .env.example .env.local         # 本地环境变量（.env.local 不入库�
 pnpm dev                           # http://localhost:5173
 pnpm lint                          # ESLint 检查
 pnpm typecheck                      # 独立类型检查（tsc --noEmit，不产出文件）
+pnpm test                           # Vitest 单元/组件测试
+pnpm build                          # 类型检查并构建产物
 ```
 
 组件 API 查询（避免凭记忆写错 antd 用法）：
@@ -205,42 +227,20 @@ curl http://localhost:8080/actuator/health/readiness
 
 ## 开发约定
 
-- 前端（目录分层、React Compiler、antd API 查询等）→ `frontend/AGENTS.md`
-- 后端（模块边界、分层与测试规则）→ `backend/AGENTS.md`
+- 根入口与文档路由 → `AGENTS.md`
+- 前端范围约定、测试与工具链陷阱 → `frontend/AGENTS.md`
+- 后端范围约定、测试与提交前验收 → `backend/AGENTS.md`
+- 模块边界与关键数据流 → `docs/architecture/`
+- 数据库、认证、文件与沙箱、编码、前端样式、部署、契约文档 → `docs/constraints/`
 
-改动对应端代码前先读上述文件，不在 README 重复维护细则。
+改动对应端代码前先读上述入口，不在 README 重复维护细则。`docs/hld/` 是历史设计快照，归档后只读；现行约束以 `docs/architecture/`、`docs/constraints/`、`docs/apis/` 为准。本地可用 `node script/verify-docs.mjs` 校验现行文档路径与入口引用。
 
 ## 环境变量
 
-完整清单与填写说明见根目录 `.env.example`。默认值以配置文件为唯一来源，本表不复述取值。
-
-| 变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `DB_DIALECT` | `mysql` | 数据库方言（`mysql` / `sqlite`）：分页语法、迁移目录、唯一冲突翻译都由它派生；与连接地址推断结果不一致时启动失败 |
-| `DB_JDBC_URL` | 按下方 MySQL 分量拼装 | 连接地址；切到 SQLite 时填 `jdbc:sqlite:<数据文件路径>?busy_timeout=5000&journal_mode=WAL`。不要留空赋值，空值会覆盖默认地址 |
-| `DB_POOL_SIZE` | `10` | 连接池上限；由部署方按目标库注入，SQLite 必须为 `1` |
-| `DB_MIN_IDLE` | `5` | 连接池最小空闲；SQLite 与上限同设 `1` |
-| `DB_HOST` | `localhost` | 数据库地址（仅 `DB_JDBC_URL` 未设置时生效） |
-| `DB_PORT` | `3306` | 数据库端口（同上） |
-| `DB_NAME` | `dayixia` | 数据库名（同上） |
-| `DB_USERNAME` | `root` | 数据库账号（同上） |
-| `DB_PASSWORD` | 见 `application.yml` | 数据库口令；默认值只在配置文件定义一处，部署环境必须显式注入 |
-| `SQLITE_DB_PATH` | `/app/data/db/dayixia.db` | SQLite 单机编排的数据库文件路径，须位于 `app-db` 数据卷内 |
-| `SANDBOX_ROOT` | `./data/sandboxes` | 项目沙箱根目录（`{root}/{userId}/{projectId}`）；Compose 挂载到 `app-sandboxes` 卷，升级时由旧变量显式迁移 |
-| `AI_CONFIG_SECRET` | （无） | 模型配置 API Key 的加密主密钥（Base64 编码的 32 字节），缺失或长度不符时启动失败 |
-| `JWT_SECRET` | （无） | 登录令牌签名密钥（不少于 32 字符），缺失时启动失败 |
-| `GITHUB_TOKEN` | （无） | 技能导入读取 GitHub 用的 PAT；留空为匿名配额（60 次/小时），配置后 5000 次/小时 |
-| `LOG_PATH` | `logs` | 日志根目录；滚动文件按天与 50MB 双条件滚动，保留 7 天、总量 1GB |
-| `SPRING_PROFILES_ACTIVE` | 空 | 本地留空；容器内为 `prod`（生产画像，差异配置集中在此）；用系统级代理访问 GitHub 时设 `dev`（放开回环地址校验） |
-| `SEED_ADMIN_ENABLED` | `true` | 是否写入种子管理员账号；生产置 `false`，不落默认口令账号 |
-| `SEED_ADMIN_PASSWORD_HASH` | 开发口令哈希 | 种子管理员口令的 BCrypt 哈希；部署环境注入自定义口令时替换 |
+完整清单、默认值和画像差异见根目录 `.env.example` 与 `docs/项目配置说明.md`。默认值以配置文件为唯一来源，README 不复述取值。
 
 ## 项目状态与演进
 
-已完成 monorepo 工程骨架、后端多模块拆分、前后端构建链路，以及用户模块（账号、JWT 认证鉴权、个人资料、头像上传、管理端用户管理）、缓存模块（Caffeine 多规格缓存、令牌治理）、数据库迁移（Flyway 版本脚本、启动期校验与基线接入）、多数据库方言适配（MySQL 默认基线 + SQLite 单机文件库，双方言共用同一套业务链路）、集成测试基座（MySQL 容器 / SQLite 文件库按方言选库，后者免容器）与工程化治理（健康检查、日志与请求标识、持续集成双方言矩阵、容器化）。核心 AI 能力将按章节逐步落地，每项启动前先在 `docs/hld/` 产出需求规格与概要设计：
+已落地 monorepo 多模块后端、Vite + React 前端、用户模块（账号、JWT Cookie 认证、令牌治理、个人资料、头像与管理端用户管理）、缓存模块、统一文件资源模块（存储、登记与异步清理）、AI 基础设施（模型渠道与配置、密钥加密、连通性测试、技能及版本、智能体、项目/会话工作区、对话与工具调用）、数据库迁移与 MySQL/SQLite 双方言部署、集成测试基座、健康检查/日志/请求标识与容器化编排。
 
-1. AI 对话与工具调用
-2. 代码生成与运行沙箱
-3. 可视化编辑
-4. 一键部署与分享
-5. 运营监控与管理后台
+仍在演进的能力包括：更完整的代码生成与运行沙箱、可视化编辑、一键部署与分享、运营监控与管理后台增强。新增或调整现行行为约束时更新 `docs/architecture/`、`docs/constraints/` 与 `docs/apis/`，不再回改已归档的 `docs/hld/`。

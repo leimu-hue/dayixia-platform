@@ -12,7 +12,7 @@ import {
   updateModelStatus,
 } from '@/api/ai'
 import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import type {
   AiChannel,
   AiModel,

@@ -8,7 +8,7 @@ import {
 import { Alert, App, Button, Spin, Tag } from 'antd'
 import { useEffect, useRef } from 'react'
 import { PROJECT_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import { fetchMessages, sendMessage } from '@/api/project'
 import {
   InitStatus,

@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Descriptions, Flex, Modal, Spin, Typography, theme } from 'antd'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import type { AiChannel, AiModel, ModelTestResult } from '@/api/types/ai'
 import { CONNECTIVITY_LABELS, MONO_FONT_FAMILY } from '@/components/ai/constants'
 

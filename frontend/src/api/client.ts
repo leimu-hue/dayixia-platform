@@ -1,7 +1,7 @@
+import { LOGIN_NOTICE_KEY, ApiError } from '@/api/errors'
 import type { ApiResponse } from '@/api/types/common'
 
-/** 登录态失效提示：跳转登录页前暂存，登录页一次性展示 */
-const LOGIN_NOTICE_KEY = 'dayixia_login_notice'
+export { ApiError, apiErrorMessage, takeLoginNotice } from '@/api/errors'
 
 /** 登录态失效响应码：40101-未登录或凭证无效，40102-登录已过期，40105-登录已失效，40106-续期凭据无效 */
 const AUTH_INVALID_CODES: readonly number[] = [40101, 40102, 40105, 40106]
@@ -20,34 +20,11 @@ const REQUEST_TIMEOUT_MS = 15_000
 /** 导入请求超时：远程下载 + 解压解析可能超过一分钟，单独放宽 */
 export const IMPORT_TIMEOUT_MS = 180_000
 
-/** 接口错误：code 为业务响应码，message 为可直接展示的文案 */
-export class ApiError extends Error {
-  readonly code: number
-
-  constructor(code: number, msg: string) {
-    super(msg)
-    this.name = 'ApiError'
-    this.code = code
-  }
-}
-
 /** 本页生命周期内是否确认过登录态：仅此时才在失效时提示，避免匿名访问被误提示 */
 let sessionConfirmed = false
 
 /** 进行中的续期：并发失效的请求共用同一次结果，避免放大写入与重放判定 */
 let renewing: Promise<boolean> | null = null
-
-/** 读取并清除登录页一次性提示（登录态失效原因） */
-export function takeLoginNotice(): string | null {
-  const notice = sessionStorage.getItem(LOGIN_NOTICE_KEY)
-  sessionStorage.removeItem(LOGIN_NOTICE_KEY)
-  return notice
-}
-
-/** 把异常转换为可展示文案：ApiError 的 message 即后端返回文案 */
-export function apiErrorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : '操作失败，请稍后重试'
-}
 
 /** 登录态失效：跳转登录页，仅回跳站内路径 */
 function redirectToLogin(notice: string): void {

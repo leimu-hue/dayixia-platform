@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test'
 /**
  * 端到端测试配置。
  *
- * <p>只覆盖「管理台 + 真实后端」的联调链路：后端由调用方先行启动（默认 18080），
+ * <p>只覆盖「管理台 + 真实后端」的联调链路：后端由调用方先行启动（默认 8080），
  * 前端 dev server 由 webServer 负责，代理目标指向该后端。浏览器复用本机 Chrome，
  * 不额外下载 Playwright 自带浏览器，便于在受限网络下执行。
  */

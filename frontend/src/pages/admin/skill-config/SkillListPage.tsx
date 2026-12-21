@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Alert, App, Button, Card, Modal, Typography } from 'antd'
 import { lazy, Suspense, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { deleteSkill, fetchSkills } from '@/api/skill'
 import { EnabledStatus } from '@/api/types/common'

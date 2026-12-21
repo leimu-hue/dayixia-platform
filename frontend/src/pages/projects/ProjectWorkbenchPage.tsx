@@ -21,7 +21,7 @@ import {
 } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { PROJECT_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import {
   createSession,
   deleteProject,

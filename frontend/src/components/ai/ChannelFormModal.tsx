@@ -8,7 +8,7 @@ import {
 import { App } from 'antd'
 import { useRef, useState } from 'react'
 import { createChannel, updateChannel } from '@/api/ai'
-import { ApiError, apiErrorMessage } from '@/api/client'
+import { ApiError, apiErrorMessage } from '@/api/errors'
 import { ModelProtocol, type AiChannel, type ChannelUpdatePayload } from '@/api/types/ai'
 import { trimText } from '@/components/common/form/formValues'
 import { PROTOCOL_OPTIONS } from '@/components/ai/constants'

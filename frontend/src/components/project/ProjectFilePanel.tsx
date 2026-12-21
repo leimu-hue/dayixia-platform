@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Spin, Tag } from 'antd'
 import { lazy, Suspense, useState } from 'react'
 import { PROJECT_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import {
   fetchProjectFiles,
   fetchTextPreview,

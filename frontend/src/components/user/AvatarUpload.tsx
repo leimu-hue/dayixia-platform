@@ -1,6 +1,6 @@
 import { App, Avatar, Spin, theme, Upload } from 'antd'
 import { useState } from 'react'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import { uploadAvatar } from '@/api/user'
 
 /** 允许的头像图片类型（与后端 40002 校验口径一致） */

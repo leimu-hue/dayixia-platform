@@ -1,44 +1,37 @@
 # AGENTS.md
 
-仓库级约定，只放前后端共用的规则。改动时必须阅读对应端的约定文件：
+仓库级约定，只放前后端共用规则和阅读路由。用户当次明确提出的要求与本文件冲突时，按用户要求做。
 
-- 后端（Java / Spring Boot）：`backend/AGENTS.md`
-- 前端（TypeScript / React）：`frontend/AGENTS.md`
+## 1. 入口路由
 
-用户当次明确提出的要求与本文件冲突时，按用户的要求做。
+先按改动范围阅读对应端约定，再按任务类型进入专项文档；不要一次读完所有约束。
 
-## 1. 项目
-
-「搭一下」是 AI 代码生成平台，前后端放在同一个仓库。后端在 `backend/`，Spring Boot 多模块；前端在 `frontend/`，Vite + React。
-
-技术栈和版本看 `backend/pom.xml`、`frontend/package.json`。
+| 场景 | 必读入口 |
+| --- | --- |
+| 改后端 | `backend/AGENTS.md` |
+| 改前端 | `frontend/AGENTS.md` |
+| 查模块边界、依赖方向、跨领域数据流 | `docs/architecture/backend-modules.md`、`docs/architecture/frontend-modules.md`、`docs/architecture/key-data-flows.md` |
+| 改文档或接口契约 | `docs/constraints/contracts-and-docs.md`、`docs/apis/` |
 
 ## 2. 目录职责
 
 | 路径 | 职责 |
 | --- | --- |
-| `backend/` | Spring Boot 多模块后端，模块划分见 `backend/AGENTS.md` |
-| `frontend/` | Vite + React 前端，目录分层见 `frontend/AGENTS.md` |
-| `docs/hld` | 需求与设计文档，一个专题一个目录 |
-| `docs/apis` | 接口契约文档 |
-| `docs/demo` | 前端原型页面，定页面结构和元素位置 |
+| `backend/` | Spring Boot 多模块后端，划分见 `backend/AGENTS.md` |
+| `frontend/` | Vite + React 前端，划分见 `frontend/AGENTS.md` |
+| `docs/architecture/` | 模块边界、依赖方向、关键数据流 |
+| `docs/constraints/` | 分主题的现行详细约束 |
+| `docs/apis/` | 现行接口契约，一个业务模块一份 |
+| `docs/hld/` | 历史设计快照，落地合并后归档只读 |
+| `docs/demo/` | 前端原型页面 |
 
-## 3. 改代码
+`docs/hld/` 有冲突时不再作为现行规则；以最新 `docs/architecture/`、`docs/constraints/`、`docs/apis/` 为准。文档位置与归档规则见 `docs/constraints/contracts-and-docs.md`。
 
-- 只改需求点名的地方。不顺手重构，不动无关格式，不删无关代码。每一行改动都要能对应上一条需求。
+## 3. 全局约束
+
+- 只改需求点名的地方。不顺手重构，不动无关格式，不删无关代码；每行改动都要对应需求。
 - 不引入没人要求的依赖、抽象层或工具类。标准库或现有依赖够用就不加新的。
+- 提交信息使用 Conventional Commits：`feat`、`fix`、`chore`、`docs`、`refactor`、`test` 加作用域；一个提交只做一件事。
+- 接口变更与对应契约文档同提交；跨端联调（路径、出入参、错误码）前后端与文档一起改、同提交。
 
-## 4. 写文档
-
-- 需求和设计文档写进 `docs/hld/<专题>/`。
-- HLD 是一次性设计快照：专题的实现代码**整体落地并合并**后才算归档，归档后的 HLD 只读，不再修改。只落了实体、Mapper、部分服务等局部代码不算归档，文档仍需按设计补齐。后续优化、行为变更或口径调整必须新建专题 HLD（新目录），在新文档里写清与原专题的关系。
-- 前端原型页面写进 `docs/demo/`，不要放到别的目录。
-- 接口契约手工写进 `docs/apis/`，一个业务模块一份文件。
-- 接口文档只写调用方看得见的契约：URI、请求、响应、错误码、请求头、Cookie。Java 类名、包名、注解、配置项、数据库表名、内部方法不写进文档。
-- 原型只用来确认页面布局和元素位置。视觉实现按 antd / ProComponents 的设计语言和主题 token 来，不逐像素复刻原型的 CSS。
-
-## 5. 提交
-
-- 提交信息用 Conventional Commits：`feat`、`fix`、`chore`、`docs`、`refactor`、`test` 加作用域。一个提交只做一件事。
-- 接口变更和对应的文档改动放进同一个提交。
-- 跨端联调改动（接口路径、出入参、错误码）前后端一起改，放进同一个提交。
+技术栈版本看 `backend/pom.xml`、`frontend/package.json`；最低支持版本和命令行基线见 `README.md`。

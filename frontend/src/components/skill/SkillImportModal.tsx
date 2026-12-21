@@ -20,7 +20,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
-import { ApiError, apiErrorMessage } from '@/api/client'
+import { ApiError, apiErrorMessage } from '@/api/errors'
 import {
   abandonSkillBatch,
   commitSkillBatch,

@@ -17,7 +17,7 @@ import {
 import { useState } from 'react'
 import { cacheKey } from '@/api/cache/cacheConstant'
 import { fetchModels } from '@/api/ai'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import { Modality } from '@/api/types/ai'
 import type { AgentModelRef } from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'

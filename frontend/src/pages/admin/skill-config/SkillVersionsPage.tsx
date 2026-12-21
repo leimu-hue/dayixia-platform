@@ -15,7 +15,7 @@ import {
 } from 'antd'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import {
   discardSkillEditVersion,

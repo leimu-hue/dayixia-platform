@@ -1,49 +1,46 @@
 # AGENTS.md（frontend）
 
-## 1. 编写规则
+前端范围入口。先读本文件的前端边界、测试与工具链约定，再按任务进入对应专项文档。
 
-- 新增业务模块时，在 `pages/`、`components/` 下加领域子目录，不开新的顶层目录。跨领域的通用件放 `components/common/`。
-- 引用一律走 `@/` 别名。
-- 业务样式优先 Tailwind，复杂局部样式可用 X.module.css。
-- 外壳统一用 `ProLayout` 加 `ProForm` / `ProTable`，菜单按角色生成。不为单个页面自绘外壳，否则会出现两套导航和主题色。
-- 写 antd / ProComponents 必须先跑 `pnpm exec antd info <Component>` 核对 API。
-- 服务端状态一律走 react-query，queryKey 按 `[领域, 资源, ...]` 组织。不手写 `useEffect` 加 `setState` 拉数据或算派生状态。React 19 下 `react-hooks/set-state-in-effect` 会直接报错，能派生就算出来，能靠 `key` 重置就不写 effect。
-- 请求只经 `api/`，`client.ts` 统一处理鉴权、CSRF、静默续期、超时。组件不直接 `fetch`。展示错误用 `apiErrorMessage(error)`。
-- 不写 `useMemo` / `useCallback` / `React.memo`，React Compiler 已经启用。只有给命令式第三方库传稳定引用时才手动 memo，并在注释里写明原因。
-- 与后端契约对应的枚举型字段（数字或字符串）使用 `const` 对象加派生联合类型：`export const X = { A: 0, B: 'B' } as const; export type X = (typeof X)[keyof typeof X]`。文案用 `Record<X, string>`，漏 key 就编译报错。选项从同一个对象派生，禁止手写值。业务代码里不写裸 `0` / `1` / `0 | 1` / `'UPLOAD'` / `=== 1` 这类字面量比较。跨领域共用的值放 `api/types/common.ts`，对齐后端的 `common.enums`，别在各领域重复定义。例外是 UI 本地派生值（比如筛选哨兵 `'all'`）和库或平台字面量（CSS 属性、HTTP method），这些保留联合类型。
-- 测试放 `test/`，镜像 `src/` 结构，命名 `*.test.ts(x)`。`src/` 内不放测试文件。
-- 依赖只用 pnpm 变更，提交 `pnpm-lock.yaml`。不提交 `package-lock.json`、`yarn.lock`。
-- 交付前 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 全过。
+## 1. 主题路由
 
-## 2. 注意点
+| 任务 | 文档 |
+| --- | --- |
+| 目录分层、路由/菜单、请求与状态边界 | `docs/architecture/frontend-modules.md` |
+| 认证续期、跨站校验、工作区交互流 | `docs/architecture/key-data-flows.md` |
+| TypeScript、契约类型、React、状态、页面安全 | `docs/constraints/frontend-conventions.md` |
+| 组件库、ProLayout、Tailwind、主题、原型落地 | `docs/constraints/frontend-styling.md` |
+| 接口契约与文档规则 | `docs/constraints/contracts-and-docs.md` |
 
-- 两版 TypeScript 并存。`tsc` 走 `@typescript/native`（7.x）；`typescript` 包名留给 typescript-eslint 用的 6.x，命令是 `tsc6`。
+前后端共用规则见根 `AGENTS.md`。
 
-## TypeScript 类型安全
-- 禁止使用 `any` 表达业务类型或函数参数/返回值。
-- 外部输入（JSON、API 响应、`catch` 错误等）使用 `unknown`，访问属性前必须用类型守卫/校验收窄。
-- 优先使用 `typeof`、`instanceof`、`in`、`Array.isArray` 或自定义 `x is T` 类型守卫。
-- 例外：与无类型第三方库互操作时，可在最小范围使用局部断言并注明原因，禁止扩散到公共 API。
+## 2. 工具链陷阱
 
-## Tailwind CSS 规范
+- 写 antd / ProComponents 前必须运行 `pnpm exec antd info <Component>` 核对当前版本 API，不凭记忆猜属性。
+- 两版 TypeScript 并存：`tsc` 走 `@typescript/native`（7.x）；`typescript` 包名留给 typescript-eslint 使用的 6.x，兼容检查命令是 `tsc6`。
+- 依赖只用 pnpm 变更并提交 `pnpm-lock.yaml`。安装依赖时使用镜像源：`pnpm install --registry=https://registry.npmmirror.com`。
+- `pnpm-workspace.yaml` 中 `@ant-design/cssinjs` 版本覆盖用于避免 antd 与 Ant Design X 出现双实例并互相移除样式标签，不得移除该覆盖。
+- `vite.config.ts` 中 `highlight.js/lib/languages/sql_more.js` 到 `sql.js` 的别名用于规避上游路径在 Linux/rolldown 下解析失败，不得移除。
+- 本机开发服务默认端口 `5173`，`/api` 默认代理到 `http://localhost:8080`，可用 `VITE_API_TARGET` 覆盖。最低支持版本与命令基线见根 `README.md`。
 
-### 基本约束
-- 优先使用 Tailwind 工具类表达样式，禁止新增散落的 `.css` 类名；确需自定义样式时用 `@layer components` 或组件内封装。
-- 禁止用内联 `style`，例外：运行时动态计算的值（如虚拟列表偏移、进度条百分比）可内联，但不得用于常规布局/颜色/间距。
-- 颜色、间距、圆角、字号等一律使用主题 token（`bg-primary`、`p-4`、`rounded-md`），禁止硬编码十六进制色值和魔法像素值。
-- 响应式采用移动优先：先写基础样式，再用 `sm:` / `md:` / `lg:` 覆盖，不要先写桌面再降级。
+## 3. 测试与夹具
 
-### 动态类名（关键）
-- 禁止运行时拼接类名（如 `` `bg-${color}-500` ``），JIT 扫描不到会导致样式丢失。
-- 条件类名必须完整枚举，并用 `cn()`（`clsx` + `tailwind-merge`）合并，确保冲突类后者覆盖前者：
-  - ✅ `cn("px-2 py-1", isActive && "bg-primary text-white")`
-  - ❌ `` `px-2 ${isActive ? "bg-primary" : ""}` ``
-- 类名映射用静态对象/字典，例如 `const sizeMap = { sm: "text-sm", lg: "text-lg" } as const`。
+- ESLint 门禁已包含：禁止显式 `any`、禁止 `dangerouslySetInnerHTML`/`innerHTML`、禁止相对路径导入（统一 `@/`）；页面/组件/上下文/路由目录禁止直接调用 `fetch`、禁止引用 `@/api/client`（错误类型与工具从 `@/api/errors` 引入）。
+- 测试放 `test/`，镜像 `src/` 结构，命名 `*.test.ts(x)`；`src/` 内不放测试文件。
+- Vitest 统一运行在 jsdom 下，配置入口为 `vite.config.ts` 的 `test` 段；测试前自动加载 `test/setup.ts`。
+- 公共初始化只放 `test/setup.ts`：`@testing-library/jest-dom`、每例 `cleanup` 和 antd/lottie 依赖的浏览器 API 桩（如 `ResizeObserver`、`matchMedia`、canvas）。单个测试不重复 mock 这些全局能力。
+- 用例之间不得依赖共享状态；设置 mock 或 spy 后在用例内恢复，不依赖测试顺序。
 
-### 任意值与逃逸
-- 任意值（`w-[137px]`、`text-[#123456]`）仅在设计稿无法用现有 token 表达时使用，且需就近注释原因。
-- 样式冲突一律通过类顺序 + cn()/tailwind-merge 解决，禁止 !important
+### E2E
 
-### 组件抽象
-- 同一组工具类在 3 处以上重复时，抽成组件或 `cva` 变体，不要继续复制。
-- 谨慎使用 `@apply`：仅在第三方 DOM 无法改结构、或全局基础样式（如富文本渲染区）时使用。
+- `pnpm test:e2e` 使用 Playwright，覆盖管理台与真实后端联调；用例集中在 `e2e/`。
+- E2E 复用本机 Chrome，不下载 Playwright 自带浏览器；调用方需先启动真实后端，代理目标固定为 `http://localhost:8080`；前端 dev server 由配置在 `5199` 端口启动。
+- E2E 不在 CI 执行，属于本地/手工联调验证。
+
+## 4. 交付前验收与 CI
+
+交付前 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 全过；不得用假数据或跳过用例掩盖失败。
+
+- CI 按 `frontend/**` 变更触发前端任务，使用 pnpm 12 与 Node 22，执行 `pnpm install --frozen-lockfile`、`lint`、`typecheck`、`test`、`build`；不执行 E2E。
+- 仅改文档或仓库根配置时不会触发前端任务，相关校验需本地完成。
+- CI 门禁不提供“跳过检查”开关，失败必须修复后再合并。

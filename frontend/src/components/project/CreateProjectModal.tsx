@@ -2,7 +2,7 @@ import { InboxOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Flex, Input, Modal, Tabs, Typography, Upload, type UploadFile } from 'antd'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import {
   createBlankProject,
   createGithubProject,

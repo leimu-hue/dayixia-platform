@@ -10,7 +10,7 @@ import {
 import { App, Typography } from 'antd'
 import { useRef } from 'react'
 import { createChannelAccount, updateChannelAccount } from '@/api/channel'
-import { ApiError, apiErrorMessage } from '@/api/client'
+import { ApiError, apiErrorMessage } from '@/api/errors'
 import type {
   ChannelAccount,
   ChannelAccountCreatePayload,

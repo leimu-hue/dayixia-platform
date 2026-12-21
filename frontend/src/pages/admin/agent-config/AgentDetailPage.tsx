@@ -18,7 +18,7 @@ import { Suspense, lazy, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { deleteAgent, fetchAgent, updateAgentStatus } from '@/api/agent'
 import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import type { AgentDetail } from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'
 

@@ -4,7 +4,7 @@ import { Alert, App, Button, Input, Spin, Tag } from 'antd'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { PROJECT_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
-import { ApiError, apiErrorMessage } from '@/api/client'
+import { ApiError, apiErrorMessage } from '@/api/errors'
 import { deleteProject, fetchProjects, retryProjectInit, updateProject } from '@/api/project'
 import { ErrorCode } from '@/api/types/common'
 import {

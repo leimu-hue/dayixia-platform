@@ -24,7 +24,7 @@
     },
     {
       "path": "frontend/src/api/**/*.ts",
-      "rule": "前端请求层审查：1) 组件不得直接 fetch 或拼 URL，请求一律经 api/ 目录、由 client.request 统一出口（鉴权、CSRF、静默续期、超时）；2) 令牌只存在 HttpOnly Cookie，前端只读 XSRF-TOKEN，不得把 token 写入 localStorage/sessionStorage；3) 失败一律抛 ApiError，页面展示统一用 apiErrorMessage(error)，不把堆栈、状态码细节或后端内部信息直接渲染；4) 耗时接口显式传 timeoutMs（参考 IMPORT_TIMEOUT_MS），不得无超时等待；5) 不吞异常、不用假数据掩盖失败，续期与重放路径不能递归；6) 新增接口同步 docs/apis 契约。",
+      "rule": "前端请求层审查：1) 组件不得直接 fetch 或拼 URL，请求一律经 api/ 目录、由 client.request 统一出口（鉴权、CSRF、静默续期、超时）；2) 令牌只存在 HttpOnly Cookie，前端只读 XSRF-TOKEN，不得把 token 写入 localStorage/sessionStorage；3) 失败一律抛 ApiError，页面展示统一用 apiErrorMessage(error)，不把堆栈、状态码细节或后端内部信息直接渲染；4) 耗时接口显式传 timeoutMs（参考 IMPORT_TIMEOUT_MS），不得无超时等待；5) 不吞异常、不用假数据掩盖失败，续期与重放路径不能递归；6) 新增接口同步 docs/apis 契约与 docs/constraints/contracts-and-docs.md 约定。",
       "merge_system_rule": true
     },
     {
@@ -79,7 +79,7 @@
     },
     {
       "path": "backend/**/{service,impl}/**/*.java",
-      "rule": "业务层审查（service 与 impl 包）：1) 事务边界在 Service，@Transactional 方法内不捕获异常后不重抛，不回滚被吞掉；2) 外部调用（模型渠道、GitHub、文件服务）必须有超时与失败降级，异常翻译成对应 ErrorCode 的 BusinessException；3) 不把 HTTP 关注点（request、response、Servlet 对象）带进业务层；4) 缓存注解与失效成对出现（@Cacheable 配 @CacheEvict，key 与 CacheNames 一致），凭证类查询不走缓存；5) 跨模块只依赖 api 契约，不 import 别的模块 impl，依赖方向不能反向（cache 只允许 user 使用）；6) 先拒绝非法输入再走主流程，不写空 catch、不吞异常；7) 不硬编码账号、密钥、URL 与用户可见中文，文案走 ErrorCode 加 messages。",
+      "rule": "业务层审查（service 与 impl 包）：1) 事务边界在 Service，@Transactional 方法内不捕获异常后不重抛，不回滚被吞掉；2) 外部调用（模型渠道、GitHub、文件服务）必须有超时与失败降级，异常翻译成对应 ErrorCode 的 BusinessException；3) 不把 HTTP 关注点（request、response、Servlet 对象）带进业务层；4) 缓存注解与失效成对出现（@Cacheable 配 @CacheEvict，key 与 CacheNames 一致），凭证类查询不走缓存；5) 跨模块只依赖 api 契约，不 import 别的模块 impl，依赖方向不能反向（业务模块可按需引入 cache，cache 禁止依赖 ai/user/file-resource/server）；6) 先拒绝非法输入再走主流程，不写空 catch、不吞异常；7) 不硬编码账号、密钥、URL 与用户可见中文，文案走 ErrorCode 加 messages。",
       "merge_system_rule": true
     },
     {

@@ -16,7 +16,7 @@ import {
 } from 'antd'
 import { useState } from 'react'
 import { cacheKey } from '@/api/cache/cacheConstant'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import { fetchSkills } from '@/api/skill'
 import type { AgentSkill } from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'

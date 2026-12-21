@@ -2,7 +2,7 @@ import { ProForm, ProFormText, type ProFormRef } from '@ant-design/pro-component
 import { App, Button } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { apiErrorMessage, ApiError, takeLoginNotice } from '@/api/client'
+import { apiErrorMessage, ApiError, takeLoginNotice } from '@/api/errors'
 import { UserRole } from '@/api/types/user'
 import ThemeSwitcher from '@/components/common/theme/ThemeSwitcher'
 import { useAuth } from '@/context/AuthContext'

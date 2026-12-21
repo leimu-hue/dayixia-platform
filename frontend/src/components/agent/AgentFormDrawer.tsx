@@ -9,7 +9,7 @@ import {
 import { App, Button, Divider, Space, Tag, Typography } from 'antd'
 import { useRef, useState } from 'react'
 import { createAgent } from '@/api/agent'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import type { AgentCreatePayload, AgentDetail, AgentModelRef, AgentSkill } from '@/api/types/agent'
 import AgentCapabilitiesEditor from '@/components/agent/AgentCapabilitiesEditor'
 import { AGENT_ICONS } from '@/components/agent/constants'

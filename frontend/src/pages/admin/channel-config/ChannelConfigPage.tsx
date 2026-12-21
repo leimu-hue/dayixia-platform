@@ -10,7 +10,7 @@ import {
   updateChannelAccountStatus,
 } from '@/api/channel'
 import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import type { ChannelAccount, ChannelAccountPageQuery } from '@/api/types/channel'
 import { EnabledStatus } from '@/api/types/common'
 import ChannelAccountTable, {

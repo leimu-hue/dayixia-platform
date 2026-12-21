@@ -1,5 +1,5 @@
 import { Alert, Button, Card, Checkbox, Flex, Space, Tag, Typography } from 'antd'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import type { AgentToolGroup } from '@/api/types/agent'
 
 interface ToolPickerProps {

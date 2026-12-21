@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Alert, Breadcrumb, Button, Card, Empty, Flex, Select, Spin, Table, Tag, Typography, type TableProps } from 'antd'
 import { useState, type UIEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import { cacheKey } from '@/api/cache/cacheConstant'
 import { compareSkillVersions, fetchSkill, fetchSkillVersions } from '@/api/skill'
 import {

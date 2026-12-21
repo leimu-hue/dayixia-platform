@@ -18,6 +18,7 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,6 +30,12 @@ jobs:
               - 'backend/**'
             frontend:
               - 'frontend/**'
+            docs:
+              - 'AGENTS.md'
+              - 'README.md'
+              - 'docs/**'
+              - 'script/verify-docs.mjs'
+              - '.github/workflows/ci.yml'
 
   backend:
     name: 后端编译与测试
@@ -82,6 +89,22 @@ jobs:
           path: backend/**/target/*-reports
           if-no-files-found: ignore
 
+  docs:
+    name: 文档路径与引用检查
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 校验现行文档路径与入口引用
+        run: node script/verify-docs.mjs
+
   frontend:
     name: 前端检查与构建
     needs: changes
@@ -113,6 +136,9 @@ jobs:
 
       - name: 类型检查
         run: pnpm typecheck
+
+      - name: 单元测试
+        run: pnpm test
 
       - name: 构建
         run: pnpm build

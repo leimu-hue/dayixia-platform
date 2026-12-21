@@ -14,7 +14,7 @@ import {
   updateAgentModels,
   updateAgentPrompt,
 } from '@/api/agent'
-import { apiErrorMessage } from '@/api/client'
+import { apiErrorMessage } from '@/api/errors'
 import type { AgentDetail, AgentModelRef, AgentSkill } from '@/api/types/agent'
 import AgentCapabilitiesEditor from '@/components/agent/AgentCapabilitiesEditor'
 import { AGENT_ICONS } from '@/components/agent/constants'
