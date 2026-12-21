@@ -35,6 +35,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
@@ -193,7 +194,8 @@ public class SessionServiceImpl implements SessionService {
         if (sessionId == null || now == null || staleAfter == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "generating");
         }
-        AiSession patch = converter.toSessionGeneratingPatch(true, now);
+        LocalDateTime normalizedNow = now.truncatedTo(ChronoUnit.SECONDS);
+        AiSession patch = converter.toSessionGeneratingPatch(true, normalizedNow);
         int acquired = sessionMapper.update(patch, new LambdaUpdateWrapper<AiSession>()
                 .eq(AiSession::getId, sessionId)
                 .eq(AiSession::getDeleted, 0)
@@ -208,11 +210,11 @@ public class SessionServiceImpl implements SessionService {
                 || current.getGeneratingSince() == null) {
             return false;
         }
-        LocalDateTime cutoff = now.minus(staleAfter);
+        LocalDateTime cutoff = normalizedNow.minus(staleAfter);
         if (!current.getGeneratingSince().isBefore(cutoff)) {
             return false;
         }
-        AiSession reclaimPatch = converter.toSessionGeneratingPatch(null, now);
+        AiSession reclaimPatch = converter.toSessionGeneratingPatch(null, normalizedNow);
         int reclaimed = sessionMapper.update(reclaimPatch, new LambdaUpdateWrapper<AiSession>()
                 .eq(AiSession::getId, sessionId)
                 .eq(AiSession::getDeleted, 0)
@@ -236,12 +238,13 @@ public class SessionServiceImpl implements SessionService {
             log.warn("Skip releasing generating flag with missing parameters sessionId={}", sessionId);
             return;
         }
+        LocalDateTime normalizedAcquiredAt = acquiredAt.truncatedTo(ChronoUnit.SECONDS);
         AiSession patch = converter.toSessionGeneratingPatch(false, null);
         int updated = sessionMapper.update(patch, new LambdaUpdateWrapper<AiSession>()
                 .eq(AiSession::getId, sessionId)
                 .eq(AiSession::getDeleted, 0)
                 .eq(AiSession::getGenerating, true)
-                .eq(AiSession::getGeneratingSince, acquiredAt));
+                .eq(AiSession::getGeneratingSince, normalizedAcquiredAt));
         if (updated == 0) {
             log.warn("Session generating flag already released or reclaimed sessionId={} acquiredAt={}",
                     sessionId, acquiredAt);
