@@ -1,5 +1,6 @@
 package com.dayixia.user.impl.security.request;
 
+import com.dayixia.common.i18n.MessageHelper;
 import com.dayixia.user.config.AuthProperties;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.Cookie;
@@ -54,7 +55,7 @@ class CsrfCookieFilterTest {
         CsrfTokenCookie csrfTokenCookie =
                 new CsrfTokenCookie(new AuthProperties(SECRET, 900L, 2_592_000L, 5, false));
         filter = new CsrfCookieFilter(csrfTokenCookie,
-                new SecurityErrorWriter(messageSource, new ObjectMapper()));
+                new SecurityErrorWriter(new MessageHelper(messageSource), new ObjectMapper()));
         chainInvoked.set(false);
     }
 

@@ -1,9 +1,9 @@
 package com.dayixia.common;
 
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.MessageSource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 /**
  * 全局异常处理器。
  *
- * <p>业务异常经 MessageSource 按 locale 解析为统一响应结构；
+ * <p>业务异常经 {@link MessageHelper} 按 locale 解析为统一响应结构；
  * 日志记录错误码与插值参数（英文、参数化），不记录解析后的本地化文本。
  */
 @Slf4j
@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private final MessageSource messageSource;
+    private final MessageHelper messageHelper;
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Result<Void>> handleBusiness(BusinessException e, Locale locale) {
@@ -97,7 +97,7 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<Result<Void>> build(ErrorCode errorCode, Object[] args, Locale locale) {
-        String message = messageSource.getMessage(errorCode.name(), args, errorCode.name(), locale);
+        String message = messageHelper.getForLocale(errorCode, locale, args);
         return ResponseEntity.status(errorCode.getHttpStatus())
                 .body(Result.error(errorCode, message));
     }

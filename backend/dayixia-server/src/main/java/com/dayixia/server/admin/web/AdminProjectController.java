@@ -7,10 +7,10 @@ import com.dayixia.server.admin.model.AdminProjectDetailVO;
 import com.dayixia.server.admin.model.AdminProjectVO;
 import com.dayixia.server.admin.model.OwnerVO;
 import com.dayixia.common.Result;
+import com.dayixia.common.i18n.MessageHelper;
+import com.dayixia.common.i18n.MessageKeys;
 import com.dayixia.user.api.UserDirectory;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -27,7 +27,7 @@ public class AdminProjectController {
 
     private final ProjectService projectService;
     private final UserDirectory userDirectory;
-    private final MessageSource messageSource;
+    private final MessageHelper messageHelper;
 
     /**
      * 分页查询全部项目，支持关键字与属主用户筛选。
@@ -43,8 +43,7 @@ public class AdminProjectController {
         List<Long> ownerIds = rows.list().stream().map(AdminProjectRow::ownerUserId)
                 .filter(Objects::nonNull).distinct().toList();
         Map<Long, String> usernames = userDirectory.findUsernames(ownerIds);
-        String unknown = messageSource.getMessage("admin.project.unknown_owner", null, "Unknown user",
-                LocaleContextHolder.getLocale());
+        String unknown = unknownOwner();
         List<AdminProjectVO> list = rows.list().stream().map(row -> new AdminProjectVO(
                 row.id(),
                 row.name(),
@@ -64,9 +63,7 @@ public class AdminProjectController {
     public Result<AdminProjectDetailVO> detail(@PathVariable("id") Long id) {
         AdminProjectDetail detail = projectService.getAny(id);
         Map<Long, String> usernames = userDirectory.findUsernames(List.of(detail.ownerUserId()));
-        String unknown = messageSource.getMessage("admin.project.unknown_owner", null, "Unknown user",
-                LocaleContextHolder.getLocale());
-        String username = usernames.getOrDefault(detail.ownerUserId(), unknown);
+        String username = usernames.getOrDefault(detail.ownerUserId(), unknownOwner());
         List<SessionVO> sessions = detail.sessions() == null ? List.of() : detail.sessions();
         return Result.ok(new AdminProjectDetailVO(
                 detail.id(),
@@ -79,5 +76,9 @@ public class AdminProjectController {
                 detail.updateTime(),
                 new OwnerVO(detail.ownerUserId(), username),
                 sessions));
+    }
+
+    private String unknownOwner() {
+        return messageHelper.getWithFallback(MessageKeys.ADMIN_PROJECT_UNKNOWN_OWNER, "Unknown user");
     }
 }

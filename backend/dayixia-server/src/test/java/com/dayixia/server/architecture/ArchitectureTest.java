@@ -107,6 +107,27 @@ class ArchitectureTest {
     }
 
     @Test
+    void messageSourceMustOnlyBeUsedByMessageHelper() {
+        List<String> violations = new ArrayList<>();
+        for (JavaClass source : productionClasses) {
+            if (source.getName().equals("com.dayixia.common.i18n.MessageHelper")) {
+                continue;
+            }
+            for (var dependency : source.getDirectDependenciesFromSelf()) {
+                String targetName = dependency.getTargetClass().getName();
+                if (targetName.equals("org.springframework.context.MessageSource")
+                        || targetName.equals("org.springframework.context.support.ResourceBundleMessageSource")
+                        || targetName.equals("org.springframework.context.support.StaticMessageSource")) {
+                    violations.add(source.getName() + " -> " + targetName);
+                }
+            }
+        }
+        assertThat(violations)
+                .as("业务代码只能通过 MessageHelper 解析国际化文案")
+                .isEmpty();
+    }
+
+    @Test
     void controllersMustNotDependOnMappersOrEntities() {
         noClasses().that().areAnnotatedWith(RestController.class)
                 .or().areAnnotatedWith(Controller.class)

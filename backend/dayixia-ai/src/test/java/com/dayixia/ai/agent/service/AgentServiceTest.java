@@ -17,16 +17,15 @@ import com.dayixia.common.ErrorCode;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.enums.YesNo;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
+import com.dayixia.common.i18n.MessageKeys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,14 +60,14 @@ class AgentServiceTest {
     @Mock
     private AgentConverter converter;
     @Mock
-    private MessageSource messageSource;
+    private MessageHelper messageHelper;
 
     private AgentService service;
 
     @BeforeEach
     void setUp() {
         service = new AgentService(agentMapper, agentModelMapper, agentSkillMapper, agentToolMapper, bindingMapper,
-                modelCatalog, skillAvailabilityChecker, toolRegistry, questionsCodec, converter, messageSource);
+                modelCatalog, skillAvailabilityChecker, toolRegistry, questionsCodec, converter, messageHelper);
         lenient().when(questionsCodec.normalize(any())).thenReturn("[]");
     }
 
@@ -152,15 +151,9 @@ class AgentServiceTest {
         when(agentSkillMapper.selectActiveByAgentIds(any())).thenReturn(List.of());
         when(agentToolMapper.selectActiveByAgentIds(any())).thenReturn(List.of());
         when(bindingMapper.selectBoundAgentIds(any())).thenReturn(List.of());
-        when(messageSource.getMessage(eq("agent.model.deleted"), isNull(), eq("agent.model.deleted"), any()))
-                .thenReturn("Deleted");
+        when(messageHelper.get(MessageKeys.AGENT_MODEL_DELETED)).thenReturn("Deleted");
 
-        LocaleContextHolder.setLocale(Locale.ENGLISH);
-        try {
-            service.page(new AgentPageQuery(null, null, null, null));
-        } finally {
-            LocaleContextHolder.resetLocaleContext();
-        }
+        service.page(new AgentPageQuery(null, null, null, null));
 
         verify(converter).toVO(eq(agent), eq(99L), eq("Deleted"), eq(""), eq(1), eq(0), eq(0), eq(false));
     }

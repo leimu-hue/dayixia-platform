@@ -2,10 +2,9 @@ package com.dayixia.user.impl.security.request;
 
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.Result;
+import com.dayixia.common.i18n.MessageHelper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -20,7 +19,7 @@ import java.nio.charset.StandardCharsets;
 @RequiredArgsConstructor
 public class SecurityErrorWriter {
 
-    private final MessageSource messageSource;
+    private final MessageHelper messageHelper;
     private final ObjectMapper objectMapper;
 
     /**
@@ -31,8 +30,7 @@ public class SecurityErrorWriter {
      * @throws IOException 写出失败
      */
     public void write(HttpServletResponse response, ErrorCode errorCode) throws IOException {
-        String message = messageSource.getMessage(errorCode.name(), null, errorCode.name(),
-                LocaleContextHolder.getLocale());
+        String message = messageHelper.get(errorCode);
         response.setStatus(errorCode.getHttpStatus().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());

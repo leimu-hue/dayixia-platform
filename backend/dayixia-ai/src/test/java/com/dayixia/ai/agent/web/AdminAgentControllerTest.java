@@ -7,6 +7,7 @@ import com.dayixia.ai.tool.ToolInfo;
 import com.dayixia.ai.tool.ToolRegistry;
 import com.dayixia.common.GlobalExceptionHandler;
 import com.dayixia.common.PageResult;
+import com.dayixia.common.i18n.MessageHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,7 +47,7 @@ class AdminAgentControllerTest {
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
         Locale.setDefault(Locale.ENGLISH);
-        GlobalExceptionHandler handler = new GlobalExceptionHandler(messageSource);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(new MessageHelper(messageSource));
         mockMvc = MockMvcBuilders.standaloneSetup(new AdminAgentController(agentService))
                 .setControllerAdvice(handler)
                 .build();

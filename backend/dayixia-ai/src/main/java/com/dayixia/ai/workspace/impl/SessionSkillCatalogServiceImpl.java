@@ -21,10 +21,10 @@ import com.dayixia.ai.workspace.converter.WorkspaceConverter;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
+import com.dayixia.common.i18n.MessageKeys;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,7 +47,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
     private final SkillVersionQuery versionQuery;
     private final SessionSkillService sessionSkillService;
     private final SkillContentRenderer renderer;
-    private final MessageSource messageSource;
+    private final MessageHelper messageHelper;
     private final WorkspaceConverter converter;
 
     @Override
@@ -251,8 +251,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
             safeName = safeName.substring(0, safeName.offsetByCodePoints(0, 64));
         }
         Object version = revision > 0 ? revision : (versionId == null ? 0 : versionId);
-        String message = messageSource.getMessage("skill.replay.unavailable", new Object[]{safeName, version},
-                "skill content unavailable", LocaleContextHolder.getLocale());
+        String message = messageHelper.get(MessageKeys.SKILL_REPLAY_UNAVAILABLE, safeName, version);
         return new SkillReplayResult(false, "[skill content unavailable: " + message + "]");
     }
 

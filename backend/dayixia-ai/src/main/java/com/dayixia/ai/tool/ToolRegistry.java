@@ -4,6 +4,8 @@ import com.dayixia.ai.tool.annotations.SandboxTool;
 import com.dayixia.ai.tool.annotations.ToolGroup;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
+import com.dayixia.common.i18n.MessageKeys;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.annotation.Tool;
@@ -11,9 +13,7 @@ import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.type.filter.TypeFilter;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ClassUtils;
@@ -34,32 +34,30 @@ import java.util.*;
 public class ToolRegistry {
 
     private static final String DEFAULT_BASE_PACKAGE = "com.dayixia.ai.tool";
-    private static final String TOOL_DESCRIPTION_KEY = "tool.%s.description";
-    private static final String GROUP_DESCRIPTION_KEY = "toolgroup.%s.description";
 
     private final List<ToolGroupInfo> groups;
     private final Map<String, ToolEntry> entries;
     private final Map<String, List<String>> groupTools;
-    private final MessageSource messageSource;
+    private final MessageHelper messageHelper;
 
     @Autowired
-    public ToolRegistry(ApplicationContext applicationContext, MessageSource messageSource) {
-        this(applicationContext, messageSource, DEFAULT_BASE_PACKAGE);
+    public ToolRegistry(ApplicationContext applicationContext, MessageHelper messageHelper) {
+        this(applicationContext, messageHelper, DEFAULT_BASE_PACKAGE);
     }
 
     /**
      * 构建注册表；测试可指向夹具包。
      *
      * @param applicationContext Spring 容器
-     * @param messageSource      工具与组说明的国际化来源
+     * @param messageHelper      工具与组说明的国际化解析入口
      * @param basePackage        扫描基准包
      */
-    public ToolRegistry(ApplicationContext applicationContext, MessageSource messageSource, String basePackage) {
+    public ToolRegistry(ApplicationContext applicationContext, MessageHelper messageHelper, String basePackage) {
         BuiltRegistry built = build(applicationContext, basePackage);
         this.groups = built.groups();
         this.entries = built.entries();
         this.groupTools = built.groupTools();
-        this.messageSource = messageSource;
+        this.messageHelper = messageHelper;
         log.info("Tool registry initialized groups={} tools={}", groups.size(), entries.size());
     }
 
@@ -121,11 +119,11 @@ public class ToolRegistry {
             List<ToolInfo> tools = new ArrayList<>(group.tools().size());
             for (ToolInfo tool : group.tools()) {
                 tools.add(new ToolInfo(tool.name(),
-                        resolveMessage(TOOL_DESCRIPTION_KEY.formatted(tool.name()), tool.description()),
+                        resolveMessage(MessageKeys.toolDescription(tool.name()), tool.description()),
                         tool.requiresSandbox()));
             }
             localized.add(new ToolGroupInfo(group.group(),
-                    resolveMessage(GROUP_DESCRIPTION_KEY.formatted(group.group()), group.description()),
+                    resolveMessage(MessageKeys.toolGroupDescription(group.group()), group.description()),
                     group.requiresSandbox(), List.copyOf(tools)));
         }
         return List.copyOf(localized);
@@ -362,8 +360,7 @@ public class ToolRegistry {
     }
 
     private String resolveMessage(String key, String fallback) {
-        return messageSource == null ? fallback
-                : messageSource.getMessage(key, null, fallback, LocaleContextHolder.getLocale());
+        return messageHelper.getWithFallback(key, fallback);
     }
 
     private record BuiltRegistry(List<ToolGroupInfo> groups, Map<String, ToolEntry> entries,

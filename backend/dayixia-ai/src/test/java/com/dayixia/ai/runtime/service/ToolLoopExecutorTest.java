@@ -13,6 +13,7 @@ import com.dayixia.ai.tool.fixture.valid.FixtureEchoTool;
 import com.dayixia.ai.tool.fixture.valid.FixturePairTool;
 import com.dayixia.ai.tool.fixture.valid.FixtureSandboxTool;
 import com.dayixia.ai.tool.sandbox.Sandbox;
+import com.dayixia.common.i18n.MessageHelper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -73,7 +74,7 @@ class ToolLoopExecutorTest {
         context.registerBean(FixturePairTool.class);
         context.registerBean(FixtureSandboxTool.class);
         context.refresh();
-        ToolRegistry registry = new ToolRegistry(context, new StaticMessageSource(),
+        ToolRegistry registry = new ToolRegistry(context, new MessageHelper(new StaticMessageSource()),
                 "com.dayixia.ai.tool.fixture.valid");
         ChatProperties properties = new ChatProperties(Duration.ofSeconds(10), Duration.ofMinutes(1),
                 8, null, null, null, null, null);

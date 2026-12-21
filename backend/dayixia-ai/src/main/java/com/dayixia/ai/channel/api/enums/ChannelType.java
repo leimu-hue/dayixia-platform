@@ -1,6 +1,7 @@
 package com.dayixia.ai.channel.api.enums;
 
 import com.baomidou.mybatisplus.annotation.EnumValue;
+import com.dayixia.common.i18n.MessageKeys;
 
 /**
  * 渠道类型编码。
@@ -13,17 +14,19 @@ public enum ChannelType {
     /**
      * 平台内置账号。
      */
-    PLATFORM("PLATFORM"),
+    PLATFORM("PLATFORM", MessageKeys.CHANNEL_TYPE_PLATFORM),
     /**
      * QQ 机器人账号。
      */
-    QQ("QQ");
+    QQ("QQ", MessageKeys.CHANNEL_TYPE_QQ);
 
     @EnumValue
     private final String code;
+    private final String messageKey;
 
-    ChannelType(String code) {
+    ChannelType(String code, String messageKey) {
         this.code = code;
+        this.messageKey = messageKey;
     }
 
     /**
@@ -51,5 +54,14 @@ public enum ChannelType {
      */
     public String code() {
         return code;
+    }
+
+    /**
+     * 展示名消息键。
+     *
+     * @return 消息键
+     */
+    public String messageKey() {
+        return messageKey;
     }
 }

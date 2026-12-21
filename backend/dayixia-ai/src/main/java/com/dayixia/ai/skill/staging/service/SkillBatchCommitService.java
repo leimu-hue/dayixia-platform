@@ -16,10 +16,9 @@ import com.dayixia.ai.skill.staging.entity.AiSkillImportCandidate;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -43,7 +42,7 @@ public class SkillBatchCommitService {
     private final SkillPackageReader packageReader;
     private final SkillPackageWriter packageWriter;
     private final SkillImportProperties importProperties;
-    private final MessageSource messageSource;
+    private final MessageHelper messageHelper;
 
     private static List<Long> distinctCandidateIds(List<String> candidateIds) {
         if (candidateIds == null || candidateIds.isEmpty()) {
@@ -152,13 +151,8 @@ public class SkillBatchCommitService {
             log.info("Skill batch item rejected batchId={} path={} errorCode={}", candidate.getBatchId(), path,
                     e.getErrorCode().getCode());
             return new SkillBatchItemResultVO(candidateId, path, candidate.getSkillName(), status.code(), null,
-                    e.getErrorCode().getCode(), message(e), List.of());
+                    e.getErrorCode().getCode(), messageHelper.get(e.getErrorCode(), e.getArgs()), List.of());
         }
-    }
-
-    private String message(BusinessException e) {
-        return messageSource.getMessage(e.getErrorCode().name(), e.getArgs(), e.getErrorCode().name(),
-                LocaleContextHolder.getLocale());
     }
 
     private void writeBack(String batchId, SkillBatchItemResultVO item) {

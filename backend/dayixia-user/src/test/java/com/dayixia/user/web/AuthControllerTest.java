@@ -3,6 +3,7 @@ package com.dayixia.user.web;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.GlobalExceptionHandler;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
 import com.dayixia.user.api.AuthService;
 import com.dayixia.user.api.model.LoginSession;
 import com.dayixia.user.api.model.UserProfileVO;
@@ -56,7 +57,7 @@ class AuthControllerTest {
         messageSource.setDefaultEncoding("UTF-8");
         Locale.setDefault(Locale.ENGLISH);
         mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, tokenCookieWriter))
-                .setControllerAdvice(new GlobalExceptionHandler(messageSource))
+                .setControllerAdvice(new GlobalExceptionHandler(new MessageHelper(messageSource)))
                 .build();
     }
 

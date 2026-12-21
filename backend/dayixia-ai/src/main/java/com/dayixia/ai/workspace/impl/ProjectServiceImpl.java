@@ -29,11 +29,10 @@ import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageParams;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
 import com.dayixia.common.tx.TransactionHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -84,7 +83,7 @@ public class ProjectServiceImpl implements ProjectService {
     private final SessionSkillService sessionSkillService;
     private final WorkspaceConverter converter;
     private final TransactionHelper transactionHelper;
-    private final MessageSource messageSource;
+    private final MessageHelper messageHelper;
 
     @Override
     public ProjectDetail createBlank(Long ownerUserId, ProjectCreateCommand command) {
@@ -564,17 +563,11 @@ public class ProjectServiceImpl implements ProjectService {
         if (errorCode == 0) {
             return "";
         }
-        ErrorCode matched = null;
-        for (ErrorCode value : ErrorCode.values()) {
-            if (value.getCode() == errorCode) {
-                matched = value;
-                break;
-            }
-        }
+        ErrorCode matched = ErrorCode.ofCode(errorCode);
         if (matched == null) {
             return "";
         }
-        return messageSource.getMessage(matched.name(), null, "", LocaleContextHolder.getLocale());
+        return messageHelper.get(matched);
     }
 
     private Map<Long, Long> countSessionsByProjects(List<Long> projectIds) {

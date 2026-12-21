@@ -21,10 +21,10 @@ import com.dayixia.common.PageResult;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.enums.YesNo;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
+import com.dayixia.common.i18n.MessageKeys;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,7 +50,6 @@ public class AgentService {
     static final int MAX_PROMPT_BYTES = 16 * 1024;
     static final int MAX_WELCOME_LENGTH = 2048;
     static final int MAX_SORT = 9999;
-    private static final String DELETED_MODEL_NAME_KEY = "agent.model.deleted";
 
     private final AiAgentMapper agentMapper;
     private final AiAgentModelMapper agentModelMapper;
@@ -62,7 +61,7 @@ public class AgentService {
     private final ToolRegistry toolRegistry;
     private final AgentSuggestedQuestionsCodec questionsCodec;
     private final AgentConverter converter;
-    private final MessageSource messageSource;
+    private final MessageHelper messageHelper;
 
     /**
      * 分页查询智能体摘要，支持关键字与状态筛选。
@@ -399,8 +398,7 @@ public class AgentService {
     }
 
     private String deletedModelName() {
-        return messageSource.getMessage(DELETED_MODEL_NAME_KEY, null, DELETED_MODEL_NAME_KEY,
-                LocaleContextHolder.getLocale());
+        return messageHelper.get(MessageKeys.AGENT_MODEL_DELETED);
     }
 
     private int normalizeSort(Integer sort) {

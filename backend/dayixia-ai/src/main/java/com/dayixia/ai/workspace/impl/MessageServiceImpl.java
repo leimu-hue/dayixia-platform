@@ -13,6 +13,7 @@ import com.dayixia.ai.workspace.api.SessionSkillCatalog;
 import com.dayixia.ai.workspace.api.enums.MessageStatus;
 import com.dayixia.ai.workspace.api.enums.MessageType;
 import com.dayixia.ai.workspace.api.enums.PlatformNoticeType;
+import com.dayixia.ai.workspace.api.enums.SessionSkillInvalidReason;
 import com.dayixia.ai.workspace.api.model.*;
 import com.dayixia.ai.workspace.converter.WorkspaceConverter;
 import com.dayixia.ai.workspace.entity.AiContextSnapshot;
@@ -28,11 +29,11 @@ import com.dayixia.ai.workspace.support.WorkspaceMessageWriter;
 import com.dayixia.common.Constants;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
+import com.dayixia.common.i18n.MessageKeys;
 import com.dayixia.common.tx.TransactionHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,7 +62,7 @@ public class MessageServiceImpl implements MessageService {
     private final WorkspaceMessageWriter messageWriter;
     private final ChatProperties chatProperties;
     private final SessionSkillCatalog sessionSkillCatalog;
-    private final MessageSource messageSource;
+    private final MessageHelper messageHelper;
     private final TransactionHelper transactionHelper;
 
     @Override
@@ -389,8 +390,7 @@ public class MessageServiceImpl implements MessageService {
         }
         String name = row.getSkillName() == null ? "" : row.getSkillName();
         int revision = row.getSkillRevision() == null ? 0 : row.getSkillRevision();
-        String message = messageSource.getMessage("skill.replay.unavailable",
-                new Object[]{name, revision}, "skill content unavailable", LocaleContextHolder.getLocale());
+        String message = messageHelper.get(MessageKeys.SKILL_REPLAY_UNAVAILABLE, name, revision);
         return new SkillReplayResult(false, "[skill content unavailable: " + message + "]");
     }
 
@@ -539,16 +539,12 @@ public class MessageServiceImpl implements MessageService {
     }
 
     private String invalidationMessage(String reason, String skillName, int revision, Long versionId) {
-        String key = switch (reason) {
-            case "SKILL_DISABLED" -> "skill.invalidated.skill_disabled";
-            case "SKILL_DELETED" -> "skill.invalidated.skill_deleted";
-            case "AGENT_UNMOUNTED" -> "skill.invalidated.agent_unmounted";
-            case "VERSION_EXPIRED" -> "skill.invalidated.version_expired";
-            default -> "skill.invalidated.agent_unmounted";
-        };
+        SessionSkillInvalidReason parsed = SessionSkillInvalidReason.ofCode(reason);
+        String key = parsed == null || parsed.messageKey() == null
+                ? MessageKeys.SKILL_INVALIDATED_AGENT_UNMOUNTED
+                : parsed.messageKey();
         Object version = revision > 0 ? revision : (versionId == null ? 0 : versionId);
-        return messageSource.getMessage(key, new Object[]{skillName, version}, key,
-                LocaleContextHolder.getLocale());
+        return messageHelper.get(key, skillName, version);
     }
 
     private String serializeToolCalls(List<ChatToolCall> toolCalls) {

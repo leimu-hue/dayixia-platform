@@ -1,8 +1,8 @@
 package com.dayixia.server.config;
 
 import com.dayixia.common.i18n.LocalizedText;
+import com.dayixia.common.i18n.MessageHelper;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
-import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.module.SimpleModule;
@@ -14,9 +14,9 @@ import tools.jackson.databind.module.SimpleModule;
 public class LocalizedTextJacksonConfig {
 
     @Bean
-    public JsonMapperBuilderCustomizer localizedTextJsonMapperCustomizer(MessageSource messageSource) {
+    public JsonMapperBuilderCustomizer localizedTextJsonMapperCustomizer(MessageHelper messageHelper) {
         SimpleModule module = new SimpleModule("localized-text");
-        module.addSerializer(LocalizedText.class, new LocalizedTextSerializer(messageSource));
+        module.addSerializer(LocalizedText.class, new LocalizedTextSerializer(messageHelper));
         return builder -> builder.addModule(module);
     }
 }

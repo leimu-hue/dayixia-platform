@@ -13,13 +13,13 @@ import com.dayixia.ai.workspace.support.WorkspaceMessageCodec;
 import com.dayixia.ai.workspace.support.WorkspaceMessageWriter;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
 import com.dayixia.common.tx.TransactionHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.MessageSource;
 
 import java.time.LocalDateTime;
 import java.util.function.Supplier;
@@ -52,7 +52,7 @@ class MessageServiceImplTest {
     @Mock
     private SessionSkillCatalog sessionSkillCatalog;
     @Mock
-    private MessageSource messageSource;
+    private MessageHelper messageHelper;
     @Mock
     private TransactionHelper transactionHelper;
 
@@ -62,7 +62,7 @@ class MessageServiceImplTest {
     void setUp() {
         ChatProperties properties = new ChatProperties(null, null, null, 32, 3, null, null, null);
         service = new MessageServiceImpl(messageMapper, sessionMapper, snapshotMapper, converter, messageCodec,
-                messageWriter, properties, sessionSkillCatalog, messageSource, transactionHelper);
+                messageWriter, properties, sessionSkillCatalog, messageHelper, transactionHelper);
     }
 
     @Test

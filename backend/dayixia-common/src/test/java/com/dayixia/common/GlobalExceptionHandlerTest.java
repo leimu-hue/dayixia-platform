@@ -1,5 +1,6 @@
 package com.dayixia.common;
 
+import com.dayixia.common.i18n.MessageHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -37,7 +38,7 @@ class GlobalExceptionHandlerTest {
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
         Locale.setDefault(Locale.ENGLISH);
-        handler = new GlobalExceptionHandler(messageSource);
+        handler = new GlobalExceptionHandler(new MessageHelper(messageSource));
         mockMvc = MockMvcBuilders.standaloneSetup(new TestController())
                 .setControllerAdvice(handler)
                 .build();

@@ -448,4 +448,19 @@ public enum ErrorCode {
         this.code = code;
         this.httpStatus = httpStatus;
     }
+
+    /**
+     * 按数字码解析错误码。
+     *
+     * @param code 数字码
+     * @return 对应错误码；未登记返回 null
+     */
+    public static ErrorCode ofCode(int code) {
+        for (ErrorCode value : values()) {
+            if (value.code == code) {
+                return value;
+            }
+        }
+        return null;
+    }
 }

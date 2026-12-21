@@ -18,12 +18,11 @@ import com.dayixia.ai.workspace.service.ModelUsageEventService;
 import com.dayixia.ai.workspace.support.Utf8Truncation;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
 import com.dayixia.common.mapping.MappingSupport;
 import com.dayixia.server.chat.model.MessageSendResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.MessageSource;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
@@ -55,7 +54,7 @@ public class ProjectChatService {
     private final AgentSpecProvider agentSpecProvider;
     private final ChatRoundRunner chatRoundRunner;
     private final ChatProperties chatProperties;
-    private final MessageSource messageSource;
+    private final MessageHelper messageHelper;
     private final ObjectMapper objectMapper;
 
     /**
@@ -151,7 +150,7 @@ public class ProjectChatService {
                 try {
                     messageService.appendPlatformNotice(sessionId, userId,
                             PlatformNoticeType.CHAT_FAILED.code(), "{}",
-                            localized(ErrorCode.SYSTEM_BUSY), MessageStatus.FAILED,
+                            messageHelper.get(ErrorCode.SYSTEM_BUSY), MessageStatus.FAILED,
                             ErrorCode.SYSTEM_BUSY.getCode(), ErrorCode.SYSTEM_BUSY.name());
                 } catch (RuntimeException noticeError) {
                     log.error("Failed to persist chat failure notice sessionId={}", sessionId, noticeError);
@@ -246,17 +245,12 @@ public class ProjectChatService {
         String summary = truncateSummary(code.name());
         try {
             messageService.appendPlatformNotice(sessionId, userId, PlatformNoticeType.CHAT_FAILED.code(),
-                    "{}", localized(code), MessageStatus.FAILED, code.getCode(), summary);
+                    "{}", messageHelper.get(code), MessageStatus.FAILED, code.getCode(), summary);
         } catch (RuntimeException noticeError) {
             log.error("Failed to persist chat failure notice sessionId={} userMessageId={}",
                     sessionId, userMessageId, noticeError);
         }
         return normalized;
-    }
-
-    private String localized(ErrorCode errorCode) {
-        return messageSource.getMessage(errorCode.name(), null, errorCode.name(),
-                LocaleContextHolder.getLocale());
     }
 
     private static String truncateSummary(String raw) {

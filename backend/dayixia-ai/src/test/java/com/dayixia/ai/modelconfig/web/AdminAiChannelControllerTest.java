@@ -5,6 +5,7 @@ import com.dayixia.ai.modelconfig.service.AiChannelService;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.GlobalExceptionHandler;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,7 +46,7 @@ class AdminAiChannelControllerTest {
         messageSource.setDefaultEncoding("UTF-8");
         Locale.setDefault(Locale.ENGLISH);
         mockMvc = MockMvcBuilders.standaloneSetup(new AdminAiChannelController(channelService))
-                .setControllerAdvice(new GlobalExceptionHandler(messageSource))
+                .setControllerAdvice(new GlobalExceptionHandler(new MessageHelper(messageSource)))
                 .build();
     }
 

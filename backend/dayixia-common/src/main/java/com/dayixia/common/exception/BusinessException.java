@@ -6,7 +6,7 @@ import lombok.Getter;
 /**
  * 业务异常。
  *
- * <p>携带错误码与国际化消息插值参数，用户可见文案由全局异常处理器经 MessageSource 解析；
+ * <p>携带错误码与国际化消息插值参数，用户可见文案由全局异常处理器经 MessageHelper 解析；
  * 底层异常转换必须把原始异常作为 cause 传入，避免丢失堆栈。
  */
 @Getter

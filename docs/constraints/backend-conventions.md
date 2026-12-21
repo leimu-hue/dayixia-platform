@@ -15,6 +15,8 @@
 - 错误码进 `ErrorCode`：跨模块错误码进 `common`，模块专属错误码进模块 `api`。
 - 新增或修改错误码时，必须同时补齐默认语言 `messages.properties` 与 `messages_zh_CN.properties` 的同名 key，key 与枚举名严格一致，占位符个数与异常参数匹配。
 - 给用户看的文案走国际化，代码里禁止硬编码用户可见中文。
+- 业务代码统一通过 `com.dayixia.common.i18n.MessageHelper` 解析国际化文案，禁止直接注入或调用 `MessageSource`；未命中词条时错误码回落枚举名、普通 key 回落 key 本身，需要本地兜底文案时显式使用 fallback 方法。
+- 非错误码消息 key 统一登记在 `com.dayixia.common.i18n.MessageKeys`（含工具说明等模板 key 的生成方法），业务代码禁止书写消息 key 字面量；错误码消息 key 继续沿用 `ErrorCode` 枚举名。新增 key 必须同时补齐中英文词条并保持占位符一致。
 - 统一响应和分页结构直接复用公共封装，分页走统一请求参数与结果对象。
 
 ## 字符串操作

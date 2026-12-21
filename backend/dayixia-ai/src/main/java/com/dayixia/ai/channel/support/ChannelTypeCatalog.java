@@ -26,7 +26,7 @@ public class ChannelTypeCatalog {
         Map<String, ChannelTypeDescriptor> registered = new LinkedHashMap<>();
         register(registered, new ChannelTypeDescriptor(
                 ChannelType.PLATFORM.name(),
-                LocalizedText.of("channel.type.platform"),
+                LocalizedText.of(ChannelType.PLATFORM.messageKey()),
                 true,
                 false,
                 false,
@@ -34,7 +34,7 @@ public class ChannelTypeCatalog {
                 List.of()));
         register(registered, new ChannelTypeDescriptor(
                 ChannelType.QQ.name(),
-                LocalizedText.of("channel.type.qq"),
+                LocalizedText.of(ChannelType.QQ.messageKey()),
                 false,
                 true,
                 true,

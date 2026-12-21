@@ -6,6 +6,8 @@ import com.dayixia.ai.tool.fixture.valid.FixturePairTool;
 import com.dayixia.ai.tool.fixture.valid.FixtureSandboxTool;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
+import com.dayixia.common.i18n.MessageKeys;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,7 +36,8 @@ class ToolRegistryTest {
         context.registerBean(FixturePairTool.class);
         context.registerBean(FixtureSandboxTool.class);
         context.refresh();
-        registry = new ToolRegistry(context, new StaticMessageSource(), "com.dayixia.ai.tool.fixture.valid");
+        registry = new ToolRegistry(context, new MessageHelper(new StaticMessageSource()),
+                "com.dayixia.ai.tool.fixture.valid");
     }
 
     @AfterEach
@@ -61,9 +64,10 @@ class ToolRegistryTest {
     @Test
     void listGroups_resolvesDescriptionsByRequestLocale() {
         StaticMessageSource source = new StaticMessageSource();
-        source.addMessage("tool.fixture_echo.description", Locale.ENGLISH, "Echo English");
-        source.addMessage("tool.fixture_echo.description", Locale.SIMPLIFIED_CHINESE, "回显");
-        ToolRegistry localized = new ToolRegistry(context, source, "com.dayixia.ai.tool.fixture.valid");
+        source.addMessage(MessageKeys.toolDescription("fixture_echo"), Locale.ENGLISH, "Echo English");
+        source.addMessage(MessageKeys.toolDescription("fixture_echo"), Locale.SIMPLIFIED_CHINESE, "回显");
+        ToolRegistry localized = new ToolRegistry(context, new MessageHelper(source),
+                "com.dayixia.ai.tool.fixture.valid");
 
         LocaleContextHolder.setLocale(Locale.ENGLISH);
         try {
@@ -130,7 +134,7 @@ class ToolRegistryTest {
         invalid.registerBean(InvalidMultiTool.class);
         invalid.refresh();
         try {
-            assertThatThrownBy(() -> new ToolRegistry(invalid, new StaticMessageSource(),
+            assertThatThrownBy(() -> new ToolRegistry(invalid, new MessageHelper(new StaticMessageSource()),
                     "com.dayixia.ai.tool.fixture.invalid"))
                     .isInstanceOf(IllegalStateException.class);
         } finally {

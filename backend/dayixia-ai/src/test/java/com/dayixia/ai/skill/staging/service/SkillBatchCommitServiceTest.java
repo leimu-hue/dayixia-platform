@@ -19,6 +19,7 @@ import com.dayixia.ai.skill.staging.entity.AiSkillImportCandidate;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.i18n.MessageHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -104,7 +105,7 @@ class SkillBatchCommitServiceTest {
         commitService = new SkillBatchCommitService(stagingService, candidateMapper, packageReader, packageWriter,
                 new SkillImportProperties(null, null, null, null, null, null, null, null, null, null, null, null,
                         null, null, null, null, null),
-                messageSource);
+                new MessageHelper(messageSource));
         // 参数校验类用例在取资源引用之前就返回，故不加严格校验
         lenient().when(stagingService.packageResourceIdOf(any())).thenReturn(17L);
         lenient().when(stagingService.payloadOf(any()))

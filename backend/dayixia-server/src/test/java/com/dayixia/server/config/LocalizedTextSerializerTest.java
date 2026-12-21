@@ -2,6 +2,8 @@ package com.dayixia.server.config;
 
 import com.dayixia.ai.channel.api.model.ChannelTypeDescriptor;
 import com.dayixia.common.i18n.LocalizedText;
+import com.dayixia.common.i18n.MessageHelper;
+import com.dayixia.common.i18n.MessageKeys;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -23,7 +25,8 @@ class LocalizedTextSerializerTest {
         messageSource.setDefaultEncoding("UTF-8");
         messageSource.setFallbackToSystemLocale(false);
         JsonMapper.Builder builder = JsonMapper.builder();
-        new LocalizedTextJacksonConfig().localizedTextJsonMapperCustomizer(messageSource).customize(builder);
+        new LocalizedTextJacksonConfig()
+                .localizedTextJsonMapperCustomizer(new MessageHelper(messageSource)).customize(builder);
         return builder.build();
     }
 
@@ -31,7 +34,7 @@ class LocalizedTextSerializerTest {
     void serializesLocalizedTextByCurrentRequestLocale() {
         JsonMapper mapper = createMapper();
         ChannelTypeDescriptor descriptor = new ChannelTypeDescriptor(
-                "PLATFORM", LocalizedText.of("channel.type.platform"),
+                "PLATFORM", LocalizedText.of(MessageKeys.CHANNEL_TYPE_PLATFORM),
                 true, false, false, "^platform-default$", List.of());
 
         try {

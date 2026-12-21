@@ -287,7 +287,7 @@ public class ChannelAccountService {
 
     private ChannelTypeDescriptor descriptorOf(ChannelType channelType) {
         return typeCatalog.find(channelType.code()).orElseGet(() -> new ChannelTypeDescriptor(
-                channelType.code(), LocalizedText.of(channelType.code()), false, false, false, ".*", List.of()));
+                channelType.code(), LocalizedText.of(channelType.messageKey()), false, false, false, ".*", List.of()));
     }
 
     private void assertManageable(AiChannelAccount account, Long id) {

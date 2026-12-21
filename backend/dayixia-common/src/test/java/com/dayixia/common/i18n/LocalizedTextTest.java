@@ -12,11 +12,11 @@ class LocalizedTextTest {
 
     @Test
     void ofKeepsMessageKeyAndSupportsValueEquality() {
-        LocalizedText text = LocalizedText.of("channel.type.platform");
+        LocalizedText text = LocalizedText.of(MessageKeys.CHANNEL_TYPE_PLATFORM);
 
-        assertThat(text.key()).isEqualTo("channel.type.platform");
-        assertThat(text).isEqualTo(new LocalizedText("channel.type.platform"));
-        assertThat(text).isNotEqualTo(LocalizedText.of("channel.type.qq"));
+        assertThat(text.key()).isEqualTo(MessageKeys.CHANNEL_TYPE_PLATFORM);
+        assertThat(text).isEqualTo(new LocalizedText(MessageKeys.CHANNEL_TYPE_PLATFORM));
+        assertThat(text).isNotEqualTo(LocalizedText.of(MessageKeys.CHANNEL_TYPE_QQ));
     }
 
     @Test
