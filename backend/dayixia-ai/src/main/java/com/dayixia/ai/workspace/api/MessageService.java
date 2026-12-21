@@ -4,7 +4,6 @@ import com.dayixia.ai.agent.api.model.AgentSpec;
 import com.dayixia.ai.runtime.api.model.ChatStep;
 import com.dayixia.ai.workspace.api.model.*;
 import com.dayixia.ai.workspace.api.enums.MessageStatus;
-import com.dayixia.ai.workspace.entity.AiContextSnapshot;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -59,25 +58,6 @@ public interface MessageService {
     void appendSkillInvalidationNotices(List<SkillInvalidationNotice> notices);
 
     /**
-     * 按内容版本条件更新流式模型输出的内容与版本号。
-     *
-     * @param messageId       消息 ID
-     * @param expectedVersion 期望的当前内容版本号
-     * @param content         最新内容
-     * @return 条件更新成功返回 true
-     */
-    boolean updateStreamingContent(Long messageId, long expectedVersion, String content);
-
-    /**
-     * 将流式模型输出条件更新为终态状态。
-     *
-     * @param messageId      消息 ID
-     * @param content        最终内容；null 表示不改正文
-     * @param terminalStatus 终态状态（SUCCESS / FAILED）
-     */
-    void finishStreamingMessage(Long messageId, String content, MessageStatus terminalStatus);
-
-    /**
      * 加载模型上下文窗口：当前快照摘要与覆盖边界之后的完整回合历史，按回合数、token 预算与技能重读规则裁剪。
      *
      * @param sessionId          会话 ID
@@ -90,20 +70,6 @@ public interface MessageService {
      */
     ChatHistoryWindow loadModelContext(Long sessionId, Long beforeMessageId, int maxTurns, int maxTokens,
                                        int toolResultMaxBytes, Collection<String> mountedSkillNames);
-
-    /**
-     * 追加上下文快照并更新会话当前快照指针。
-     *
-     * @param sessionId              会话 ID
-     * @param userId                 当前登录用户 ID
-     * @param coveredThroughMessageId 覆盖到的最后一条消息 ID
-     * @param summary                摘要正文
-     * @param modelId                摘要模型 ID
-     * @param modelName              摘要模型名称
-     * @return 已持久化上下文快照
-     */
-    AiContextSnapshot appendContextSnapshot(Long sessionId, Long userId, Long coveredThroughMessageId, String summary,
-                                            Long modelId, String modelName);
 
     /**
      * 按消息 ID 倒序游标分页查询会话消息，返回时按时间正序排列。

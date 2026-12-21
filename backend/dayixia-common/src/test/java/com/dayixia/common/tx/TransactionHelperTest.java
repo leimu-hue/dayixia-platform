@@ -86,27 +86,6 @@ class TransactionHelperTest {
     }
 
     @Test
-    void executeAfterCommit_runsOnlyOnCommit() {
-        TransactionSynchronizationManager.setActualTransactionActive(true);
-        TransactionSynchronizationManager.initSynchronization();
-        try {
-            AtomicBoolean executed = new AtomicBoolean();
-            helper.executeAfterCommit(() -> executed.set(true));
-            TransactionSynchronization synchronization =
-                    TransactionSynchronizationManager.getSynchronizations().getFirst();
-
-            synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
-            assertThat(executed).isFalse();
-
-            synchronization.afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
-            assertThat(executed).isTrue();
-        } finally {
-            TransactionSynchronizationManager.clearSynchronization();
-            TransactionSynchronizationManager.setActualTransactionActive(false);
-        }
-    }
-
-    @Test
     void executeAfterRollback_runsOnlyOnRollback() {
         TransactionSynchronizationManager.setActualTransactionActive(true);
         TransactionSynchronizationManager.initSynchronization();
@@ -150,10 +129,9 @@ class TransactionHelperTest {
     void afterMethods_withoutActiveTransaction_runImmediately() {
         AtomicInteger count = new AtomicInteger();
 
-        helper.executeAfterCommit(count::incrementAndGet);
         helper.executeAfterRollback(count::incrementAndGet);
         helper.executeAfterCompletion(count::incrementAndGet);
 
-        assertThat(count).hasValue(3);
+        assertThat(count).hasValue(2);
     }
 }

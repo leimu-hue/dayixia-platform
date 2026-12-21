@@ -252,7 +252,6 @@ export interface FileNode {
 export interface TextPreview {
   path: string
   content: string
-  truncated: boolean
 }
 
 /** 管理端项目列表行（API 文档 2.18）：列表不含 initSource / initError */

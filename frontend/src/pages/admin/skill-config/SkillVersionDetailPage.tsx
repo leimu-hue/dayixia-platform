@@ -134,7 +134,6 @@ export default function SkillVersionDetailPage({
     queryKey: cacheKey.skillVersionResource(skillId, effectiveVersionId ?? 0, activePath ?? ''),
     queryFn: () => fetchSkillVersionResource(skillId, effectiveVersionId ?? 0, activePath ?? ''),
     enabled: tab === 'files' && effectiveVersionId !== undefined && activePath !== null,
-    placeholderData: (previous) => previous,
   })
 
   const refreshSkillData = () => {
@@ -308,7 +307,7 @@ export default function SkillVersionDetailPage({
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="从左侧选择一个资源文件查看内容" />
           ) : resourceQuery.error ? (
             errorAlert('资源读取失败', resourceQuery.error, () => void resourceQuery.refetch())
-          ) : resourceQuery.data ? (
+          ) : resourceQuery.data?.path === activePath ? (
             <FilePreview path={resourceQuery.data.path} content={resourceQuery.data.content} />
           ) : (
             <Flex justify="center" style={{ padding: 32 }}><Spin /></Flex>

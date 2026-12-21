@@ -7,6 +7,7 @@ import com.dayixia.ai.channel.support.ChannelTypeCatalog;
 import com.dayixia.common.GlobalExceptionHandler;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.i18n.MessageHelper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,6 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(MockitoExtension.class)
 class AdminChannelAccountControllerTest {
 
+    private Locale originalLocale;
+
     @Mock
     private ChannelAccountService accountService;
 
@@ -46,6 +49,7 @@ class AdminChannelAccountControllerTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
+        originalLocale = Locale.getDefault();
         Locale.setDefault(Locale.ENGLISH);
         GlobalExceptionHandler handler = new GlobalExceptionHandler(new MessageHelper(messageSource));
         mockMvc = MockMvcBuilders.standaloneSetup(new AdminChannelAccountController(accountService))
@@ -152,5 +156,10 @@ class AdminChannelAccountControllerTest {
     private ChannelAccountVO vo() {
         return new ChannelAccountVO(2L, "QQ", "bot-1", "QQ 机器人", 1, 0, false, true, true,
                 Map.of(), true, 7L, "代码助手", "2026-12-10 09:30:00", "2026-12-10 10:20:00");
+    }
+
+    @AfterEach
+    void restoreLocale() {
+        Locale.setDefault(originalLocale);
     }
 }

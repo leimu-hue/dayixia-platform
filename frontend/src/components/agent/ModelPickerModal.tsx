@@ -53,14 +53,16 @@ export default function ModelPickerModal({ value, onCancel, onOk }: ModelPickerM
         size: PICKER_PAGE_SIZE,
         status: EnabledStatus.Enabled,
       }
-      return fetchModels(search ? { ...params, keyword: search } : params)
+      return fetchModels({
+        ...params,
+        outputModality: Modality.Text,
+        ...(search ? { keyword: search } : {}),
+      })
     },
     placeholderData: keepPreviousData,
   })
 
-  const items = (modelsQuery.data?.list ?? []).filter((model) =>
-    model.outputModalities.includes(Modality.Text),
-  )
+  const items = modelsQuery.data?.list ?? []
   const total = modelsQuery.data?.total ?? 0
 
   const toggle = (model: AgentModelRef, checked: boolean) => {

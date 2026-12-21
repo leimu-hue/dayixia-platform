@@ -97,20 +97,6 @@ public interface AiChannelAccountMapper extends BaseMapper<AiChannelAccount> {
     }
 
     /**
-     * 按类型与账号标识查未删除账号（元数据列）。
-     *
-     * @param channelType 渠道类型
-     * @param accountKey  账号标识
-     * @return 渠道账号；不存在返回 null
-     */
-    default AiChannelAccount selectActiveByTypeAndKey(ChannelType channelType, String accountKey) {
-        return selectOne(new QueryWrapper<AiChannelAccount>()
-                .select(SUMMARY_COLUMNS)
-                .eq("channel_type", channelType.code())
-                .eq("account_key", accountKey));
-    }
-
-    /**
      * 判断同类型下账号标识是否已被占用。
      *
      * @param channelType 渠道类型

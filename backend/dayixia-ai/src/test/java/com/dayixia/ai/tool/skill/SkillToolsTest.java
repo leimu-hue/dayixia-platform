@@ -49,7 +49,7 @@ class SkillToolsTest {
     void setUp() {
         tools = new SkillTools(catalog);
         recorder = new SkillUseRecorder();
-        context = ToolContexts.of(new SandboxResolver(root.toString()).resolve(1L, 1L), Set.of(NAME), 7L,
+        context = ToolContexts.of(new SandboxResolver(root.toString()).resolve(1L, 1L), Set.of(NAME),
                 501L, recorder);
     }
 
@@ -98,7 +98,7 @@ class SkillToolsTest {
     @Test
     void skill_missingSessionIdFailsClosed() {
         ToolContext noSession = ToolContexts.of(new SandboxResolver(root.toString()).resolve(1L, 1L),
-                Set.of(NAME), 7L);
+                Set.of(NAME));
 
         assertThat(tools.skill(NAME, noSession)).isEqualTo("Error: SYSTEM_BUSY tool execution failed");
         verifyNoInteractions(catalog);

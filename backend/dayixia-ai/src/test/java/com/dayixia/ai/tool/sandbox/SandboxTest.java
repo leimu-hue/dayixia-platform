@@ -92,21 +92,10 @@ class SandboxTest {
     }
 
     @Test
-    void isSafe_rejectsSiblingProjectPath() throws Exception {
-        Path sibling = root.resolve("8").resolve("12");
-        Files.createDirectories(sibling);
-        Path siblingFile = sibling.resolve("secret.md");
-        Files.writeString(siblingFile, "secret");
-
-        assertThat(sandbox.isSafe(siblingFile)).isFalse();
-    }
-
-    @Test
     void resolve_acceptsPathInsideProjectRootAfterDirectoryCreated() throws Exception {
         Path resolved = sandbox.resolve("notes/todo.md");
         Files.createDirectories(resolved.getParent());
 
         assertThat(sandbox.resolve("notes/todo.md")).isEqualTo(resolved);
-        assertThat(sandbox.isSafe(resolved)).isTrue();
     }
 }

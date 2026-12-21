@@ -576,6 +576,8 @@ function Workbench({ projectId }: WorkbenchProps) {
       selectedSessionId={selectedSession?.id ?? null}
       loading={sessionsQuery.isLoading}
       creating={createSessionMutation.isPending}
+      error={sessionsQuery.error}
+      onRetry={() => void sessionsQuery.refetch()}
       onSelect={(session) => setSelectedSessionId(session.id)}
       onNew={handleNewSession}
       onRename={setRenameSessionTarget}

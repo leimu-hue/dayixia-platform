@@ -91,6 +91,6 @@ class MessageServiceImplTest {
         service.appendUser(1L, 1L, "😀😀😀😀", null);
 
         verify(converter).toSessionLastMessageAndTitlePatch(eq(1L), any(LocalDateTime.class), eq("😀😀😀"));
-        assertThat(message).isNotNull();
+        verify(messageMapper).insert(message);
     }
 }

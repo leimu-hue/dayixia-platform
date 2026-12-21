@@ -141,12 +141,8 @@ public class RefreshTokenService {
             authTokenMapper.revokeActive(record.getId(), RevokeReason.EXPIRED);
             throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID);
         }
-        if (!record.isActive()) {
-            revokeFamilyQuietly(record.getFamilyId(), RevokeReason.REUSE);
-            throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID);
-        }
-        if (authTokenMapper.revokeActive(record.getId(), RevokeReason.ROTATE) == 0) {
-            // 并发续期只有一个请求能更新成功，落败方按重放处理，宁可误杀不可双活
+        // 并发续期只有一个请求能更新成功，落败方按重放处理，宁可误杀不可双活
+        if (!record.isActive() || authTokenMapper.revokeActive(record.getId(), RevokeReason.ROTATE) == 0) {
             revokeFamilyQuietly(record.getFamilyId(), RevokeReason.REUSE);
             throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID);
         }

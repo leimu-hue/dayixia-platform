@@ -171,9 +171,10 @@ public class SkillStagingService {
             ResourceDraft draft = beginPackageDraft();
             SkillSourceDownload download = fetchAndCommit(draft, output -> strategy.fetch(command, output));
             persistPackageId(batch, draft.resourceId());
-            SkillAnchorIndex index = scan(draft.resourceId(), download, source);
+            SkillSourcePayload resolvedSource = download.source();
+            SkillAnchorIndex index = scan(draft.resourceId(), download, resolvedSource);
             writeCandidates(batch, index);
-            markSelectable(batch, source, index, download.bytes());
+            markSelectable(batch, resolvedSource, index, download.bytes());
             log.info("Skill batch prepared batchId={} source={} candidates={}", batch.getBatchId(),
                     source.sourceType().code(), index.anchors().size());
             return get(batch.getBatchId(), 1, null, operator);

@@ -344,9 +344,7 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
             }
         }
         for (Map.Entry<Long, Set<Long>> entry : sessionsByVersion.entrySet()) {
-            if (result.containsKey(entry.getKey())) {
-                result.put(entry.getKey(), (long) entry.getValue().size());
-            }
+            result.put(entry.getKey(), (long) entry.getValue().size());
         }
         return result;
     }

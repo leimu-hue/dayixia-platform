@@ -12,7 +12,6 @@ interface AgentCapabilitiesEditorProps {
   onSkillsChange: (skills: AgentSkill[]) => void
   toolKeys: string[]
   onToolKeysChange: (toolKeys: string[]) => void
-  disabled?: boolean
 }
 
 type CapabilityScope = 'skills' | 'tools'
@@ -35,7 +34,6 @@ export default function AgentCapabilitiesEditor({
   onSkillsChange,
   toolKeys,
   onToolKeysChange,
-  disabled = false,
 }: AgentCapabilitiesEditorProps) {
   const [scope, setScope] = useState<CapabilityScope>(SCOPE.Skills)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -49,11 +47,11 @@ export default function AgentCapabilitiesEditor({
   const skillPane = (
     <>
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <Button size="small" disabled={disabled} onClick={() => setPickerOpen(true)}>
+        <Button size="small" onClick={() => setPickerOpen(true)}>
           选择技能
         </Button>
         {skills.length > 0 ? (
-          <Button size="small" type="text" disabled={disabled} onClick={() => onSkillsChange([])}>
+          <Button size="small" type="text" onClick={() => onSkillsChange([])}>
             清空
           </Button>
         ) : null}
@@ -68,7 +66,7 @@ export default function AgentCapabilitiesEditor({
               <Tag
                 key={skill.id}
                 color="geekblue"
-                closable={!disabled}
+                closable
                 onClose={() => onSkillsChange(skills.filter((item) => item.id !== skill.id))}
               >
                 {skill.name}

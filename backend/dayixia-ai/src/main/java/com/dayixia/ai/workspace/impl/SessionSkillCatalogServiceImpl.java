@@ -40,7 +40,6 @@ import java.util.regex.Pattern;
 public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
 
     private static final Pattern NAME_PATTERN = Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
-    private static final int MAX_INJECTION_COUNT = 10;
     private static final int MAX_RESOURCE_PATH_LENGTH = 255;
     private static final String PUBLISHED = "PUBLISHED";
 
@@ -86,23 +85,6 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
         String digest = safe(versionQuery.findVersionDigest(versionId));
         SkillUseMeta usage = new SkillUseMeta(skill.id(), skillName, versionId, revision, digest, normalizedPath);
         return new SkillResourceResult(content, usage);
-    }
-
-    @Override
-    @Transactional
-    public String renderForNames(Long sessionId, Collection<String> names, Collection<String> mountedNames) {
-        if (names == null || names.isEmpty()) {
-            return "";
-        }
-        Set<String> distinct = new LinkedHashSet<>(names);
-        if (distinct.size() > MAX_INJECTION_COUNT) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "names");
-        }
-        List<String> blocks = new ArrayList<>(distinct.size());
-        for (String name : distinct) {
-            blocks.add(loadForSession(sessionId, name, mountedNames).rendered());
-        }
-        return String.join("\n\n", blocks);
     }
 
     @Override

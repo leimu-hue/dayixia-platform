@@ -45,6 +45,8 @@ class SkillStagingQuotaTest {
         quota.release("batch-1");
         quota.reserve("batch-2", 10);
 
-        assertThat(quota.utilizedBytes()).isZero();
+        assertThatThrownBy(() -> quota.reserve("batch-3", 1))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.FILE_SIZE_EXCEEDED));
     }
 }

@@ -242,23 +242,10 @@ class SkillStagingCleanerTest {
     }
 
     @Test
-    void endedStatusesAreLimitedToTerminalOnes() {
+    void recoverPreparingBoundary_atOrBeforeNowIsExpired() {
         LocalDateTime now = LocalDateTime.now().withNano(0);
-        AiSkillImportBatch selectable = batch("aaa", SkillBatchStatus.SELECTABLE, now.minusHours(30), now);
-        when(batchMapper.selectPreparing()).thenReturn(List.of());
-        when(batchMapper.selectActive()).thenReturn(List.of());
-        when(batchMapper.selectEnded()).thenReturn(List.of(selectable));
-
-        assertThat(cleaner.cleanExpired()).isZero();
-        verify(batchMapper, never()).deleteByClaim(anyString(), anyString());
-        verify(resourceStore, never()).delete(any(), any());
-    }
-
-    @Test
-    void recoverPreparingBoundary_equalsNowIsExpired() {
-        LocalDateTime now = LocalDateTime.now().withNano(0).plusSeconds(5);
         AiSkillImportBatch boundary = batch("aaa", SkillBatchStatus.PREPARING, now, now);
-        boundary.setPrepareExpiresAt(LocalDateTime.now().withNano(0).minusSeconds(1));
+        boundary.setPrepareExpiresAt(now);
         when(batchMapper.selectPreparing()).thenReturn(List.of(boundary));
         when(batchMapper.selectActive()).thenReturn(List.of());
         when(batchMapper.selectEnded()).thenReturn(List.of());

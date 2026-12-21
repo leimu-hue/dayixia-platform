@@ -34,16 +34,6 @@ public interface SessionSkillCatalog {
                                                Collection<String> mountedNames);
 
     /**
-     * 按技能名列表逐个加载正文并以空行拼接。
-     *
-     * @param sessionId    会话 ID
-     * @param names        技能名称集合
-     * @param mountedNames 当前智能体挂载的技能名集合
-     * @return 拼接后的技能正文
-     */
-    String renderForNames(Long sessionId, Collection<String> names, Collection<String> mountedNames);
-
-    /**
      * 列出会话可用技能目录条目；已冻结技能优先使用冻结描述快照。
      *
      * @param sessionId    会话 ID

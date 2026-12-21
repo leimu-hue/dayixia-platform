@@ -1,4 +1,5 @@
 import { InitSource, InitStatus, type ProjectChannelOption } from '@/api/types/project'
+import { extensionOf, formatByteSize } from '@/components/common/shared/format'
 
 /**
  * 项目的展示口径：来源与导入状态文案、配额、名称限制、文件预览白名单与格式化辅助集中在这里，
@@ -106,13 +107,6 @@ export const FilePreviewKind = {
 
 export type FilePreviewKind = (typeof FilePreviewKind)[keyof typeof FilePreviewKind]
 
-/** 取小写扩展名；.env 这类点开头的文件没有扩展名 */
-export function extensionOf(path: string): string {
-  const name = path.slice(path.lastIndexOf('/') + 1)
-  const dot = name.lastIndexOf('.')
-  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
-}
-
 export function isImagePath(path: string): boolean {
   return IMAGE_PREVIEW_EXTENSIONS.has(extensionOf(path))
 }
@@ -127,10 +121,5 @@ export function resolveFilePreview(path: string): FilePreviewKind {
 
 /** 文件大小：B / KB / MB，保留一位小数并去掉 .0 */
 export function formatSize(bytes: number | null | undefined): string {
-  if (bytes === null || bytes === undefined) return ''
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`
-  }
-  return `${(bytes / 1024 / 1024).toFixed(1).replace(/\.0$/, '')} MB`
+  return formatByteSize(bytes, { trimTrailingZero: true })
 }

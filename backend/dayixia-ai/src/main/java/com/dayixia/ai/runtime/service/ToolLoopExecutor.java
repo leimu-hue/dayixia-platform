@@ -130,7 +130,7 @@ public class ToolLoopExecutor {
                         rawResult = ToolErrors.of(ErrorCode.AGENT_TOOL_UNKNOWN);
                     } else {
                         ToolContext toolContext = ToolContexts.of(sandbox, request.skillNames(),
-                                request.agentId(), request.sessionId(), recorder);
+                                request.sessionId(), recorder);
                         rawResult = callback.call(arguments, toolContext);
                     }
                 } catch (BusinessException e) {

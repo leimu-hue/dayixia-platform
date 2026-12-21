@@ -70,26 +70,29 @@ class AiModelServiceTest {
         Page<AiModel> page = new Page<>(1, 100);
         page.setRecords(List.of(model(10L, 1L, "MiMo-V2.5-Pro", "TEXT")));
         page.setTotal(1);
-        when(modelMapper.selectPageByCondition(any(), eq(1L), eq("Mi"), eq(EnabledStatus.ENABLED))).thenReturn(page);
+        when(modelMapper.selectPageByCondition(any(), eq(1L), eq("Mi"), eq(EnabledStatus.ENABLED), eq(Modality.TEXT)))
+                .thenReturn(page);
         when(channelMapper.selectNamesByIds(Set.of(1L))).thenReturn(List.of(channel(1L, "MiMo主通道")));
         ModelVO vo = vo(10L, true);
         when(modelConverter.toVO(any(AiModel.class), eq("MiMo主通道"))).thenReturn(vo);
 
-        PageResult<ModelVO> result = modelService.pageModels(new ModelPageQuery(1L, 0, 101, "Mi", 1));
+        PageResult<ModelVO> result = modelService.pageModels(new ModelPageQuery(1L, 0, 101, "Mi", 1, Modality.TEXT));
 
         assertThat(result.total()).isEqualTo(1);
         assertThat(result.page()).isEqualTo(1);
         assertThat(result.size()).isEqualTo(100);
         assertThat(result.list()).containsExactly(vo);
         ArgumentCaptor<IPage<AiModel>> pageCaptor = ArgumentCaptor.forClass(IPage.class);
-        verify(modelMapper).selectPageByCondition(pageCaptor.capture(), eq(1L), eq("Mi"), eq(EnabledStatus.ENABLED));
+        verify(modelMapper).selectPageByCondition(pageCaptor.capture(), eq(1L), eq("Mi"), eq(EnabledStatus.ENABLED),
+                eq(Modality.TEXT));
         assertThat(pageCaptor.getValue().getCurrent()).isEqualTo(1);
         assertThat(pageCaptor.getValue().getSize()).isEqualTo(100);
     }
 
     @Test
     void pageModels_emptyPageDoesNotQueryChannels() {
-        when(modelMapper.selectPageByCondition(any(), isNull(), isNull(), isNull())).thenReturn(new Page<>(1, 10));
+        when(modelMapper.selectPageByCondition(any(), isNull(), isNull(), isNull(), isNull()))
+                .thenReturn(new Page<>(1, 10));
 
         PageResult<ModelVO> result = modelService.pageModels(new ModelPageQuery(null, null, null, null, null));
 

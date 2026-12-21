@@ -80,12 +80,4 @@ public record LoginSession(String account, Cookie[] cookies, String csrfToken, S
         };
     }
 
-    /**
-     * 访问令牌明文。
-     *
-     * @return 访问令牌
-     */
-    public String token() {
-        return accessToken;
-    }
 }

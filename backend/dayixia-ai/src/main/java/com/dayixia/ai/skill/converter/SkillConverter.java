@@ -1,7 +1,6 @@
 package com.dayixia.ai.skill.converter;
 
 import com.dayixia.ai.skill.api.enums.SkillSourceType;
-import com.dayixia.ai.skill.api.model.SkillCatalogItemVO;
 import com.dayixia.ai.skill.api.model.SkillDetailVO;
 import com.dayixia.ai.skill.api.model.SkillFileVO;
 import com.dayixia.ai.skill.api.model.SkillVO;
@@ -59,14 +58,6 @@ public interface SkillConverter extends MappingSupport {
      * @return 资源出参
      */
     SkillFileVO toFileVO(AiSkillFile file);
-
-    /**
-     * 技能实体转目录条目。
-     *
-     * @param skill 技能实体
-     * @return 目录条目
-     */
-    SkillCatalogItemVO toCatalogItem(AiSkill skill);
 
     /**
      * 将导入包转换为尚未发布的技能实体。

@@ -11,6 +11,7 @@ import com.dayixia.common.GlobalExceptionHandler;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.annotation.CurrentUser;
 import com.dayixia.common.i18n.MessageHelper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,6 +48,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(MockitoExtension.class)
 class AdminSkillControllerTest {
 
+    private Locale originalLocale;
+
     private static final String BATCH_ID = "0123456789abcdef0123456789abcdef";
 
     @Mock
@@ -79,6 +82,7 @@ class AdminSkillControllerTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
+        originalLocale = Locale.getDefault();
         Locale.setDefault(Locale.ENGLISH);
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new AdminSkillController(skillService, versionService, importService, stagingService,
@@ -312,5 +316,10 @@ class AdminSkillControllerTest {
                                       NativeWebRequest request, WebDataBinderFactory factory) {
             return userId;
         }
+    }
+
+    @AfterEach
+    void restoreLocale() {
+        Locale.setDefault(originalLocale);
     }
 }

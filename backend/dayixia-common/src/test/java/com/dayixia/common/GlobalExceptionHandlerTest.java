@@ -1,6 +1,7 @@
 package com.dayixia.common;
 
 import com.dayixia.common.i18n.MessageHelper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -29,6 +30,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class GlobalExceptionHandlerTest {
 
+    private Locale originalLocale;
+
     private GlobalExceptionHandler handler;
     private MockMvc mockMvc;
 
@@ -37,6 +40,7 @@ class GlobalExceptionHandlerTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
+        originalLocale = Locale.getDefault();
         Locale.setDefault(Locale.ENGLISH);
         handler = new GlobalExceptionHandler(new MessageHelper(messageSource));
         mockMvc = MockMvcBuilders.standaloneSetup(new TestController())
@@ -74,5 +78,10 @@ class GlobalExceptionHandlerTest {
         String malformed(@RequestParam("count") int count) {
             return String.valueOf(count);
         }
+    }
+
+    @AfterEach
+    void restoreLocale() {
+        Locale.setDefault(originalLocale);
     }
 }

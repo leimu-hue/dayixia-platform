@@ -30,10 +30,6 @@ public final class ToolContexts {
      */
     private static final String MOUNTED_SKILLS = "agent.mountedSkills";
     /**
-     * 智能体 ID，仅用于日志。
-     */
-    private static final String AGENT_ID = "agent.id";
-    /**
      * 会话 ID，用于技能冻结。
      */
     private static final String SESSION_ID = "agent.sessionId";
@@ -50,11 +46,10 @@ public final class ToolContexts {
      *
      * @param sandbox       项目沙箱
      * @param mountedSkills 已挂载技能名
-     * @param agentId       智能体 ID
      * @return 工具上下文
      */
-    public static ToolContext of(Sandbox sandbox, Collection<String> mountedSkills, Long agentId) {
-        return of(sandbox, mountedSkills, agentId, null, new SkillUseRecorder());
+    public static ToolContext of(Sandbox sandbox, Collection<String> mountedSkills) {
+        return of(sandbox, mountedSkills, null, new SkillUseRecorder());
     }
 
     /**
@@ -62,18 +57,16 @@ public final class ToolContexts {
      *
      * @param sandbox       项目沙箱
      * @param mountedSkills 已挂载技能名
-     * @param agentId       智能体 ID
      * @param sessionId     会话 ID
      * @param recorder      单次工具调用的技能使用记录器
      * @return 工具上下文
      */
-    public static ToolContext of(Sandbox sandbox, Collection<String> mountedSkills, Long agentId,
+    public static ToolContext of(Sandbox sandbox, Collection<String> mountedSkills,
                                  Long sessionId, SkillUseRecorder recorder) {
         Set<String> skills = mountedSkills == null ? Set.of() : new LinkedHashSet<>(mountedSkills);
         Map<String, Object> values = new LinkedHashMap<>();
         values.put(SANDBOX, sandbox);
         values.put(MOUNTED_SKILLS, Set.copyOf(skills));
-        values.put(AGENT_ID, agentId == null ? 0L : agentId);
         if (sessionId != null) {
             values.put(SESSION_ID, sessionId);
         }

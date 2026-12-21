@@ -98,22 +98,6 @@ public final class Sandbox {
         return root.relativize(path).toString().replace('\\', '/');
     }
 
-    /**
-     * 判断路径是否在项目根内且不存在符号链接。
-     *
-     * @param path 待检查路径
-     * @return 安全时为 true
-     */
-    public boolean isSafe(Path path) {
-        try {
-            verifyNoSymlink(path);
-            verifyInRoot(path);
-            return true;
-        } catch (BusinessException e) {
-            return false;
-        }
-    }
-
     private void verifyNoSymlink(Path target) {
         Path normalizedTarget = target.normalize();
         if (!normalizedTarget.startsWith(sandboxRoot)) {

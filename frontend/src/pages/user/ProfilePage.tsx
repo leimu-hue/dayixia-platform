@@ -99,7 +99,7 @@ export default function ProfilePage() {
             placeholder="1–32 个字符"
             fieldProps={{ autoComplete: 'nickname' }}
             rules={[
-              { required: true, message: '请输入昵称' },
+              { required: true, whitespace: true, message: '请输入昵称' },
               { max: 32, message: '昵称不能超过 32 个字符' },
             ]}
           />

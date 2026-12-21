@@ -144,6 +144,10 @@ class UserAdminServiceTest {
 
         userAdminService.updateUserStatus(1L, 2L, EnabledStatus.ENABLED.code());
 
+        ArgumentCaptor<SysUser> captor = ArgumentCaptor.forClass(SysUser.class);
+        verify(userMapper).updateById(captor.capture());
+        assertThat(captor.getValue().getId()).isEqualTo(2L);
+        assertThat(captor.getValue().getStatus()).isEqualTo(EnabledStatus.ENABLED);
         verify(tokenRevocationService, never()).revokeUser(any(), any());
         verify(refreshTokenService, never()).revokeAllByUser(any(), any());
     }

@@ -127,7 +127,7 @@ public class ProjectFileServiceImpl implements ProjectFileService {
             } catch (CharacterCodingException e) {
                 throw new BusinessException(ErrorCode.PROJECT_FILE_UNSUPPORTED, e);
             }
-            return new TextPreview(sandbox.relativize(target), content, false);
+            return new TextPreview(sandbox.relativize(target), content);
         } catch (IOException e) {
             log.error("Failed to read project text file projectId={} path={}", projectId, path, e);
             throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);
@@ -182,10 +182,7 @@ public class ProjectFileServiceImpl implements ProjectFileService {
         try {
             return sandboxResolver.resolve(ownerUserId, projectId);
         } catch (BusinessException e) {
-            if (e.getErrorCode() == ErrorCode.AGENT_WORKSPACE_PATH_INVALID) {
-                throw new BusinessException(ErrorCode.PARAM_INVALID, "path");
-            }
-            throw e;
+            throw mapPathInvalid(e);
         }
     }
 
@@ -193,11 +190,14 @@ public class ProjectFileServiceImpl implements ProjectFileService {
         try {
             return sandbox.resolve(path);
         } catch (BusinessException e) {
-            if (e.getErrorCode() == ErrorCode.AGENT_WORKSPACE_PATH_INVALID) {
-                throw new BusinessException(ErrorCode.PARAM_INVALID, "path");
-            }
-            throw e;
+            throw mapPathInvalid(e);
         }
+    }
+
+    private static BusinessException mapPathInvalid(BusinessException e) {
+        return e.getErrorCode() == ErrorCode.AGENT_WORKSPACE_PATH_INVALID
+                ? new BusinessException(ErrorCode.PARAM_INVALID, "path")
+                : e;
     }
 
     private static String extensionOf(Path path) {

@@ -6,6 +6,7 @@ import com.dayixia.common.ErrorCode;
 import com.dayixia.common.GlobalExceptionHandler;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.common.i18n.MessageHelper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(MockitoExtension.class)
 class AdminAiChannelControllerTest {
 
+    private Locale originalLocale;
+
     @Mock
     private AiChannelService channelService;
 
@@ -44,6 +47,7 @@ class AdminAiChannelControllerTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
+        originalLocale = Locale.getDefault();
         Locale.setDefault(Locale.ENGLISH);
         mockMvc = MockMvcBuilders.standaloneSetup(new AdminAiChannelController(channelService))
                 .setControllerAdvice(new GlobalExceptionHandler(new MessageHelper(messageSource)))
@@ -205,5 +209,10 @@ class AdminAiChannelControllerTest {
                 "https://api.xiaomimimo.com/v1", "****3f9a", true,
                 Map.of("apiVersion", "2024-06-01"), 1, 0, 3,
                 "2026-12-06 10:00:00", "2026-12-06 10:00:00");
+    }
+
+    @AfterEach
+    void restoreLocale() {
+        Locale.setDefault(originalLocale);
     }
 }

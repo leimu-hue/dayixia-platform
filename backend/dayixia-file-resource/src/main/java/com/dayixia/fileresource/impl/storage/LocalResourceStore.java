@@ -74,9 +74,6 @@ public class LocalResourceStore implements ResourceStore {
         }
         ResourceMetadata actualMetadata = metadata == null ? ResourceMetadata.empty() : metadata;
         FileResource resource = transactionHelper.executeInTransaction(() -> register(location, actualMetadata));
-        if (resource == null) {
-            throw new BusinessException(ErrorCode.SYSTEM_BUSY);
-        }
         String storageKey = resource.getStorageKey();
         try {
             OutputStream output = backend(resource.getStoreType()).openWrite(storageKey);
@@ -253,9 +250,7 @@ public class LocalResourceStore implements ResourceStore {
         try {
             markDeleted(resourceId, reason);
         } catch (RuntimeException e) {
-            if (original != null) {
-                original.addSuppressed(e);
-            }
+            original.addSuppressed(e);
             log.warn("Failed to mark file resource for cleanup resourceId={}", resourceId, e);
         }
     }

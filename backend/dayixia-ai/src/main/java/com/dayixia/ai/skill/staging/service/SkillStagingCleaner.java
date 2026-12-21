@@ -34,12 +34,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class SkillStagingCleaner {
 
-    /**
-     * 可删除的终态。
-     */
-    private static final Set<SkillBatchStatus> ENDED = Set.of(SkillBatchStatus.EXPIRED,
-            SkillBatchStatus.ABANDONED, SkillBatchStatus.COMMITTED, SkillBatchStatus.FAILED);
-
     private final AiSkillImportBatchMapper batchMapper;
     private final AiSkillImportCandidateMapper candidateMapper;
     private final SkillStagingProperties properties;
@@ -121,9 +115,6 @@ public class SkillStagingCleaner {
         LocalDateTime cutoff = now.minus(properties.ttl());
         int deleted = 0;
         for (AiSkillImportBatch batch : batchMapper.selectEnded()) {
-            if (!ENDED.contains(batch.getStatus())) {
-                continue;
-            }
             ClaimGrant grant = claimTokenGranter.grant(ClaimDomain.SKILL_STAGING_CLEANUP);
             int claimed = batchMapper.claimCleanup(batch.getBatchId(), grant.token(), grant.leaseExpiresAt());
             if (claimed == 0) {

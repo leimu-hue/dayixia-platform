@@ -22,7 +22,7 @@ class Sha256Test {
 
     @Test
     void outputIsLowercaseHexOfFixedLength() {
-        assertThat(Sha256.hex("hello")).hasSize(64).isEqualTo(Sha256.hex("hello"));
+        assertThat(Sha256.hex("hello")).hasSize(64).matches("[0-9a-f]{64}");
     }
 
     @Test

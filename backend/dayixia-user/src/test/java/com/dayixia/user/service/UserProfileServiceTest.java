@@ -171,6 +171,7 @@ class UserProfileServiceTest {
         when(userMapper.selectById(1L)).thenReturn(user);
         when(passwordEncoder.matches(OLD_PASSWORD, HASH)).thenReturn(true);
         when(passwordEncoder.encode(NEW_PASSWORD)).thenReturn("$2a$10$newhash");
+        when(userMapper.updateById(any(SysUser.class))).thenReturn(1);
 
         userProfileService.changePassword(1L, new ChangePasswordRequest(OLD_PASSWORD, NEW_PASSWORD));
 
@@ -180,6 +181,23 @@ class UserProfileServiceTest {
         // 改密码后该用户此前签发的全部凭证失效（访问令牌走撤销登记，刷新令牌按用户作废）
         verify(tokenRevocationService).revokeUser(1L, 1L);
         verify(refreshTokenService).revokeAllByUser(1L, RevokeReason.PASSWORD_CHANGED);
+    }
+
+    @Test
+    void changePassword_updateMiss_throwsWithoutRevokingTokens() {
+        SysUser user = existingUser();
+        user.setPassword(HASH);
+        when(userMapper.selectById(1L)).thenReturn(user);
+        when(passwordEncoder.matches(OLD_PASSWORD, HASH)).thenReturn(true);
+        when(passwordEncoder.encode(NEW_PASSWORD)).thenReturn("$2a$10$newhash");
+        when(userMapper.updateById(any(SysUser.class))).thenReturn(0);
+
+        assertThatThrownBy(() -> userProfileService.changePassword(1L,
+                new ChangePasswordRequest(OLD_PASSWORD, NEW_PASSWORD)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.USER_NOT_FOUND));
+        verify(tokenRevocationService, never()).revokeUser(any(), any());
+        verify(refreshTokenService, never()).revokeAllByUser(any(), any());
     }
 
     @Test

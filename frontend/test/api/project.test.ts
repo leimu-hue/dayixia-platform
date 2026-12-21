@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/api/client', () => ({
-  request: vi.fn(async () => null),
-  IMPORT_TIMEOUT_MS: 180_000,
-}))
+vi.mock('@/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/client')>()
+  return { ...actual, request: vi.fn(async () => null) }
+})
 
-import { request } from '@/api/client'
+import { IMPORT_TIMEOUT_MS, request } from '@/api/client'
 import {
   CHAT_TIMEOUT_MS,
   createBlankProject,
@@ -81,7 +81,7 @@ describe('项目接口', () => {
           channelAccountId: 1,
         }),
       },
-      180_000,
+      IMPORT_TIMEOUT_MS,
     )
   })
 
@@ -98,7 +98,7 @@ describe('项目接口', () => {
     expect(mockedRequest).toHaveBeenCalledWith(
       '/projects/zip',
       expect.objectContaining({ method: 'POST' }),
-      180_000,
+      IMPORT_TIMEOUT_MS,
     )
     const body = mockedRequest.mock.calls[0]?.[1]?.body
     expect(body).toBeInstanceOf(FormData)

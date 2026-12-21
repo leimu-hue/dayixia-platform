@@ -1,6 +1,7 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
-import { Button, Spin, Tag } from 'antd'
+import { Alert, Button, Spin, Tag } from 'antd'
 import type { KeyboardEvent } from 'react'
+import { apiErrorMessage } from '@/api/errors'
 import { SessionStatus, type ProjectSession } from '@/api/types/project'
 import { cn } from '@/components/common/shared/cn'
 import { formatShortDate } from '@/components/common/shared/format'
@@ -16,6 +17,8 @@ interface SessionSidebarProps {
   selectedSessionId: number | null
   loading: boolean
   creating: boolean
+  error?: Error | null
+  onRetry?: () => void
   onSelect: (session: ProjectSession) => void
   onNew: () => void
   onRename: (session: ProjectSession) => void
@@ -105,6 +108,8 @@ export default function SessionSidebar({
   selectedSessionId,
   loading,
   creating,
+  error = null,
+  onRetry,
   onSelect,
   onNew,
   onRename,
@@ -133,7 +138,22 @@ export default function SessionSidebar({
             <Spin size="small" />
           </div>
         ) : null}
-        {!loading && sessions.length === 0 ? (
+        {!loading && error ? (
+          <Alert
+            type="error"
+            showIcon
+            title="会话列表加载失败"
+            description={apiErrorMessage(error)}
+            action={
+              onRetry ? (
+                <Button size="small" onClick={onRetry}>
+                  重试
+                </Button>
+              ) : null
+            }
+          />
+        ) : null}
+        {!loading && !error && sessions.length === 0 ? (
           <p className="m-0 px-2 py-4 text-center text-xs text-fg-tertiary">暂无会话</p>
         ) : null}
         {activeSessions.length > 0 ? (

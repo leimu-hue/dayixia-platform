@@ -109,7 +109,6 @@ class WorkspaceConverterTest {
     void patches_onlySetRequestedFields() {
         AiSession lastMessagePatch = converter.toSessionLastMessagePatch(1L, LocalDateTime.of(2026, 12, 19, 12, 8, 0));
         AiSession generatingPatch = converter.toSessionGeneratingPatch(false, "", null);
-        AiMessage messagePatch = converter.toStreamingContentPatch("next", 2);
 
         assertThat(lastMessagePatch.getId()).isEqualTo(1L);
         assertThat(lastMessagePatch.getGenerating()).isNull();
@@ -118,9 +117,6 @@ class WorkspaceConverterTest {
         assertThat(generatingPatch.getGeneratingToken()).isEmpty();
         assertThat(generatingPatch.getGeneratingSince()).isNull();
         assertThat(generatingPatch.getId()).isNull();
-        assertThat(messagePatch.getContent()).isEqualTo("next");
-        assertThat(messagePatch.getContentVersion()).isEqualTo(2);
-        assertThat(messagePatch.getStatus()).isNull();
     }
 
     @Test

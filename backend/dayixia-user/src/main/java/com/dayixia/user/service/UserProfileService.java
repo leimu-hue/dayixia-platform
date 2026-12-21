@@ -70,21 +70,14 @@ public class UserProfileService {
                 ? oldAvatarResourceId : requestedAvatarResourceId;
         if (requestedAvatarResourceId != null && requestedAvatarResourceId > 0) {
             String contentType;
-            try {
-                contentType = fileStorage.contentType(requestedAvatarResourceId);
-            } catch (BusinessException e) {
-                throw new BusinessException(ErrorCode.PARAM_INVALID, e, "avatarResourceId");
-            }
-            if (contentType == null || !contentType.startsWith("image/")) {
-                throw new BusinessException(ErrorCode.PARAM_INVALID, "avatarResourceId");
-            }
             boolean owned;
             try {
+                contentType = fileStorage.contentType(requestedAvatarResourceId);
                 owned = fileStorage.isAvatarOwnedBy(requestedAvatarResourceId, userId);
             } catch (BusinessException e) {
                 throw new BusinessException(ErrorCode.PARAM_INVALID, e, "avatarResourceId");
             }
-            if (!owned) {
+            if (contentType == null || !contentType.startsWith("image/") || !owned) {
                 throw new BusinessException(ErrorCode.PARAM_INVALID, "avatarResourceId");
             }
         }
@@ -121,7 +114,9 @@ public class UserProfileService {
         SysUser patch = new SysUser();
         patch.setId(userId);
         patch.setPassword(passwordEncoder.encode(request.newPassword()));
-        userMapper.updateById(patch);
+        if (userMapper.updateById(patch) == 0) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND, userId);
+        }
         // 改密码即失效该用户此前签发的全部凭证，需重新登录
         tokenRevocationService.revokeUser(userId, userId);
         refreshTokenService.revokeAllByUser(userId, RevokeReason.PASSWORD_CHANGED);

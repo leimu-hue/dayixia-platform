@@ -13,13 +13,14 @@ vi.mock('@/api/channel', () => ({
   updateChannelAccount: vi.fn(),
 }))
 
-import { fetchChannelAccounts, fetchChannelTypes } from '@/api/channel'
+import { fetchChannelAccounts, fetchChannelTypes, updateChannelAccountStatus } from '@/api/channel'
 import type { ChannelAccount, ChannelTypeDescriptor } from '@/api/types/channel'
 import { EnabledStatus } from '@/api/types/common'
 import ChannelConfigPage from '@/pages/admin/channel-config/ChannelConfigPage'
 
 const mockedFetchAccounts = vi.mocked(fetchChannelAccounts)
 const mockedFetchTypes = vi.mocked(fetchChannelTypes)
+const mockedUpdateStatus = vi.mocked(updateChannelAccountStatus)
 
 const descriptors: ChannelTypeDescriptor[] = [
   {
@@ -119,8 +120,7 @@ describe('ChannelConfigPage', () => {
   })
 
   it('停用有绑定的账号成功提示统一为渠道不可用', async () => {
-    const { updateChannelAccountStatus } = await import('@/api/channel')
-    vi.mocked(updateChannelAccountStatus).mockResolvedValue(null)
+    mockedUpdateStatus.mockResolvedValue(null)
     renderPage()
 
     const toggle = await screen.findByRole('switch')
@@ -131,5 +131,6 @@ describe('ChannelConfigPage', () => {
         screen.getByText('渠道账号已停用；绑定保留，运行时会提示「渠道不可用」'),
       ).toBeInTheDocument(),
     )
+    expect(mockedUpdateStatus).toHaveBeenCalledWith(2, EnabledStatus.Disabled)
   })
 })

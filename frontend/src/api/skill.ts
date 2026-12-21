@@ -119,11 +119,6 @@ export function resyncSkill(id: number): Promise<SkillResyncResult> {
   return request<SkillResyncResult>(`/admin/ai/skills/${id}/resync`, { method: 'POST' }, IMPORT_TIMEOUT_MS)
 }
 
-/** 预览技能文本资源（2.8）：路径必须属于该技能，单文件不超过 1 MB */
-export function fetchSkillResource(id: number, path: string): Promise<SkillResource> {
-  return request<SkillResource>(`/admin/ai/skills/${id}/files/${encodeResourcePath(path)}`)
-}
-
 /** 查询技能版本列表 */
 export function fetchSkillVersions(
   id: number,

@@ -4,6 +4,7 @@ import com.dayixia.common.i18n.MessageHelper;
 import com.dayixia.user.config.AuthProperties;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -21,6 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 跨站请求伪造防护过滤测试（对应令牌治理 T6 配套防护）。
  */
 class CsrfCookieFilterTest {
+
+    private Locale originalLocale;
 
     private static final String SECRET = "test-secret-key-with-at-least-32-characters!!";
     private static final String COOKIE_NAME = "XSRF-TOKEN";
@@ -51,6 +54,7 @@ class CsrfCookieFilterTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
+        originalLocale = Locale.getDefault();
         Locale.setDefault(Locale.ENGLISH);
         CsrfTokenCookie csrfTokenCookie =
                 new CsrfTokenCookie(new AuthProperties(SECRET, 900L, 2_592_000L, 5, false));
@@ -129,5 +133,10 @@ class CsrfCookieFilterTest {
         filter.doFilter(request("POST", "/api/auth/logout", "token-1", "token-1"), response, chain);
 
         assertThat(chainInvoked).isTrue();
+    }
+
+    @AfterEach
+    void restoreLocale() {
+        Locale.setDefault(originalLocale);
     }
 }

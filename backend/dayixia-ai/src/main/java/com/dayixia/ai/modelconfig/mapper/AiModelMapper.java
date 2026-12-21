@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.dayixia.ai.modelconfig.api.enums.Modality;
 import com.dayixia.ai.modelconfig.entity.AiModel;
 import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.enums.YesNo;
@@ -33,22 +34,26 @@ public interface AiModelMapper extends BaseMapper<AiModel> {
     }
 
     /**
-     * 按通道、关键字、状态分页查询，按排序值、ID 升序。
+     * 按通道、关键字、状态与输出模态分页查询，按排序值、ID 升序。
      *
-     * @param page      分页参数
-     * @param channelId 通道 ID，可为空
-     * @param keyword   模型标识或展示名前缀，可为空
-     * @param status    状态筛选，可为空
+     * @param page           分页参数
+     * @param channelId      通道 ID，可为空
+     * @param keyword        模型标识或展示名前缀，可为空
+     * @param status         状态筛选，可为空
+     * @param outputModality 输出模态筛选，可为空
      * @return 分页结果
      */
     default IPage<AiModel> selectPageByCondition(IPage<AiModel> page, Long channelId, String keyword,
-                                                 EnabledStatus status) {
+                                                 EnabledStatus status, Modality outputModality) {
         LambdaQueryWrapper<AiModel> wrapper = selectColumns();
         if (channelId != null) {
             wrapper.eq(AiModel::getChannelId, channelId);
         }
         if (status != null) {
             wrapper.eq(AiModel::getStatus, status);
+        }
+        if (outputModality != null) {
+            wrapper.like(AiModel::getOutputModalities, outputModality.name());
         }
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(condition -> condition

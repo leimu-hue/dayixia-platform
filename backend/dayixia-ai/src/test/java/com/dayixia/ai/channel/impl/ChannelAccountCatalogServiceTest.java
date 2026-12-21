@@ -4,7 +4,6 @@ import com.dayixia.ai.channel.api.enums.ChannelType;
 import com.dayixia.ai.channel.api.model.ChannelAccountAvailability;
 import com.dayixia.ai.channel.entity.AiChannelAccount;
 import com.dayixia.ai.channel.mapper.AiChannelAccountMapper;
-import com.dayixia.ai.channel.support.ChannelTypeCatalog;
 import com.dayixia.common.enums.EnabledStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,7 +28,7 @@ class ChannelAccountCatalogServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ChannelAccountCatalogService(accountMapper, new ChannelTypeCatalog());
+        service = new ChannelAccountCatalogService(accountMapper);
     }
 
     @Test
@@ -46,23 +45,11 @@ class ChannelAccountCatalogServiceTest {
     }
 
     @Test
-    void checkAvailableByTypeNormalizesInput() {
-        when(accountMapper.selectActiveByTypeAndKey(ChannelType.QQ, "bot-1"))
-                .thenReturn(account(2L, "QQ", "bot-1", EnabledStatus.DISABLED));
-
-        ChannelAccountAvailability availability = service.checkAvailable(" qq ", " bot-1 ");
-
-        assertThat(availability).isNotNull();
-        assertThat(availability.available()).isFalse();
-    }
-
-    @Test
     void checkAvailableReturnsNullWhenMissing() {
         when(accountMapper.selectActiveById(9L)).thenReturn(null);
 
         assertThat(service.checkAvailable(9L)).isNull();
         assertThat(service.checkAvailable(null)).isNull();
-        assertThat(service.checkAvailable(" ", "bot-1")).isNull();
     }
 
     @Test

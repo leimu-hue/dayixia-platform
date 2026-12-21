@@ -3,7 +3,6 @@ package com.dayixia.server.chat;
 import com.dayixia.ai.agent.api.AgentSpecProvider;
 import com.dayixia.ai.agent.api.model.AgentSpec;
 import com.dayixia.ai.runtime.api.ChatRoundRunner;
-import com.dayixia.ai.runtime.api.enums.ChatHistoryItemType;
 import com.dayixia.ai.runtime.api.enums.ChatStepType;
 import com.dayixia.ai.runtime.api.exception.ChatRoundExecutionException;
 import com.dayixia.ai.runtime.api.model.*;
@@ -30,7 +29,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -99,7 +97,7 @@ public class ProjectChatService {
         LocalDateTime acquiredAt = grant.grantedAt();
         String generatingToken = grant.token();
         boolean acquired = sessionService.tryAcquireGenerating(sessionId, generatingToken, acquiredAt,
-                chatProperties.staleAfter() == null ? Duration.ofMinutes(10) : chatProperties.staleAfter());
+                chatProperties.staleAfter());
         if (!acquired) {
             throw new BusinessException(ErrorCode.SESSION_GENERATING);
         }
@@ -284,7 +282,6 @@ public class ProjectChatService {
         messages.add(new MessageVO(
                 userMessage.getId(), "USER_INPUT", "", java.util.Map.of(), userMessage.getContent(), "SUCCESS",
                 "", List.of(), "", "", 0, 0, "", 0L, "", 0L, 0, false, userTime));
-        boolean finalAdded = false;
         List<ChatStep> steps = result.steps();
         for (int index = 0; index < steps.size(); index++) {
             ChatStep step = steps.get(index);
@@ -302,7 +299,6 @@ public class ProjectChatService {
                         null, "MODEL_OUTPUT", "", java.util.Map.of(), step.content(), "SUCCESS",
                         "", toolCalls, agent.name(), agent.modelName(), isFinal ? tokens : 0, 0, "",
                         0L, "", 0L, 0, false, now));
-                finalAdded = isFinal;
             } else if (step.type() == ChatStepType.TOOL_RESULT) {
                 String content = Utf8Truncation.truncate(step.content(), toolResultMaxBytes).content();
                 boolean truncated = step.content() != null
@@ -318,10 +314,6 @@ public class ProjectChatService {
                         meta == null || meta.revision() == null ? 0 : meta.revision(),
                         truncated, now));
             }
-        }
-        if (!finalAdded) {
-            // 兜底结果缺少最终输出时保持已落库步骤映射，不额外伪造模型输出
-            return List.copyOf(messages);
         }
         return List.copyOf(messages);
     }

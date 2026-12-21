@@ -15,7 +15,7 @@ interface ChatInputProps {
   session: ProjectSession | null
   project: Pick<ProjectDetail, 'initStatus'>
   generating: boolean
-  onSend: (content: string) => Promise<void>
+  onSend: (content: string) => Promise<boolean>
 }
 
 function composerPlaceholder(
@@ -54,8 +54,8 @@ export default function ChatInput({
       message.error('消息内容超过长度限制')
       return
     }
-    await onSend(content)
-    setDraft('')
+    const sent = await onSend(content)
+    if (sent) setDraft('')
   }
 
   return (

@@ -171,12 +171,14 @@ export default function ChatPanel({
     }
   }
 
-  const handleSend = async (content: string) => {
-    if (!session) return
+  const handleSend = async (content: string): Promise<boolean> => {
+    if (!session) return false
     try {
       await sendMutation.mutateAsync({ projectId, sessionId: session.id, content })
+      return true
     } catch {
-      // onError 已提示错误并失效消息缓存，这里吞掉拒绝避免输入组件重复处理
+      // onError 已提示错误并失效消息缓存，返回失败让输入组件保留草稿
+      return false
     }
   }
 

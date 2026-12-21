@@ -226,6 +226,8 @@ class ChannelAccountServiceTest {
     void updateWithEmptyCredentialForRequiredTypeIsRejected() {
         when(accountMapper.selectActiveById(2L))
                 .thenReturn(account(2L, "QQ", "bot-1", EnabledStatus.ENABLED));
+        when(credentialCodec.normalize(anyMap(), any(ChannelTypeDescriptor.class)))
+                .thenThrow(new BusinessException(ErrorCode.CHANNEL_CREDENTIAL_INVALID));
 
         assertThatThrownBy(() -> service.update(2L,
                 new ChannelAccountUpdateRequest(null, Map.of(), null, null)))

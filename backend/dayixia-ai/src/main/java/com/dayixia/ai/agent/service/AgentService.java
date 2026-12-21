@@ -452,9 +452,6 @@ public class AgentService {
             }
             distinct.add(skillId);
         }
-        if (distinct.isEmpty()) {
-            return Map.of();
-        }
         List<Long> ordered = List.copyOf(distinct);
         skillAvailabilityChecker.lockForReference(ordered);
         Map<Long, SkillAvailability> availability = skillAvailabilityChecker.checkByIds(ordered);

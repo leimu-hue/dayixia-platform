@@ -20,6 +20,7 @@ import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.common.i18n.MessageHelper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +43,8 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 class SkillBatchCommitServiceTest {
+
+    private Locale originalLocale;
 
     private static final String BATCH_ID = "0123456789abcdef0123456789abcdef";
     private static final long OPERATOR = 7L;
@@ -101,6 +104,7 @@ class SkillBatchCommitServiceTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
+        originalLocale = Locale.getDefault();
         Locale.setDefault(Locale.ENGLISH);
         commitService = new SkillBatchCommitService(stagingService, candidateMapper, packageReader, packageWriter,
                 new SkillImportProperties(null, null, null, null, null, null, null, null, null, null, null, null,
@@ -239,5 +243,10 @@ class SkillBatchCommitServiceTest {
         assertThat(result.items().get(0).status()).isEqualTo("UNCHANGED");
         assertThat(result.batchStatus()).isEqualTo("COMMITTED");
         verify(stagingService).markCommitResult(any(), eq(true), eq(OPERATOR));
+    }
+
+    @AfterEach
+    void restoreLocale() {
+        Locale.setDefault(originalLocale);
     }
 }

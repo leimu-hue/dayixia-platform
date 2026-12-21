@@ -17,7 +17,6 @@ import {
   commitSkillBatch,
   fetchResumableSkillBatches,
   fetchSkillBatch,
-  prepareSkillBatchRemote,
 } from '@/api/skill'
 import type { SkillBatch, SkillBatchSummary } from '@/api/types/skill'
 import { ApiError } from '@/api/client'
@@ -34,7 +33,7 @@ const summary: SkillBatchSummary = {
   sourceRef: '',
   scanRoot: '',
   candidateTotal: 2,
-  expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+  expiresAt: '2026-12-09T15:58:12+08:00',
   updateTime: '2026-12-09T13:58:12+08:00',
 }
 
@@ -87,7 +86,6 @@ function renderModal(props: Partial<ComponentProps<typeof SkillImportModal>> = {
 beforeEach(() => {
   vi.mocked(fetchResumableSkillBatches).mockResolvedValue({ batches: [] })
   vi.mocked(fetchSkillBatch).mockResolvedValue(batch)
-  vi.mocked(prepareSkillBatchRemote).mockResolvedValue(batch)
   vi.mocked(abandonSkillBatch).mockResolvedValue(null)
   vi.mocked(commitSkillBatch).mockResolvedValue({
     batchId: 'b1',

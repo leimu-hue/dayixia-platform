@@ -42,21 +42,6 @@ public class TransactionHelper {
     }
 
     /**
-     * 有实际事务时在提交后执行；无事务时立即执行。
-     */
-    public void executeAfterCommit(Runnable action) {
-        if (!hasActiveTransaction()) {
-            action.run();
-            return;
-        }
-        registerAfterCompletion(status -> {
-            if (status == TransactionSynchronization.STATUS_COMMITTED) {
-                action.run();
-            }
-        });
-    }
-
-    /**
      * 有实际事务时在回滚后执行；无事务时立即执行，供事务已结束后补偿调用。
      */
     public void executeAfterRollback(Runnable action) {

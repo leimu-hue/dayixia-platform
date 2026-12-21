@@ -143,7 +143,7 @@ describe('会话消息渲染', () => {
     expect(screen.getByText('原因：技能已停用')).toBeInTheDocument()
   })
 
-  it('未知通知类型与原因按普通文本展示', () => {
+  it('未知失效原因按原文展示', () => {
     renderMessage({
       ...baseMessage,
       type: MessageType.PlatformNotice,

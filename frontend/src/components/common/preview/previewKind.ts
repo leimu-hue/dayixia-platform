@@ -1,3 +1,5 @@
+import { extensionOf } from '@/components/common/shared/format'
+
 /**
  * 文本预览的判定口径：按扩展名决定「Markdown 渲染 / 语法高亮 / 等宽纯文本」。
  *
@@ -94,13 +96,6 @@ type LangToken = keyof typeof LANG_BY_TOKEN
 
 function lookupLang(token: string): PrismLanguage | undefined {
   return Object.hasOwn(LANG_BY_TOKEN, token) ? LANG_BY_TOKEN[token as LangToken] : undefined
-}
-
-/** 取小写扩展名；`.env` 这类点开头的文件没有扩展名，返回空串由上层兜底成纯文本 */
-function extensionOf(path: string): string {
-  const name = path.slice(path.lastIndexOf('/') + 1)
-  const dot = name.lastIndexOf('.')
-  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }
 
 /** 按路径判定预览方式 */

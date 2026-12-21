@@ -1,5 +1,6 @@
 package com.dayixia.ai.modelconfig.web;
 
+import com.dayixia.ai.modelconfig.api.enums.Modality;
 import com.dayixia.ai.modelconfig.api.model.*;
 import com.dayixia.ai.modelconfig.service.AiModelService;
 import com.dayixia.common.PageResult;
@@ -21,15 +22,17 @@ public class AdminAiModelController {
     private final AiModelService modelService;
 
     /**
-     * 分页查询模型，支持通道、关键字与状态筛选。
+     * 分页查询模型，支持通道、关键字、状态与输出模态筛选。
      */
     @GetMapping
     public Result<PageResult<ModelVO>> page(@RequestParam(defaultValue = "1") int page,
                                             @RequestParam(defaultValue = "10") int size,
                                             @RequestParam(required = false) Long channelId,
                                             @RequestParam(required = false) String keyword,
-                                            @RequestParam(required = false) Integer status) {
-        return Result.ok(modelService.pageModels(new ModelPageQuery(channelId, page, size, keyword, status)));
+                                            @RequestParam(required = false) Integer status,
+                                            @RequestParam(required = false) Modality outputModality) {
+        return Result.ok(modelService.pageModels(new ModelPageQuery(channelId, page, size, keyword, status,
+                outputModality)));
     }
 
     /**

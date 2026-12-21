@@ -43,18 +43,6 @@ public class LockedTransactionTemplate {
         return action.get();
     }
 
-    public void executeInCurrentTransactionWithoutResult(String lockKey, Duration waitTimeout, Runnable action) {
-        LockHandle handle = acquire(lockKey, waitTimeout);
-        if (!hasActiveTransaction()) {
-            try (handle) {
-                action.run();
-            }
-            return;
-        }
-        transactionHelper.executeAfterCompletion(handle::close);
-        action.run();
-    }
-
     private boolean hasActiveTransaction() {
         return TransactionSynchronizationManager.isSynchronizationActive()
                 && TransactionSynchronizationManager.isActualTransactionActive();

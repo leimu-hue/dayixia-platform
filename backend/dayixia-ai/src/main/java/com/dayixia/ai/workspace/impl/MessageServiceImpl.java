@@ -1,7 +1,6 @@
 package com.dayixia.ai.workspace.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.dayixia.ai.agent.api.model.AgentSpec;
 import com.dayixia.ai.runtime.api.model.ChatStep;
 import com.dayixia.ai.runtime.api.model.ChatToolCall;
@@ -217,38 +216,6 @@ public class MessageServiceImpl implements MessageService {
     }
 
     @Override
-    public boolean updateStreamingContent(Long messageId, long expectedVersion, String content) {
-        if (messageId == null || expectedVersion < 0) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "contentVersion");
-        }
-        long nextVersion = expectedVersion + 1;
-        AiMessage patch = converter.toStreamingContentPatch(content == null ? "" : content, (int) nextVersion);
-        int updated = messageMapper.update(patch, new LambdaUpdateWrapper<AiMessage>()
-                .eq(AiMessage::getId, messageId)
-                .eq(AiMessage::getMessageType, MessageType.MODEL_OUTPUT)
-                .eq(AiMessage::getStatus, MessageStatus.STREAMING)
-                .eq(AiMessage::getContentVersion, (int) expectedVersion));
-        return updated == 1;
-    }
-
-    @Override
-    public void finishStreamingMessage(Long messageId, String content, MessageStatus terminalStatus) {
-        if (messageId == null || (terminalStatus != MessageStatus.SUCCESS && terminalStatus != MessageStatus.FAILED)) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "terminalStatus");
-        }
-        AiMessage existing = messageMapper.selectById(messageId);
-        if (existing == null || existing.getMessageType() != MessageType.MODEL_OUTPUT
-                || existing.getStatus() != MessageStatus.STREAMING) {
-            return;
-        }
-        AiMessage patch = converter.toMessageFinishPatch(content, terminalStatus);
-        messageMapper.update(patch, new LambdaUpdateWrapper<AiMessage>()
-                .eq(AiMessage::getId, messageId)
-                .eq(AiMessage::getMessageType, MessageType.MODEL_OUTPUT)
-                .eq(AiMessage::getStatus, MessageStatus.STREAMING));
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public ChatHistoryWindow loadModelContext(Long sessionId, Long beforeMessageId, int maxTurns, int maxTokens,
                                               int toolResultMaxBytes, Collection<String> mountedSkillNames) {
@@ -409,53 +376,6 @@ public class MessageServiceImpl implements MessageService {
         int chars = content.codePointCount(0, content.length());
         int divisor = charsPerToken <= 0 ? 2 : charsPerToken;
         return (chars + divisor - 1) / divisor;
-    }
-
-    @Override
-    @Transactional
-    public AiContextSnapshot appendContextSnapshot(Long sessionId, Long userId, Long coveredThroughMessageId,
-                                                   String summary, Long modelId, String modelName) {
-        AiSession session = sessionId == null ? null : sessionMapper.selectById(sessionId);
-        if (session == null) {
-            throw new BusinessException(ErrorCode.SESSION_NOT_FOUND);
-        }
-        if (coveredThroughMessageId == null || coveredThroughMessageId <= 0) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "coveredThroughMessageId");
-        }
-        AiMessage boundary = messageMapper.selectById(coveredThroughMessageId);
-        if (boundary == null || !sessionId.equals(boundary.getSessionId())) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "coveredThroughMessageId");
-        }
-        AiMessage nextMessage = messageMapper.selectOne(new LambdaQueryWrapper<AiMessage>()
-                .eq(AiMessage::getSessionId, sessionId)
-                .gt(AiMessage::getId, coveredThroughMessageId)
-                .orderByAsc(AiMessage::getId)
-                .last("LIMIT 1"));
-        if (nextMessage != null && (nextMessage.getMessageType() == MessageType.MODEL_OUTPUT
-                || nextMessage.getMessageType() == MessageType.TOOL_RESULT)) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "coveredThroughMessageId");
-        }
-        String summaryText = summary == null ? "" : summary;
-        int charsPerToken = chatProperties.history().charsPerToken() == null
-                ? 2 : chatProperties.history().charsPerToken();
-        int maxTokens = chatProperties.history().maxTokens() == null
-                ? Integer.MAX_VALUE : chatProperties.history().maxTokens();
-        if (estimateTokens(summaryText, charsPerToken) > maxTokens) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "summary");
-        }
-        AiContextSnapshot latest = snapshotMapper.selectOne(new LambdaQueryWrapper<AiContextSnapshot>()
-                .eq(AiContextSnapshot::getSessionId, sessionId)
-                .orderByDesc(AiContextSnapshot::getVersionNo)
-                .last("LIMIT 1"));
-        int nextVersion = latest == null || latest.getVersionNo() == null ? 1 : latest.getVersionNo() + 1;
-        AiContextSnapshot snapshot = converter.newContextSnapshot(sessionId, nextVersion, coveredThroughMessageId,
-                summaryText, modelId == null ? 0L : modelId, modelName == null ? "" : modelName);
-        snapshotMapper.insert(snapshot);
-        AiSession patch = converter.toSessionActiveSnapshotPatch(sessionId, snapshot.getId());
-        if (sessionMapper.updateById(patch) == 0) {
-            throw new BusinessException(ErrorCode.SESSION_NOT_FOUND);
-        }
-        return snapshot;
     }
 
     @Override

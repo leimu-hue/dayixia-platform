@@ -55,8 +55,8 @@ class FileResourceCleanupIT extends IntegrationTestBase {
     void cleanOneRound_removesSavedResourceAndRecordsSuccess() throws Exception {
         Long resourceId = resourceStore.save(new ResourceLocation("test/resource"),
                 new ByteArrayInputStream(new byte[]{1}), new ResourceMetadata("", 1L));
-        try (InputStream ignored = resourceStore.openRead(resourceId)) {
-            assertThat(ignored).isNotNull();
+        try (InputStream input = resourceStore.openRead(resourceId)) {
+            assertThat(input.read()).isEqualTo(1);
         }
         resourceStore.delete(resourceId, CleanupReason.OTHER);
 

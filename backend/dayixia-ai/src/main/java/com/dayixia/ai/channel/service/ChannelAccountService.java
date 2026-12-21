@@ -314,12 +314,6 @@ public class ChannelAccountService {
     }
 
     private String applyCredential(Map<String, String> credential, ChannelTypeDescriptor descriptor) {
-        if (credential.isEmpty()) {
-            if (descriptor.credentialRequired()) {
-                throw new BusinessException(ErrorCode.CHANNEL_CREDENTIAL_INVALID);
-            }
-            return "";
-        }
         return encryptCredential(credentialCodec.normalize(credential, descriptor));
     }
 

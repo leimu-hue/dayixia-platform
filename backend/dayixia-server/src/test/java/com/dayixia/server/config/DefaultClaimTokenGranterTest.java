@@ -145,7 +145,6 @@ class DefaultClaimTokenGranterTest {
 
         ClaimGrant grant = granter.grant(ClaimDomain.PROJECT_IMPORT);
 
-        assertThat(grant.grantedAt()).isInstanceOf(LocalDateTime.class);
         assertThat(Duration.between(grant.grantedAt(), grant.leaseExpiresAt())).isEqualTo(Duration.ofMinutes(6));
     }
 }

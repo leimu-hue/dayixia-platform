@@ -27,8 +27,4 @@ class MybatisPlusConfigTest {
                         pagination -> assertThat(pagination.getDbType()).isEqualTo(dialect.getPaginationDbType()));
     }
 
-    @Test
-    void keepsLikeEscapeInterceptor() {
-        assertThat(new MybatisPlusConfig().likeEscapeInterceptor()).isNotNull();
-    }
 }

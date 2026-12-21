@@ -96,6 +96,8 @@ export interface ModelPageQuery {
   /** 模型标识或展示名前缀 */
   keyword?: string
   status?: EnabledStatus
+  /** 输出模态筛选 */
+  outputModality?: Modality
 }
 
 /** 模型分页返回（API 文档 2.6） */

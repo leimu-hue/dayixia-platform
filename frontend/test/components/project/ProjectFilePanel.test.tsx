@@ -84,7 +84,6 @@ describe('ProjectFilePanel', () => {
     mockedFetchText.mockResolvedValue({
       path: 'src/main.ts',
       content: 'console.log("ok")',
-      truncated: false,
     })
     renderPanel()
 
@@ -112,6 +111,8 @@ describe('ProjectFilePanel', () => {
 
     expect(await screen.findByText('文件超过预览大小上限')).toBeInTheDocument()
     expect(screen.getByText('文本预览失败')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }))
+    await waitFor(() => expect(mockedFetchText).toHaveBeenCalledTimes(2))
   })
 
   it('图片走原始文件地址，加载失败时提示；不支持的类型不请求预览', async () => {
@@ -132,6 +133,19 @@ describe('ProjectFilePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /archive\.zip/ }))
     expect(screen.getByText('文件不支持预览（42244）')).toBeInTheDocument()
     expect(mockedFetchText).not.toHaveBeenCalled()
+  })
+
+  it('切换图片后重置加载失败状态', async () => {
+    mockedFetchFiles.mockResolvedValue([file('broken.png', 100), file('ok.png', 200)])
+    renderPanel()
+
+    fireEvent.click(await screen.findByRole('button', { name: /broken\.png/ }))
+    const brokenImage = screen.getByRole('img', { name: 'broken.png' })
+    fireEvent.error(brokenImage)
+    expect(screen.getByText('图片加载失败')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /ok\.png/ }))
+    expect(await screen.findByRole('img', { name: 'ok.png' })).toHaveAttribute('src', '/raw/1/ok.png')
   })
 
   it('刷新按钮失效文件缓存并提示', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { extensionOf } from '@/components/common/shared/format'
 import {
   defaultProjectChannelId,
-  extensionOf,
   FilePreviewKind,
   formatSize,
   githubRepoName,

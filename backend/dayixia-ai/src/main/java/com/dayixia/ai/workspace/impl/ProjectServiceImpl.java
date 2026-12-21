@@ -21,7 +21,6 @@ import com.dayixia.ai.workspace.converter.WorkspaceConverter;
 import com.dayixia.ai.workspace.entity.AiProject;
 import com.dayixia.ai.workspace.entity.AiSession;
 import com.dayixia.ai.workspace.entity.AiWorkspace;
-import com.dayixia.ai.workspace.mapper.AiMessageMapper;
 import com.dayixia.ai.workspace.mapper.AiProjectMapper;
 import com.dayixia.ai.workspace.mapper.AiSessionMapper;
 import com.dayixia.ai.workspace.mapper.AiWorkspaceMapper;
@@ -78,7 +77,6 @@ public class ProjectServiceImpl implements ProjectService {
     private final AiProjectMapper projectMapper;
     private final AiWorkspaceMapper workspaceMapper;
     private final AiSessionMapper sessionMapper;
-    private final AiMessageMapper messageMapper;
     private final WorkspaceService workspaceService;
     private final ChannelAccessPolicy channelAccessPolicy;
     private final ProjectProperties properties;
@@ -487,7 +485,7 @@ public class ProjectServiceImpl implements ProjectService {
         LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         List<AiProject> interrupted = projectMapper.selectRecoverableImports(now);
         for (AiProject project : interrupted) {
-            projectImportService.recover(project.getId());
+            projectImportService.submit(project.getId());
         }
         log.info("Recovered interrupted project imports count={}", interrupted.size());
     }

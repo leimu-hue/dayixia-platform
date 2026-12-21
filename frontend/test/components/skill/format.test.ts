@@ -4,8 +4,6 @@ import {
   formatMetadataValue,
   formatSkillSize,
   isRemoteSkill,
-  lastPathSegment,
-  parentPath,
   shortenSourceUrl,
 } from '@/components/skill/format'
 
@@ -44,19 +42,6 @@ describe('shortenSourceUrl', () => {
 
   it('空地址展示为占位符', () => {
     expect(shortenSourceUrl('')).toBe('—')
-  })
-})
-
-describe('路径工具', () => {
-  it('取最后一段作为文件名', () => {
-    expect(lastPathSegment('references/table-patterns.md')).toBe('table-patterns.md')
-    expect(lastPathSegment('SKILL.md')).toBe('SKILL.md')
-  })
-
-  it('取目录部分，根目录返回空串', () => {
-    expect(parentPath('references/table-patterns.md')).toBe('references')
-    expect(parentPath('assets/a/b.md')).toBe('assets/a')
-    expect(parentPath('SKILL.md')).toBe('')
   })
 })
 

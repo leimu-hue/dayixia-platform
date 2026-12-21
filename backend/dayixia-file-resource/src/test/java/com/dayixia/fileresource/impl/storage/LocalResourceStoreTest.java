@@ -179,7 +179,7 @@ class LocalResourceStoreTest {
     }
 
     @Test
-    void begin_pathTraversalLocation_isRejectedBeforeDatabaseAccess() {
+    void resourceLocation_pathTraversalIsRejected() {
         assertThatThrownBy(() -> new ResourceLocation("../outside"))
                 .isInstanceOf(IllegalArgumentException.class);
     }

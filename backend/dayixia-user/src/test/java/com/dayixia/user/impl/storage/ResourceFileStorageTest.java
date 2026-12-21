@@ -115,5 +115,6 @@ class ResourceFileStorageTest {
         fileStorage.requestDeleteAvatar(0L);
 
         verify(resourceStore).delete(RESOURCE_ID, CleanupReason.USER_AVATAR);
+        verify(resourceStore, never()).delete(eq(0L), any());
     }
 }

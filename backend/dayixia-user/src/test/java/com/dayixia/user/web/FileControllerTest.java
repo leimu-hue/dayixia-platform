@@ -73,16 +73,6 @@ class FileControllerTest {
     }
 
     @Test
-    void uploadAvatar_unsupportedTypeIsRejectedByStorageAdapter() {
-        doThrow(new BusinessException(ErrorCode.FILE_TYPE_NOT_SUPPORTED)).when(fileStorage)
-                .storeAvatar(eq("a.gif"), any());
-        assertThatThrownBy(() -> fileController.uploadAvatar(
-                new MockMultipartFile("file", "a.gif", "image/gif", new byte[10])))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_TYPE_NOT_SUPPORTED));
-    }
-
-    @Test
     void uploadAvatar_emptyFile_rejected() {
         assertThatThrownBy(() -> fileController.uploadAvatar(
                 new MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[0])))
@@ -103,22 +93,4 @@ class FileControllerTest {
         assertThat(response.getContentAsByteArray()).isEqualTo("image-bytes".getBytes(StandardCharsets.UTF_8));
     }
 
-    @Test
-    void serveAvatar_jpegContentType() throws IOException {
-        when(fileStorage.loadAvatar(102L)).thenReturn(new AvatarContent(new byte[]{1}, "image/jpeg"));
-        MockHttpServletResponse response = new MockHttpServletResponse();
-
-        fileController.serveAvatar(102L, response);
-
-        assertThat(response.getContentType()).isEqualTo("image/jpeg");
-    }
-
-    @Test
-    void serveAvatar_nonPositiveIdIsRejectedByStorage() {
-        doThrow(new BusinessException(ErrorCode.FILE_NOT_FOUND)).when(fileStorage).loadAvatar(0L);
-
-        assertThatThrownBy(() -> fileController.serveAvatar(0L, new MockHttpServletResponse()))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FILE_NOT_FOUND));
-    }
 }

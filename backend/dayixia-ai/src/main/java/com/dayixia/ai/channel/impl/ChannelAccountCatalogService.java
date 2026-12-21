@@ -1,11 +1,9 @@
 package com.dayixia.ai.channel.impl;
 
 import com.dayixia.ai.channel.api.ChannelAccountCatalog;
-import com.dayixia.ai.channel.api.enums.ChannelType;
 import com.dayixia.ai.channel.api.model.ChannelAccountAvailability;
 import com.dayixia.ai.channel.entity.AiChannelAccount;
 import com.dayixia.ai.channel.mapper.AiChannelAccountMapper;
-import com.dayixia.ai.channel.support.ChannelTypeCatalog;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -17,7 +15,6 @@ import org.springframework.stereotype.Service;
 public class ChannelAccountCatalogService implements ChannelAccountCatalog {
 
     private final AiChannelAccountMapper accountMapper;
-    private final ChannelTypeCatalog typeCatalog;
 
     @Override
     public ChannelAccountAvailability checkAvailable(Long id) {
@@ -25,17 +22,6 @@ public class ChannelAccountCatalogService implements ChannelAccountCatalog {
             return null;
         }
         return toAvailability(accountMapper.selectActiveById(id));
-    }
-
-    @Override
-    public ChannelAccountAvailability checkAvailable(String channelType, String accountKey) {
-        String normalizedType = typeCatalog.normalize(channelType);
-        String normalizedKey = accountKey == null ? "" : accountKey.trim();
-        ChannelType type = ChannelType.ofCode(normalizedType);
-        if (type == null || normalizedKey.isEmpty()) {
-            return null;
-        }
-        return toAvailability(accountMapper.selectActiveByTypeAndKey(type, normalizedKey));
     }
 
     @Override

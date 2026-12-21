@@ -162,11 +162,15 @@ class ModelConnectivityTesterTest {
 
     @Test
     void detailIsTruncatedTo200Characters() {
-        String baseUrl = startServer(500, "x".repeat(500));
+        String baseUrl = startServer(500, "{\"error\":\"" + "x".repeat(500) + "\"}");
 
         ModelTestResultVO result = tester.test(model("TEXT"), channel(baseUrl));
 
-        assertThat(result.detail()).hasSizeLessThanOrEqualTo(200);
+        assertThat(result.detail())
+                .startsWith("HTTP 500")
+                .hasSize(192)
+                .contains("x".repeat(160))
+                .doesNotContain("x".repeat(161));
     }
 
     @Test

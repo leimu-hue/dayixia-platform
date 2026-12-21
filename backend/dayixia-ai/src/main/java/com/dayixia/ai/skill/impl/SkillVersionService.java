@@ -349,7 +349,6 @@ public class SkillVersionService implements SkillVersionQuery {
             if (pinned.contains(candidate.getId())) {
                 continue;
             }
-            candidate.setDeleted(1);
             // 版本回收是系统动作，操作人固定记 0，刻意绕开自动填充
             if (versionMapper.update(null, Wrappers.<AiSkillVersion>lambdaUpdate()
                     .eq(AiSkillVersion::getId, candidate.getId())

@@ -10,6 +10,7 @@ import com.dayixia.user.api.model.UserProfileVO;
 import com.dayixia.user.impl.security.request.TokenCookieWriter;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +37,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(MockitoExtension.class)
 class AuthControllerTest {
 
+    private Locale originalLocale;
+
     private static final String CLIENT_IP = "127.0.0.1";
 
     @Mock
@@ -55,6 +58,7 @@ class AuthControllerTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
+        originalLocale = Locale.getDefault();
         Locale.setDefault(Locale.ENGLISH);
         mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, tokenCookieWriter))
                 .setControllerAdvice(new GlobalExceptionHandler(new MessageHelper(messageSource)))
@@ -170,5 +174,10 @@ class AuthControllerTest {
 
         verify(authService).logout("refresh-1");
         verify(tokenCookieWriter).clearPair(any(), any(HttpServletResponse.class));
+    }
+
+    @AfterEach
+    void restoreLocale() {
+        Locale.setDefault(originalLocale);
     }
 }

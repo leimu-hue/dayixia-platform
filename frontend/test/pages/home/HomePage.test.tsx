@@ -41,7 +41,8 @@ function LocationProbe() {
   const state = location.state as { initialPrompt?: string } | null
   return (
     <div data-testid="location">
-      {location.pathname}::{state?.initialPrompt ?? ''}
+      {location.pathname}
+      {location.search}::{state?.initialPrompt ?? ''}
     </div>
   )
 }
@@ -149,7 +150,7 @@ describe('HomePage', () => {
     fireEvent.change(screen.getByLabelText('创作输入'), { target: { value: '   ' } })
     expect(sendButton).toBeDisabled()
     fireEvent.keyDown(screen.getByLabelText('创作输入'), { key: 'Enter' })
-    await waitFor(() => expect(mockedCreateBlankProject).not.toHaveBeenCalled())
+    expect(mockedCreateBlankProject).not.toHaveBeenCalled()
   })
 
   it('可用渠道加载失败时提示错误且保留输入，不发起创建', async () => {
@@ -181,7 +182,7 @@ describe('HomePage', () => {
     fireEvent.change(screen.getByLabelText('创作输入'), { target: { value: '做一个记账工具' } })
     fireEvent.click(screen.getByRole('button', { name: '发送' }))
 
-    expect(await screen.findByTestId('location')).toHaveTextContent('/login')
+    expect(await screen.findByTestId('location')).toHaveTextContent('/login?redirect=%2F')
     expect(mockedCreateBlankProject).not.toHaveBeenCalled()
     expect(mockedFetchProjectChannels).not.toHaveBeenCalled()
   })

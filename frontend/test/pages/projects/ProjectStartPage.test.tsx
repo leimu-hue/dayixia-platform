@@ -148,13 +148,16 @@ describe('ProjectStartPage', () => {
     expect(mockedCreateBlankProject).toHaveBeenCalledTimes(20)
   })
 
-  it('缺少或非法渠道参数时直接进入错误态且不请求接口', async () => {
-    renderStart('/projects/start')
+  it.each(['/projects/start', '/projects/start?channelAccountId=abc', '/projects/start?channelAccountId=0'])(
+    '缺少或非法渠道参数时直接进入错误态且不请求接口：%s',
+    async (entry) => {
+      renderStart(entry)
 
-    expect(await screen.findByText('缺少有效的渠道账号参数')).toBeInTheDocument()
-    expect(mockedFetchProjectChannels).not.toHaveBeenCalled()
-    expect(mockedCreateBlankProject).not.toHaveBeenCalled()
-  })
+      expect(await screen.findByText('缺少有效的渠道账号参数')).toBeInTheDocument()
+      expect(mockedFetchProjectChannels).not.toHaveBeenCalled()
+      expect(mockedCreateBlankProject).not.toHaveBeenCalled()
+    },
+  )
 
   it('渠道不在当前身份可用列表时提示渠道不可用', async () => {
     mockedFetchProjectChannels.mockResolvedValue([platformChannel])

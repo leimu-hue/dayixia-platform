@@ -258,9 +258,6 @@ export default function SkillImportModal({
     try {
       const detail = await fetchSkillBatch(batch.batchId, nextPage, CANDIDATE_PAGE_SIZE)
       setBatch(detail)
-      setSelected((prev) =>
-        Array.from(new Set([...prev, ...defaultSelection(detail, targetSkillName)])),
-      )
     } catch (caught) {
       handleBatchError(caught)
     } finally {

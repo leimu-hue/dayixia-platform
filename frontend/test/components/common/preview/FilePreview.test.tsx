@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import FilePreview from '@/components/common/preview/FilePreview'
 
@@ -26,10 +26,20 @@ pnpm install
 \`\`\`
 `
 
+const originalScrollIntoView = Element.prototype.scrollIntoView
+
 describe('FilePreview', () => {
   // jsdom 没有实现滚动，锚点用例只关心是否把目标元素交给 scrollIntoView
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn()
+  })
+
+  afterAll(() => {
+    if (originalScrollIntoView) {
+      Element.prototype.scrollIntoView = originalScrollIntoView
+    } else {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
   })
 
   it('把 Markdown 正文渲染成标题、表格与代码块，而不是源码', async () => {

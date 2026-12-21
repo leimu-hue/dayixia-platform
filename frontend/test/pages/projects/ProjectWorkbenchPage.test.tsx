@@ -36,7 +36,6 @@ import {
   fetchProjectFiles,
   fetchSessions,
   fetchTextPreview,
-  projectRawFileUrl,
   renameSession,
   retryProjectInit,
   sendMessage,
@@ -68,7 +67,6 @@ const mockedDeleteProject = vi.mocked(deleteProject)
 const mockedRetryProjectInit = vi.mocked(retryProjectInit)
 const mockedFetchProjectFiles = vi.mocked(fetchProjectFiles)
 const mockedFetchTextPreview = vi.mocked(fetchTextPreview)
-const mockedProjectRawFileUrl = vi.mocked(projectRawFileUrl)
 
 const readyProject: ProjectDetail = {
   id: 1,
@@ -192,11 +190,7 @@ describe('ProjectWorkbenchPage', () => {
     mockedFetchTextPreview.mockResolvedValue({
       path: 'README.md',
       content: '# 渠道接入说明',
-      truncated: false,
     })
-    mockedProjectRawFileUrl.mockImplementation(
-      (projectId: number, path: string) => `/api/projects/${projectId}/files/raw?path=${path}`,
-    )
   })
 
   it('渲染项目头部、会话分组、消息回放与文件预览', async () => {
@@ -371,6 +365,7 @@ describe('ProjectWorkbenchPage', () => {
     expect((await screen.findAllByText(/对话生成失败/)).length).toBeGreaterThan(0)
     expect((await screen.findAllByText(/生成失败/)).length).toBeGreaterThan(0)
     await waitFor(() => expect(mockedFetchMessages).toHaveBeenCalledTimes(2))
+    expect(input).toHaveValue('继续改')
   })
 
   it('空内容与超长消息分别拦截并提示', async () => {

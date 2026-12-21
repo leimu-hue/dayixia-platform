@@ -18,15 +18,6 @@ public interface ChannelAccountCatalog {
     ChannelAccountAvailability checkAvailable(Long id);
 
     /**
-     * 按类型与账号标识查未删除账号的可用性。
-     *
-     * @param channelType 渠道类型
-     * @param accountKey  账号标识
-     * @return 可用性；账号不存在返回 null
-     */
-    ChannelAccountAvailability checkAvailable(String channelType, String accountKey);
-
-    /**
      * 锁定账号行，用于绑定等需要串行化的引用操作。
      *
      * @param id 渠道账号 ID

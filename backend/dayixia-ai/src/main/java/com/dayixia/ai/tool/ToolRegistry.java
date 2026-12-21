@@ -95,7 +95,7 @@ public class ToolRegistry {
     private static String resolveGroup(Class<?> type, List<Method> toolMethods) {
         ToolGroup declared = type.getAnnotation(ToolGroup.class);
         if (declared != null) {
-            String group = declared.value() == null ? "" : declared.value().trim();
+            String group = declared.value().trim();
             if (group.isEmpty()) {
                 throw new IllegalStateException("Tool group must not be empty: " + type.getName());
             }
@@ -127,16 +127,6 @@ public class ToolRegistry {
                     group.requiresSandbox(), List.copyOf(tools)));
         }
         return List.copyOf(localized);
-    }
-
-    /**
-     * 判断工具名是否存在。
-     *
-     * @param name 工具名
-     * @return 存在时为 true
-     */
-    public boolean contains(String name) {
-        return name != null && entries.containsKey(name.trim());
     }
 
     /**
@@ -328,7 +318,7 @@ public class ToolRegistry {
                 if (name.isEmpty()) {
                     throw new IllegalStateException("Tool name must not be empty: " + className + "#" + method.getName());
                 }
-                if (entries.putIfAbsent(name, new ToolEntry(name, group, requiresSandbox, bean, method)) != null) {
+                if (entries.putIfAbsent(name, new ToolEntry(requiresSandbox, bean, method)) != null) {
                     throw new IllegalStateException("Duplicate tool name: " + name);
                 }
                 names.add(name);
@@ -352,7 +342,7 @@ public class ToolRegistry {
                 }
                 tools.add(new ToolInfo(name, fallback, entry.requiresSandbox()));
             }
-            String groupFallback = tools.isEmpty() ? "" : tools.getFirst().description();
+            String groupFallback = tools.getFirst().description();
             groups.add(new ToolGroupInfo(group.getKey(), groupFallback, groupSandbox, List.copyOf(tools)));
         }
         groups.sort(Comparator.comparing(ToolGroupInfo::group));

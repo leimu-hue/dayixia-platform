@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/api/client', () => ({
-  request: vi.fn(async () => null),
-  IMPORT_TIMEOUT_MS: 180_000,
-}))
+vi.mock('@/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/client')>()
+  return { ...actual, request: vi.fn(async () => null) }
+})
 
-import { request } from '@/api/client'
+import { IMPORT_TIMEOUT_MS, request } from '@/api/client'
 import {
   commitSkillBatch,
   compareSkillVersions,
@@ -56,7 +56,7 @@ describe('批次接口', () => {
         method: 'POST',
         body: JSON.stringify({ url: 'https://github.com/vercel-labs/agent-skills', ref: 'main' }),
       }),
-      180_000,
+      IMPORT_TIMEOUT_MS,
     )
   })
 
@@ -71,7 +71,7 @@ describe('批次接口', () => {
         method: 'POST',
         body: JSON.stringify({ candidateIds: ['1', '2'], overwrite: true }),
       }),
-      180_000,
+      IMPORT_TIMEOUT_MS,
     )
   })
 

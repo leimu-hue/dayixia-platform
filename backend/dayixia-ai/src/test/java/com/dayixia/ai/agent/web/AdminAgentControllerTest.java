@@ -8,6 +8,7 @@ import com.dayixia.ai.tool.ToolRegistry;
 import com.dayixia.common.GlobalExceptionHandler;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.i18n.MessageHelper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,6 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(MockitoExtension.class)
 class AdminAgentControllerTest {
 
+    private Locale originalLocale;
+
     @Mock
     private AgentService agentService;
     @Mock
@@ -46,6 +49,7 @@ class AdminAgentControllerTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
+        originalLocale = Locale.getDefault();
         Locale.setDefault(Locale.ENGLISH);
         GlobalExceptionHandler handler = new GlobalExceptionHandler(new MessageHelper(messageSource));
         mockMvc = MockMvcBuilders.standaloneSetup(new AdminAgentController(agentService))
@@ -126,5 +130,10 @@ class AdminAgentControllerTest {
                 .andExpect(jsonPath("$.data[0].tools[0].requiresSandbox").value(false))
                 .andExpect(jsonPath("$.data[1].group").value("skill"))
                 .andExpect(jsonPath("$.data[1].tools.length()").value(2));
+    }
+
+    @AfterEach
+    void restoreLocale() {
+        Locale.setDefault(originalLocale);
     }
 }

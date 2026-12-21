@@ -72,7 +72,9 @@ public class ReadFileTool {
             for (int i = from - 1; i < to; i++) {
                 result.append('\n').append(lines.get(i));
             }
-            result.append("\n[truncated]");
+            if (to < total) {
+                result.append("\n[truncated]");
+            }
             return result.toString();
         });
     }

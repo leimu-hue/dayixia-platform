@@ -11,6 +11,7 @@ import com.dayixia.common.GlobalExceptionHandler;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.common.i18n.MessageHelper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,10 +38,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 妯″瀷绠＄悊鎺ュ彛灞傛祴璇曪細鍙傛暟缁戝畾銆佹ā鎬佹牎楠屻€侀粯璁ゆā鍨嬩繚鎶や笌娴嬭瘯缁撴灉缁撴瀯锛堝搴旀祴璇曡鍒?2.6锛夈€?
+ * 模型管理接口层测试：参数绑定、模态校验、默认模型保护与测试结果结构（对应测试计划 2.6）。
  */
 @ExtendWith(MockitoExtension.class)
 class AdminAiModelControllerTest {
+
+    private Locale originalLocale;
 
     @Mock
     private AiModelService modelService;
@@ -52,6 +55,7 @@ class AdminAiModelControllerTest {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
+        originalLocale = Locale.getDefault();
         Locale.setDefault(Locale.ENGLISH);
         mockMvc = MockMvcBuilders.standaloneSetup(new AdminAiModelController(modelService))
                 .setControllerAdvice(new GlobalExceptionHandler(new MessageHelper(messageSource)))
@@ -67,21 +71,22 @@ class AdminAiModelControllerTest {
                         .param("page", "1")
                         .param("size", "10")
                         .param("keyword", "MiMo")
-                        .param("status", "1"))
+                        .param("status", "1")
+                        .param("outputModality", "TEXT"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.page").value(1))
                 .andExpect(jsonPath("$.data.size").value(10))
                 .andExpect(jsonPath("$.data.list[0].id").value(10))
-                .andExpect(jsonPath("$.data.list[0].channelName").value("灏忕背 MiMo 涓婚€氶亾"))
+                .andExpect(jsonPath("$.data.list[0].channelName").value("小米 MiMo 主通道"))
                 .andExpect(jsonPath("$.data.list[0].inputModalities[0]").value("TEXT"))
                 .andExpect(jsonPath("$.data.list[0].isDefault").value(true))
                 .andExpect(jsonPath("$.data.list[0].extParams.top_p").value(0.9));
 
         ArgumentCaptor<ModelPageQuery> captor = ArgumentCaptor.forClass(ModelPageQuery.class);
         verify(modelService).pageModels(captor.capture());
-        assertThat(captor.getValue()).isEqualTo(new ModelPageQuery(1L, 1, 10, "MiMo", 1));
+        assertThat(captor.getValue()).isEqualTo(new ModelPageQuery(1L, 1, 10, "MiMo", 1, Modality.TEXT));
     }
 
     @Test
@@ -131,7 +136,7 @@ class AdminAiModelControllerTest {
                                 {
                                   "channelId": 1,
                                   "modelKey": "model-x",
-                                  "displayName": "妯″瀷X",
+                                  "displayName": "模型X",
                                   "inputModalities": ["TEXT"],
                                   "outputModalities": ["TEXT2"]
                                 }
@@ -148,7 +153,7 @@ class AdminAiModelControllerTest {
                         .content("""
                                 {
                                   "modelKey": "model-x",
-                                  "displayName": "妯″瀷X",
+                                  "displayName": "模型X",
                                   "inputModalities": ["TEXT"],
                                   "outputModalities": ["TEXT"]
                                 }
@@ -242,9 +247,14 @@ class AdminAiModelControllerTest {
     }
 
     private ModelVO modelVO(boolean isDefault) {
-        return new ModelVO(10L, 1L, "灏忕背 MiMo 涓婚€氶亾", "MiMo-V2.5-Pro", "MiMo V2.5 Pro",
+        return new ModelVO(10L, 1L, "小米 MiMo 主通道", "MiMo-V2.5-Pro", "MiMo V2.5 Pro",
                 List.of(Modality.TEXT, Modality.IMAGE), List.of(Modality.TEXT),
                 new BigDecimal("1.00"), 0, Map.of("top_p", 0.9), isDefault, 1, 0,
                 "2026-12-06 11:00:00", "2026-12-06 11:00:00");
+    }
+
+    @AfterEach
+    void restoreLocale() {
+        Locale.setDefault(originalLocale);
     }
 }

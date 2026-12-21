@@ -91,15 +91,21 @@ describe('request', () => {
   })
 
   it('启动探活失败时不跳登录页也不写入失效提示', async () => {
+    let meCalls = 0
     const fetchMock = vi.fn(async (input: string) => {
       const url = String(input)
-      return url.endsWith('/api/auth/refresh')
-        ? jsonResponse({ code: 40106, msg: '续期凭据无效，请重新登录', data: null })
-        : jsonResponse({ code: 40101, msg: '未登录', data: null })
+      if (url.endsWith('/api/auth/refresh')) {
+        return jsonResponse({ code: 40106, msg: '续期凭据无效，请重新登录', data: null })
+      }
+      meCalls += 1
+      return meCalls === 1
+        ? jsonResponse({ code: 0, msg: '', data: { id: 1 } })
+        : jsonResponse({ code: 40101, msg: '登录已过期', data: null })
     })
     vi.stubGlobal('fetch', fetchMock)
     const { ApiError, request } = await loadClient()
 
+    await expect(request('/user/me')).resolves.toEqual({ id: 1 })
     await expect(
       request('/user/me', undefined, undefined, { suppressLoginRedirect: true }),
     ).rejects.toBeInstanceOf(ApiError)

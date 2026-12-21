@@ -63,7 +63,8 @@ public class AiModelService {
     public PageResult<ModelVO> pageModels(ModelPageQuery query) {
         PageParams params = PageParams.normalize(query.page(), query.size());
         IPage<AiModel> result = modelMapper.selectPageByCondition(new Page<>(params.page(), params.size()),
-                query.channelId(), query.keyword(), EnabledStatus.ofCodeOrThrow(query.status(), "status"));
+                query.channelId(), query.keyword(), EnabledStatus.ofCodeOrThrow(query.status(), "status"),
+                query.outputModality());
         Map<Long, String> channelNames = loadChannelNames(result.getRecords());
         List<ModelVO> list = result.getRecords().stream()
                 .map(model -> modelConverter.toVO(model, channelNames.getOrDefault(model.getChannelId(), "")))

@@ -129,7 +129,7 @@ describe('ChannelAccountTable', () => {
     expect(onTrial).toHaveBeenCalledWith(enabledBoundQq)
   })
 
-  it('停用或未绑定账号的试聊按钮禁用并说明原因', () => {
+  it('停用或未绑定账号的试聊按钮禁用', () => {
     renderTable([disabledBoundQq, qqAccount])
 
     const trialButtons = screen.getAllByRole('button', { name: '试聊' })

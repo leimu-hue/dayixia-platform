@@ -58,8 +58,6 @@ class ProjectServiceImplPurgeTest {
     @Mock
     private AiSessionMapper sessionMapper;
     @Mock
-    private AiMessageMapper messageMapper;
-    @Mock
     private WorkspaceService workspaceService;
     @Mock
     private ChannelAccessPolicy channelAccessPolicy;
@@ -82,7 +80,7 @@ class ProjectServiceImplPurgeTest {
 
     @BeforeEach
     void setUp() {
-        service = new ProjectServiceImpl(projectMapper, workspaceMapper, sessionMapper, messageMapper,
+        service = new ProjectServiceImpl(projectMapper, workspaceMapper, sessionMapper,
                 workspaceService, channelAccessPolicy, properties,
                 new AgentWorkspaceProperties(sandboxRoot.toString()), projectImportService, sessionSkillService,
                 converter, transactionHelper, messageHelper, claimTokenGranter);
@@ -182,8 +180,8 @@ class ProjectServiceImplPurgeTest {
 
         service.recoverInterruptedImports();
 
-        verify(projectImportService).recover(11L);
-        verify(projectImportService).recover(12L);
+        verify(projectImportService).submit(11L);
+        verify(projectImportService).submit(12L);
         verify(projectMapper).selectRecoverableImports(any(LocalDateTime.class));
     }
 }

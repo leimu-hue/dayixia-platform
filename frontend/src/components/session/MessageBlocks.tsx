@@ -6,7 +6,6 @@ import {
 } from '@ant-design/icons'
 import { useState } from 'react'
 import {
-  MessageStatus,
   PlatformNoticeType,
   type MessageVO,
 } from '@/api/types/project'
@@ -148,21 +147,17 @@ export function PlatformNoticeBlock({ message }: { message: MessageVO }) {
 
 /** 生成中的历史消息：展示已有内容、生成中状态与元信息 */
 export function StreamingMessageBlock({ message }: { message: MessageVO }) {
-  const streaming = message.status === MessageStatus.Streaming
-
   return (
     <div className={msg}>
       {message.content ? <div className={streamBubble}>{message.content}</div> : null}
-      {streaming ? (
-        <div className={typing} role="status">
-          正在生成
-          <span className={dots} aria-hidden="true">
-            <span className={dot} />
-            <span className={dot} />
-            <span className={dot} />
-          </span>
-        </div>
-      ) : null}
+      <div className={typing} role="status">
+        正在生成
+        <span className={dots} aria-hidden="true">
+          <span className={dot} />
+          <span className={dot} />
+          <span className={dot} />
+        </span>
+      </div>
       <MessageMeta text={modelMessageMeta(message)} />
     </div>
   )

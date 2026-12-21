@@ -49,6 +49,7 @@ export function fetchModels(params: ModelPageQuery): Promise<ModelPageResult> {
   if (params.channelId !== undefined) query.set('channelId', String(params.channelId))
   if (params.keyword) query.set('keyword', params.keyword)
   if (params.status !== undefined) query.set('status', String(params.status))
+  if (params.outputModality) query.set('outputModality', params.outputModality)
   return request<ModelPageResult>(`/admin/ai/models?${query.toString()}`)
 }
 

@@ -341,7 +341,7 @@ export default function ProjectFilePanel({ projectId, project }: ProjectFilePane
           <TextPreviewBody projectId={projectId} file={previewFile} />
         ) : null}
         {kind === FilePreviewKind.Image ? (
-          <ImagePreviewBody projectId={projectId} file={previewFile} />
+          <ImagePreviewBody key={previewFile.path} projectId={projectId} file={previewFile} />
         ) : null}
         {kind === FilePreviewKind.Unsupported ? (
           <p className="m-0 px-3 py-4 text-xs leading-relaxed text-fg-tertiary">

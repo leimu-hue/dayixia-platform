@@ -24,13 +24,14 @@ function renderModal(overrides: Partial<Parameters<typeof RenameModal>[0]> = {})
 }
 
 describe('RenameModal', () => {
-  it('空值不提交并提示，合法名称去首尾空白后回传', () => {
+  it('空值不提交并提示，合法名称去首尾空白后回传', async () => {
     const { onSubmit } = renderModal()
     const input = screen.getByLabelText('项目名称（1–64 字）')
     expect(input).toHaveValue('旧名称')
 
     fireEvent.change(input, { target: { value: '   ' } })
     fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }))
+    expect(await screen.findByText('不能为空')).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
 
     fireEvent.change(input, { target: { value: '  新名称  ' } })

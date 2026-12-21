@@ -25,7 +25,6 @@ import com.dayixia.ai.workspace.api.model.ProjectSummary;
 import com.dayixia.ai.workspace.api.model.SessionRef;
 import com.dayixia.ai.workspace.api.model.SessionStateRef;
 import com.dayixia.ai.workspace.api.model.SessionVO;
-import com.dayixia.ai.workspace.entity.AiContextSnapshot;
 import com.dayixia.ai.workspace.entity.AiMessage;
 import com.dayixia.ai.workspace.entity.AiModelUsageEvent;
 import com.dayixia.ai.workspace.entity.AiProject;
@@ -410,18 +409,6 @@ public interface WorkspaceConverter extends MappingSupport {
     AiSession toSessionLastMessageAndTitlePatch(Long sessionId, LocalDateTime messageTime, String title);
 
     /**
-     * 构造会话当前上下文快照指针局部更新实体。
-     *
-     * @param sessionId  会话 ID
-     * @param snapshotId 快照 ID
-     * @return 仅含 ID 与当前快照指针的局部更新实体
-     */
-    @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "id", source = "sessionId")
-    @Mapping(target = "activeContextSnapshotId", source = "snapshotId")
-    AiSession toSessionActiveSnapshotPatch(Long sessionId, Long snapshotId);
-
-    /**
      * 构造消息状态局部更新实体。
      *
      * @param status 目标状态
@@ -569,51 +556,6 @@ public interface WorkspaceConverter extends MappingSupport {
     @Mapping(target = "createUserId", source = "operatorId")
     @Mapping(target = "updateUserId", source = "operatorId")
     void markSystemOperator(@MappingTarget AiMessage message, Long operatorId);
-
-    /**
-     * 构造流式内容版本更新实体。
-     *
-     * @param content        最新内容
-     * @param contentVersion 新内容版本号
-     * @return 仅含内容与内容版本号的局部更新实体
-     */
-    @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "content", source = "content")
-    @Mapping(target = "contentVersion", source = "contentVersion")
-    AiMessage toStreamingContentPatch(String content, int contentVersion);
-
-    /**
-     * 构造流式消息终态更新实体。
-     *
-     * @param content        最终内容；null 表示不改内容
-     * @param terminalStatus 终态状态
-     * @return 仅含内容与状态的局部更新实体
-     */
-    @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "content", source = "content")
-    @Mapping(target = "status", source = "terminalStatus")
-    AiMessage toMessageFinishPatch(String content, MessageStatus terminalStatus);
-
-    /**
-     * 构造待插入的上下文快照实体。
-     *
-     * @param sessionId              会话 ID
-     * @param versionNo              快照版本号
-     * @param coveredThroughMessageId 覆盖到的最后一条消息 ID
-     * @param summaryContent         摘要正文
-     * @param modelId                摘要模型 ID
-     * @param modelName              摘要模型名称
-     * @return 未持久化上下文快照实体
-     */
-    @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "sessionId", source = "sessionId")
-    @Mapping(target = "versionNo", source = "versionNo")
-    @Mapping(target = "coveredThroughMessageId", source = "coveredThroughMessageId")
-    @Mapping(target = "summaryContent", source = "summaryContent")
-    @Mapping(target = "modelId", source = "modelId")
-    @Mapping(target = "modelName", source = "modelName")
-    AiContextSnapshot newContextSnapshot(Long sessionId, int versionNo, Long coveredThroughMessageId,
-                                         String summaryContent, Long modelId, String modelName);
 
     /**
      * 构造待插入的模型调用用量事件实体。

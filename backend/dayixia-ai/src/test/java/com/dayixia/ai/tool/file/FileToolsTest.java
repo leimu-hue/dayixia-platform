@@ -43,7 +43,7 @@ class FileToolsTest {
         grepTool = new GrepTool(properties);
         listTool = new ListDirTool(properties);
         Sandbox workspace = new SandboxResolver(root.toString()).resolve(1L, 1L);
-        context = ToolContexts.of(workspace, Set.of("admin-page-builder"), 9L);
+        context = ToolContexts.of(workspace, Set.of("admin-page-builder"));
     }
 
     @Test

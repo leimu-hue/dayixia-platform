@@ -163,8 +163,7 @@ class WorkspaceIT extends IntegrationTestBase {
                         .param("path", "README.md").with(user.authorize()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.path").value("README.md"))
-                .andExpect(jsonPath("$.data.content").value("# 示例\n"))
-                .andExpect(jsonPath("$.data.truncated").value(false));
+                .andExpect(jsonPath("$.data.content").value("# 示例\n"));
         mockMvc.perform(get("/api/projects/" + projectId + "/files/content")
                         .param("path", "../secret").with(user.authorize()))
                 .andExpect(status().isBadRequest())

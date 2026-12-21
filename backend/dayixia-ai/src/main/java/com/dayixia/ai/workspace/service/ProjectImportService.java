@@ -107,18 +107,6 @@ public class ProjectImportService {
         }
     }
 
-    /**
-     * 恢复中断的导入任务；是否真正接管由原子领取结果决定。
-     *
-     * @param projectId 项目 ID
-     */
-    public void recover(Long projectId) {
-        if (projectId == null) {
-            return;
-        }
-        submit(projectId);
-    }
-
     private void runTask(Long projectId, String token) {
         try {
             execute(projectId, token);
@@ -218,23 +206,23 @@ public class ProjectImportService {
             } catch (DeletedAbortException e) {
                 deleteQuietly(importDir);
             } catch (ArchiveException e) {
-                cleanupFailedImport(importDir, extractDir, github ? zipPath : null);
+                cleanupFailedImport(extractDir, github ? zipPath : null);
                 ErrorCode errorCode = mapArchiveError(e.kind());
                 markFailedIfActive(projectId, token, errorCode, WorkspaceFileSupport.sanitizeSummary(e.getMessage()));
                 log.warn("Project import failed projectId={} errorCode={} kind={}",
                         projectId, errorCode.name(), e.kind());
             } catch (ImportFailureException e) {
-                cleanupFailedImport(importDir, extractDir, github ? zipPath : null);
+                cleanupFailedImport(extractDir, github ? zipPath : null);
                 markFailedIfActive(projectId, token, e.errorCode(), WorkspaceFileSupport.sanitizeSummary(e.detail()));
                 log.warn("Project import failed projectId={} errorCode={}", projectId, e.errorCode().name());
             } catch (BusinessException e) {
-                cleanupFailedImport(importDir, extractDir, github ? zipPath : null);
+                cleanupFailedImport(extractDir, github ? zipPath : null);
                 ErrorCode errorCode = e.getErrorCode() == ErrorCode.PROJECT_IMPORT_TIMEOUT
                         ? ErrorCode.PROJECT_IMPORT_TIMEOUT : ErrorCode.PROJECT_IMPORT_FAILED;
                 markFailedIfActive(projectId, token, errorCode, WorkspaceFileSupport.sanitizeSummary(e.getMessage()));
                 log.warn("Project import failed projectId={} errorCode={}", projectId, errorCode.name(), e);
             } catch (IOException | RuntimeException e) {
-                cleanupFailedImport(importDir, extractDir, github ? zipPath : null);
+                cleanupFailedImport(extractDir, github ? zipPath : null);
                 String detail = e.getClass().getSimpleName() + ": " + e.getMessage();
                 markFailedIfActive(projectId, token, ErrorCode.PROJECT_IMPORT_FAILED,
                         WorkspaceFileSupport.sanitizeSummary(detail));
@@ -262,7 +250,7 @@ public class ProjectImportService {
         }
     }
 
-    private void cleanupFailedImport(Path importDir, Path extractDir, Path githubZip) {
+    private void cleanupFailedImport(Path extractDir, Path githubZip) {
         deleteQuietly(extractDir);
         if (githubZip != null) {
             deleteQuietly(githubZip);

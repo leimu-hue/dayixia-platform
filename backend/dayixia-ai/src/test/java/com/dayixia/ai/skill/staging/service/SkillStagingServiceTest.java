@@ -10,6 +10,7 @@ import com.dayixia.ai.skill.config.SkillStagingProperties;
 import com.dayixia.ai.skill.config.SkillStorageProperties;
 import com.dayixia.ai.skill.domain.SkillSourceCommand;
 import com.dayixia.ai.skill.domain.SkillSourceDownload;
+import com.dayixia.ai.skill.domain.SkillSourceLocation;
 import com.dayixia.ai.skill.domain.SkillSourcePayload;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.importer.SkillAnchorScanner;
@@ -272,6 +273,40 @@ class SkillStagingServiceTest {
     }
 
     @Test
+    void prepare_persistsResolvedGithubRefFromDownload() throws IOException {
+        byte[] archive = zipArchive();
+        String url = "https://github.com/a/b";
+        AtomicReference<AiSkillImportBatch> inserted = new AtomicReference<>();
+        when(batchMapper.insert(any(AiSkillImportBatch.class))).thenAnswer(invocation -> {
+            inserted.set(invocation.getArgument(0));
+            return 1;
+        });
+        when(locator.locate(url, null, null))
+                .thenReturn(new SkillSourceLocation(SkillSourceType.GITHUB, url, "a", "b", "", "", "b.zip"));
+        when(strategyRegistry.get(SkillSourceType.GITHUB)).thenReturn(strategy);
+        when(strategy.fetch(any(), any(OutputStream.class))).thenAnswer(invocation -> {
+            writeSource(invocation.getArgument(1), archive);
+            return new SkillSourceDownload(
+                    new SkillSourcePayload(SkillSourceType.GITHUB, url, "trunk", ""), "b.zip", 128L);
+        });
+        when(anchorScanner.scan(17L, "")).thenReturn(new SkillAnchorIndex(false, "", List.of(
+                new SkillAnchor("a", "a", "a", 1, SkillCandidateStatus.READY, "", List.of())), List.of()));
+        ArgumentCaptor<AiSkillImportBatch> selectablePatch = ArgumentCaptor.forClass(AiSkillImportBatch.class);
+        when(batchMapper.markSelectable(anyString(), selectablePatch.capture())).thenAnswer(invocation -> {
+            AiSkillImportBatch patch = invocation.getArgument(1);
+            AiSkillImportBatch current = inserted.get();
+            current.setStatus(SkillBatchStatus.SELECTABLE);
+            current.setSourceRef(patch.getSourceRef());
+            return 1;
+        });
+        when(batchMapper.selectOwned(anyString(), eq(OPERATOR))).thenAnswer(invocation -> inserted.get());
+
+        stagingService.prepare(new SkillSourceCommand(null, url, null, null), OPERATOR);
+
+        assertThat(selectablePatch.getValue().getSourceRef()).isEqualTo("trunk");
+    }
+
+    @Test
     void get_missingBatchIsNotFound() {
         when(batchMapper.selectOwned(BATCH_ID, OPERATOR)).thenReturn(null);
 
@@ -339,14 +374,18 @@ class SkillStagingServiceTest {
 
     @Test
     void abandon_onlyMarksStateAndLeavesArchiveToCleaner() {
-        when(batchMapper.selectOwned(BATCH_ID, OPERATOR))
-                .thenReturn(batch(SkillBatchStatus.SELECTABLE, LocalDateTime.now().plusHours(1)));
+        AiSkillImportBatch batch = batch(SkillBatchStatus.SELECTABLE, LocalDateTime.now().plusHours(1));
+        batch.setPackageResourceId(17L);
+        when(batchMapper.selectOwned(BATCH_ID, OPERATOR)).thenReturn(batch);
         when(batchMapper.markState(eq(BATCH_ID), eq(SkillBatchStatus.ABANDONED),
                 eq(SkillStagingService.releasedSlot(BATCH_ID)), any(), any(), eq(OPERATOR))).thenReturn(1);
 
         stagingService.abandon(BATCH_ID, OPERATOR);
 
-        // 接口不碰文件系统：删目录是纯 I/O，大包会拉长响应；暂存内容由清理任务按终态回收
+        verify(batchMapper).markState(eq(BATCH_ID), eq(SkillBatchStatus.ABANDONED),
+                eq(SkillStagingService.releasedSlot(BATCH_ID)), any(), any(), eq(OPERATOR));
+        // 接口不碰文件系统：只登记异步清理，实际删除由清理任务按终态回收
+        verify(resourceStore).delete(17L, CleanupReason.SKILL_PACKAGE);
     }
 
     @Test
@@ -359,6 +398,9 @@ class SkillStagingServiceTest {
         stagingService.abandon(BATCH_ID, OPERATOR);
 
         // 准备中也能放弃：它占着槽位却没有候选，不给放弃就只能等超时回收；目录同样交给清理任务
+        verify(batchMapper).markState(eq(BATCH_ID), eq(SkillBatchStatus.ABANDONED),
+                eq(SkillStagingService.releasedSlot(BATCH_ID)), any(), any(), eq(OPERATOR));
+        verifyNoInteractions(resourceStore);
     }
 
     @Test
