@@ -1,6 +1,6 @@
 # AGENTS.md
 
-仓库级约定，只放前后端共用的规则。动某一端代码之前，先读那一端的约定文件：
+仓库级约定，只放前后端共用的规则。改动时必须阅读对应端的约定文件：
 
 - 后端（Java / Spring Boot）：`backend/AGENTS.md`
 - 前端（TypeScript / React）：`frontend/AGENTS.md`
@@ -11,7 +11,7 @@
 
 「搭一下」是 AI 代码生成平台，前后端放在同一个仓库。后端在 `backend/`，Spring Boot 多模块；前端在 `frontend/`，Vite + React。
 
-技术栈和版本看 `backend/pom.xml`、`frontend/package.json` 和各配置文件，这里不重复。
+技术栈和版本看 `backend/pom.xml`、`frontend/package.json`。
 
 ## 2. 目录职责
 
@@ -22,7 +22,6 @@
 | `docs/hld` | 需求与设计文档，一个专题一个目录 |
 | `docs/apis` | 接口契约文档 |
 | `docs/demo` | 前端原型页面，定页面结构和元素位置 |
-| `sql/` | 数据库初始化脚本 |
 
 ## 3. 改代码
 
@@ -42,4 +41,4 @@
 
 - 提交信息用 Conventional Commits：`feat`、`fix`、`chore`、`docs`、`refactor`、`test` 加作用域。一个提交只做一件事。
 - 接口变更和对应的文档改动放进同一个提交。
-- 跨端联调改动（接口路径、出入参、错误码）前后端一起改，放进同一个提交，不提交只改了一端的中间态。
+- 跨端联调改动（接口路径、出入参、错误码）前后端一起改，放进同一个提交。
