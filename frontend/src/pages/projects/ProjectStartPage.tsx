@@ -1,4 +1,4 @@
-import { Alert, Button, Spin } from 'antd'
+import { Button, Result, Space, Spin } from 'antd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -87,24 +87,23 @@ export default function ProjectStartPage() {
     <div className="flex min-h-dvh w-full items-center justify-center bg-layout px-4">
       <div className="w-full max-w-md">
         {displayError ? (
-          <>
-            <Alert
-              type="error"
-              showIcon
+          <div role="alert">
+            <Result
+              status="error"
               title="创建项目失败"
-              description={displayError}
-              action={
-                channelAccountId === null ? null : (
-                  <Button type="primary" onClick={() => mutate(channelAccountId)}>
-                    重试
-                  </Button>
-                )
+              subTitle={displayError}
+              extra={
+                <Space size={8} wrap>
+                  {channelAccountId === null ? null : (
+                    <Button type="primary" onClick={() => mutate(channelAccountId)}>
+                      重试
+                    </Button>
+                  )}
+                  <Button onClick={() => navigate('/projects')}>返回我的项目</Button>
+                </Space>
               }
             />
-            <div className="mt-4 text-center">
-              <Button onClick={() => navigate('/projects')}>返回我的项目</Button>
-            </div>
-          </>
+          </div>
         ) : (
           <div className="flex flex-col items-center gap-3 text-center">
             <Spin size="large" />

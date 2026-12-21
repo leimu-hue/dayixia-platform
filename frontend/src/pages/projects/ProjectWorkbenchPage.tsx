@@ -11,7 +11,7 @@ import {
   WarningOutlined,
 } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Dropdown, Progress, Space, Spin, Tooltip, type MenuProps } from 'antd'
+import { App, Button, Dropdown, Progress, Result, Space, Spin, Tooltip, type MenuProps } from 'antd'
 import {
   useEffect,
   useRef,
@@ -394,27 +394,24 @@ function Workbench({ projectId }: WorkbenchProps) {
   if (projectQuery.error || !project) {
     return (
       <div className={center}>
-        <Alert
-          className={errorBox ?? ''}
-          type="error"
-          showIcon
-          title="项目加载失败"
-          description={projectQuery.error ? apiErrorMessage(projectQuery.error) : '项目不存在'}
-          action={
-            <Space size={8}>
-              <Button size="small" onClick={() => void projectQuery.refetch()}>
-                重试
-              </Button>
-              <Button
-                size="small"
-                type="primary"
-                onClick={() => navigate('/projects', { replace: true })}
-              >
-                返回项目列表
-              </Button>
-            </Space>
-          }
-        />
+        <div className={errorBox ?? ''} role="alert">
+          <Result
+            status="error"
+            title="项目加载失败"
+            subTitle={projectQuery.error ? apiErrorMessage(projectQuery.error) : '项目不存在'}
+            extra={
+              <Space size={8} wrap>
+                <Button onClick={() => void projectQuery.refetch()}>重试</Button>
+                <Button
+                  type="primary"
+                  onClick={() => navigate('/projects', { replace: true })}
+                >
+                  返回项目列表
+                </Button>
+              </Space>
+            }
+          />
+        </div>
       </div>
     )
   }

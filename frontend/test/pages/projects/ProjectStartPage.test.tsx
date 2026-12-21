@@ -133,6 +133,7 @@ describe('ProjectStartPage', () => {
     renderStart('/projects/start?channelAccountId=1')
 
     expect(await screen.findByText('项目数量已达上限')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('创建项目失败')
     expect(mockedCreateBlankProject).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }))
     await waitFor(() => expect(mockedCreateBlankProject).toHaveBeenCalledTimes(2))

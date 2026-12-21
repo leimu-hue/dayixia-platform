@@ -721,6 +721,7 @@ describe('ProjectWorkbenchPage', () => {
 
     expect(await screen.findByText('项目加载失败')).toBeInTheDocument()
     expect(screen.getByText('项目不存在')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('项目加载失败')
     fireEvent.click(screen.getByRole('button', { name: /返回项目列表/ }))
 
     expect(await screen.findByTestId('location')).toHaveTextContent('/projects')
