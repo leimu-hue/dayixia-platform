@@ -8,18 +8,6 @@ import { SessionStatus, type ProjectSession } from '@/api/types/project'
 import { INIT_SOURCE_LABELS } from '@/components/project/constants'
 import { SESSION_STATUS_LABELS } from '@/components/session/constants'
 import ProjectStatusTag from '@/components/project/ProjectStatusTag'
-import styles from '@/components/project/AdminProjectDrawer.module.css'
-
-const {
-  titleRow,
-  titleName,
-  body,
-  center,
-  sectionTitle,
-  titleCell,
-  note,
-  foot,
-} = styles
 
 interface AdminProjectDrawerProps {
   projectId: number
@@ -40,7 +28,7 @@ export default function AdminProjectDrawer({ projectId, onClose }: AdminProjectD
       title: '标题',
       dataIndex: 'title',
       key: 'title',
-      render: (_, record) => <span className={titleCell}>{record.title}</span>,
+      render: (_, record) => <span className="block wrap-anywhere">{record.title}</span>,
     },
     {
       title: '状态',
@@ -69,19 +57,19 @@ export default function AdminProjectDrawer({ projectId, onClose }: AdminProjectD
       destroyOnHidden
       onClose={onClose}
       title={
-        <span className={titleRow}>
-          <span className={titleName}>{detail?.name ?? '项目详情'}</span>
-          <Tag style={{ marginInlineEnd: 0 }}>只读</Tag>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 truncate">{detail?.name ?? '项目详情'}</span>
+          <Tag className="me-0">只读</Tag>
         </span>
       }
       footer={
-        <span className={foot}>
+        <span className="inline-flex items-center gap-1.5 text-xs leading-relaxed text-fg-tertiary">
           <InfoCircleOutlined />
           管理端无编辑入口；如需处理异常，请联系属主在其工作区操作
         </span>
       }
     >
-      <div className={body}>
+      <div className="flex flex-col gap-4">
         <Alert
           type="info"
           showIcon
@@ -89,7 +77,7 @@ export default function AdminProjectDrawer({ projectId, onClose }: AdminProjectD
         />
 
         {detailQuery.isLoading ? (
-          <div className={center}>
+          <div className="flex min-h-55 items-center justify-center">
             <Spin />
           </div>
         ) : detailQuery.error ? (
@@ -130,7 +118,7 @@ export default function AdminProjectDrawer({ projectId, onClose }: AdminProjectD
               ]}
             />
 
-            <h3 className={sectionTitle}>会话列表</h3>
+            <h3 className="m-0 text-sm font-semibold text-fg">会话列表</h3>
             <Table<ProjectSession>
               rowKey="id"
               size="small"
@@ -139,7 +127,9 @@ export default function AdminProjectDrawer({ projectId, onClose }: AdminProjectD
               pagination={false}
               locale={{ emptyText: '该项目暂无会话' }}
             />
-            <p className={note}>仅展示会话元数据，不包含任何消息内容。</p>
+            <p className="m-0 text-xs leading-relaxed text-fg-tertiary">
+              仅展示会话元数据，不包含任何消息内容。
+            </p>
           </>
         ) : null}
       </div>

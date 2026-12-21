@@ -19,29 +19,17 @@ import {
   PROJECT_NAME_MAX_LENGTH,
   PROJECT_PAGE_SIZE,
 } from '@/components/project/constants'
-import styles from '@/pages/projects/ProjectListPage.module.css'
 
 // 新建弹窗含上传、页签等较重组件，只在打开时加载
 const CreateProjectModal = lazy(() => import('@/components/project/CreateProjectModal'))
 
-const {
-  page,
-  head,
-  title,
-  subtitle,
-  actions,
-  toolbar,
-  search,
-  spacer,
-  sortHint,
-  center,
-  grid,
-  noMatch,
-  empty,
-  emptyIcon,
-  emptyTitle,
-  emptyText,
-} = styles
+/** 窄屏顶部有 56px 导航栏，最小高度按视口减导航计算；桌面端整屏高度都归内容区 */
+const PAGE_CLASS =
+  'box-border flex min-h-[calc(100dvh-56px)] flex-col px-3.5 pt-4 pb-6 md:min-h-dvh md:px-7 md:pt-6 md:pb-8'
+// 卡片网格：列宽下限 300px，按容器宽度自动填充
+const GRID_CLASS = 'grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4'
+// 空态文案限宽约 36em，避免长句在宽屏上撑成一整行
+const EMPTY_TEXT_CLASS = 'm-0 mb-2.5 max-w-[36em] text-sm leading-relaxed text-fg-secondary'
 
 /** 导入轮询间隔：列表中存在导入中的项目时定时刷新状态 */
 const IMPORT_POLL_INTERVAL_MS = 2500
@@ -167,7 +155,7 @@ export default function ProjectListPage() {
   const renderBody = () => {
     if (listQuery.isLoading) {
       return (
-        <div className={center}>
+        <div className="flex min-h-70 flex-1 items-center justify-center">
           <Spin />
         </div>
       )
@@ -175,12 +163,15 @@ export default function ProjectListPage() {
     if (emptyResult) return null
     if (list.length === 0 && !keyword) {
       return (
-        <div className={empty}>
-          <div className={emptyIcon} aria-hidden="true">
+        <div className="flex flex-col items-center gap-2 px-5 pt-18 pb-20 text-center">
+          <div
+            className="mb-2.5 grid size-21 place-items-center rounded-3xl bg-primary-bg text-4xl text-primary"
+            aria-hidden="true"
+          >
             <FolderAddOutlined />
           </div>
-          <h2 className={emptyTitle}>还没有项目</h2>
-          <p className={emptyText}>
+          <h2 className="m-0 text-lg font-semibold text-fg">还没有项目</h2>
+          <p className={EMPTY_TEXT_CLASS}>
             项目是会话与文件的容器：可以空白创建，也可以从压缩包或 GitHub 仓库导入。
           </p>
           <Button
@@ -194,9 +185,11 @@ export default function ProjectListPage() {
       )
     }
     return (
-      <div className={grid}>
+      <div className={GRID_CLASS}>
         {list.length === 0 ? (
-          <p className={noMatch}>没有匹配的项目</p>
+          <p className="col-span-full m-0 py-14 text-center text-sm text-fg-tertiary">
+            没有匹配的项目
+          </p>
         ) : (
           list.map((project) => (
             <ProjectCard
@@ -217,16 +210,16 @@ export default function ProjectListPage() {
   }
 
   return (
-    <div className={page}>
-      <div className={head}>
+    <div className={PAGE_CLASS}>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className={title}>我的项目</h1>
-          <p className={subtitle}>
+          <h1 className="m-0 text-2xl font-semibold tracking-tight text-fg">我的项目</h1>
+          <p className="mt-1 mb-0 text-sm leading-relaxed text-fg-secondary">
             个人工作区 · 项目承载会话与项目文件，具体能做什么由智能体决定
           </p>
         </div>
-        <div className={actions}>
-          <Tag style={{ marginInlineEnd: 0 }}>
+        <div className="flex items-center gap-2">
+          <Tag className="me-0">
             {totalCount ?? '—'} / {PROJECT_LIMIT} 个项目
           </Tag>
           <Button
@@ -239,9 +232,9 @@ export default function ProjectListPage() {
         </div>
       </div>
 
-      <div className={toolbar}>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <Input
-          className={search}
+          className="w-full max-w-full md:w-70"
           allowClear
           prefix={<SearchOutlined />}
           placeholder="搜索项目名称或描述"
@@ -249,15 +242,15 @@ export default function ProjectListPage() {
           value={keywordInput}
           onChange={(event) => setKeywordInput(event.target.value)}
         />
-        <span className={spacer} />
-        <span className={sortHint}>按更新时间排序</span>
+        <span className="flex-1" />
+        <span className="text-xs text-fg-tertiary">按更新时间排序</span>
       </div>
 
       {listQuery.error ? (
         <Alert
           type="error"
           showIcon
-          style={{ marginBottom: 16 }}
+          className="mb-4"
           title="项目列表加载失败"
           description={apiErrorMessage(listQuery.error)}
           action={

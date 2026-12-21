@@ -25,13 +25,15 @@ import { apiErrorMessage } from '@/api/client'
 import type { AgentPageQuery, AgentSummary } from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'
 import { AGENT_PAGE_SIZE } from '@/components/agent/constants'
-import styles from '@/pages/admin/agent-config/AgentConfigPage.module.css'
 
 // 新建抽屉体积较大（ProForm + 模型 / 技能 / 工具选择），首屏只加载列表；
 // 悬停 / 聚焦按钮时先拉一次模块，点开时不用等分块加载
 const loadAgentFormDrawer = () => import('@/components/agent/AgentFormDrawer')
 const AgentFormDrawer = lazy(loadAgentFormDrawer)
 const preloadAgentFormDrawer = () => void loadAgentFormDrawer()
+
+const AGENT_CARD_CLASS =
+  'h-full cursor-pointer transition-[border-color,box-shadow] duration-200 ease-out hover:border-primary hover:shadow-tertiary'
 
 interface AgentQueryState {
   page: number
@@ -46,7 +48,7 @@ interface AgentSearchValues {
   status?: EnabledStatus
 }
 
-/** 状态筛选项：与接口取值同源，不另手写数字 */
+/** 状态筛选项：与接口取值同源，不另写数字 */
 const STATUS_OPTIONS = [
   { label: '启用', value: EnabledStatus.Enabled },
   { label: '停用', value: EnabledStatus.Disabled },
@@ -101,18 +103,6 @@ function toSearchParams(query: AgentQueryState): URLSearchParams {
 
 /** 智能体管理：列表卡片进入独立详情页，绑定状态只显示标记 */
 export default function AgentConfigPage() {
-  const {
-    page: pageClass,
-    pageHead,
-    searchCard,
-    card,
-    cardHead,
-    icon,
-    name,
-    description,
-    meta,
-    pager,
-  } = styles
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -164,10 +154,10 @@ export default function AgentConfigPage() {
   const total = agentsQuery.data?.total ?? 0
 
   return (
-    <div className={pageClass}>
-      <div className={pageHead}>
+    <div className="p-4 md:p-6">
+      <div className="mb-4 flex flex-col items-start gap-4 md:flex-row md:justify-between">
         <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>
+          <Typography.Title level={4} className="m-0">
             智能体管理
           </Typography.Title>
           <Typography.Text type="secondary">
@@ -189,7 +179,7 @@ export default function AgentConfigPage() {
         与渠道管理同一套查询表单（ProTable 搜索区用的就是 QueryFilter）。
         URL 是唯一事实来源：重置、前进后退都靠 key 重新挂载，把表单拉回 URL 上的值。
       */}
-      <div className={searchCard}>
+      <div className="mb-4 rounded-lg bg-container">
         <QueryFilter<AgentSearchValues>
           key={`${query.keyword}|${query.status ?? 'all'}`}
           labelWidth="auto"
@@ -222,7 +212,7 @@ export default function AgentConfigPage() {
         <Alert
           type="error"
           showIcon
-          style={{ marginBottom: 16 }}
+          className="mb-4"
           title="智能体列表加载失败"
           description={apiErrorMessage(agentsQuery.error)}
           action={
@@ -243,7 +233,7 @@ export default function AgentConfigPage() {
         </Row>
       ) : agents.length === 0 ? (
         agentsQuery.error ? null : (
-          <Empty description="暂无智能体，先创建一个" style={{ marginTop: 48 }}>
+          <Empty description="暂无智能体，先创建一个" className="mt-12">
             <Button
               type="primary"
               onClick={() => setCreateOpen(true)}
@@ -259,13 +249,13 @@ export default function AgentConfigPage() {
           <Row gutter={[16, 16]}>
             {agents.map((agent) => (
               <Col key={agent.id} xs={24} sm={12} lg={8} xl={6}>
-                <Card className={card ?? ''} onClick={() => openDetail(agent)}>
-                  <div className={cardHead}>
-                    <span className={icon} aria-hidden>
+                <Card className={AGENT_CARD_CLASS} onClick={() => openDetail(agent)}>
+                  <div className="flex items-start gap-3">
+                    <span className="flex-none text-3xl leading-none" aria-hidden>
                       {agent.icon || '✨'}
                     </span>
-                    <Flex vertical style={{ minWidth: 0 }}>
-                      <Typography.Title level={5} className={name ?? ''} ellipsis>
+                    <Flex vertical className="min-w-0">
+                      <Typography.Title level={5} className="m-0 text-base" ellipsis>
                         {agent.name}
                       </Typography.Title>
                       <Space size={6} wrap>
@@ -276,10 +266,13 @@ export default function AgentConfigPage() {
                       </Space>
                     </Flex>
                   </div>
-                  <Typography.Paragraph type="secondary" className={description ?? ''}>
+                  <Typography.Paragraph
+                    type="secondary"
+                    className="mt-2.5 mb-0 line-clamp-2 min-h-10"
+                  >
                     {agent.description || '暂无简介'}
                   </Typography.Paragraph>
-                  <div className={meta}>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     <Tag>
                       {agent.modelName || '未绑定默认模型'}
                       {agent.modelChannelName ? ` · ${agent.modelChannelName}` : ''}
@@ -291,7 +284,7 @@ export default function AgentConfigPage() {
                   <Flex
                     justify="space-between"
                     align="center"
-                    style={{ marginTop: 12 }}
+                    className="mt-3"
                     onClick={(event) => event.stopPropagation()}
                   >
                     <Space size={4}>
@@ -305,7 +298,7 @@ export default function AgentConfigPage() {
                         onChange={() => handleToggle(agent)}
                         aria-label={`切换 ${agent.name} 状态`}
                       />
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      <Typography.Text type="secondary" className="text-xs">
                         {agent.status === EnabledStatus.Enabled ? '启用中' : '已停用'}
                       </Typography.Text>
                     </Space>
@@ -326,7 +319,7 @@ export default function AgentConfigPage() {
       )}
 
       {total > 0 ? (
-        <div className={pager}>
+        <div className="mt-4 flex justify-end">
           <Pagination
             current={query.page}
             pageSize={query.size}

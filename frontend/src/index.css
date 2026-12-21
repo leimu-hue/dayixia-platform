@@ -1,0 +1,53 @@
+@layer theme, base, antd, components, utilities;
+
+@import 'tailwindcss';
+
+/*
+ * 颜色 token 统一映射到 antd 运行时 CSS 变量，随明暗主题与主色切换。
+ * 重置 Tailwind 默认色板，避免业务代码误用内置颜色形成第二套色板。
+ */
+@theme inline {
+  --color-*: initial;
+
+  --color-primary: var(--ant-color-primary);
+  --color-primary-bg: var(--ant-color-primary-bg);
+  --color-primary-border: var(--ant-color-primary-border);
+  --color-primary-border-hover: var(--ant-color-primary-border-hover);
+
+  --color-fg: var(--ant-color-text);
+  --color-fg-secondary: var(--ant-color-text-secondary);
+  --color-fg-tertiary: var(--ant-color-text-tertiary);
+  --color-fg-placeholder: var(--ant-color-text-placeholder);
+  --color-fg-disabled: var(--ant-color-text-disabled);
+
+  --color-container: var(--ant-color-bg-container);
+  --color-layout: var(--ant-color-bg-layout);
+
+  --color-border: var(--ant-color-border);
+  --color-border-secondary: var(--ant-color-border-secondary);
+  --color-split: var(--ant-color-split);
+
+  --color-fill: var(--ant-color-fill);
+  --color-fill-secondary: var(--ant-color-fill-secondary);
+  --color-fill-tertiary: var(--ant-color-fill-tertiary);
+  --color-fill-quaternary: var(--ant-color-fill-quaternary);
+
+  --color-error: var(--ant-color-error);
+  --color-error-bg: var(--ant-color-error-bg);
+  --color-error-text: var(--ant-color-error-text);
+  --color-error-border: var(--ant-color-error-border);
+
+  --color-warning: var(--ant-color-warning);
+  --color-warning-bg: var(--ant-color-warning-bg);
+  --color-warning-text: var(--ant-color-warning-text);
+  --color-warning-border: var(--ant-color-warning-border);
+
+  --color-success: var(--ant-color-success);
+  --color-success-bg: var(--ant-color-success-bg);
+  --color-success-text: var(--ant-color-success-text);
+
+  --color-hover: var(--app-hover-bg);
+  --color-selected: var(--app-selected-bg);
+
+  --shadow-tertiary: var(--ant-box-shadow-tertiary);
+}

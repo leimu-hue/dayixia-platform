@@ -16,7 +16,6 @@ import { EnabledStatus } from '@/api/types/common'
 import ChannelAccountTable, {
   type ChannelAccountSearchParams,
 } from '@/components/channel/ChannelAccountTable'
-import styles from '@/pages/admin/channel-config/ChannelConfigPage.module.css'
 
 // 抽屉与绑定弹窗按需加载：ProForm 与下拉体积较大，首屏只需要列表
 const ChannelAccountFormDrawer = lazy(
@@ -89,7 +88,6 @@ function toSearchParams(query: ChannelQueryState): URLSearchParams {
 
 /** 渠道管理：平台与 QQ 机器人账号的维护入口，以及渠道账号侧的智能体绑定 */
 export default function ChannelConfigPage() {
-  const { page: pageClass, pageHead } = styles
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   // URL 是筛选与分页的唯一事实来源：刷新、分享、回退都落到同一屏，不必再用 state 镜像一份
@@ -211,10 +209,10 @@ export default function ChannelConfigPage() {
   }
 
   return (
-    <div className={pageClass}>
-      <div className={pageHead}>
+    <div className="p-4 md:p-6">
+      <div className="mb-4 flex flex-col items-start gap-4 md:flex-row md:justify-between">
         <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>
+          <Typography.Title level={4} className="m-0">
             渠道管理
           </Typography.Title>
           <Typography.Text type="secondary">
@@ -236,7 +234,7 @@ export default function ChannelConfigPage() {
         <Alert
           type="error"
           showIcon
-          style={{ marginBottom: 16 }}
+          className="mb-4"
           title="渠道类型加载失败"
           description={apiErrorMessage(typesQuery.error)}
           action={
@@ -251,7 +249,7 @@ export default function ChannelConfigPage() {
         <Alert
           type="error"
           showIcon
-          style={{ marginBottom: 16 }}
+          className="mb-4"
           title="渠道账号列表加载失败"
           description={apiErrorMessage(accountsQuery.error)}
           action={

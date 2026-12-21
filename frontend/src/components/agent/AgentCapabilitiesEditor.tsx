@@ -6,7 +6,6 @@ import { fetchToolCatalog } from '@/api/agent'
 import type { AgentSkill } from '@/api/types/agent'
 import SkillPickerModal from '@/components/agent/SkillPickerModal'
 import ToolPicker from '@/components/agent/ToolPicker'
-import styles from '@/components/agent/AgentCapabilitiesEditor.module.css'
 
 interface AgentCapabilitiesEditorProps {
   skills: AgentSkill[]
@@ -38,7 +37,6 @@ export default function AgentCapabilitiesEditor({
   onToolKeysChange,
   disabled = false,
 }: AgentCapabilitiesEditorProps) {
-  const { pane, sectionHead } = styles
   const [scope, setScope] = useState<CapabilityScope>(SCOPE.Skills)
   const [pickerOpen, setPickerOpen] = useState(false)
   const toolsQuery = useQuery({
@@ -50,7 +48,7 @@ export default function AgentCapabilitiesEditor({
 
   const skillPane = (
     <>
-      <div className={sectionHead}>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
         <Button size="small" disabled={disabled} onClick={() => setPickerOpen(true)}>
           选择技能
         </Button>
@@ -61,7 +59,7 @@ export default function AgentCapabilitiesEditor({
         ) : null}
         <Tag color="blue">已选 {skills.length} 个</Tag>
       </div>
-      <div className={pane}>
+      <div className="max-h-95 overflow-y-auto pr-1">
         {skills.length === 0 ? (
           <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="未挂载技能；允许不挂载。" />
         ) : (
@@ -83,7 +81,7 @@ export default function AgentCapabilitiesEditor({
   )
 
   const toolPane = (
-    <div className={pane}>
+    <div className="max-h-95 overflow-y-auto pr-1">
       <ToolPicker
         groups={groups}
         loading={toolsQuery.isLoading}
@@ -106,7 +104,7 @@ export default function AgentCapabilitiesEditor({
             { label: `工具 ${toolKeys.length}`, value: SCOPE.Tools },
           ]}
         />
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Typography.Text type="secondary" className="text-xs">
           {scope === SCOPE.Skills
             ? '技能可多选；未挂载时允许为空。'
             : '工具按组挂载；同组工具必须一起选择。'}

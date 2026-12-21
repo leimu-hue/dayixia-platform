@@ -1,7 +1,6 @@
 import { CheckOutlined, DesktopOutlined, MoonOutlined, SunOutlined } from '@ant-design/icons'
 import { Button, Dropdown, type MenuProps } from 'antd'
 import { ThemeMode, useThemeMode, type ThemeMode as ThemeModeType } from '@/context/ThemeContext'
-import styles from '@/components/common/theme/ThemeSwitcher.module.css'
 
 export function themeMenuItems(mode: ThemeModeType): NonNullable<MenuProps['items']> {
   return [
@@ -41,7 +40,7 @@ export default function ThemeSwitcher() {
       }}
     >
       <Button
-        className={styles['button'] ?? ''}
+        className="text-fg-secondary"
         type="text"
         icon={<Icon />}
         aria-label={`外观：${label}`}

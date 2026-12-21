@@ -2,28 +2,14 @@ import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Spin, Tag } from 'antd'
 import type { KeyboardEvent } from 'react'
 import { SessionStatus, type ProjectSession } from '@/api/types/project'
+import { cn } from '@/components/common/shared/cn'
 import { formatShortDate } from '@/components/common/shared/format'
 import { SESSION_TAG_LABELS } from '@/components/session/constants'
-import styles from '@/components/session/SessionSidebar.module.css'
 
-const {
-  sess,
-  head,
-  headTitle,
-  list,
-  groupLabel,
-  item: itemClass,
-  selected,
-  active: activeClass,
-  bar,
-  main,
-  title,
-  timeRow,
-  ops,
-  empty,
-  center,
-  foot,
-} = styles
+const ITEM_CLASS =
+  'group flex cursor-pointer items-stretch gap-1.5 rounded-lg px-2 py-1.5 transition-colors duration-200 ease-out hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2'
+const OPS_CLASS =
+  'flex flex-none items-center gap-0 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 group-focus-within:opacity-100'
 
 interface SessionSidebarProps {
   sessions: ProjectSession[]
@@ -60,28 +46,31 @@ function SessionItem({ session, selected: isSelected, onSelect, onRename, onDele
       role="button"
       tabIndex={0}
       aria-current={isSelected ? 'true' : undefined}
-      className={`${itemClass} ${isActive ? activeClass : ''} ${isSelected ? selected : ''}`}
+      className={cn(ITEM_CLASS, isSelected && 'bg-fill-secondary')}
       onClick={() => onSelect(session)}
       onKeyDown={handleKeyDown}
     >
-      <span className={bar} aria-hidden="true" />
-      <span className={main}>
-        <span className={title} title={session.title}>
+      <span
+        className={cn('w-1 flex-none rounded-xs bg-transparent', isActive && 'bg-primary')}
+        aria-hidden="true"
+      />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="truncate text-sm font-medium text-fg" title={session.title}>
           {session.title}
         </span>
-        <span className={timeRow}>
+        <span className="flex flex-wrap items-center gap-1 text-xs text-fg-tertiary">
           <span>
             {session.lastMessageAt ? formatShortDate(session.lastMessageAt) : '暂无消息'}
           </span>
           <Tag
             color={isActive ? 'processing' : 'default'}
-            style={{ marginInlineEnd: 0, lineHeight: '16px', fontSize: 11, paddingInline: 5 }}
+            className="me-0 px-1 text-xs leading-4"
           >
             {SESSION_TAG_LABELS[session.status]}
           </Tag>
         </span>
       </span>
-      <span className={ops}>
+      <span className={cn(OPS_CLASS, isSelected && 'opacity-100')}>
         <Button
           type="text"
           size="small"
@@ -125,9 +114,9 @@ export default function SessionSidebar({
   const historySessions = sessions.filter((item) => item.status !== SessionStatus.Active)
 
   return (
-    <aside className={sess}>
-      <div className={head}>
-        <h2 className={headTitle}>会话</h2>
+    <aside className="box-border flex h-full min-h-0 w-full flex-col overflow-hidden rounded-xl border border-border-secondary bg-container">
+      <div className="flex flex-none items-center justify-between gap-2 border-b border-border-secondary px-3 py-2.5">
+        <h2 className="m-0 text-sm font-semibold text-fg">会话</h2>
         <Button
           size="small"
           icon={<PlusOutlined aria-hidden />}
@@ -138,18 +127,18 @@ export default function SessionSidebar({
         </Button>
       </div>
 
-      <div className={list}>
+      <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
         {loading && sessions.length === 0 ? (
-          <div className={center}>
+          <div className="flex items-center justify-center py-5">
             <Spin size="small" />
           </div>
         ) : null}
         {!loading && sessions.length === 0 ? (
-          <p className={empty}>暂无会话</p>
+          <p className="m-0 px-2 py-4 text-center text-xs text-fg-tertiary">暂无会话</p>
         ) : null}
         {activeSessions.length > 0 ? (
           <>
-            <div className={groupLabel}>进行中</div>
+            <div className="px-1 pt-2 pb-1 text-xs tracking-wider text-fg-tertiary">进行中</div>
             {activeSessions.map((session) => (
               <SessionItem
                 key={session.id}
@@ -164,7 +153,7 @@ export default function SessionSidebar({
         ) : null}
         {historySessions.length > 0 ? (
           <>
-            <div className={groupLabel}>历史 · 只读</div>
+            <div className="px-1 pt-2 pb-1 text-xs tracking-wider text-fg-tertiary">历史 · 只读</div>
             {historySessions.map((session) => (
               <SessionItem
                 key={session.id}
@@ -179,7 +168,9 @@ export default function SessionSidebar({
         ) : null}
       </div>
 
-      <div className={foot}>同一项目同时只有一个进行中的会话</div>
+      <div className="flex-none border-t border-border-secondary px-3 py-2 text-xs text-fg-tertiary">
+        同一项目同时只有一个进行中的会话
+      </div>
     </aside>
   )
 }

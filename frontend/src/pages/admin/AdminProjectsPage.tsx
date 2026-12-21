@@ -1,6 +1,6 @@
 import { ProTable, type ProColumns, type ProFormInstance } from '@ant-design/pro-components'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Alert, Avatar, Button, Tag, theme } from 'antd'
+import { Alert, Avatar, Button, Tag } from 'antd'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { cacheKey } from '@/api/cache/cacheConstant'
@@ -8,7 +8,6 @@ import { apiErrorMessage } from '@/api/client'
 import { fetchAdminProjects } from '@/api/project'
 import type { AdminProjectPageQuery, AdminProjectVO } from '@/api/types/project'
 import ProjectStatusTag from '@/components/project/ProjectStatusTag'
-import styles from '@/pages/admin/AdminProjectsPage.module.css'
 
 /** 搜索表单字段（映射到接口查询参数） */
 interface SearchFormParams {
@@ -34,19 +33,9 @@ const INITIAL_QUERY: QueryState = {
 // 只读详情抽屉只在点击「查看」后加载
 const AdminProjectDrawer = lazy(() => import('@/components/project/AdminProjectDrawer'))
 
-const {
-  page,
-  head,
-  titleRow,
-  title,
-  subtitle,
-  projectCell,
-  projectName,
-  projectId: projectIdClass,
-  ownerCell,
-  ownerName,
-  timeCell,
-} = styles
+/** 窄屏顶部有 56px 导航栏，最小高度按视口减导航计算；桌面端整屏高度都归内容区 */
+const PAGE_CLASS =
+  'box-border min-h-[calc(100dvh-56px)] px-3.5 pt-4 pb-6 md:min-h-dvh md:p-6'
 
 /** 解析 URL 上的正整数，非法值回落到默认值 */
 function parsePositive(raw: string | null, fallback: number): number {
@@ -96,7 +85,6 @@ function toPageQuery(query: QueryState): AdminProjectPageQuery {
 
 /** 管理端项目管理：只读列表、筛选与只读详情抽屉 */
 export default function AdminProjectsPage() {
-  const { token } = theme.useToken()
   const [searchParams, setSearchParams] = useSearchParams()
   // URL 是筛选与分页的唯一事实来源：刷新、分享、回退都落到同一屏，不必再用 state 镜像一份
   const query = readQuery(searchParams)
@@ -129,9 +117,9 @@ export default function AdminProjectsPage() {
       valueType: 'digit',
       initialValue: query.ownerUserId,
       fieldProps: {
+        className: 'w-full',
         min: 1,
         precision: 0,
-        style: { width: '100%' },
         placeholder: '按用户 ID 精确筛选',
       },
     },
@@ -141,11 +129,11 @@ export default function AdminProjectsPage() {
       key: 'name',
       search: false,
       render: (_, record) => (
-        <div className={projectCell}>
-          <span className={projectName} title={record.name}>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 truncate font-semibold text-fg" title={record.name}>
             {record.name}
           </span>
-          <span className={projectIdClass}>#{record.id}</span>
+          <span className="flex-none font-mono text-xs text-fg-tertiary">#{record.id}</span>
         </div>
       ),
     },
@@ -155,20 +143,14 @@ export default function AdminProjectsPage() {
       key: 'owner',
       search: false,
       render: (_, record) => (
-        <span className={ownerCell}>
+        <span className="flex min-w-0 items-center gap-1.5">
           <Avatar
             size={22}
-            style={{
-              flex: 'none',
-              backgroundColor: token.colorPrimaryBg,
-              color: token.colorPrimary,
-              fontSize: 11,
-              fontWeight: 600,
-            }}
+            className="flex-none bg-primary-bg text-xs font-semibold text-primary"
           >
             {(record.ownerUsername || '?').charAt(0).toUpperCase()}
           </Avatar>
-          <span className={ownerName}>{record.ownerUsername}</span>
+          <span className="min-w-0 truncate">{record.ownerUsername}</span>
         </span>
       ),
     },
@@ -192,7 +174,9 @@ export default function AdminProjectsPage() {
       key: 'updateTime',
       width: 180,
       search: false,
-      render: (_, record) => <span className={timeCell}>{record.updateTime}</span>,
+      render: (_, record) => (
+        <span className="font-mono text-xs text-fg-secondary">{record.updateTime}</span>
+      ),
     },
     {
       title: '操作',
@@ -203,7 +187,7 @@ export default function AdminProjectsPage() {
         <Button
           size="small"
           type="link"
-          style={{ paddingInline: 0 }}
+          className="px-0"
           onClick={() => setViewingId(record.id)}
         >
           查看
@@ -213,13 +197,13 @@ export default function AdminProjectsPage() {
   ]
 
   return (
-    <div className={page}>
-      <div className={head}>
-        <div className={titleRow}>
-          <h1 className={title}>项目管理</h1>
-          <Tag style={{ marginInlineEnd: 0 }}>只读</Tag>
+    <div className={PAGE_CLASS}>
+      <div className="mb-3.5">
+        <div className="flex items-center gap-2">
+          <h1 className="m-0 text-2xl font-semibold tracking-tight text-fg">项目管理</h1>
+          <Tag className="me-0">只读</Tag>
         </div>
-        <p className={subtitle}>
+        <p className="mt-1 mb-0 text-sm leading-relaxed text-fg-secondary">
           可查看项目与会话的元数据；消息内容与项目文件不开放，且不提供任何写入入口
         </p>
       </div>
@@ -227,7 +211,7 @@ export default function AdminProjectsPage() {
       <Alert
         type="info"
         showIcon
-        style={{ marginBottom: 16 }}
+        className="mb-4"
         title="管理端仅有查询接口。若需要处理异常项目，请让属主在自己的工作区操作。"
       />
 
@@ -235,7 +219,7 @@ export default function AdminProjectsPage() {
         <Alert
           type="error"
           showIcon
-          style={{ marginBottom: 16 }}
+          className="mb-4"
           title="项目列表加载失败"
           description={apiErrorMessage(error)}
           action={

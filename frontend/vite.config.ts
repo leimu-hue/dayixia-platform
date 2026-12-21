@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig(({ mode }) => {
   // .env / .env.local 里的 VITE_* 变量；shell export 的同名变量优先（可用变量见 .env.example）
@@ -11,6 +12,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      tailwindcss(),
       react({
         // React Compiler：自动对组件做细粒度 memo 化，业务代码默认不必手写 useMemo/useCallback
         compiler: true,

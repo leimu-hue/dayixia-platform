@@ -2,10 +2,16 @@ import { Flex, Segmented } from 'antd'
 import { useRef, useState, type MouseEvent } from 'react'
 import CodeContent from '@/components/common/markdown/CodeContent'
 import MarkdownContent from '@/components/common/markdown/MarkdownContent'
-import styles from '@/components/common/preview/FilePreview.module.css'
+import { cn } from '@/components/common/shared/cn'
 import { PreviewKind, resolvePreview } from '@/components/common/preview/previewKind'
 
-const { source, pane, markdownPane, codePane } = styles
+/**
+ * 源码态与预览外框：使用 antd token 和项目语义变量，随主题切换。
+ * 高度上限取视口 54vh，长内容在框内滚动，避免把抽屉撑高。
+ */
+const sourceClass =
+  'm-0 max-h-[54vh] overflow-auto rounded-lg border border-split bg-fill-quaternary p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words'
+const paneClass = 'max-h-[54vh] overflow-auto rounded-lg border border-split'
 
 /** 「预览 / 源码」两态：只影响 Markdown 与代码类文件，纯文本恒为源码 */
 const PreviewMode = {
@@ -58,21 +64,25 @@ export default function FilePreview({ path, content }: FilePreviewProps) {
 
   const renderBody = () => {
     if (showSource) {
-      return <pre className={source}>{content}</pre>
+      return <pre className={sourceClass}>{content}</pre>
     }
     if (target.kind === PreviewKind.Markdown) {
       return (
-        <div ref={rootRef} className={`${pane} ${markdownPane}`} onClick={handleAnchorClick}>
+        <div
+          ref={rootRef}
+          className={cn(paneClass, 'px-4 py-4')}
+          onClick={handleAnchorClick}
+        >
           <MarkdownContent content={content} />
         </div>
       )
     }
     return (
-      <div className={`${pane} ${codePane}`}>
+      <div className={cn(paneClass, 'p-0')}>
         <CodeContent
           content={content}
           language={target.lang}
-          fallback={<pre className={source}>{content}</pre>}
+          fallback={<pre className={sourceClass}>{content}</pre>}
         />
       </div>
     )

@@ -11,10 +11,8 @@ import { EnabledStatus } from '@/api/types/common'
 import type { Skill, SkillPageQuery, SkillSourceType } from '@/api/types/skill'
 import { SOURCE_TYPE_OPTIONS, STATUS_OPTIONS } from '@/components/skill/constants'
 import SkillTable from '@/components/skill/SkillTable'
-import styles from '@/pages/admin/skill-config/SkillConfigPage.module.css'
 
 const SkillImportModal = lazy(() => import('@/components/skill/SkillImportModal'))
-const { page, pageHead, stats, statLabel, statValue } = styles
 
 interface SkillQueryState {
   page: number
@@ -85,10 +83,12 @@ export default function SkillListPage() {
   const pageEnabledCount = pageSkills.filter((skill) => skill.status === EnabledStatus.Enabled).length
 
   return (
-    <div className={page}>
-      <div className={pageHead}>
+    <div className="p-4 md:p-6">
+      <div className="mb-4 flex flex-col items-start gap-4 md:flex-row md:justify-between">
         <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>技能管理</Typography.Title>
+          <Typography.Title level={4} className="m-0">
+            技能管理
+          </Typography.Title>
           <Typography.Text type="secondary">
             管理技能包、审核已发布版本并控制技能启停。
           </Typography.Text>
@@ -98,25 +98,29 @@ export default function SkillListPage() {
         </Button>
       </div>
 
-      <div className={stats}>
+      <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
         <Card size="small">
-          <div className={statLabel}>技能总数（当前筛选）</div>
-          <div className={statValue}>{skillsQuery.data?.total ?? '—'}</div>
+          <div className="text-xs text-fg-tertiary">技能总数（当前筛选）</div>
+          <div className="my-0.5 text-2xl leading-tight font-semibold">
+            {skillsQuery.data?.total ?? '—'}
+          </div>
           <Typography.Text type="secondary">未删除技能</Typography.Text>
         </Card>
         <Card size="small">
-          <div className={statLabel}>编辑中技能（当前页）</div>
-          <div className={statValue}>{pageEditCount}</div>
+          <div className="text-xs text-fg-tertiary">编辑中技能（当前页）</div>
+          <div className="my-0.5 text-2xl leading-tight font-semibold">{pageEditCount}</div>
           <Typography.Text type="secondary">存在未发布的 edit 编辑版本</Typography.Text>
         </Card>
         <Card size="small">
-          <div className={statLabel}>已启用技能（当前页）</div>
-          <div className={statValue}>{pageEnabledCount}</div>
+          <div className="text-xs text-fg-tertiary">已启用技能（当前页）</div>
+          <div className="my-0.5 text-2xl leading-tight font-semibold">
+            {pageEnabledCount}
+          </div>
           <Typography.Text type="secondary">停用后运行时不再提供该技能</Typography.Text>
         </Card>
       </div>
 
-      <Card size="small" style={{ marginBottom: 16 }} styles={{ body: { padding: 0 } }}>
+      <Card size="small" className="mb-4" styles={{ body: { padding: 0 } }}>
         <QueryFilter<QueryFormValues>
           labelWidth="auto"
           span={{ xs: 24, sm: 12, md: 8, lg: 6, xl: 6, xxl: 6 }}
@@ -151,7 +155,7 @@ export default function SkillListPage() {
           <Alert
             type="error"
             showIcon
-            style={{ margin: 16 }}
+            className="m-4"
             title="技能列表加载失败"
             description={apiErrorMessage(skillsQuery.error)}
             action={<Button size="small" onClick={() => void skillsQuery.refetch()}>重试</Button>}

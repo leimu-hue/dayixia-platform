@@ -21,16 +21,17 @@ import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/client'
 import type { AgentDetail } from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'
-import styles from '@/pages/admin/agent-config/AgentDetailPage.module.css'
 
 // 编辑抽屉拆成独立分块：悬停 / 聚焦「编辑」时先预热，点开时不用等分块下载
 const loadAgentEditDrawer = () => import('@/components/agent/AgentEditDrawer')
 const AgentEditDrawer = lazy(loadAgentEditDrawer)
 const preloadAgentEditDrawer = () => void loadAgentEditDrawer()
 
+const PAGE_CLASS = 'p-4 md:p-6'
+const CARD_CLASS = 'mt-4'
+
 /** 智能体详情：独立页面，编辑、启停、删除在本页完成；渠道绑定只显示标记 */
 export default function AgentDetailPage() {
-  const { page, head, identity, icon, title, subtitle, section, prompt, tagList } = styles
   const navigate = useNavigate()
   const params = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -89,7 +90,7 @@ export default function AgentDetailPage() {
 
   if (!validId) {
     return (
-      <div className={page}>
+      <div className={PAGE_CLASS}>
         <Empty description="智能体不存在">
           <Button type="primary" onClick={() => navigate('/admin/agents')}>
             返回列表
@@ -100,23 +101,23 @@ export default function AgentDetailPage() {
   }
 
   return (
-    <div className={page}>
-      <div className={head}>
-        <div className={identity}>
+    <div className={PAGE_CLASS}>
+      <div className="mb-4 flex flex-col items-start gap-4 md:flex-row md:justify-between">
+        <div className="flex items-start gap-3">
           <Button
             type="text"
             icon={<ArrowLeftOutlined />}
             onClick={() => navigate('/admin/agents')}
             aria-label="返回智能体列表"
           />
-          <span className={icon} aria-hidden>
+          <span className="flex-none text-4xl leading-none" aria-hidden>
             {agent?.icon || '✨'}
           </span>
           <div>
-            <Typography.Title level={3} className={title ?? ''}>
+            <Typography.Title level={3} className="m-0 text-2xl">
               {agent?.name ?? '智能体详情'}
             </Typography.Title>
-            <Typography.Paragraph type="secondary" className={subtitle ?? ''}>
+            <Typography.Paragraph type="secondary" className="mt-1.5 mb-0">
               {agent?.description || '暂无简介'}
             </Typography.Paragraph>
             {agent ? (
@@ -182,9 +183,9 @@ export default function AgentDetailPage() {
         <Skeleton active paragraph={{ rows: 10 }} />
       ) : !agent ? null : (
         <>
-          <Card size="small" title="模型" className={section ?? ''}>
+          <Card size="small" title="模型" className={CARD_CLASS}>
             <Flex vertical gap={8}>
-              <div className={tagList}>
+              <div className="flex flex-wrap gap-1.5">
                 {agent.models.length === 0 ? (
                   <Typography.Text type="secondary">未绑定模型</Typography.Text>
                 ) : (
@@ -203,33 +204,35 @@ export default function AgentDetailPage() {
                       {model.isDefault ? '（默认）' : ''}
                       {model.status === EnabledStatus.Enabled ? '' : ' · 已停用'}
                       {model.channelName ? (
-                        <span style={{ opacity: 0.7 }}> · {model.channelName}</span>
+                        <span className="opacity-70"> · {model.channelName}</span>
                       ) : null}
                     </Tag>
                   ))
                 )}
               </div>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" className="text-xs">
                 运行时只使用默认模型；其他模型仅作为配置候选。
               </Typography.Text>
             </Flex>
           </Card>
 
-          <Card size="small" title="系统提示词" className={section ?? ''}>
-            <pre className={prompt}>{agent.systemPrompt}</pre>
+          <Card size="small" title="系统提示词" className={CARD_CLASS}>
+            <pre className="m-0 rounded-lg bg-fill-quaternary p-3 text-sm wrap-anywhere whitespace-pre-wrap">
+              {agent.systemPrompt}
+            </pre>
           </Card>
 
-          <Card size="small" title="欢迎语" className={section ?? ''}>
-            <Typography.Paragraph style={{ margin: 0 }}>
+          <Card size="small" title="欢迎语" className={CARD_CLASS}>
+            <Typography.Paragraph className="m-0">
               {agent.welcomeMessage || '未配置'}
             </Typography.Paragraph>
           </Card>
 
-          <Card size="small" title="推荐问题" className={section ?? ''}>
+          <Card size="small" title="推荐问题" className={CARD_CLASS}>
             {agent.suggestedQuestions.length === 0 ? (
               <Typography.Text type="secondary">未配置</Typography.Text>
             ) : (
-              <div className={tagList}>
+              <div className="flex flex-wrap gap-1.5">
                 {agent.suggestedQuestions.map((question, index) => (
                   <Tag key={`${index}-${question}`}>{question || '（空）'}</Tag>
                 ))}
@@ -237,11 +240,11 @@ export default function AgentDetailPage() {
             )}
           </Card>
 
-          <Card size="small" title="已挂载技能" className={section ?? ''}>
+          <Card size="small" title="已挂载技能" className={CARD_CLASS}>
             {agent.skills.length === 0 ? (
               <Typography.Text type="secondary">未挂载技能</Typography.Text>
             ) : (
-              <div className={tagList}>
+              <div className="flex flex-wrap gap-1.5">
                 {agent.skills.map((skill) => (
                   <Tag key={skill.id} color="geekblue">
                     {skill.name}
@@ -251,11 +254,11 @@ export default function AgentDetailPage() {
             )}
           </Card>
 
-          <Card size="small" title="已挂载工具" className={section ?? ''}>
+          <Card size="small" title="已挂载工具" className={CARD_CLASS}>
             {agent.toolKeys.length === 0 ? (
               <Typography.Text type="secondary">未挂载工具</Typography.Text>
             ) : (
-              <div className={tagList}>
+              <div className="flex flex-wrap gap-1.5">
                 {agent.toolKeys.map((toolKey) => (
                   <Tag key={toolKey} color="purple">
                     {toolKey}
@@ -265,7 +268,7 @@ export default function AgentDetailPage() {
             )}
           </Card>
 
-          <Card size="small" title="配置概览" className={section ?? ''}>
+          <Card size="small" title="配置概览" className={CARD_CLASS}>
             <Descriptions column={2} size="small">
               <Descriptions.Item label="模型数量">{agent.modelCount}</Descriptions.Item>
               <Descriptions.Item label="技能数量">{agent.skills.length}</Descriptions.Item>

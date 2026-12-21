@@ -7,9 +7,10 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
-import styles from '@/components/common/composer/Composer.module.css'
+import { cn } from '@/components/common/shared/cn'
 
-const { box, boxDisabled, textarea, toolbar, toolbarStart, submitButton } = styles
+const BOX_CLASS =
+  'flex w-full flex-col gap-2 rounded-2xl border border-border-secondary bg-container px-3 pt-2.5 pb-2 transition-[border-color,box-shadow] duration-200 ease-out focus-within:border-primary-border focus-within:ring-3 focus-within:ring-primary-bg motion-reduce:transition-none'
 
 interface ComposerProps {
   value: string
@@ -71,12 +72,10 @@ export default function Composer({
   }
 
   return (
-    <div
-      className={`${box} ${disabled ? boxDisabled : ''} ${className ?? ''}`.trim()}
-    >
+    <div className={cn(BOX_CLASS, disabled && 'bg-fill-quaternary', className)}>
       <textarea
         ref={textareaRef}
-        className={textarea}
+        className="m-0 max-h-45 min-h-6 w-full resize-none overflow-y-hidden bg-transparent px-0.5 pt-0.5 text-sm leading-relaxed text-fg outline-none placeholder:text-fg-placeholder disabled:cursor-not-allowed disabled:text-fg-disabled"
         aria-label={inputLabel}
         placeholder={placeholder}
         value={value}
@@ -91,10 +90,10 @@ export default function Composer({
         }}
         onKeyDown={handleKeyDown}
       />
-      <div className={toolbar}>
-        <div className={toolbarStart}>{footer}</div>
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">{footer}</div>
         <Button
-          className={submitButton ?? ''}
+          className="flex-none"
           type="primary"
           shape="circle"
           size="small"

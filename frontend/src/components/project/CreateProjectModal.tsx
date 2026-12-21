@@ -17,7 +17,9 @@ import {
   PROJECT_NAME_MAX_LENGTH,
   PROJECT_ZIP_MAX_BYTES,
 } from '@/components/project/constants'
-import styles from '@/components/project/CreateProjectModal.module.css'
+
+const FIELD_CLASS = 'flex flex-col gap-1.5'
+const LABEL_CLASS = 'text-sm font-medium text-fg'
 
 interface CreateProjectModalProps {
   onClose: () => void
@@ -34,8 +36,6 @@ interface CreateProjectVars {
 
 /** 新建项目：空白 / 上传 zip / GitHub 仓库三种来源共用名称与描述 */
 export default function CreateProjectModal({ onClose, onCreated }: CreateProjectModalProps) {
-  const { field, label, required, hint, draggerIcon, draggerTitle, draggerHint, pickedFile } =
-    styles
   const { message } = App.useApp()
   const [tab, setTab] = useState<InitSource>(InitSource.Blank)
   const [file, setFile] = useState<File | null>(null)
@@ -165,18 +165,18 @@ export default function CreateProjectModal({ onClose, onCreated }: CreateProject
                       return true
                     }}
                   >
-                    <p className={draggerIcon}>
+                    <p className="m-0 mb-1 text-2xl leading-none text-fg-secondary">
                       <InboxOutlined />
                     </p>
-                    <p className={draggerTitle}>
+                    <p className="m-0 font-semibold">
                       把 .zip 拖到这里，或 <strong>选择文件</strong>
                     </p>
-                    <p className={draggerHint}>
+                    <p className="mt-1 mb-0 text-xs text-fg-secondary">
                       单个压缩包 ≤ 50MB，解压后 ≤ 100MB、≤ 5000 个文件
                     </p>
                   </Upload.Dragger>
                   {file ? (
-                    <Typography.Text className={pickedFile ?? ''}>
+                    <Typography.Text className="text-xs text-primary">
                       已选择：{file.name} · {formatSize(file.size)}
                     </Typography.Text>
                   ) : null}
@@ -188,10 +188,10 @@ export default function CreateProjectModal({ onClose, onCreated }: CreateProject
               label: 'GitHub 仓库',
               disabled: createMutation.isPending,
               children: (
-                <div className={field}>
-                  <label className={label} htmlFor="create-project-github-url">
+                <div className={FIELD_CLASS}>
+                  <label className={LABEL_CLASS} htmlFor="create-project-github-url">
                     仓库地址
-                    <span className={required}>*</span>
+                    <span className="ml-0.5 text-error">*</span>
                   </label>
                   <Input
                     id="create-project-github-url"
@@ -200,15 +200,17 @@ export default function CreateProjectModal({ onClose, onCreated }: CreateProject
                     placeholder="https://github.com/owner/repo"
                     onChange={(event) => setGithubUrl(event.target.value)}
                   />
-                  <span className={hint}>仅支持公开仓库，导入默认分支的 zipball。</span>
+                  <span className="text-xs text-fg-secondary">
+                    仅支持公开仓库，导入默认分支的 zipball。
+                  </span>
                 </div>
               ),
             },
           ]}
         />
 
-        <div className={field}>
-          <label className={label} htmlFor="create-project-name">
+        <div className={FIELD_CLASS}>
+          <label className={LABEL_CLASS} htmlFor="create-project-name">
             项目名称
           </label>
           <Input
@@ -221,8 +223,8 @@ export default function CreateProjectModal({ onClose, onCreated }: CreateProject
           />
         </div>
 
-        <div className={field}>
-          <label className={label} htmlFor="create-project-description">
+        <div className={FIELD_CLASS}>
+          <label className={LABEL_CLASS} htmlFor="create-project-description">
             项目描述
           </label>
           <Input.TextArea

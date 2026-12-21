@@ -23,42 +23,25 @@ import {
   type FileNode,
   type ProjectDetail,
 } from '@/api/types/project'
+import { cn } from '@/components/common/shared/cn'
 import {
   FilePreviewKind,
   formatSize,
   isImagePath,
   resolveFilePreview,
 } from '@/components/project/constants'
-import styles from '@/components/project/ProjectFilePanel.module.css'
 
 // 文本预览内置 Markdown / 代码高亮渲染器，体积较大，点击文本文件时再加载
 const FilePreview = lazy(() => import('@/components/common/preview/FilePreview'))
 
-const {
-  files,
-  head,
-  headTitle,
-  spacer,
-  tree,
-  treeItem,
-  treeItemActive,
-  treeIcon,
-  dirIcon,
-  chevron,
-  chevronOpen,
-  name,
-  size,
-  hint,
-  emptyDir,
-  center,
-  preview,
-  previewHead,
-  previewName,
-  previewSize,
-  previewBody,
-  previewImage,
-  foot,
-} = styles
+const TREE_ITEM_CLASS =
+  'flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-left text-xs leading-normal text-fg transition-colors duration-200 ease-out hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2'
+const TREE_ICON_CLASS = 'flex-none text-fg-tertiary'
+const DIR_ICON_CLASS = 'flex-none text-fg-secondary'
+const CHEVRON_CLASS = 'flex-none text-xs text-fg-tertiary transition-transform duration-200 ease-out'
+const EMPTY_DIR_CLASS = 'py-1 pr-2 pl-7 text-xs text-fg-tertiary'
+// 预览区最多占文件面板高度的 54%，剩余空间留给目录树
+const PREVIEW_CLASS = 'flex max-h-[54%] min-h-0 flex-none flex-col border-t border-border-secondary'
 
 interface ProjectFilePanelProps {
   projectId: number
@@ -87,18 +70,18 @@ function FileRow({
   return (
     <button
       type="button"
-      className={`${treeItem} ${active ? treeItemActive : ''}`}
+      className={cn(TREE_ITEM_CLASS, active && 'bg-primary-bg text-primary')}
       style={{ paddingLeft: 6 + depth * 14 }}
       title={node.path}
       onClick={() => onPreview(node)}
     >
       {isImagePath(node.path) ? (
-        <FileImageOutlined className={treeIcon} aria-hidden />
+        <FileImageOutlined className={TREE_ICON_CLASS} aria-hidden />
       ) : (
-        <FileOutlined className={treeIcon} aria-hidden />
+        <FileOutlined className={TREE_ICON_CLASS} aria-hidden />
       )}
-      <span className={name}>{node.name}</span>
-      <span className={size}>{formatSize(node.size)}</span>
+      <span className="min-w-0 flex-1 truncate">{node.name}</span>
+      <span className="flex-none text-xs text-fg-tertiary">{formatSize(node.size)}</span>
     </button>
   )
 }
@@ -122,37 +105,37 @@ function DirectoryNode({
     <>
       <button
         type="button"
-        className={treeItem}
+        className={TREE_ITEM_CLASS}
         style={{ paddingLeft: 6 + depth * 14 }}
         aria-expanded={expanded}
         title={node.path}
         onClick={() => setExpanded((previous) => !previous)}
       >
         <RightOutlined
-          className={expanded ? `${chevron} ${chevronOpen}` : chevron}
+          className={cn(CHEVRON_CLASS, expanded && 'rotate-90')}
           aria-hidden
         />
         {expanded ? (
-          <FolderOpenOutlined className={`${treeIcon} ${dirIcon}`} aria-hidden />
+          <FolderOpenOutlined className={DIR_ICON_CLASS} aria-hidden />
         ) : (
-          <FolderOutlined className={`${treeIcon} ${dirIcon}`} aria-hidden />
+          <FolderOutlined className={DIR_ICON_CLASS} aria-hidden />
         )}
-        <span className={name}>{node.name}</span>
+        <span className="min-w-0 flex-1 truncate">{node.name}</span>
       </button>
       {expanded ? (
         <>
           {childrenQuery.isLoading ? (
-            <div className={center}>
+            <div className="flex items-center justify-center py-5">
               <Spin size="small" />
             </div>
           ) : null}
           {childrenQuery.error ? (
-            <div className={emptyDir}>
+            <div className={EMPTY_DIR_CLASS}>
               {apiErrorMessage(childrenQuery.error)}{' '}
               <Button
                 type="link"
                 size="small"
-                style={{ padding: 0, height: 'auto' }}
+                className="h-auto p-0"
                 onClick={() => void childrenQuery.refetch()}
               >
                 重试
@@ -160,7 +143,7 @@ function DirectoryNode({
             </div>
           ) : null}
           {!childrenQuery.isLoading && !childrenQuery.error && children.length === 0 ? (
-            <div className={emptyDir}>空目录</div>
+            <div className={EMPTY_DIR_CLASS}>空目录</div>
           ) : null}
           {children.map((child) =>
             child.type === FileNodeType.Dir ? (
@@ -195,7 +178,7 @@ function TextPreviewBody({ projectId, file }: { projectId: number; file: FileNod
   })
   if (textQuery.isLoading) {
     return (
-      <div className={center}>
+      <div className="flex items-center justify-center py-5">
         <Spin size="small" />
       </div>
     )
@@ -205,7 +188,7 @@ function TextPreviewBody({ projectId, file }: { projectId: number; file: FileNod
       <Alert
         type="error"
         showIcon
-        style={{ margin: 12 }}
+        className="m-3"
         title="文本预览失败"
         description={apiErrorMessage(textQuery.error)}
         action={
@@ -217,10 +200,10 @@ function TextPreviewBody({ projectId, file }: { projectId: number; file: FileNod
     )
   }
   return (
-    <div className={previewBody}>
+    <div className="min-h-0 flex-1 overflow-auto px-3 py-2.5 text-xs leading-relaxed whitespace-pre-wrap break-words text-fg">
       <Suspense
         fallback={
-          <div className={center}>
+          <div className="flex items-center justify-center py-5">
             <Spin size="small" />
           </div>
         }
@@ -234,12 +217,14 @@ function TextPreviewBody({ projectId, file }: { projectId: number; file: FileNod
 function ImagePreviewBody({ projectId, file }: { projectId: number; file: FileNode }) {
   const [failed, setFailed] = useState(false)
   if (failed) {
-    return <div className={hint}>图片加载失败</div>
+    return (
+      <p className="m-0 px-3 py-4 text-xs leading-relaxed text-fg-tertiary">图片加载失败</p>
+    )
   }
   return (
-    <div className={previewBody}>
+    <div className="min-h-0 flex-1 overflow-auto px-3 py-2.5 text-xs leading-relaxed whitespace-pre-wrap break-words text-fg">
       <img
-        className={previewImage}
+        className="mx-auto my-0 block max-h-70 max-w-full rounded-lg border border-dashed border-border-secondary object-contain"
         src={projectRawFileUrl(projectId, file.path)}
         alt={file.name}
         onError={() => setFailed(true)}
@@ -270,7 +255,7 @@ export default function ProjectFilePanel({ projectId, project }: ProjectFilePane
   const renderTree = () => {
     if (!ready) {
       return (
-        <p className={hint}>
+        <p className="m-0 px-3 py-4 text-xs leading-relaxed text-fg-tertiary">
           {project.initStatus === InitStatus.Importing
             ? '初始内容导入完成后可见'
             : '导入失败，暂无文件'}
@@ -279,7 +264,7 @@ export default function ProjectFilePanel({ projectId, project }: ProjectFilePane
     }
     if (rootQuery.isLoading) {
       return (
-        <div className={center}>
+        <div className="flex items-center justify-center py-5">
           <Spin size="small" />
         </div>
       )
@@ -289,7 +274,7 @@ export default function ProjectFilePanel({ projectId, project }: ProjectFilePane
         <Alert
           type="error"
           showIcon
-          style={{ margin: 8 }}
+          className="m-2"
           title="文件列表加载失败"
           description={apiErrorMessage(rootQuery.error)}
           action={
@@ -302,7 +287,9 @@ export default function ProjectFilePanel({ projectId, project }: ProjectFilePane
     }
     const nodes = rootQuery.data ?? []
     if (nodes.length === 0) {
-      return <p className={hint}>项目目录为空</p>
+      return (
+        <p className="m-0 px-3 py-4 text-xs leading-relaxed text-fg-tertiary">项目目录为空</p>
+      )
     }
     return nodes.map((node) =>
       node.type === FileNodeType.Dir ? (
@@ -330,18 +317,18 @@ export default function ProjectFilePanel({ projectId, project }: ProjectFilePane
     if (!previewFile) return null
     const kind = resolveFilePreview(previewFile.path)
     return (
-      <div className={preview}>
-        <div className={previewHead}>
+      <div className={PREVIEW_CLASS}>
+        <div className="flex flex-none items-center gap-1.5 border-b border-border-secondary px-3 py-2">
           {isImagePath(previewFile.path) ? (
-            <FileImageOutlined className={treeIcon} aria-hidden />
+            <FileImageOutlined className={TREE_ICON_CLASS} aria-hidden />
           ) : (
-            <FileOutlined className={treeIcon} aria-hidden />
+            <FileOutlined className={TREE_ICON_CLASS} aria-hidden />
           )}
-          <span className={previewName} title={previewFile.path}>
+          <span className="min-w-0 truncate text-xs font-semibold text-fg" title={previewFile.path}>
             {previewFile.name}
           </span>
-          <span className={previewSize}>{formatSize(previewFile.size)}</span>
-          <span className={spacer} />
+          <span className="flex-none text-xs text-fg-tertiary">{formatSize(previewFile.size)}</span>
+          <span className="flex-1" />
           <Button
             type="text"
             size="small"
@@ -357,18 +344,20 @@ export default function ProjectFilePanel({ projectId, project }: ProjectFilePane
           <ImagePreviewBody projectId={projectId} file={previewFile} />
         ) : null}
         {kind === FilePreviewKind.Unsupported ? (
-          <div className={hint}>文件不支持预览（42244）</div>
+          <p className="m-0 px-3 py-4 text-xs leading-relaxed text-fg-tertiary">
+            文件不支持预览（42244）
+          </p>
         ) : null}
       </div>
     )
   }
 
   return (
-    <aside className={files}>
-      <div className={head}>
-        <h2 className={headTitle}>项目文件</h2>
-        <Tag style={{ marginInlineEnd: 0 }}>只读</Tag>
-        <span className={spacer} />
+    <aside className="flex h-full w-full min-h-0 flex-col bg-container">
+      <div className="flex flex-none items-center gap-1.5 border-b border-border-secondary px-3 py-2.5">
+        <h2 className="m-0 text-sm font-semibold text-fg">项目文件</h2>
+        <Tag className="me-0">只读</Tag>
+        <span className="flex-1" />
         <Button
           type="text"
           size="small"
@@ -379,11 +368,13 @@ export default function ProjectFilePanel({ projectId, project }: ProjectFilePane
         />
       </div>
 
-      <div className={tree}>{renderTree()}</div>
+      <div className="min-h-0 flex-1 overflow-auto p-1.5">{renderTree()}</div>
 
       {renderPreview()}
 
-      <div className={foot}>不提供上传、下载与删除</div>
+      <div className="flex flex-none items-center gap-1 border-t border-border-secondary px-3 py-2 text-xs text-fg-tertiary">
+        不提供上传、下载与删除
+      </div>
     </aside>
   )
 }

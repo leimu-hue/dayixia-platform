@@ -3,7 +3,6 @@ import type { AiChannel } from '@/api/types/ai'
 import { EnabledStatus } from '@/api/types/common'
 import { PROTOCOL_LABELS } from '@/components/ai/constants'
 import { countExtParams } from '@/components/common/form/extParams'
-import styles from '@/components/ai/ChannelSummary.module.css'
 
 interface ChannelSummaryProps {
   channel: AiChannel
@@ -20,17 +19,22 @@ export default function ChannelSummary({
   onEdit,
   onToggle,
 }: ChannelSummaryProps) {
-  const { summary, summaryMeta } = styles
   const enabled = channel.status === EnabledStatus.Enabled
   const extCount = countExtParams(channel.extParams)
 
   return (
-    <Flex className={summary} justify="space-between" align="flex-start" gap={16} wrap>
+    <Flex
+      className="border-b border-border-secondary p-4"
+      justify="space-between"
+      align="flex-start"
+      gap={16}
+      wrap
+    >
       <div>
-        <Typography.Title level={5} style={{ margin: 0 }}>
+        <Typography.Title level={5} className="m-0">
           {channel.name}
         </Typography.Title>
-        <div className={summaryMeta}>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-secondary">
           <span>
             品牌 <Typography.Text strong>{channel.brand}</Typography.Text>
           </span>

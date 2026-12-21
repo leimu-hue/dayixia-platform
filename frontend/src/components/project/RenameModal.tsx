@@ -1,6 +1,5 @@
 import { App, Button, Input, Modal } from 'antd'
 import { useState } from 'react'
-import styles from '@/components/project/RenameModal.module.css'
 
 interface RenameModalProps {
   title: string
@@ -22,7 +21,6 @@ export default function RenameModal({
   onCancel,
   onSubmit,
 }: RenameModalProps) {
-  const { field, label: labelClass } = styles
   const { message } = App.useApp()
   const [value, setValue] = useState(initialValue)
 
@@ -56,8 +54,8 @@ export default function RenameModal({
         </Button>,
       ]}
     >
-      <div className={field}>
-        <label className={labelClass} htmlFor="rename-modal-input">
+      <div className="flex flex-col gap-1.5">
+        <label className="text-sm font-medium text-fg" htmlFor="rename-modal-input">
           {label}
         </label>
         <Input

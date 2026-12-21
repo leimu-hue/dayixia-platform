@@ -11,10 +11,6 @@ import {
   MESSAGE_MAX_BYTES,
   utf8ByteLength,
 } from '@/components/session/constants'
-import styles from '@/components/session/ChatInput.module.css'
-
-const { composer, composerNote } = styles
-
 interface ChatInputProps {
   session: ProjectSession | null
   project: Pick<ProjectDetail, 'initStatus'>
@@ -63,7 +59,7 @@ export default function ChatInput({
   }
 
   return (
-    <div className={composer}>
+    <div className="flex w-full min-w-0 flex-col gap-1.5">
       <Composer
         value={draft}
         onChange={setDraft}
@@ -75,7 +71,9 @@ export default function ChatInput({
         maxHeight={180}
       />
       {readonly ? (
-        <p className={composerNote}>历史会话只读：不能继续对话，可以重命名或删除。</p>
+        <p className="m-0 text-xs text-fg-tertiary">
+          历史会话只读：不能继续对话，可以重命名或删除。
+        </p>
       ) : null}
     </div>
   )

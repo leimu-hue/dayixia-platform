@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import styles from '@/components/session/VirtualMessageList.module.css'
-
-const { viewport: viewportClass, track, row } = styles
+import { cn } from '@/components/common/shared/cn'
 
 const DEFAULT_ESTIMATE_HEIGHT = 96
 const DEFAULT_OVERSCAN = 600
@@ -51,7 +49,7 @@ function MeasuredRow({ itemKey, onMeasure, children }: MeasuredRowProps) {
   }, [itemKey])
 
   return (
-    <div ref={nodeRef} className={row}>
+    <div ref={nodeRef} className="box-border w-full min-w-0 flex-none py-2">
       {children}
     </div>
   )
@@ -155,11 +153,14 @@ export default function VirtualMessageList<T>({
   return (
     <div
       ref={viewportRef}
-      className={`${viewportClass} ${className ?? ''}`.trim()}
+      className={cn(
+        'h-full w-full min-w-0 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain',
+        className,
+      )}
       data-testid="virtual-message-list"
       onScroll={handleScroll}
     >
-      <div className={track}>
+      <div className="mx-auto box-border flex w-full max-w-205 flex-col px-3 pt-1 pb-6 sm:px-6">
         {header}
         {items.length === 0 && empty ? (
           empty

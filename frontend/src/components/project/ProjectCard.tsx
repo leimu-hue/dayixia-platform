@@ -4,7 +4,9 @@ import { InitSource, InitStatus, type ProjectSummary } from '@/api/types/project
 import { formatShortDate } from '@/components/common/shared/format'
 import { INIT_SOURCE_LABELS } from '@/components/project/constants'
 import ProjectStatusTag from '@/components/project/ProjectStatusTag'
-import styles from '@/components/project/ProjectCard.module.css'
+
+const CARD_CLASS =
+  'cursor-pointer transition-[border-color,box-shadow] duration-200 ease-out hover:border-primary hover:shadow-tertiary focus-visible:border-primary focus-visible:shadow-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 
 interface ProjectCardProps {
   project: ProjectSummary
@@ -24,7 +26,6 @@ export default function ProjectCard({
   onRetry,
   onDelete,
 }: ProjectCardProps) {
-  const { card, body, head, name, description, meta, footer, spacer } = styles
   const canRetry =
     project.initStatus === InitStatus.Failed && project.initSource !== InitSource.Blank
 
@@ -39,7 +40,7 @@ export default function ProjectCard({
   return (
     <Card
       hoverable
-      className={card ?? ''}
+      className={CARD_CLASS}
       styles={{ body: { padding: 16 } }}
       role="button"
       tabIndex={0}
@@ -47,25 +48,27 @@ export default function ProjectCard({
       onClick={() => onOpen(project)}
       onKeyDown={handleKeyDown}
     >
-      <div className={body}>
-        <div className={head}>
-          <h3 className={name} title={project.name}>
+      <div className="flex min-h-38 flex-col gap-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="m-0 min-w-0 truncate text-base font-semibold text-fg" title={project.name}>
             {project.name}
           </h3>
           <ProjectStatusTag status={project.initStatus} />
         </div>
 
-        <p className={description}>{project.description || '暂无描述'}</p>
+        <p className="m-0 line-clamp-2 min-h-10 text-sm leading-normal text-fg-secondary">
+          {project.description || '暂无描述'}
+        </p>
 
-        <div className={meta}>
-          <Tag style={{ marginInlineEnd: 0 }}>{INIT_SOURCE_LABELS[project.initSource]}</Tag>
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-fg-tertiary">
+          <Tag className="me-0">{INIT_SOURCE_LABELS[project.initSource]}</Tag>
           <span>·</span>
           <span>{project.sessionCount} 个会话</span>
           <span>·</span>
           <span>更新于 {formatShortDate(project.updateTime)}</span>
         </div>
 
-        <div className={footer}>
+        <div className="mt-auto flex items-center gap-0.5 pt-1">
           <Button
             size="small"
             type="text"
@@ -86,7 +89,7 @@ export default function ProjectCard({
           >
             重命名
           </Button>
-          <span className={spacer} />
+          <span className="flex-1" />
           {canRetry ? (
             <Button
               size="small"
