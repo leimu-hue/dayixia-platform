@@ -144,7 +144,7 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
         if (sessionId == null || sessionId <= 0 || skillIds == null || skillIds.isEmpty()) {
             return Map.of();
         }
-        List<Long> distinct = skillIds.stream().filter(Objects::nonNull).distinct().toList();
+        List<Long> distinct = distinctIds(skillIds);
         if (distinct.isEmpty()) {
             return Map.of();
         }
@@ -246,7 +246,7 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
         if (sessionIds == null || sessionIds.isEmpty()) {
             return;
         }
-        List<Long> distinct = sessionIds.stream().filter(id -> id != null && id > 0).distinct().toList();
+        List<Long> distinct = distinctPositiveIds(sessionIds);
         if (distinct.isEmpty()) {
             return;
         }
@@ -260,7 +260,7 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
         if (skillId == null || versionIds == null || versionIds.isEmpty()) {
             return;
         }
-        List<Long> distinctVersions = versionIds.stream().filter(Objects::nonNull).distinct().toList();
+        List<Long> distinctVersions = distinctIds(versionIds);
         if (distinctVersions.isEmpty()) {
             return;
         }
@@ -291,7 +291,7 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
         if (versionIds == null || versionIds.isEmpty()) {
             return Set.of();
         }
-        List<Long> distinct = versionIds.stream().filter(Objects::nonNull).distinct().toList();
+        List<Long> distinct = distinctIds(versionIds);
         if (distinct.isEmpty()) {
             return Set.of();
         }
@@ -319,7 +319,7 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
         if (versionIds == null || versionIds.isEmpty()) {
             return Map.of();
         }
-        List<Long> distinct = versionIds.stream().filter(Objects::nonNull).distinct().toList();
+        List<Long> distinct = distinctIds(versionIds);
         if (distinct.isEmpty()) {
             return Map.of();
         }
@@ -347,6 +347,14 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
             result.put(entry.getKey(), (long) entry.getValue().size());
         }
         return result;
+    }
+
+    private static List<Long> distinctIds(Collection<Long> ids) {
+        return ids.stream().filter(Objects::nonNull).distinct().toList();
+    }
+
+    private static List<Long> distinctPositiveIds(Collection<Long> ids) {
+        return ids.stream().filter(id -> id != null && id > 0).distinct().toList();
     }
 
     private AiSessionSkill findPin(Long sessionId, Long skillId) {

@@ -57,13 +57,7 @@ public class AgentBindingService implements ChannelAccountBindingCommand {
             throw new BusinessException(ErrorCode.AGENT_NOT_AVAILABLE, agentId);
         }
         channelAccountCatalog.lockForReference(channelAccountId);
-        ChannelAccountAvailability availability = channelAccountCatalog.checkAvailable(channelAccountId);
-        if (availability == null) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, channelAccountId);
-        }
-        if (!availability.available()) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE, channelAccountId);
-        }
+        ChannelAccountCatalog.requireAvailable(channelAccountCatalog, channelAccountId);
         AiAgentModel defaultModel = agentModelMapper.selectDefaultByAgentId(agentId);
         if (defaultModel == null) {
             throw new BusinessException(ErrorCode.AGENT_MODEL_UNAVAILABLE, agentId);

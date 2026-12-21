@@ -164,7 +164,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
             String path = request.path();
             if (path == null || path.isBlank()) {
                 String rendered = renderContent(skill, definition, recordedName);
-                return new SkillReplayResult(true, rendered);
+                return new SkillReplayResult(rendered);
             }
             String normalized = normalizeResourcePathQuietly(path);
             if (normalized == null || definition.files() == null || definition.files().stream()
@@ -172,7 +172,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
                 return unavailable(recordedName, recordedRevision, request.versionId());
             }
             String content = versionQuery.readVersionResource(request.versionId(), normalized);
-            return new SkillReplayResult(true, content == null ? "" : content);
+            return new SkillReplayResult(content == null ? "" : content);
         } catch (RuntimeException e) {
             log.warn("Skill replay reload failed skillId={} versionId={} path={}",
                     request.skillId(), request.versionId(), request.path(), e);
@@ -234,7 +234,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
         }
         Object version = revision > 0 ? revision : (versionId == null ? 0 : versionId);
         String message = messageHelper.get(MessageKeys.SKILL_REPLAY_UNAVAILABLE, safeName, version);
-        return new SkillReplayResult(false, "[skill content unavailable: " + message + "]");
+        return new SkillReplayResult("[skill content unavailable: " + message + "]");
     }
 
     private String normalizeResourcePath(String path) {

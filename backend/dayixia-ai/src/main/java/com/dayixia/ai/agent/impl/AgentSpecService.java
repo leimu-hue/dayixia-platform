@@ -50,13 +50,7 @@ public class AgentSpecService implements AgentSpecProvider {
         if (channelAccountId == null || channelAccountId <= 0) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "channelAccountId");
         }
-        ChannelAccountAvailability availability = channelAccountCatalog.checkAvailable(channelAccountId);
-        if (availability == null) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, channelAccountId);
-        }
-        if (!availability.available()) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE, channelAccountId);
-        }
+        ChannelAccountCatalog.requireAvailable(channelAccountCatalog, channelAccountId);
         return resolveBinding(channelAccountId);
     }
 

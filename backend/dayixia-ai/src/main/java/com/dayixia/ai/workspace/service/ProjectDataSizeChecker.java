@@ -49,10 +49,7 @@ public class ProjectDataSizeChecker {
 
                         @Override
                         public FileVisitResult visitFileFailed(Path file, IOException exc) throws IOException {
-                            if (exc != null) {
-                                throw exc;
-                            }
-                            return FileVisitResult.CONTINUE;
+                            throw exc;
                         }
                     });
         } catch (BusinessException e) {

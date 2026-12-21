@@ -281,18 +281,7 @@ public class SessionServiceImpl implements SessionService {
     }
 
     private AiProject requireOwnedProject(Long ownerUserId, Long projectId) {
-        if (ownerUserId == null || ownerUserId <= 0) {
-            throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
-        }
-        AiProject project = projectId == null ? null : projectMapper.selectById(projectId);
-        if (project == null) {
-            throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
-        }
-        AiWorkspace workspace = workspaceMapper.selectById(project.getWorkspaceId());
-        if (workspace == null || !ownerUserId.equals(workspace.getOwnerUserId())) {
-            throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
-        }
-        return project;
+        return ProjectOwnershipGuard.requireOwned(ownerUserId, projectId, projectMapper, workspaceMapper, true);
     }
 
     private AiSession selectActive(Long projectId) {
@@ -325,13 +314,6 @@ public class SessionServiceImpl implements SessionService {
 
     private Long requireAvailableProjectChannel(AiProject project) {
         Long channelAccountId = project.getChannelAccountId();
-        ChannelAccountAvailability availability = channelAccountCatalog.checkAvailable(channelAccountId);
-        if (availability == null) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, channelAccountId);
-        }
-        if (!availability.available()) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE, channelAccountId);
-        }
-        return availability.id();
+        return ChannelAccountCatalog.requireAvailable(channelAccountCatalog, channelAccountId).id();
     }
 }

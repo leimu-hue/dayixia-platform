@@ -557,18 +557,7 @@ public class ProjectServiceImpl implements ProjectService {
     }
 
     private AiProject requireOwnedProject(Long ownerUserId, Long projectId) {
-        if (ownerUserId == null || ownerUserId <= 0) {
-            throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
-        }
-        AiProject project = projectId == null ? null : projectMapper.selectById(projectId);
-        if (project == null) {
-            throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
-        }
-        AiWorkspace workspace = workspaceMapper.selectById(project.getWorkspaceId());
-        if (workspace == null || !ownerUserId.equals(workspace.getOwnerUserId())) {
-            throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
-        }
-        return project;
+        return ProjectOwnershipGuard.requireOwned(ownerUserId, projectId, projectMapper, workspaceMapper, true);
     }
 
     private ProjectDetail toDetail(AiProject project) {

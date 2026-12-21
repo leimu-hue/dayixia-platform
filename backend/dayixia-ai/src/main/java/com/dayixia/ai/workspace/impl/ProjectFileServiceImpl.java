@@ -171,14 +171,7 @@ public class ProjectFileServiceImpl implements ProjectFileService {
     }
 
     private Sandbox requireOwnedSandbox(Long ownerUserId, Long projectId) {
-        AiProject project = projectId == null ? null : projectMapper.selectById(projectId);
-        if (project == null) {
-            throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
-        }
-        AiWorkspace workspace = workspaceMapper.selectById(project.getWorkspaceId());
-        if (workspace == null || ownerUserId == null || !ownerUserId.equals(workspace.getOwnerUserId())) {
-            throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
-        }
+        ProjectOwnershipGuard.requireOwned(ownerUserId, projectId, projectMapper, workspaceMapper, false);
         try {
             return sandboxResolver.resolve(ownerUserId, projectId);
         } catch (BusinessException e) {

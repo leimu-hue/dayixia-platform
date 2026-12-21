@@ -118,9 +118,7 @@ public class ChannelAccountService {
     @Transactional
     public ChannelAccountVO create(ChannelAccountCreateRequest request) {
         ChannelTypeDescriptor descriptor = requireType(request.channelType());
-        if (descriptor.builtIn() || !descriptor.manageable()) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_BUILT_IN_PROTECTED, request.channelType());
-        }
+        assertManageable(descriptor, request.channelType());
         String accountKey = normalizeAccountKey(request.accountKey(), descriptor);
         ChannelType channelType = ChannelType.ofCode(descriptor.type());
         if (accountMapper.existsByTypeAndKey(channelType, accountKey, null)) {
@@ -165,9 +163,7 @@ public class ChannelAccountService {
             throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, id);
         }
         ChannelTypeDescriptor descriptor = requireType(existing.getChannelType().code());
-        if (descriptor.builtIn() || !descriptor.manageable()) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_BUILT_IN_PROTECTED, id);
-        }
+        assertManageable(descriptor, id);
         AiChannelAccount patch = new AiChannelAccount();
         patch.setId(id);
         if (request.displayName() != null) {
@@ -208,7 +204,7 @@ public class ChannelAccountService {
         if (existing == null) {
             throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, id);
         }
-        assertManageable(existing, id);
+        assertManageable(requireType(existing.getChannelType().code()), id);
         AiChannelAccount patch = new AiChannelAccount();
         patch.setId(id);
         patch.setStatus(target);
@@ -265,10 +261,9 @@ public class ChannelAccountService {
                 channelType.code(), LocalizedText.of(channelType.messageKey()), false, false, false, ".*", List.of()));
     }
 
-    private void assertManageable(AiChannelAccount account, Long id) {
-        ChannelTypeDescriptor descriptor = requireType(account.getChannelType().code());
+    private void assertManageable(ChannelTypeDescriptor descriptor, Object detail) {
         if (descriptor.builtIn() || !descriptor.manageable()) {
-            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_BUILT_IN_PROTECTED, id);
+            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_BUILT_IN_PROTECTED, detail);
         }
     }
 

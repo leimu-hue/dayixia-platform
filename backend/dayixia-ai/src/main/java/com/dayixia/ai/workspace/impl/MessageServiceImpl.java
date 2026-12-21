@@ -358,7 +358,7 @@ public class MessageServiceImpl implements MessageService {
         String name = row.getSkillName() == null ? "" : row.getSkillName();
         int revision = row.getSkillRevision() == null ? 0 : row.getSkillRevision();
         String message = messageHelper.get(MessageKeys.SKILL_REPLAY_UNAVAILABLE, name, revision);
-        return new SkillReplayResult(false, "[skill content unavailable: " + message + "]");
+        return new SkillReplayResult("[skill content unavailable: " + message + "]");
     }
 
     private static int estimateTurnTokens(List<HistoryMessage> turn, int charsPerToken) {

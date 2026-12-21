@@ -1,6 +1,8 @@
 package com.dayixia.ai.channel.api;
 
 import com.dayixia.ai.channel.api.model.ChannelAccountAvailability;
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
 
 /**
  * 渠道账号运行契约：供智能体模块读取账号可用性与加锁。
@@ -23,4 +25,22 @@ public interface ChannelAccountCatalog {
      * @param id 渠道账号 ID
      */
     void lockForReference(Long id);
+
+    /**
+     * 校验渠道账号存在且可用，统一抛出未找到 / 不可用错误。
+     *
+     * @param catalog 渠道账号目录
+     * @param id      渠道账号 ID
+     * @return 可用性快照
+     */
+    static ChannelAccountAvailability requireAvailable(ChannelAccountCatalog catalog, Long id) {
+        ChannelAccountAvailability availability = catalog.checkAvailable(id);
+        if (availability == null) {
+            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, id);
+        }
+        if (!availability.available()) {
+            throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_AVAILABLE, id);
+        }
+        return availability;
+    }
 }
