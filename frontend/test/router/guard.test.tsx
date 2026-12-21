@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { RequireAdmin } from '@/router'
+import { GuestOnly, RequireAdmin } from '@/router'
 import { useAuth } from '@/context/AuthContext'
 
 vi.mock('@/context/AuthContext', () => ({
@@ -67,5 +67,75 @@ describe('RequireAdmin', () => {
     renderGuarded()
 
     expect(screen.getByText('管理页内容')).toBeInTheDocument()
+  })
+})
+
+function renderGuestOnly(initialEntry: string) {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            <GuestOnly>
+              <div>登录表单</div>
+            </GuestOnly>
+          }
+        />
+        <Route path="/" element={<LocationProbe />} />
+        <Route path="/admin/users" element={<LocationProbe />} />
+        <Route path="/admin/skills" element={<LocationProbe />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('GuestOnly', () => {
+  beforeEach(() => {
+    mockedUseAuth.mockReset()
+  })
+
+  it('已登录管理员访问登录页时进入管理后台默认落地页', () => {
+    mockedUseAuth.mockReturnValue({
+      status: 'authenticated',
+      user: { id: 1, role: 'admin' },
+    } as ReturnType<typeof useAuth>)
+
+    renderGuestOnly('/login')
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/admin/users')
+  })
+
+  it('已登录用户带站内回跳地址时回到原目标页', () => {
+    mockedUseAuth.mockReturnValue({
+      status: 'authenticated',
+      user: { id: 1, role: 'admin' },
+    } as ReturnType<typeof useAuth>)
+
+    renderGuestOnly('/login?redirect=%2Fadmin%2Fskills')
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/admin/skills')
+  })
+
+  it('已登录普通用户访问登录页时进入首页', () => {
+    mockedUseAuth.mockReturnValue({
+      status: 'authenticated',
+      user: { id: 2, role: 'user' },
+    } as ReturnType<typeof useAuth>)
+
+    renderGuestOnly('/login')
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/')
+  })
+
+  it('未登录用户正常展示登录表单', () => {
+    mockedUseAuth.mockReturnValue({
+      status: 'anonymous',
+      user: null,
+    } as ReturnType<typeof useAuth>)
+
+    renderGuestOnly('/login')
+
+    expect(screen.getByText('登录表单')).toBeInTheDocument()
   })
 })

@@ -5,7 +5,7 @@ import { UserRole } from '@/api/types/user'
 import ErrorBoundary from '@/components/common/feedback/ErrorBoundary'
 import PageLoading from '@/components/common/feedback/PageLoading'
 import { useAuth } from '@/context/AuthContext'
-import { NavRole, routedItems, type NavItem } from '@/router/navigation'
+import { loginLandingPath, NavRole, routedItems, type NavItem } from '@/router/navigation'
 
 // 外壳与登录页懒加载：未登录的登录首屏不下载 ProLayout（页面组件在 navigation 里懒加载）
 const App = lazy(() => import('@/App'))
@@ -51,11 +51,15 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-/** 登录页专用：已登录则直接进平台 */
-function GuestOnly({ children }: { children: ReactNode }) {
-  const { status } = useAuth()
+/** 登录页专用：已登录则按回跳地址或角色默认落地页进入平台 */
+export function GuestOnly({ children }: { children: ReactNode }) {
+  const { status, user } = useAuth()
+  const location = useLocation()
   if (status === 'loading') return <PageLoading />
-  if (status === 'authenticated') return <Navigate to="/" replace />
+  if (status === 'authenticated') {
+    const redirect = new URLSearchParams(location.search).get('redirect')
+    return <Navigate to={loginLandingPath(user?.role, redirect)} replace />
+  }
   return <>{children}</>
 }
 
@@ -96,6 +100,7 @@ export default function AppRouter() {
                 </GuestOnly>
               }
             />
+            <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
             {/* 独立全屏页面（如项目工作台）不套 ProLayout 外壳，仍复用同一份登录守卫 */}
             {routedItems()
               .filter((item) => item.fullscreen)

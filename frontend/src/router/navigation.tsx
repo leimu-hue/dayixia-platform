@@ -213,6 +213,25 @@ export function navAreaForPath(pathname: string): NavArea {
     : NavArea.Workspace
 }
 
+/** 站内回跳地址解析基准：仅用于判断相对地址解析后是否仍在本站 */
+const INTERNAL_REDIRECT_BASE = 'http://dayixia.invalid'
+
+/** 只接受解析后仍为本站的相对路径，避免协议相对、反斜杠或控制字符把地址解析到其他源 */
+function isSafeRedirect(raw: string | null): raw is string {
+  if (!raw?.startsWith('/')) return false
+  try {
+    return new URL(raw, INTERNAL_REDIRECT_BASE).origin === INTERNAL_REDIRECT_BASE
+  } catch {
+    return false
+  }
+}
+
+/** 登录后的落地页：优先站内回跳地址，否则管理员进管理后台、其余进首页 */
+export function loginLandingPath(role: UserRole | undefined, rawRedirect: string | null): string {
+  if (isSafeRedirect(rawRedirect)) return rawRedirect
+  return role === UserRole.Admin ? '/admin/users' : '/'
+}
+
 /** 当前角色能否看到并进入该导航 */
 export function canAccess(item: NavItem, role: UserRole | undefined): boolean {
   return item.roles === undefined || item.roles.includes(role ?? NavRole.Guest)

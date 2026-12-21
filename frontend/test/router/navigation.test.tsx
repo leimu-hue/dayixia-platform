@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { UserRole } from '@/api/types/user'
 import {
+  loginLandingPath,
   menuItemsForArea,
   NavArea,
   navAreaForPath,
@@ -38,6 +39,17 @@ describe('navigation', () => {
       ['智能体管理', '模型管理', '技能管理', '渠道管理'],
     ])
     expect(menuItemsForArea(NavArea.Admin, UserRole.Admin).every((item) => item.path !== '/projects')).toBe(true)
+  })
+
+  it('登录落地页优先站内回跳地址，否则管理员进管理后台、其余进首页', () => {
+    expect(loginLandingPath(UserRole.Admin, null)).toBe('/admin/users')
+    expect(loginLandingPath(UserRole.User, null)).toBe('/')
+    expect(loginLandingPath(undefined, null)).toBe('/')
+    expect(loginLandingPath(UserRole.Admin, '/admin/skills?tab=1')).toBe('/admin/skills?tab=1')
+    expect(loginLandingPath(UserRole.Admin, '//evil.example.com')).toBe('/admin/users')
+    expect(loginLandingPath(UserRole.User, 'https://evil.example.com')).toBe('/')
+    expect(loginLandingPath(UserRole.Admin, '/\\evil.example.com')).toBe('/admin/users')
+    expect(loginLandingPath(UserRole.User, '/\t/evil.example.com')).toBe('/')
   })
 
   it('路由表包含所有页面叶子且不包含目录占位路径', () => {

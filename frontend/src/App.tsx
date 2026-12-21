@@ -3,12 +3,14 @@ import { ProLayout, type ProLayoutProps } from '@ant-design/pro-components'
 import { Avatar, Button, Dropdown, Spin, Tooltip, theme, type MenuProps } from 'antd'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { Suspense, useEffect, useState } from 'react'
+import { UserRole } from '@/api/types/user'
 import { themeMenuItems } from '@/components/common/theme/ThemeSwitcher'
 import PageLoading from '@/components/common/feedback/PageLoading'
 import { useAuth } from '@/context/AuthContext'
 import { ThemeMode, useThemeMode } from '@/context/ThemeContext'
 import {
   menuItemsForArea,
+  NavArea,
   navAreaForPath,
   preloadPage,
   type NavItem,
@@ -87,6 +89,12 @@ export default function App() {
 
   const accountMenu: MenuProps = {
     items: [
+      ...(area === NavArea.Workspace && user?.role === UserRole.Admin
+        ? [
+            { key: 'admin', label: '管理后台' },
+            { type: 'divider' as const },
+          ]
+        : []),
       { key: 'profile', label: '个人中心' },
       {
         key: 'appearance',
@@ -99,6 +107,10 @@ export default function App() {
     onClick: ({ key }) => {
       if (key === ThemeMode.System || key === ThemeMode.Light || key === ThemeMode.Dark) {
         setMode(key)
+        return
+      }
+      if (key === 'admin') {
+        navigate('/admin/users')
         return
       }
       if (key === 'profile') {

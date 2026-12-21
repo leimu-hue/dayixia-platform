@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '@/App'
@@ -72,5 +72,41 @@ describe('App 外壳菜单', () => {
     expect(screen.queryByText('用户端')).toBeNull()
     expect(screen.queryByRole('button', { name: /进入用户端/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /返回管理后台/ })).toBeNull()
+  })
+
+  it('管理员在用户端可从账号菜单进入管理后台', async () => {
+    renderApp('/projects')
+
+    await screen.findByText('我的项目')
+    fireEvent.click(screen.getByRole('button', { name: '账号菜单：运营' }))
+    fireEvent.click(await screen.findByText('管理后台'))
+
+    expect(await screen.findByTestId('location')).toHaveTextContent('/admin/users')
+  })
+
+  it('普通用户账号菜单不出现管理后台入口', async () => {
+    mockedUseAuth.mockReturnValue({
+      user: {
+        id: 2,
+        username: 'dayixia_user',
+        email: 'user@example.com',
+        nickname: '用户',
+        avatar: '',
+        role: 'user',
+      },
+      status: 'authenticated',
+      login: vi.fn(),
+      register: vi.fn(),
+      logout: vi.fn(),
+      applyUser: vi.fn(),
+    } as ReturnType<typeof useAuth>)
+
+    renderApp('/projects')
+
+    await screen.findByText('我的项目')
+    fireEvent.click(screen.getByRole('button', { name: '账号菜单：用户' }))
+
+    expect(await screen.findByText('个人中心')).toBeInTheDocument()
+    expect(screen.queryByText('管理后台')).toBeNull()
   })
 })
