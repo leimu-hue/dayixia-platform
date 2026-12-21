@@ -101,8 +101,6 @@ dayixia:
       # 凭证撤销缓存存活期覆盖访问令牌寿命与 60 秒时钟偏移，过期即自然淘汰
       auth-token-revoked:
         ttl-seconds: 7200
-      user-revoked-at:
-        ttl-seconds: 7200
       # 登录失败计数窗口：写后 15 分钟过期即自动解锁
       auth-login-attempt:
         ttl-seconds: 900

@@ -5,6 +5,9 @@ import com.dayixia.ai.skill.config.SkillStagingProperties;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportBatch;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportBatchMapper;
 import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
+import com.dayixia.common.claim.ClaimGrant;
+import com.dayixia.common.claim.ClaimTokenGranter;
+import com.dayixia.common.enums.ClaimDomain;
 import com.dayixia.common.tx.TransactionHelper;
 import com.dayixia.fileresource.api.ResourceStore;
 import com.dayixia.fileresource.api.enums.CleanupReason;
@@ -13,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Set;
 
 /**
@@ -24,9 +28,6 @@ import java.util.Set;
  * <p>清理登记失败只告警并留到下一轮重试；索引删除仅在登记成功后执行，避免留下没有索引可追踪的资源。
  *
  * <p>本类只提供「执行一轮回收」，不含何时执行的判断；状态更新、清理登记和索引删除均可重入。
- *
- * <p>时间条件在应用层按实体时间比较，不在 SQL 里比较：MySQL 与 SQLite 的时间列取值格式不同，
- * 库内比较会得出不同结果；批次数按设计为十到百级，全量加载可接受。
  */
 @Slf4j
 @Component
@@ -44,6 +45,7 @@ public class SkillStagingCleaner {
     private final SkillStagingProperties properties;
     private final TransactionHelper transactionHelper;
     private final ResourceStore resourceStore;
+    private final ClaimTokenGranter claimTokenGranter;
 
     /**
      * 执行一轮回收：可重复调用，资源清理登记由基础模块保证幂等。
@@ -54,7 +56,7 @@ public class SkillStagingCleaner {
         if (!Boolean.TRUE.equals(properties.cleanupEnabled())) {
             return 0;
         }
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         int recovered = recoverPreparing(now);
         int expired = markExpired(now);
         int deleted = purgeEnded(now);
@@ -66,17 +68,17 @@ public class SkillStagingCleaner {
     }
 
     /**
-     * 取源或扫描中断留下的半批次：超过准备超时阈值即置 {@code FAILED} 并释放槽位；
+     * 取源或扫描中断留下的半批次：准备到期时间不晚于当前时间即置 {@code FAILED} 并释放槽位；
      * 原始包资源随后由终态批次处理登记清理。
      */
     private int recoverPreparing(LocalDateTime now) {
-        LocalDateTime cutoff = now.minus(properties.prepareTimeout());
         int recovered = 0;
         for (AiSkillImportBatch batch : batchMapper.selectPreparing()) {
-            if (batch.getUpdateTime() == null || !batch.getUpdateTime().isBefore(cutoff)) {
+            LocalDateTime prepareExpiresAt = batch.getPrepareExpiresAt();
+            if (prepareExpiresAt == null || prepareExpiresAt.isAfter(now)) {
                 continue;
             }
-            if (mark(batch, SkillBatchStatus.FAILED, Set.of(SkillBatchStatus.PREPARING))) {
+            if (mark(batch, SkillBatchStatus.FAILED, Set.of(SkillBatchStatus.PREPARING), now)) {
                 recovered++;
             }
         }
@@ -93,17 +95,18 @@ public class SkillStagingCleaner {
                 continue;
             }
             if (mark(batch, SkillBatchStatus.EXPIRED,
-                    Set.of(SkillBatchStatus.SELECTABLE, SkillBatchStatus.PARTIAL))) {
+                    Set.of(SkillBatchStatus.SELECTABLE, SkillBatchStatus.PARTIAL), now)) {
                 expired++;
             }
         }
         return expired;
     }
 
-    private boolean mark(AiSkillImportBatch batch, SkillBatchStatus target, Set<SkillBatchStatus> from) {
+    private boolean mark(AiSkillImportBatch batch, SkillBatchStatus target, Set<SkillBatchStatus> from,
+                         LocalDateTime now) {
         try {
             int rows = batchMapper.markState(batch.getBatchId(), target,
-                    SkillStagingService.releasedSlot(batch.getBatchId()), from, LocalDateTime.now(), 0L);
+                    SkillStagingService.releasedSlot(batch.getBatchId()), from, now, 0L);
             return rows > 0;
         } catch (RuntimeException e) {
             log.warn("Failed to mark skill batch batchId={} target={}", batch.getBatchId(), target.code(), e);
@@ -112,7 +115,7 @@ public class SkillStagingCleaner {
     }
 
     /**
-     * 终态时立即登记原始包清理；批次元数据仍独立保留到 TTL。
+     * 终态批次处理：每条按技能暂存清理领域取得统一授予并领取，领取成功后才登记资源清理与删除索引。
      */
     private int purgeEnded(LocalDateTime now) {
         LocalDateTime cutoff = now.minus(properties.ttl());
@@ -121,28 +124,44 @@ public class SkillStagingCleaner {
             if (!ENDED.contains(batch.getStatus())) {
                 continue;
             }
-            if (!requestResourceCleanup(batch)) {
+            ClaimGrant grant = claimTokenGranter.grant(ClaimDomain.SKILL_STAGING_CLEANUP);
+            int claimed = batchMapper.claimCleanup(batch.getBatchId(), grant.token(), grant.leaseExpiresAt());
+            if (claimed == 0) {
                 continue;
             }
-            if (batch.getUpdateTime() != null && !batch.getUpdateTime().isAfter(cutoff)
-                    && deleteRows(batch.getBatchId())) {
-                deleted++;
+            boolean registered = requestResourceCleanup(batch);
+            if (registered) {
+                if (batch.getUpdateTime() != null && !batch.getUpdateTime().isAfter(cutoff)
+                        && deleteRows(batch.getBatchId(), grant.token())) {
+                    deleted++;
+                }
             }
+            releaseCleanupClaim(batch.getBatchId(), grant.token(), now);
         }
         return deleted;
     }
 
-    private boolean deleteRows(String batchId) {
+    private boolean deleteRows(String batchId, String token) {
         try {
             transactionHelper.executeInTransactionWithoutResult(() -> {
                 candidateMapper.deleteByBatchId(batchId);
-                batchMapper.deleteById(batchId);
+                if (batchMapper.deleteByClaim(batchId, token) == 0) {
+                    throw new IllegalStateException("skill staging batch ownership lost");
+                }
             });
             return true;
         } catch (RuntimeException e) {
             // 数据库删除失败整批回滚，保留原状态等待下次重试
             log.warn("Failed to delete skill staging index batchId={}", batchId, e);
             return false;
+        }
+    }
+
+    private void releaseCleanupClaim(String batchId, String token, LocalDateTime now) {
+        try {
+            batchMapper.releaseCleanupClaim(batchId, token, now);
+        } catch (RuntimeException e) {
+            log.warn("Failed to release skill staging cleanup claim batchId={}", batchId, e);
         }
     }
 

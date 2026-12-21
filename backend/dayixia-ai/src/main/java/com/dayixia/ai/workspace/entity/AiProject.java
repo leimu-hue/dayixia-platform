@@ -69,6 +69,16 @@ public class AiProject {
     private Integer initAttempts;
 
     /**
+     * 导入任务当前领取凭证；空串表示未领取。
+     */
+    private String initClaimToken;
+
+    /**
+     * 导入任务领取租约到期时间。
+     */
+    private LocalDateTime initClaimExpiresAt;
+
+    /**
      * 项目目录清理状态。
      */
     private DataPurgeStatus dataPurgeStatus;
@@ -87,6 +97,16 @@ public class AiProject {
      * 最近一次清理失败摘要；无失败为空串。
      */
     private String dataPurgeError;
+
+    /**
+     * 项目目录清理当前领取凭证；空串表示未领取。
+     */
+    private String dataPurgeClaimToken;
+
+    /**
+     * 项目目录清理领取租约到期时间。
+     */
+    private LocalDateTime dataPurgeClaimExpiresAt;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;

@@ -1,5 +1,8 @@
 package com.dayixia.fileresource.impl.cleanup;
 
+import com.dayixia.common.claim.ClaimGrant;
+import com.dayixia.common.claim.ClaimTokenGranter;
+import com.dayixia.common.enums.ClaimDomain;
 import com.dayixia.common.tx.TransactionHelper;
 import com.dayixia.fileresource.api.ResourceCleanupRunner;
 import com.dayixia.fileresource.config.FileResourceProperties;
@@ -27,6 +30,7 @@ public class FileResourceCleanupService implements ResourceCleanupRunner {
     private final List<ResourceBackend> resourceBackends;
     private final FileResourceProperties properties;
     private final TransactionHelper transactionHelper;
+    private final ClaimTokenGranter claimTokenGranter;
 
     @Override
     public int cleanOneRound() {
@@ -39,31 +43,52 @@ public class FileResourceCleanupService implements ResourceCleanupRunner {
         List<FileResource> due = resourceMapper.selectDue(now, properties.cleanup().batchSize());
         int completed = 0;
         for (FileResource resource : due) {
+            ClaimGrant grant = claimTokenGranter.grant(ClaimDomain.FILE_RESOURCE_CLEANUP);
+            int claimed = resourceMapper.claimCleanup(resource.getId(), grant.token(), grant.leaseExpiresAt(),
+                    grant.grantedAt());
+            if (claimed == 0) {
+                continue;
+            }
             try {
                 backend(resource.getStoreType().code()).delete(resource.getStorageKey());
-                markPurged(resource);
+                markPurged(resource, grant);
                 completed++;
             } catch (RuntimeException e) {
-                log.warn("File resource cleanup failed resourceId={} storeType={} errorType={}",
-                        resource.getId(), resource.getStoreType(), e.getClass().getSimpleName());
-                markRetry(resource, e);
+                log.warn("File resource cleanup failed resourceId={} storeType={} errorType={}", resource.getId(),
+                        resource.getStoreType(), e.getClass().getSimpleName());
+                markRetry(resource, grant, e);
             }
         }
         return completed;
     }
 
-    private void markPurged(FileResource resource) {
-        transactionHelper.executeInTransactionWithoutResult(() ->
-                resourceMapper.markPurged(resource.getId(), LocalDateTime.now()));
+    private void markPurged(FileResource resource, ClaimGrant grant) {
+        try {
+            transactionHelper.executeInTransactionWithoutResult(() -> {
+                LocalDateTime updateNow = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+                int updated = resourceMapper.markPurgedByIdAndToken(resource.getId(), grant.token(), updateNow);
+                if (updated == 0) {
+                    log.debug("Skip mark file resource purged because ownership changed resourceId={}",
+                            resource.getId());
+                }
+            });
+        } catch (RuntimeException updateError) {
+            log.error("Failed to persist file resource cleanup success resourceId={}", resource.getId(),
+                    updateError);
+        }
     }
 
-    private void markRetry(FileResource resource, RuntimeException cause) {
+    private void markRetry(FileResource resource, ClaimGrant grant, RuntimeException cause) {
         try {
             transactionHelper.executeInTransactionWithoutResult(() -> {
                 int attempts = resource.getAttempts() == null ? 1 : resource.getAttempts() + 1;
-                LocalDateTime now = LocalDateTime.now();
-                resourceMapper.markRetry(resource.getId(), attempts, now.plus(backoff(attempts)),
-                        cause.getClass().getSimpleName(), now);
+                LocalDateTime updateNow = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+                int updated = resourceMapper.markRetryByIdAndToken(resource.getId(), grant.token(), attempts,
+                        updateNow.plus(backoff(attempts)), cause.getClass().getSimpleName(), updateNow);
+                if (updated == 0) {
+                    log.debug("Skip mark file resource retry because ownership changed resourceId={}",
+                            resource.getId());
+                }
             });
         } catch (RuntimeException updateError) {
             log.error("Failed to update file resource cleanup state resourceId={}", resource.getId(), updateError);

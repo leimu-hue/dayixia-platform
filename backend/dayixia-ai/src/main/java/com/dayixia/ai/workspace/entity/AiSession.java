@@ -47,9 +47,14 @@ public class AiSession {
     private Boolean generating;
 
     /**
-     * 本轮生成标志抢占时间，用于超时回收与条件释放。
+     * 本轮生成标志抢占时间，仅用于超时回收判断。
      */
     private LocalDateTime generatingSince;
+
+    /**
+     * 当前生成持有者请求凭证；空串表示未持有。
+     */
+    private String generatingToken;
 
     /**
      * 当前生效上下文快照 ID；无快照为 0。

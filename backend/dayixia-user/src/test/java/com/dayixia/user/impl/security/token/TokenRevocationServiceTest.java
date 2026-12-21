@@ -1,48 +1,48 @@
 package com.dayixia.user.impl.security.token;
 
+import com.dayixia.cache.CacheNames;
+import com.dayixia.user.mapper.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.Date;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 /**
- * 凭证撤销登记与判定测试（对应测试计划 2.4）。
+ * 凭证撤销登记与判定测试：凭证级黑名单优先 + 账号令牌版本比较。
  */
+@ExtendWith(MockitoExtension.class)
 class TokenRevocationServiceTest {
 
-    /**
-     * 固定当前时刻，秒粒度边界用例基准。
-     */
-    private static final Instant NOW = Instant.parse("2026-12-04T10:00:05Z");
+    @Mock
+    private UserMapper userMapper;
 
     private TokenRevocationService revocationService;
 
-    private static Date issuedAt(long epochSecondOffset) {
-        return Date.from(Instant.ofEpochSecond(NOW.getEpochSecond() + epochSecondOffset));
-    }
-
     @BeforeEach
     void setUp() {
-        CacheManager cacheManager = new ConcurrentMapCacheManager();
-        revocationService = new TokenRevocationService(cacheManager, Clock.fixed(NOW, ZoneOffset.UTC));
+        CacheManager cacheManager = new ConcurrentMapCacheManager(CacheNames.AUTH_TOKEN_REVOKED);
+        revocationService = new TokenRevocationService(cacheManager, userMapper);
     }
 
     @Test
     void revokeToken_marksOnlyThatTokenRevoked() {
         revocationService.revokeToken("jti-1");
 
-        assertThat(revocationService.isRevoked(1L, "jti-1", issuedAt(-10))).isTrue();
-        assertThat(revocationService.isRevoked(1L, "jti-2", issuedAt(-10))).isFalse();
-        assertThat(revocationService.isRevoked(2L, "jti-2", issuedAt(-10))).isFalse();
+        assertThat(revocationService.isRevoked(1L, "jti-1", 0L)).isTrue();
+        verify(userMapper, never()).selectAuthVersionById(any());
     }
 
     @Test
@@ -50,47 +50,71 @@ class TokenRevocationServiceTest {
         revocationService.revokeToken("jti-1");
         revocationService.revokeToken("jti-1");
 
-        assertThat(revocationService.isRevoked(1L, "jti-1", issuedAt(-10))).isTrue();
+        assertThat(revocationService.isRevoked(1L, "jti-1", 0L)).isTrue();
     }
 
     @Test
-    void revokeUser_revokesTokensIssuedBeforeRevocation() {
-        revocationService.revokeUser(1L);
+    void isRevoked_matchingVersion_passes() {
+        when(userMapper.selectAuthVersionById(1L)).thenReturn(3L);
 
-        assertThat(revocationService.isRevoked(1L, "jti-old", issuedAt(-10))).isTrue();
+        assertThat(revocationService.isRevoked(1L, "jti-2", 3L)).isFalse();
     }
 
     @Test
-    void revokeUser_keepsTokensIssuedAfterRevocation() {
-        revocationService.revokeUser(1L);
+    void isRevoked_mismatchedVersion_rejects() {
+        when(userMapper.selectAuthVersionById(1L)).thenReturn(3L);
 
-        assertThat(revocationService.isRevoked(1L, "jti-new", issuedAt(10))).isFalse();
+        assertThat(revocationService.isRevoked(1L, "jti-2", 2L)).isTrue();
     }
 
     @Test
-    void isRevoked_tokenIssuedInSameSecond_passes() {
-        revocationService.revokeUser(1L);
+    void isRevoked_missingAccount_rejectedAsRevoked() {
+        when(userMapper.selectAuthVersionById(1L)).thenReturn(null);
 
-        // 严格早于比较：同一秒签发的凭证放行，撤销最迟 1 秒内生效
-        assertThat(revocationService.isRevoked(1L, "jti-same-second", issuedAt(0))).isFalse();
+        assertThat(revocationService.isRevoked(1L, "jti-2", 0L)).isTrue();
     }
 
     @Test
-    void isRevoked_missingTokenClaims_isRejected() {
-        assertThatThrownBy(() -> revocationService.isRevoked(1L, null, issuedAt(-10)))
+    void revokeUser_incrementsVersionWithOperatorAudit() {
+        when(userMapper.incrementAuthVersion(eq(1L), eq(7L), any())).thenReturn(1);
+
+        revocationService.revokeUser(1L, 7L);
+
+        verify(userMapper).incrementAuthVersion(eq(1L), eq(7L), any());
+    }
+
+    @Test
+    void revokeUser_nullOperatorUsesSystemOperator() {
+        when(userMapper.incrementAuthVersion(eq(1L), eq(0L), any())).thenReturn(1);
+
+        revocationService.revokeUser(1L, null);
+
+        verify(userMapper).incrementAuthVersion(eq(1L), eq(0L), any());
+    }
+
+    @Test
+    void revokeUser_nullUserId_isNoOp() {
+        revocationService.revokeUser(null, 7L);
+
+        verifyNoInteractions(userMapper);
+    }
+
+    @Test
+    void isRevoked_missingOrNegativeClaims_rejected() {
+        assertThatThrownBy(() -> revocationService.isRevoked(1L, null, 0L))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> revocationService.isRevoked(1L, "jti-1", null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> revocationService.isRevoked(1L, "jti-1", -1L))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    void isRevoked_withoutAnyRecord_passes() {
-        assertThat(revocationService.isRevoked(1L, "jti-1", issuedAt(-10))).isFalse();
-    }
-
-    @Test
-    void constructor_missingRevocationCaches_failsFast() {
+    void constructor_missingRevocationCache_failsFast() {
         CacheManager strictCacheManager = mock(CacheManager.class);
 
-        assertThatThrownBy(() -> new TokenRevocationService(strictCacheManager, Clock.fixed(NOW, ZoneOffset.UTC)))
-                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new TokenRevocationService(strictCacheManager, userMapper))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(CacheNames.AUTH_TOKEN_REVOKED);
     }
 }

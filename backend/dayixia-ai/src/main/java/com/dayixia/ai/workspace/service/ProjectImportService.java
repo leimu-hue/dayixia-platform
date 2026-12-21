@@ -12,12 +12,17 @@ import com.dayixia.ai.workspace.entity.AiProject;
 import com.dayixia.ai.workspace.entity.AiWorkspace;
 import com.dayixia.ai.workspace.exception.DeletedAbortException;
 import com.dayixia.ai.workspace.exception.ImportFailureException;
+import com.dayixia.ai.workspace.exception.ImportOwnershipLostException;
 import com.dayixia.ai.workspace.mapper.AiProjectMapper;
 import com.dayixia.ai.workspace.mapper.AiWorkspaceMapper;
 import com.dayixia.ai.workspace.support.WorkspaceFileSupport;
 import com.dayixia.common.ErrorCode;
+import com.dayixia.common.claim.ClaimGrant;
+import com.dayixia.common.claim.ClaimTokenGranter;
+import com.dayixia.common.enums.ClaimDomain;
 import com.dayixia.common.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.core.task.TaskRejectedException;
@@ -30,8 +35,6 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -50,7 +53,7 @@ public class ProjectImportService {
     private final AgentWorkspaceProperties workspaceProperties;
     private final ZipballDownloader zipballDownloader;
     private final TaskExecutor projectImportExecutor;
-    private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
+    private final ClaimTokenGranter claimTokenGranter;
 
     /**
      * 构造项目导入服务。
@@ -61,6 +64,7 @@ public class ProjectImportService {
      * @param workspaceProperties   沙箱根目录配置
      * @param zipballDownloader     GitHub 仓库包下载器
      * @param projectImportExecutor 项目导入线程池
+     * @param claimTokenGranter     统一凭证授予入口
      */
     public ProjectImportService(
             AiProjectMapper projectMapper,
@@ -68,17 +72,19 @@ public class ProjectImportService {
             ProjectProperties properties,
             AgentWorkspaceProperties workspaceProperties,
             ZipballDownloader zipballDownloader,
-            @Qualifier("projectImportExecutor") TaskExecutor projectImportExecutor) {
+            @Qualifier("projectImportExecutor") TaskExecutor projectImportExecutor,
+            ClaimTokenGranter claimTokenGranter) {
         this.projectMapper = projectMapper;
         this.workspaceMapper = workspaceMapper;
         this.properties = properties;
         this.workspaceProperties = workspaceProperties;
         this.zipballDownloader = zipballDownloader;
         this.projectImportExecutor = projectImportExecutor;
+        this.claimTokenGranter = claimTokenGranter;
     }
 
     /**
-     * 提交异步导入任务。
+     * 提交异步导入任务：先按导入领域取得统一授予并原子领取，领取成功才提交线程池。
      *
      * @param projectId 项目 ID
      */
@@ -86,40 +92,42 @@ public class ProjectImportService {
         if (projectId == null) {
             return;
         }
-        if (!inFlight.add(projectId)) {
-            log.debug("Project import already in flight projectId={}", projectId);
+        ClaimGrant grant = claimTokenGranter.grant(ClaimDomain.PROJECT_IMPORT);
+        int claimed = projectMapper.claimImport(projectId, grant.token(), grant.leaseExpiresAt(), grant.grantedAt());
+        if (claimed == 0) {
+            log.debug("Project import claim skipped projectId={}", projectId);
             return;
         }
         try {
-            projectImportExecutor.execute(() -> runTask(projectId));
+            projectImportExecutor.execute(() -> runTask(projectId, grant.token()));
         } catch (TaskRejectedException e) {
-            inFlight.remove(projectId);
             log.warn("Project import submission rejected projectId={}", projectId);
-            markRejected(projectId);
+            markFailedIfActive(projectId, grant.token(), ErrorCode.PROJECT_IMPORT_FAILED,
+                    "project import executor rejected task");
         }
     }
 
     /**
-     * 恢复中断的导入任务；本实例在途任务跳过，否则重新提交。
+     * 恢复中断的导入任务；是否真正接管由原子领取结果决定。
      *
      * @param projectId 项目 ID
      */
     public void recover(Long projectId) {
-        if (projectId == null || inFlight.contains(projectId)) {
+        if (projectId == null) {
             return;
         }
         submit(projectId);
     }
 
-    private void runTask(Long projectId) {
+    private void runTask(Long projectId, String token) {
         try {
-            execute(projectId);
+            execute(projectId, token);
+        } catch (ImportOwnershipLostException e) {
+            log.warn("Project import ownership lost, stop task projectId={}", projectId);
         } catch (RuntimeException e) {
             log.error("Unexpected project import task failure projectId={}", projectId, e);
-            markFailedIfActive(projectId, ErrorCode.PROJECT_IMPORT_FAILED,
+            markFailedIfActive(projectId, token, ErrorCode.PROJECT_IMPORT_FAILED,
                     WorkspaceFileSupport.sanitizeSummary(e.getClass().getSimpleName() + ": " + e.getMessage()));
-        } finally {
-            inFlight.remove(projectId);
         }
     }
 
@@ -127,8 +135,9 @@ public class ProjectImportService {
      * 执行一次导入；任务入口捕获所有异常并转换为失败状态，不向线程池抛出。
      *
      * @param projectId 项目 ID
+     * @param token     本次已领取的持有者凭证
      */
-    public void execute(Long projectId) {
+    public void execute(Long projectId, String token) {
         if (projectId == null) {
             return;
         }
@@ -160,7 +169,7 @@ public class ProjectImportService {
             Path finalDir = rootPath().resolve(String.valueOf(ownerUserId)).resolve(String.valueOf(projectId));
             long deadline = System.nanoTime() + properties.importConfig().totalTimeout().toNanos();
             try {
-                checkAborted(projectId, deadline);
+                checkAborted(projectId, token, deadline);
                 Files.createDirectories(importDir);
                 if (github) {
                     String sourceUrl = raw.getInitSourceUrl() == null ? "" : raw.getInitSourceUrl().trim();
@@ -169,7 +178,7 @@ public class ProjectImportService {
                         throw new ImportFailureException(ErrorCode.PROJECT_IMPORT_FAILED, "GitHub source url is missing or invalid");
                     }
                     WorkspaceFileSupport.deleteIfExistsNoFollow(zipPath);
-                    checkAborted(projectId, deadline);
+                    checkAborted(projectId, token, deadline);
                     try (OutputStream output = Files.newOutputStream(zipPath, StandardOpenOption.CREATE_NEW,
                             StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
                         zipballDownloader.downloadGitHub(matcher.group(1), matcher.group(2), null, output,
@@ -182,10 +191,10 @@ public class ProjectImportService {
                         throw new ImportFailureException(ErrorCode.PROJECT_IMPORT_FAILED, "source zip is missing");
                     }
                 }
-                checkAborted(projectId, deadline);
+                checkAborted(projectId, token, deadline);
                 WorkspaceFileSupport.deleteRecursivelyNoFollow(extractDir);
                 new SafeZipExtractor().extract(zipPath, extractDir, properties.importConfig().archiveLimits());
-                checkAborted(projectId, deadline);
+                checkAborted(projectId, token, deadline);
                 WorkspaceFileSupport.deleteRecursivelyNoFollow(finalDir);
                 Path parent = finalDir.getParent();
                 if (parent != null) {
@@ -196,47 +205,57 @@ public class ProjectImportService {
                 } else {
                     Files.createDirectories(finalDir);
                 }
-                checkAborted(projectId, deadline);
+                checkAborted(projectId, token, deadline);
                 WorkspaceFileSupport.deleteRecursivelyNoFollow(importDir);
-                projectMapper.markImportReady(projectId, LocalDateTime.now());
-                log.info("Project import succeeded projectId={} source={}", projectId, raw.getInitSource());
+                int updated = projectMapper.markImportReady(projectId, token, LocalDateTime.now());
+                if (updated == 0) {
+                    log.debug("Skip mark import ready because ownership changed projectId={}", projectId);
+                } else {
+                    log.info("Project import succeeded projectId={} source={}", projectId, raw.getInitSource());
+                }
+            } catch (ImportOwnershipLostException e) {
+                log.warn("Project import ownership lost, stop projectId={}", projectId);
             } catch (DeletedAbortException e) {
                 deleteQuietly(importDir);
             } catch (ArchiveException e) {
                 cleanupFailedImport(importDir, extractDir, github ? zipPath : null);
                 ErrorCode errorCode = mapArchiveError(e.kind());
-                markFailedIfActive(projectId, errorCode, WorkspaceFileSupport.sanitizeSummary(e.getMessage()));
+                markFailedIfActive(projectId, token, errorCode, WorkspaceFileSupport.sanitizeSummary(e.getMessage()));
                 log.warn("Project import failed projectId={} errorCode={} kind={}",
                         projectId, errorCode.name(), e.kind());
             } catch (ImportFailureException e) {
                 cleanupFailedImport(importDir, extractDir, github ? zipPath : null);
-                markFailedIfActive(projectId, e.errorCode(), WorkspaceFileSupport.sanitizeSummary(e.detail()));
+                markFailedIfActive(projectId, token, e.errorCode(), WorkspaceFileSupport.sanitizeSummary(e.detail()));
                 log.warn("Project import failed projectId={} errorCode={}", projectId, e.errorCode().name());
             } catch (BusinessException e) {
                 cleanupFailedImport(importDir, extractDir, github ? zipPath : null);
                 ErrorCode errorCode = e.getErrorCode() == ErrorCode.PROJECT_IMPORT_TIMEOUT
                         ? ErrorCode.PROJECT_IMPORT_TIMEOUT : ErrorCode.PROJECT_IMPORT_FAILED;
-                markFailedIfActive(projectId, errorCode, WorkspaceFileSupport.sanitizeSummary(e.getMessage()));
+                markFailedIfActive(projectId, token, errorCode, WorkspaceFileSupport.sanitizeSummary(e.getMessage()));
                 log.warn("Project import failed projectId={} errorCode={}", projectId, errorCode.name(), e);
             } catch (IOException | RuntimeException e) {
                 cleanupFailedImport(importDir, extractDir, github ? zipPath : null);
                 String detail = e.getClass().getSimpleName() + ": " + e.getMessage();
-                markFailedIfActive(projectId, ErrorCode.PROJECT_IMPORT_FAILED,
+                markFailedIfActive(projectId, token, ErrorCode.PROJECT_IMPORT_FAILED,
                         WorkspaceFileSupport.sanitizeSummary(detail));
                 log.error("Project import failed projectId={} errorCode=PROJECT_IMPORT_FAILED",
                         projectId, e);
             }
         } catch (RuntimeException e) {
             log.error("Unexpected project import failure projectId={}", projectId, e);
-            markFailedIfActive(projectId, ErrorCode.PROJECT_IMPORT_FAILED,
+            markFailedIfActive(projectId, token, ErrorCode.PROJECT_IMPORT_FAILED,
                     WorkspaceFileSupport.sanitizeSummary(e.getClass().getSimpleName() + ": " + e.getMessage()));
         }
     }
 
-    private void checkAborted(Long projectId, long deadline) {
+    private void checkAborted(Long projectId, String token, long deadline) {
         AiProject current = projectMapper.selectRawById(projectId);
         if (current == null || isDeleted(current)) {
             throw new DeletedAbortException();
+        }
+        if (current.getInitStatus() != ProjectInitStatus.IMPORTING
+                || !StringUtils.equals(token, current.getInitClaimToken())) {
+            throw new ImportOwnershipLostException();
         }
         if (System.nanoTime() - deadline > 0) {
             throw new ImportFailureException(ErrorCode.PROJECT_IMPORT_TIMEOUT, "project import timed out");
@@ -261,21 +280,14 @@ public class ProjectImportService {
         }
     }
 
-    private void markRejected(Long projectId) {
-        AiProject raw = projectMapper.selectRawById(projectId);
-        if (raw == null || isDeleted(raw)) {
-            return;
-        }
-        markFailedIfActive(projectId, ErrorCode.PROJECT_IMPORT_FAILED, "project import executor rejected task");
-    }
-
-    private void markFailedIfActive(Long projectId, ErrorCode errorCode, String summary) {
+    private void markFailedIfActive(Long projectId, String token, ErrorCode errorCode, String summary) {
         AiProject raw = projectMapper.selectRawById(projectId);
         if (raw == null || isDeleted(raw)) {
             return;
         }
         String detail = WorkspaceFileSupport.sanitizeSummary(summary);
-        int updated = projectMapper.markImportFailed(projectId, errorCode.getCode(), detail, LocalDateTime.now());
+        int updated = projectMapper.markImportFailed(projectId, token, errorCode.getCode(), detail,
+                LocalDateTime.now());
         if (updated == 0) {
             log.debug("Skip mark import failed because project state changed projectId={}", projectId);
         }

@@ -108,18 +108,43 @@ class WorkspaceConverterTest {
     @Test
     void patches_onlySetRequestedFields() {
         AiSession lastMessagePatch = converter.toSessionLastMessagePatch(1L, LocalDateTime.of(2026, 12, 19, 12, 8, 0));
-        AiSession generatingPatch = converter.toSessionGeneratingPatch(false, null);
+        AiSession generatingPatch = converter.toSessionGeneratingPatch(false, "", null);
         AiMessage messagePatch = converter.toStreamingContentPatch("next", 2);
 
         assertThat(lastMessagePatch.getId()).isEqualTo(1L);
         assertThat(lastMessagePatch.getGenerating()).isNull();
         assertThat(lastMessagePatch.getStatus()).isNull();
         assertThat(generatingPatch.getGenerating()).isFalse();
+        assertThat(generatingPatch.getGeneratingToken()).isEmpty();
         assertThat(generatingPatch.getGeneratingSince()).isNull();
         assertThat(generatingPatch.getId()).isNull();
         assertThat(messagePatch.getContent()).isEqualTo("next");
         assertThat(messagePatch.getContentVersion()).isEqualTo(2);
         assertThat(messagePatch.getStatus()).isNull();
+    }
+
+    @Test
+    void newSessionAndGeneratingPatchCarryToken() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 21, 10, 0, 0);
+        AiSession created = converter.newSession(2L, "标题", 3L, now);
+        AiSession patch = converter.toSessionGeneratingPatch(true, "token-1", now);
+
+        assertThat(created.getGeneratingToken()).isEmpty();
+        assertThat(created.getGenerating()).isFalse();
+        assertThat(patch.getGenerating()).isTrue();
+        assertThat(patch.getGeneratingToken()).isEqualTo("token-1");
+        assertThat(patch.getGeneratingSince()).isEqualTo(now);
+    }
+
+    @Test
+    void projectRetryPatchResetsClaimAndExpiry() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 21, 10, 0, 0);
+        AiProject patch = converter.toProjectRetryPatch(7L, 3, now);
+
+        assertThat(patch.getInitStatus()).isEqualTo(ProjectInitStatus.IMPORTING);
+        assertThat(patch.getInitAttempts()).isEqualTo(3);
+        assertThat(patch.getInitClaimToken()).isEmpty();
+        assertThat(patch.getInitClaimExpiresAt()).isEqualTo(now);
     }
 
     @Test

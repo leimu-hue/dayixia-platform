@@ -81,7 +81,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             TokenDetail detail = tokenProvider.parse(token);
             UserPrincipal principal = detail.principal();
-            if (tokenRevocationService.isRevoked(principal.id(), detail.tokenId(), detail.issuedAt())) {
+            if (tokenRevocationService.isRevoked(principal.id(), detail.tokenId(), detail.authVersion())) {
                 // 被撤销凭证不建立登录态，效果等同未登录；仅记调试日志，不记录令牌内容
                 log.debug("Token revoked userId={} tokenId={}", principal.id(), detail.tokenId());
                 return;

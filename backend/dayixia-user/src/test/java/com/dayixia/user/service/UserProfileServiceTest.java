@@ -160,7 +160,7 @@ class UserProfileServiceTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.OLD_PASSWORD_WRONG));
         verify(userMapper, never()).updateById(any(SysUser.class));
-        verify(tokenRevocationService, never()).revokeUser(any());
+        verify(tokenRevocationService, never()).revokeUser(any(), any());
         verify(refreshTokenService, never()).revokeAllByUser(any(), any());
     }
 
@@ -178,7 +178,7 @@ class UserProfileServiceTest {
         verify(userMapper).updateById(captor.capture());
         assertThat(captor.getValue().getPassword()).isEqualTo("$2a$10$newhash");
         // 改密码后该用户此前签发的全部凭证失效（访问令牌走撤销登记，刷新令牌按用户作废）
-        verify(tokenRevocationService).revokeUser(1L);
+        verify(tokenRevocationService).revokeUser(1L, 1L);
         verify(refreshTokenService).revokeAllByUser(1L, RevokeReason.PASSWORD_CHANGED);
     }
 

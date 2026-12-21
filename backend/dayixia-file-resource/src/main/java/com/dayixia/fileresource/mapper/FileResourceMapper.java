@@ -17,8 +17,8 @@ public interface FileResourceMapper extends BaseMapper<FileResource> {
 
     @Select("""
             SELECT id, relative_path, store_type, storage_key, content_type, size_bytes, status, reason,
-                   attempts, next_attempt_at, last_error, create_time, update_time, create_user_id,
-                   update_user_id, is_deleted
+                   attempts, next_attempt_at, last_error, cleanup_claim_token, cleanup_claim_expires_at,
+                   create_time, update_time, create_user_id, update_user_id, is_deleted
             FROM file_resource
             WHERE id = #{id} AND status = 'ACTIVE' AND is_deleted = 0
             """)
@@ -26,10 +26,11 @@ public interface FileResourceMapper extends BaseMapper<FileResource> {
 
     @Select("""
             SELECT id, relative_path, store_type, storage_key, content_type, size_bytes, status, reason,
-                   attempts, next_attempt_at, last_error, create_time, update_time, create_user_id,
-                   update_user_id, is_deleted
+                   attempts, next_attempt_at, last_error, cleanup_claim_token, cleanup_claim_expires_at,
+                   create_time, update_time, create_user_id, update_user_id, is_deleted
             FROM file_resource
             WHERE status = 'PENDING_DELETE' AND next_attempt_at <= #{now} AND is_deleted = 0
+              AND (cleanup_claim_token = '' OR cleanup_claim_expires_at <= #{now})
             ORDER BY next_attempt_at, id
             LIMIT #{limit}
             """)
@@ -55,6 +56,7 @@ public interface FileResourceMapper extends BaseMapper<FileResource> {
     @Update("""
             UPDATE file_resource
             SET status = 'PENDING_DELETE', reason = #{reason}, next_attempt_at = #{now},
+                cleanup_claim_token = '', cleanup_claim_expires_at = #{now},
                 update_time = #{now}, update_user_id = #{userId}
             WHERE id = #{id} AND status IN ('ACTIVE', 'WRITING') AND is_deleted = 0
             """)
@@ -64,26 +66,45 @@ public interface FileResourceMapper extends BaseMapper<FileResource> {
     // 清理任务无登录态，固定记系统操作人 0，刻意不走自动填充
     @Update("""
             UPDATE file_resource
-            SET status = 'PURGED', last_error = '', update_time = #{now}, update_user_id = 0
-            WHERE id = #{id} AND status = 'PENDING_DELETE' AND is_deleted = 0
+            SET cleanup_claim_token = #{token}, cleanup_claim_expires_at = #{expiresAt},
+                update_time = #{now}, update_user_id = 0
+            WHERE id = #{id} AND status = 'PENDING_DELETE' AND next_attempt_at <= #{now} AND is_deleted = 0
+              AND (cleanup_claim_token = '' OR cleanup_claim_expires_at <= #{now})
             """)
-    int markPurged(@Param("id") Long id, @Param("now") LocalDateTime now);
+    int claimCleanup(@Param("id") Long id, @Param("token") String token,
+                     @Param("expiresAt") LocalDateTime expiresAt, @Param("now") LocalDateTime now);
+
+    // 清理任务无登录态，固定记系统操作人 0，刻意不走自动填充
+    @Update("""
+            UPDATE file_resource
+            SET status = 'PURGED', last_error = '', cleanup_claim_token = '',
+                cleanup_claim_expires_at = #{now}, update_time = #{now}, update_user_id = 0
+            WHERE id = #{id} AND status = 'PENDING_DELETE' AND is_deleted = 0
+              AND cleanup_claim_token = #{token}
+            """)
+    int markPurgedByIdAndToken(@Param("id") Long id, @Param("token") String token,
+                               @Param("now") LocalDateTime now);
 
     // 清理任务无登录态，固定记系统操作人 0，刻意不走自动填充
     @Update("""
             UPDATE file_resource
             SET attempts = #{attempts}, next_attempt_at = #{nextAttemptAt}, last_error = #{lastError},
+                cleanup_claim_token = '', cleanup_claim_expires_at = #{now},
                 update_time = #{now}, update_user_id = 0
             WHERE id = #{id} AND status = 'PENDING_DELETE' AND is_deleted = 0
+              AND cleanup_claim_token = #{token}
             """)
-    int markRetry(@Param("id") Long id, @Param("attempts") int attempts,
-                  @Param("nextAttemptAt") LocalDateTime nextAttemptAt, @Param("lastError") String lastError,
-                  @Param("now") LocalDateTime now);
+    int markRetryByIdAndToken(@Param("id") Long id, @Param("token") String token,
+                              @Param("attempts") int attempts,
+                              @Param("nextAttemptAt") LocalDateTime nextAttemptAt,
+                              @Param("lastError") String lastError,
+                              @Param("now") LocalDateTime now);
 
     // 清理任务无登录态，固定记系统操作人 0，刻意不走自动填充
     @Update("""
             UPDATE file_resource
             SET status = 'PENDING_DELETE', reason = 'COMPENSATION', next_attempt_at = #{now},
+                cleanup_claim_token = '', cleanup_claim_expires_at = #{now},
                 update_time = #{now}, update_user_id = 0
             WHERE status = 'WRITING' AND create_time <= #{before} AND is_deleted = 0
             """)

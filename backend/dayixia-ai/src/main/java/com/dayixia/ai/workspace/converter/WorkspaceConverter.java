@@ -250,10 +250,14 @@ public interface WorkspaceConverter extends MappingSupport {
     @Mapping(target = "initErrorCode", constant = "0")
     @Mapping(target = "initErrorDetail", constant = "")
     @Mapping(target = "initAttempts", constant = "0")
+    @Mapping(target = "initClaimToken", constant = "")
+    @Mapping(target = "initClaimExpiresAt", source = "now")
     @Mapping(target = "dataPurgeStatus", constant = "NONE")
     @Mapping(target = "dataPurgeAttempts", constant = "0")
     @Mapping(target = "dataPurgeNextAt", source = "now")
     @Mapping(target = "dataPurgeError", constant = "")
+    @Mapping(target = "dataPurgeClaimToken", constant = "")
+    @Mapping(target = "dataPurgeClaimExpiresAt", source = "now")
     AiProject newProject(Long workspaceId, String name, String description, ProjectInitSource initSource,
                          ProjectInitStatus initStatus, String initSourceUrl, LocalDateTime now);
 
@@ -297,7 +301,9 @@ public interface WorkspaceConverter extends MappingSupport {
     @Mapping(target = "initErrorCode", constant = "0")
     @Mapping(target = "initErrorDetail", constant = "")
     @Mapping(target = "initAttempts", source = "nextAttempts")
-    AiProject toProjectRetryPatch(Long projectId, int nextAttempts);
+    @Mapping(target = "initClaimToken", constant = "")
+    @Mapping(target = "initClaimExpiresAt", source = "now")
+    AiProject toProjectRetryPatch(Long projectId, int nextAttempts, LocalDateTime now);
 
     /**
      * 将重试导入后的字段同步到已读取的项目实体，供构造返回详情。
@@ -311,6 +317,8 @@ public interface WorkspaceConverter extends MappingSupport {
     @Mapping(target = "initErrorCode", constant = "0")
     @Mapping(target = "initErrorDetail", constant = "")
     @Mapping(target = "initAttempts", source = "nextAttempts")
+    @Mapping(target = "initClaimToken", constant = "")
+    @Mapping(target = "initClaimExpiresAt", source = "now")
     @Mapping(target = "updateTime", source = "now")
     void applyProjectRetry(@MappingTarget AiProject project, int nextAttempts, LocalDateTime now);
 
@@ -330,6 +338,7 @@ public interface WorkspaceConverter extends MappingSupport {
     @Mapping(target = "channelAccountId", source = "channelAccountId")
     @Mapping(target = "generating", constant = "false")
     @Mapping(target = "generatingSince", source = "now")
+    @Mapping(target = "generatingToken", constant = "")
     @Mapping(target = "activeContextSnapshotId", constant = "0L")
     AiSession newSession(Long projectId, String title, Long channelAccountId, LocalDateTime now);
 
@@ -361,13 +370,15 @@ public interface WorkspaceConverter extends MappingSupport {
      * 构造生成标志局部更新实体；未赋值的生成标志或时间参数保持 null，不写入更新列。
      *
      * @param generating      目标生成标志
+     * @param generatingToken 持有者凭证；空串表示释放时清空
      * @param generatingSince 抢占时间
      * @return 仅含 non-null 生成标志字段的局部更新实体
      */
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "generating", source = "generating")
+    @Mapping(target = "generatingToken", source = "generatingToken")
     @Mapping(target = "generatingSince", source = "generatingSince")
-    AiSession toSessionGeneratingPatch(Boolean generating, LocalDateTime generatingSince);
+    AiSession toSessionGeneratingPatch(Boolean generating, String generatingToken, LocalDateTime generatingSince);
 
     /**
      * 构造会话最近消息时间局部更新实体。

@@ -28,9 +28,11 @@ public interface SkillStagingConverter {
      * @param purpose        批次用途
      * @param source         来源信息
      * @param sourceFileName 上传文件名；远程来源为空串
-     * @param activeSlot     活跃槽位
-     * @param warnings       初始警告 JSON
-     * @param expiresAt      有效期截止时间
+     * @param activeSlot        活跃槽位
+     * @param warnings          初始警告 JSON
+     * @param expiresAt         有效期截止时间
+     * @param prepareExpiresAt  准备阶段到期时间
+     * @param now               当前秒级时间
      * @return 新的批次实体
      */
     @BeanMapping(ignoreByDefault = true)
@@ -48,10 +50,13 @@ public interface SkillStagingConverter {
     @Mapping(target = "candidateTotal", constant = "0")
     @Mapping(target = "warnings", source = "warnings")
     @Mapping(target = "expiresAt", source = "expiresAt")
+    @Mapping(target = "prepareExpiresAt", source = "prepareExpiresAt")
+    @Mapping(target = "cleanupClaimToken", constant = "")
+    @Mapping(target = "cleanupClaimExpiresAt", source = "now")
     @Mapping(target = "deleted", constant = "0")
     AiSkillImportBatch newBatch(String batchId, SkillBatchPurpose purpose,
                                 SkillSourcePayload source, String sourceFileName, String activeSlot, String warnings,
-                                LocalDateTime expiresAt);
+                                LocalDateTime expiresAt, LocalDateTime prepareExpiresAt, LocalDateTime now);
 
     /**
      * 从扫描锚点创建暂存候选实体。

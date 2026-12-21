@@ -16,11 +16,6 @@ public final class CacheNames {
     public static final String AUTH_TOKEN_REVOKED = "auth-token-revoked";
 
     /**
-     * 用户级撤销时间戳，键为 userId。
-     */
-    public static final String USER_REVOKED_AT = "user-revoked-at";
-
-    /**
      * 登录失败计数，键为「归一化账号 + 来源地址」。
      */
     public static final String AUTH_LOGIN_ATTEMPT = "auth-login-attempt";

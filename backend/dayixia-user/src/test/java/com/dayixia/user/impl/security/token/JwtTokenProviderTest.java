@@ -39,7 +39,7 @@ class JwtTokenProviderTest {
 
     @Test
     void generateThenParse_roundTripKeepsClaimsAndTokenIdentity() {
-        String token = tokenProvider.generate(new UserPrincipal(1L, "dayixia_001", Role.ADMIN));
+        String token = tokenProvider.generate(new UserPrincipal(1L, "dayixia_001", Role.ADMIN), 0L);
 
         TokenDetail detail = tokenProvider.parse(token);
 
@@ -48,11 +48,30 @@ class JwtTokenProviderTest {
         assertThat(detail.principal().role()).isEqualTo(Role.ADMIN);
         assertThat(detail.tokenId()).isNotBlank();
         assertThat(detail.issuedAt()).isNotNull();
+        assertThat(detail.authVersion()).isZero();
+    }
+
+    @Test
+    void generate_carriesProvidedAuthVersion() {
+        String token = tokenProvider.generate(new UserPrincipal(1L, "dayixia_001", Role.USER), 3L);
+
+        Claims claims = parseClaims(token);
+        TokenDetail detail = tokenProvider.parse(token);
+
+        assertThat(claims.get("typ", String.class)).isEqualTo("access");
+        assertThat(claims.get("authVersion", Long.class)).isEqualTo(3L);
+        assertThat(detail.authVersion()).isEqualTo(3L);
+    }
+
+    @Test
+    void generate_negativeVersion_isRejected() {
+        assertThatThrownBy(() -> tokenProvider.generate(new UserPrincipal(1L, "dayixia_001", Role.USER), -1L))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void generate_declaresAccessTokenType() {
-        String token = tokenProvider.generate(new UserPrincipal(1L, "dayixia_001", Role.USER));
+        String token = tokenProvider.generate(new UserPrincipal(1L, "dayixia_001", Role.USER), 0L);
 
         Claims claims = parseClaims(token);
 
@@ -63,10 +82,47 @@ class JwtTokenProviderTest {
     void generate_eachTokenCarriesDistinctTokenId() {
         UserPrincipal principal = new UserPrincipal(1L, "dayixia_001", Role.USER);
 
-        TokenDetail first = tokenProvider.parse(tokenProvider.generate(principal));
-        TokenDetail second = tokenProvider.parse(tokenProvider.generate(principal));
+        TokenDetail first = tokenProvider.parse(tokenProvider.generate(principal, 0L));
+        TokenDetail second = tokenProvider.parse(tokenProvider.generate(principal, 0L));
 
         assertThat(first.tokenId()).isNotEqualTo(second.tokenId());
+    }
+
+    @Test
+    void parse_missingAuthVersionClaim_isRejected() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("username", "dayixia_001")
+                .claim("role", "user")
+                .claim("typ", "access")
+                .id("jti")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .compact();
+
+        assertThatThrownBy(() -> tokenProvider.parse(token))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_LOGGED_IN));
+    }
+
+    @Test
+    void parse_negativeAuthVersionClaim_isRejected() {
+        String token = Jwts.builder()
+                .subject("1")
+                .claim("username", "dayixia_001")
+                .claim("role", "user")
+                .claim("typ", "access")
+                .claim("authVersion", -1L)
+                .id("jti")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .compact();
+
+        assertThatThrownBy(() -> tokenProvider.parse(token))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_LOGGED_IN));
     }
 
     @Test
@@ -143,6 +199,7 @@ class JwtTokenProviderTest {
                 .claim("username", "dayixia_001")
                 .claim("role", "user")
                 .claim("typ", "access")
+                .claim("authVersion", 0L)
                 .id("jti")
                 .issuedAt(new Date(System.currentTimeMillis() - 60_000))
                 .expiration(new Date(System.currentTimeMillis() - 30_000))
@@ -156,7 +213,7 @@ class JwtTokenProviderTest {
 
     @Test
     void parse_tamperedToken_treatedAsNotLoggedIn() {
-        String token = tokenProvider.generate(new UserPrincipal(1L, "dayixia_001", Role.USER));
+        String token = tokenProvider.generate(new UserPrincipal(1L, "dayixia_001", Role.USER), 0L);
         String otherSecret = "another-secret-key-with-at-least-32-chars!";
         String tampered = Jwts.builder()
                 .subject("1")

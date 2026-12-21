@@ -93,6 +93,21 @@ public class AiSkillImportBatch {
     private LocalDateTime expiresAt;
 
     /**
+     * 准备阶段到期时间，创建时按准备超时阈值计算写入。
+     */
+    private LocalDateTime prepareExpiresAt;
+
+    /**
+     * 终态批次清理当前领取凭证；空串表示未领取。
+     */
+    private String cleanupClaimToken;
+
+    /**
+     * 终态批次清理领取租约到期时间。
+     */
+    private LocalDateTime cleanupClaimExpiresAt;
+
+    /**
      * 创建时间（持久层填充）。
      */
     @TableField(fill = FieldFill.INSERT)

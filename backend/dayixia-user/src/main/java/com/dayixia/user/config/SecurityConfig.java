@@ -137,7 +137,7 @@ public class SecurityConfig {
         }
         try {
             TokenDetail detail = jwtTokenProvider.parse(token);
-            if (tokenRevocationService.isRevoked(detail.principal().id(), detail.tokenId(), detail.issuedAt())) {
+            if (tokenRevocationService.isRevoked(detail.principal().id(), detail.tokenId(), detail.authVersion())) {
                 return ErrorCode.TOKEN_REVOKED;
             }
         } catch (BusinessException e) {

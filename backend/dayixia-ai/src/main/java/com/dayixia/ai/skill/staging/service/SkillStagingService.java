@@ -48,6 +48,7 @@ import java.io.PushbackInputStream;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -463,8 +464,10 @@ public class SkillStagingService {
 
     private AiSkillImportBatch newBatch(String batchId, SkillBatchPurpose purpose, SkillSourcePayload source,
                                         String activeSlot, String sourceFileName) {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         return converter.newBatch(batchId, purpose, source, sourceFileName, activeSlot,
-                warningCodec.encode(List.of()), LocalDateTime.now().plus(stagingProperties.ttl()));
+                warningCodec.encode(List.of()), now.plus(stagingProperties.ttl()),
+                now.plus(stagingProperties.prepareTimeout()), now);
     }
 
     private void insert(AiSkillImportBatch batch) {

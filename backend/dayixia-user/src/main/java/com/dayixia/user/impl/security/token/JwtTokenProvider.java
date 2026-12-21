@@ -21,8 +21,8 @@ import java.util.UUID;
 /**
  * 登录凭证（JWT）签发与解析，认证体系中唯一的自研胶水层。
  *
- * <p>载荷：用户 ID、用户名、角色快照、唯一标识、类型声明、签发时间、过期时间；HS256 对称签名。
- * 解析允许 60 秒时钟漂移；缺少必要声明的凭证按未登录拒绝。
+ * <p>载荷：用户 ID、用户名、角色快照、唯一标识、类型声明、签发时间、过期时间与账号令牌版本；
+ * HS256 对称签名。解析允许 60 秒时钟漂移；缺少必要声明或版本非法的凭证按未登录拒绝。
  */
 @Component
 public class JwtTokenProvider {
@@ -38,6 +38,7 @@ public class JwtTokenProvider {
     private static final String CLAIM_USERNAME = "username";
     private static final String CLAIM_ROLE = "role";
     private static final String CLAIM_TOKEN_TYPE = "typ";
+    private static final String CLAIM_AUTH_VERSION = "authVersion";
     private final SecretKey secretKey;
     private final long expireSeconds;
 
@@ -47,12 +48,16 @@ public class JwtTokenProvider {
     }
 
     /**
-     * 签发访问令牌（含随机唯一标识，供凭证级撤销使用）。
+     * 签发访问令牌（含随机唯一标识与账号令牌版本）。
      *
-     * @param principal 登录态模型（用户 ID、用户名、角色）
+     * @param principal   登录态模型（用户 ID、用户名、角色）
+     * @param authVersion 账号当前令牌版本
      * @return 签名后的令牌字符串
      */
-    public String generate(UserPrincipal principal) {
+    public String generate(UserPrincipal principal, long authVersion) {
+        if (authVersion < 0) {
+            throw new IllegalArgumentException("authVersion must not be negative");
+        }
         Date now = new Date();
         return Jwts.builder()
                 .subject(String.valueOf(principal.id()))
@@ -62,6 +67,7 @@ public class JwtTokenProvider {
                 .id(UUID.randomUUID().toString())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expireSeconds * 1000))
+                .claim(CLAIM_AUTH_VERSION, authVersion)
                 .signWith(secretKey, Jwts.SIG.HS256)
                 .compact();
     }
@@ -70,7 +76,7 @@ public class JwtTokenProvider {
      * 解析访问令牌。
      *
      * @param token 令牌字符串
-     * @return 含登录态、唯一标识和签发时间的凭证细节
+     * @return 含登录态、唯一标识、签发时间与账号令牌版本的凭证细节
      * @throws BusinessException 令牌无效（未登录）或令牌过期（登录已过期）
      */
     public TokenDetail parse(String token) {
@@ -91,17 +97,26 @@ public class JwtTokenProvider {
         String tokenType;
         String tokenId;
         Date issuedAt;
+        long authVersion;
         try {
             tokenType = claims.get(CLAIM_TOKEN_TYPE, String.class);
             tokenId = claims.getId();
             issuedAt = claims.getIssuedAt();
+            Object rawAuthVersion = claims.get(CLAIM_AUTH_VERSION);
+            if (!(rawAuthVersion instanceof Integer) && !(rawAuthVersion instanceof Long)) {
+                throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
+            }
+            authVersion = ((Number) rawAuthVersion).longValue();
+        } catch (BusinessException e) {
+            throw e;
         } catch (JwtException | IllegalArgumentException e) {
             throw new BusinessException(ErrorCode.NOT_LOGGED_IN, e);
         }
-        if (!TOKEN_TYPE_ACCESS.equals(tokenType) || tokenId == null || tokenId.isBlank() || issuedAt == null) {
+        if (!TOKEN_TYPE_ACCESS.equals(tokenType) || tokenId == null || tokenId.isBlank() || issuedAt == null
+                || authVersion < 0) {
             throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
         }
-        return new TokenDetail(toPrincipal(claims), tokenId, issuedAt);
+        return new TokenDetail(toPrincipal(claims), tokenId, issuedAt, authVersion);
     }
 
     private UserPrincipal toPrincipal(Claims claims) {

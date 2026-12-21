@@ -35,7 +35,7 @@ class JwtAuthenticationFilterTest {
 
     private static final Date ISSUED_AT = new Date(1_700_000_000_000L);
     private static final UserPrincipal PRINCIPAL = new UserPrincipal(1L, "dayixia_001", Role.USER);
-    private static final TokenDetail DETAIL = new TokenDetail(PRINCIPAL, "jti-1", ISSUED_AT);
+    private static final TokenDetail DETAIL = new TokenDetail(PRINCIPAL, "jti-1", ISSUED_AT, 0L);
     private final AtomicReference<Authentication> captured = new AtomicReference<>();
     /**
      * 过滤链内捕获登录态：过滤器在请求结束后强制清理安全上下文。
@@ -74,7 +74,7 @@ class JwtAuthenticationFilterTest {
     @Test
     void resolveAuthentication_validToken_establishesAuthenticationWithTokenDetail() throws Exception {
         when(tokenProvider.parse("good")).thenReturn(DETAIL);
-        when(tokenRevocationService.isRevoked(1L, "jti-1", ISSUED_AT)).thenReturn(false);
+        when(tokenRevocationService.isRevoked(1L, "jti-1", DETAIL.authVersion())).thenReturn(false);
 
         filter.doFilter(requestWithToken("good"), new MockHttpServletResponse(), capturingChain);
 
@@ -86,7 +86,7 @@ class JwtAuthenticationFilterTest {
     @Test
     void resolveAuthentication_cookieToken_establishesAuthentication() throws Exception {
         when(tokenProvider.parse("cookie-token")).thenReturn(DETAIL);
-        when(tokenRevocationService.isRevoked(1L, "jti-1", ISSUED_AT)).thenReturn(false);
+        when(tokenRevocationService.isRevoked(1L, "jti-1", DETAIL.authVersion())).thenReturn(false);
 
         filter.doFilter(requestWithCookie("cookie-token"), new MockHttpServletResponse(), capturingChain);
 
@@ -97,7 +97,7 @@ class JwtAuthenticationFilterTest {
     @Test
     void resolveAuthentication_cookiePreferredOverHeader() throws Exception {
         when(tokenProvider.parse("cookie-token")).thenReturn(DETAIL);
-        when(tokenRevocationService.isRevoked(1L, "jti-1", ISSUED_AT)).thenReturn(false);
+        when(tokenRevocationService.isRevoked(1L, "jti-1", DETAIL.authVersion())).thenReturn(false);
         MockHttpServletRequest request = requestWithToken("header-token");
         request.setCookies(new Cookie(TokenCookieWriter.ACCESS_COOKIE_NAME, "cookie-token"));
 
@@ -110,7 +110,7 @@ class JwtAuthenticationFilterTest {
     @Test
     void resolveAuthentication_emptyCookieFallsBackToHeader() throws Exception {
         when(tokenProvider.parse("header-token")).thenReturn(DETAIL);
-        when(tokenRevocationService.isRevoked(1L, "jti-1", ISSUED_AT)).thenReturn(false);
+        when(tokenRevocationService.isRevoked(1L, "jti-1", DETAIL.authVersion())).thenReturn(false);
         MockHttpServletRequest request = requestWithToken("header-token");
         request.setCookies(new Cookie(TokenCookieWriter.ACCESS_COOKIE_NAME, ""));
 
@@ -123,7 +123,7 @@ class JwtAuthenticationFilterTest {
     @Test
     void resolveAuthentication_revokedToken_doesNotEstablishAuthentication() throws Exception {
         when(tokenProvider.parse("revoked")).thenReturn(DETAIL);
-        when(tokenRevocationService.isRevoked(1L, "jti-1", ISSUED_AT)).thenReturn(true);
+        when(tokenRevocationService.isRevoked(1L, "jti-1", DETAIL.authVersion())).thenReturn(true);
 
         filter.doFilter(requestWithToken("revoked"), new MockHttpServletResponse(), capturingChain);
 

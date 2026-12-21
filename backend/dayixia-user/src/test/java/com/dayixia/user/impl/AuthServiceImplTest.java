@@ -88,7 +88,7 @@ class AuthServiceImplTest {
             inserted.setId(1L);
             return 1;
         });
-        when(tokenProvider.generate(any(UserPrincipal.class))).thenReturn("access-1");
+        when(tokenProvider.generate(any(UserPrincipal.class), anyLong())).thenReturn("access-1");
         when(refreshTokenService.issue(1L, CLIENT_IP, USER_AGENT)).thenReturn("refresh-1");
 
         LoginSession session = authService.register(request, CLIENT_IP, USER_AGENT);
@@ -108,6 +108,7 @@ class AuthServiceImplTest {
         assertThat(inserted.getStatus()).isEqualTo(EnabledStatus.ENABLED);
         assertThat(inserted.getLastLoginTime()).isNotNull();
         assertThat(inserted.getLastLoginTime()).isBeforeOrEqualTo(LocalDateTime.now());
+        assertThat(inserted.getAuthVersion()).isZero();
     }
 
     @Test
@@ -150,7 +151,7 @@ class AuthServiceImplTest {
         SysUser user = existingUser();
         when(userMapper.selectFullByAccount("dayixia_001")).thenReturn(user);
         when(userMapper.updateLastLogin(eq(1L), any(LocalDateTime.class))).thenReturn(1);
-        when(tokenProvider.generate(any(UserPrincipal.class))).thenReturn("access-2");
+        when(tokenProvider.generate(any(UserPrincipal.class), anyLong())).thenReturn("access-2");
         when(refreshTokenService.issue(1L, CLIENT_IP, USER_AGENT)).thenReturn("refresh-2");
 
         LoginSession session = authService.login(new LoginRequest("dayixia_001", RAW_PASSWORD), CLIENT_IP, USER_AGENT);
@@ -173,7 +174,7 @@ class AuthServiceImplTest {
     void login_withEmail_succeeds() {
         when(userMapper.selectFullByAccount("dayixia@example.com")).thenReturn(existingUser());
         when(userMapper.updateLastLogin(eq(1L), any(LocalDateTime.class))).thenReturn(1);
-        when(tokenProvider.generate(any(UserPrincipal.class))).thenReturn("access-3");
+        when(tokenProvider.generate(any(UserPrincipal.class), anyLong())).thenReturn("access-3");
         when(refreshTokenService.issue(1L, CLIENT_IP, USER_AGENT)).thenReturn("refresh-3");
 
         LoginSession session = authService.login(
@@ -233,7 +234,7 @@ class AuthServiceImplTest {
         UserPrincipal principal = new UserPrincipal(1L, "dayixia_001", Role.USER);
         when(refreshTokenService.rotate("old-refresh", CLIENT_IP, USER_AGENT))
                 .thenReturn(new RotateResult(existingUser(), "new-refresh"));
-        when(tokenProvider.generate(principal)).thenReturn("access-4");
+        when(tokenProvider.generate(principal, 0L)).thenReturn("access-4");
 
         LoginSession session = authService.refresh("old-refresh", CLIENT_IP, USER_AGENT);
 
@@ -250,7 +251,7 @@ class AuthServiceImplTest {
         assertThatThrownBy(() -> authService.refresh("bad", CLIENT_IP, USER_AGENT))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_INVALID));
-        verify(tokenProvider, never()).generate(any());
+        verify(tokenProvider, never()).generate(any(), anyLong());
     }
 
     @Test
@@ -272,7 +273,7 @@ class AuthServiceImplTest {
         authService.logout("refresh-1");
 
         verify(tokenRevocationService).revokeToken("jti-1");
-        verify(tokenRevocationService, never()).revokeUser(any());
+        verify(tokenRevocationService, never()).revokeUser(any(), any());
         verify(refreshTokenService).revokeByRawToken("refresh-1", RevokeReason.LOGOUT);
         verify(refreshTokenService, never()).revokeAllByUser(any(), any());
     }
@@ -285,7 +286,7 @@ class AuthServiceImplTest {
         assertThatThrownBy(() -> authService.logout("refresh-1"))
                 .isInstanceOf(IllegalStateException.class);
 
-        verify(tokenRevocationService, never()).revokeUser(any());
+        verify(tokenRevocationService, never()).revokeUser(any(), any());
         verify(refreshTokenService, never()).revokeByRawToken(any(), any());
     }
 

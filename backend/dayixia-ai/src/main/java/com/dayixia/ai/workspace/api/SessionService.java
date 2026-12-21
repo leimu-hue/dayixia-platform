@@ -75,17 +75,18 @@ public interface SessionService extends SessionStateQuery {
      * 原子抢占会话生成标志；过期未释放的标志可回收并标记流式消息失败。
      *
      * @param sessionId  会话 ID
-     * @param now        当前时间
+     * @param token      统一凭证授予按会话生成领域返回的请求凭证
+     * @param now        同一授予结果的秒级授予时间
      * @param staleAfter 生成标志过期阈值
      * @return 抢占成功返回 true
      */
-    boolean tryAcquireGenerating(Long sessionId, LocalDateTime now, Duration staleAfter);
+    boolean tryAcquireGenerating(Long sessionId, String token, LocalDateTime now, Duration staleAfter);
 
     /**
-     * 按抢占时间条件释放会话生成标志，避免释放被其他调用回收后又重新抢占的标志。
+     * 按本次持有者凭证条件释放会话生成标志，避免旧请求释放已被回收或接管的标志。
      *
-     * @param sessionId  会话 ID
-     * @param acquiredAt 本次抢占时间
+     * @param sessionId 会话 ID
+     * @param token     本次抢占写入的持有者凭证
      */
-    void releaseGenerating(Long sessionId, LocalDateTime acquiredAt);
+    void releaseGenerating(Long sessionId, String token);
 }

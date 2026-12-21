@@ -79,9 +79,9 @@ public class UserAdminService {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND, userId);
         }
         if (!target.isEnabled()) {
-            // 禁用即失效该用户此前签发的全部凭证（访问令牌走撤销登记，刷新令牌按用户作废）；
+            // 禁用即失效该用户此前签发的全部凭证（访问令牌走版本递增，刷新令牌按用户作废）；
             // 重新启用不登记，新签发凭证不受历史撤销影响
-            tokenRevocationService.revokeUser(userId);
+            tokenRevocationService.revokeUser(userId, operatorId);
             refreshTokenService.revokeAllByUser(userId, RevokeReason.DISABLED);
         }
         log.info("User status updated operatorId={} userId={} status={}", operatorId, userId, target.code());

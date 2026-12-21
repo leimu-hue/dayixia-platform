@@ -6,8 +6,11 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.dayixia.ai.skill.api.enums.SkillBatchPurpose;
 import com.dayixia.ai.skill.api.enums.SkillBatchStatus;
 import com.dayixia.ai.skill.staging.entity.AiSkillImportBatch;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 
@@ -15,7 +18,7 @@ import java.util.List;
  * 暂存批次索引数据访问。
  *
  * <p>状态流转一律走条件更新（{@code WHERE batch_id = ? AND status IN (...)}），影响行数为 0 由服务层
- * 按「状态不允许」处理；时间条件（有效期、超时、保留期）在服务层按实体时间比较，不在 SQL 里比较，
+ * 按「状态不允许」处理；有效期、超时与保留期在服务层按实体时间比较，不在 SQL 里比较，
  * 避免 MySQL 与 SQLite 的时间列取值格式差异影响判定。
  */
 public interface AiSkillImportBatchMapper extends BaseMapper<AiSkillImportBatch> {
@@ -117,4 +120,50 @@ public interface AiSkillImportBatchMapper extends BaseMapper<AiSkillImportBatch>
                 .eq(AiSkillImportBatch::getBatchId, batchId)
                 .in(AiSkillImportBatch::getStatus, from));
     }
+
+    /**
+     * 终态批次清理领取：仅更新领取凭证与租约到期时间，不改更新时间，避免影响保留期起算。
+     *
+     * @param batchId   批次标识
+     * @param token     本次统一授予凭证
+     * @param expiresAt 本次租约到期时间
+     * @return 受影响行数；0 表示已被其他实例有效领取或状态不允许
+     */
+    default int claimCleanup(String batchId, String token, LocalDateTime expiresAt) {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        return update(null, Wrappers.<AiSkillImportBatch>lambdaUpdate()
+                .set(AiSkillImportBatch::getCleanupClaimToken, token)
+                .set(AiSkillImportBatch::getCleanupClaimExpiresAt, expiresAt)
+                .eq(AiSkillImportBatch::getBatchId, batchId)
+                .in(AiSkillImportBatch::getStatus, SkillBatchStatus.EXPIRED, SkillBatchStatus.ABANDONED,
+                        SkillBatchStatus.COMMITTED, SkillBatchStatus.FAILED)
+                .and(wrapper -> wrapper.eq(AiSkillImportBatch::getCleanupClaimToken, "")
+                        .or().le(AiSkillImportBatch::getCleanupClaimExpiresAt, now)));
+    }
+
+    /**
+     * 按凭证释放终态清理领取：只清空凭证与租约时间，不修改批次更新时间。
+     *
+     * @param batchId 批次标识
+     * @param token   本次统一授予凭证
+     * @param now     当前秒级时间
+     * @return 受影响行数
+     */
+    default int releaseCleanupClaim(String batchId, String token, LocalDateTime now) {
+        return update(null, Wrappers.<AiSkillImportBatch>lambdaUpdate()
+                .set(AiSkillImportBatch::getCleanupClaimToken, "")
+                .set(AiSkillImportBatch::getCleanupClaimExpiresAt, now)
+                .eq(AiSkillImportBatch::getBatchId, batchId)
+                .eq(AiSkillImportBatch::getCleanupClaimToken, token));
+    }
+
+    /**
+     * 按凭证物理删除终态批次行。
+     *
+     * @param batchId 批次标识
+     * @param token   本次统一授予凭证
+     * @return 受影响行数；0 表示凭证已失权或行不存在
+     */
+    @Delete("DELETE FROM ai_skill_import_batch WHERE batch_id = #{batchId} AND cleanup_claim_token = #{token}")
+    int deleteByClaim(@Param("batchId") String batchId, @Param("token") String token);
 }

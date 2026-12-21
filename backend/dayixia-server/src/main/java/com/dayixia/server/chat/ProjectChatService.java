@@ -17,6 +17,9 @@ import com.dayixia.ai.workspace.entity.AiMessage;
 import com.dayixia.ai.workspace.service.ModelUsageEventService;
 import com.dayixia.ai.workspace.support.Utf8Truncation;
 import com.dayixia.common.ErrorCode;
+import com.dayixia.common.claim.ClaimGrant;
+import com.dayixia.common.claim.ClaimTokenGranter;
+import com.dayixia.common.enums.ClaimDomain;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.common.i18n.MessageHelper;
 import com.dayixia.common.mapping.MappingSupport;
@@ -56,6 +59,7 @@ public class ProjectChatService {
     private final ChatProperties chatProperties;
     private final MessageHelper messageHelper;
     private final ObjectMapper objectMapper;
+    private final ClaimTokenGranter claimTokenGranter;
 
     /**
      * 发送一条用户消息并同步完成一轮对话。
@@ -91,8 +95,10 @@ public class ProjectChatService {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "clientMessageId");
         }
         SessionRef session = sessionService.requireActive(userId, projectId, sessionId);
-        LocalDateTime acquiredAt = LocalDateTime.now();
-        boolean acquired = sessionService.tryAcquireGenerating(sessionId, acquiredAt,
+        ClaimGrant grant = claimTokenGranter.grant(ClaimDomain.SESSION_GENERATING);
+        LocalDateTime acquiredAt = grant.grantedAt();
+        String generatingToken = grant.token();
+        boolean acquired = sessionService.tryAcquireGenerating(sessionId, generatingToken, acquiredAt,
                 chatProperties.staleAfter() == null ? Duration.ofMinutes(10) : chatProperties.staleAfter());
         if (!acquired) {
             throw new BusinessException(ErrorCode.SESSION_GENERATING);
@@ -170,7 +176,7 @@ public class ProjectChatService {
             }
         } finally {
             try {
-                sessionService.releaseGenerating(sessionId, acquiredAt);
+                sessionService.releaseGenerating(sessionId, generatingToken);
             } catch (RuntimeException releaseError) {
                 log.warn("Failed to release session generating flag sessionId={}", sessionId, releaseError);
             }

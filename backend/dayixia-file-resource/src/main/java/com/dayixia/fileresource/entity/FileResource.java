@@ -74,6 +74,16 @@ public class FileResource {
     private String lastError;
 
     /**
+     * 清理任务当前领取凭证；空串表示未领取。
+     */
+    private String cleanupClaimToken;
+
+    /**
+     * 清理任务领取租约到期时间。
+     */
+    private LocalDateTime cleanupClaimExpiresAt;
+
+    /**
      * 创建时间，由持久层填充。
      */
     @TableField(fill = FieldFill.INSERT)

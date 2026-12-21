@@ -22,7 +22,7 @@ public interface UserMapper extends BaseMapper<SysUser> {
         return new LambdaQueryWrapper<SysUser>()
                 .select(SysUser::getId, SysUser::getUsername, SysUser::getEmail, SysUser::getNickname,
                         SysUser::getAvatarResourceId, SysUser::getRole, SysUser::getStatus,
-                        SysUser::getLastLoginTime, SysUser::getCreateTime);
+                        SysUser::getLastLoginTime, SysUser::getAuthVersion, SysUser::getCreateTime);
     }
 
     /**
@@ -74,6 +74,38 @@ public interface UserMapper extends BaseMapper<SysUser> {
             WHERE id = #{userId} AND is_deleted = 0
             """)
     int updateLastLogin(@Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+    /**
+     * 原子递增账号令牌版本，使该用户此前的访问令牌全部失效。
+     *
+     * <p>需要原子递增表达式无法由自动填充生成，因此按审计例外在语义方法中显式写入
+     * {@code update_time} 与操作人 {@code update_user_id}；操作人无登录态时调用方传 0。
+     *
+     * @param userId     账号 ID
+     * @param operatorId 操作人 ID，无登录态传 0
+     * @param now        当前时间
+     * @return 受影响行数
+     */
+    @Update("""
+            UPDATE sys_user
+            SET auth_version = auth_version + 1, update_time = #{now}, update_user_id = #{operatorId}
+            WHERE id = #{userId} AND is_deleted = 0
+            """)
+    int incrementAuthVersion(@Param("userId") Long userId, @Param("operatorId") Long operatorId,
+                             @Param("now") LocalDateTime now);
+
+    /**
+     * 按主键读取未删除账号当前令牌版本。
+     *
+     * @param userId 账号 ID
+     * @return 当前令牌版本；账号不存在或已删除返回 null
+     */
+    default Long selectAuthVersionById(Long userId) {
+        SysUser user = selectOne(new LambdaQueryWrapper<SysUser>()
+                .select(SysUser::getAuthVersion)
+                .eq(SysUser::getId, userId));
+        return user == null ? null : user.getAuthVersion();
+    }
 
     /**
      * 按 ID 查询资料（不含密码列）。

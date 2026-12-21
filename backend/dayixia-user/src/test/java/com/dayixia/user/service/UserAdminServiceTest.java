@@ -134,7 +134,7 @@ class UserAdminServiceTest {
         assertThat(captor.getValue().getId()).isEqualTo(2L);
         assertThat(captor.getValue().getStatus()).isEqualTo(EnabledStatus.DISABLED);
         // 禁用后该用户此前签发的全部凭证失效（访问令牌走撤销登记，刷新令牌按用户作废）
-        verify(tokenRevocationService).revokeUser(2L);
+        verify(tokenRevocationService).revokeUser(2L, 1L);
         verify(refreshTokenService).revokeAllByUser(2L, RevokeReason.DISABLED);
     }
 
@@ -144,7 +144,7 @@ class UserAdminServiceTest {
 
         userAdminService.updateUserStatus(1L, 2L, EnabledStatus.ENABLED.code());
 
-        verify(tokenRevocationService, never()).revokeUser(any());
+        verify(tokenRevocationService, never()).revokeUser(any(), any());
         verify(refreshTokenService, never()).revokeAllByUser(any(), any());
     }
 
@@ -162,7 +162,7 @@ class UserAdminServiceTest {
         assertThatThrownBy(() -> userAdminService.updateUserStatus(1L, 99L, EnabledStatus.DISABLED.code()))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.USER_NOT_FOUND));
-        verify(tokenRevocationService, never()).revokeUser(any());
+        verify(tokenRevocationService, never()).revokeUser(any(), any());
     }
 
     @Test

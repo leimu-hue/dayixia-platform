@@ -68,6 +68,7 @@ public class AuthServiceImpl implements AuthService {
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(Role.USER);
         user.setStatus(EnabledStatus.ENABLED);
+        user.setAuthVersion(0L);
         // 注册即登录：最近登录时间由应用写入，避免落到数据库默认值（库时区与 JVM 不一致时差 8 小时）
         user.setLastLoginTime(LocalDateTime.now());
         try {
@@ -113,7 +114,7 @@ public class AuthServiceImpl implements AuthService {
     public LoginSession refresh(String refreshToken, String clientIp, String userAgent) {
         RotateResult rotated = refreshTokenService.rotate(refreshToken, clientIp, userAgent);
         SysUser user = rotated.user();
-        String accessToken = tokenProvider.generate(toPrincipal(user));
+        String accessToken = tokenProvider.generate(toPrincipal(user), authVersionOf(user));
         return new LoginSession(userConverter.toProfile(user), accessToken, rotated.newRefreshToken());
     }
 
@@ -136,9 +137,13 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private LoginSession issueSession(SysUser user, String clientIp, String userAgent) {
-        String accessToken = tokenProvider.generate(toPrincipal(user));
+        String accessToken = tokenProvider.generate(toPrincipal(user), authVersionOf(user));
         String refreshToken = refreshTokenService.issue(user.getId(), clientIp, userAgent);
         return new LoginSession(userConverter.toProfile(user), accessToken, refreshToken);
+    }
+
+    private long authVersionOf(SysUser user) {
+        return user.getAuthVersion() == null ? 0L : user.getAuthVersion();
     }
 
     private UserPrincipal toPrincipal(SysUser user) {

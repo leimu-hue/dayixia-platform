@@ -29,6 +29,7 @@ import com.dayixia.common.exception.BusinessException;
 import com.dayixia.common.tx.TransactionHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -49,6 +50,7 @@ public class SessionServiceImpl implements SessionService {
     private static final String DEFAULT_TITLE = "新会话";
     private static final String DEFAULT_CHANNEL_TYPE = "PLATFORM";
     private static final String DEFAULT_CHANNEL_KEY = "platform-default";
+    private static final int MAX_CLAIM_TOKEN_LENGTH = 36;
 
     private final AiProjectMapper projectMapper;
     private final AiWorkspaceMapper workspaceMapper;
@@ -190,12 +192,13 @@ public class SessionServiceImpl implements SessionService {
     }
 
     @Override
-    public boolean tryAcquireGenerating(Long sessionId, LocalDateTime now, Duration staleAfter) {
-        if (sessionId == null || now == null || staleAfter == null) {
+    public boolean tryAcquireGenerating(Long sessionId, String token, LocalDateTime now, Duration staleAfter) {
+        if (sessionId == null || now == null || staleAfter == null
+                || StringUtils.isBlank(token) || token.length() > MAX_CLAIM_TOKEN_LENGTH) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "generating");
         }
         LocalDateTime normalizedNow = now.truncatedTo(ChronoUnit.SECONDS);
-        AiSession patch = converter.toSessionGeneratingPatch(true, normalizedNow);
+        AiSession patch = converter.toSessionGeneratingPatch(true, token, normalizedNow);
         int acquired = sessionMapper.update(patch, new LambdaUpdateWrapper<AiSession>()
                 .eq(AiSession::getId, sessionId)
                 .eq(AiSession::getDeleted, 0)
@@ -214,7 +217,7 @@ public class SessionServiceImpl implements SessionService {
         if (!current.getGeneratingSince().isBefore(cutoff)) {
             return false;
         }
-        AiSession reclaimPatch = converter.toSessionGeneratingPatch(null, normalizedNow);
+        AiSession reclaimPatch = converter.toSessionGeneratingPatch(null, token, normalizedNow);
         int reclaimed = sessionMapper.update(reclaimPatch, new LambdaUpdateWrapper<AiSession>()
                 .eq(AiSession::getId, sessionId)
                 .eq(AiSession::getDeleted, 0)
@@ -233,21 +236,19 @@ public class SessionServiceImpl implements SessionService {
     }
 
     @Override
-    public void releaseGenerating(Long sessionId, LocalDateTime acquiredAt) {
-        if (sessionId == null || acquiredAt == null) {
+    public void releaseGenerating(Long sessionId, String token) {
+        if (sessionId == null || StringUtils.isBlank(token) || token.length() > MAX_CLAIM_TOKEN_LENGTH) {
             log.warn("Skip releasing generating flag with missing parameters sessionId={}", sessionId);
             return;
         }
-        LocalDateTime normalizedAcquiredAt = acquiredAt.truncatedTo(ChronoUnit.SECONDS);
-        AiSession patch = converter.toSessionGeneratingPatch(false, null);
+        AiSession patch = converter.toSessionGeneratingPatch(false, "", null);
         int updated = sessionMapper.update(patch, new LambdaUpdateWrapper<AiSession>()
                 .eq(AiSession::getId, sessionId)
                 .eq(AiSession::getDeleted, 0)
                 .eq(AiSession::getGenerating, true)
-                .eq(AiSession::getGeneratingSince, normalizedAcquiredAt));
+                .eq(AiSession::getGeneratingToken, token));
         if (updated == 0) {
-            log.warn("Session generating flag already released or reclaimed sessionId={} acquiredAt={}",
-                    sessionId, acquiredAt);
+            log.warn("Session generating flag already released or reclaimed sessionId={}", sessionId);
         }
     }
 

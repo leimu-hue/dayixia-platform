@@ -66,6 +66,11 @@ public class SysUser {
     private LocalDateTime lastLoginTime;
 
     /**
+     * 账号令牌版本：用户级撤销时原子递增，访问令牌校验比较签发版本；初始为 0，不重置。
+     */
+    private Long authVersion;
+
+    /**
      * 创建时间（持久层填充）。
      */
     @TableField(fill = FieldFill.INSERT)

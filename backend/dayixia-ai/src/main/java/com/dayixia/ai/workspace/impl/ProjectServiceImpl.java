@@ -28,6 +28,9 @@ import com.dayixia.ai.workspace.support.WorkspaceFileSupport;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.PageParams;
 import com.dayixia.common.PageResult;
+import com.dayixia.common.claim.ClaimGrant;
+import com.dayixia.common.claim.ClaimTokenGranter;
+import com.dayixia.common.enums.ClaimDomain;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.common.i18n.MessageHelper;
 import com.dayixia.common.tx.TransactionHelper;
@@ -46,6 +49,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
@@ -84,6 +88,7 @@ public class ProjectServiceImpl implements ProjectService {
     private final WorkspaceConverter converter;
     private final TransactionHelper transactionHelper;
     private final MessageHelper messageHelper;
+    private final ClaimTokenGranter claimTokenGranter;
 
     @Override
     public ProjectDetail createBlank(Long ownerUserId, ProjectCreateCommand command) {
@@ -356,7 +361,7 @@ public class ProjectServiceImpl implements ProjectService {
             return;
         }
         transactionHelper.executeInTransactionWithoutResult(() -> {
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
             AiProject patch = converter.toProjectPurgePatch(now);
             projectMapper.update(patch, new LambdaUpdateWrapper<AiProject>()
                     .eq(AiProject::getId, projectId)
@@ -395,14 +400,15 @@ public class ProjectServiceImpl implements ProjectService {
             throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);
         }
         int nextAttempts = (project.getInitAttempts() == null ? 0 : project.getInitAttempts()) + 1;
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         transactionHelper.executeInTransactionWithoutResult(() -> {
-            AiProject patch = converter.toProjectRetryPatch(projectId, nextAttempts);
+            AiProject patch = converter.toProjectRetryPatch(projectId, nextAttempts, now);
             if (projectMapper.updateById(patch) == 0) {
                 throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
             }
         });
         projectImportService.submit(projectId);
-        converter.applyProjectRetry(project, nextAttempts, LocalDateTime.now());
+        converter.applyProjectRetry(project, nextAttempts, now);
         return toDetail(project);
     }
 
@@ -467,11 +473,8 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     public void recoverInterruptedImports() {
-        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(1);
-        List<AiProject> interrupted = projectMapper.selectList(new LambdaQueryWrapper<AiProject>()
-                .select(AiProject::getId)
-                .eq(AiProject::getInitStatus, ProjectInitStatus.IMPORTING)
-                .lt(AiProject::getUpdateTime, cutoff));
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        List<AiProject> interrupted = projectMapper.selectRecoverableImports(now);
         for (AiProject project : interrupted) {
             projectImportService.recover(project.getId());
         }
@@ -483,10 +486,16 @@ public class ProjectServiceImpl implements ProjectService {
         if (batchSize <= 0) {
             return 0;
         }
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         List<AiProject> due = projectMapper.selectDueForPurge(now, batchSize);
         int processed = 0;
         for (AiProject project : due) {
+            ClaimGrant grant = claimTokenGranter.grant(ClaimDomain.PROJECT_DATA_PURGE);
+            int claimed = projectMapper.claimPurge(project.getId(), grant.token(), grant.leaseExpiresAt(),
+                    grant.grantedAt());
+            if (claimed == 0) {
+                continue;
+            }
             try {
                 AiWorkspace workspace = workspaceMapper.selectById(project.getWorkspaceId());
                 Long ownerUserId = workspace == null ? null : workspace.getOwnerUserId();
@@ -496,18 +505,28 @@ public class ProjectServiceImpl implements ProjectService {
                 Path userDir = rootPath().resolve(String.valueOf(ownerUserId));
                 WorkspaceFileSupport.deleteRecursivelyNoFollow(userDir.resolve(String.valueOf(project.getId())));
                 WorkspaceFileSupport.deleteRecursivelyNoFollow(userDir.resolve(project.getId() + ".import"));
-                projectMapper.markPurgeDone(project.getId(), LocalDateTime.now());
+                LocalDateTime updateNow = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+                int updated = projectMapper.markPurgeDone(project.getId(), grant.token(), updateNow);
+                if (updated == 0) {
+                    log.debug("Skip mark project purge done because ownership changed projectId={}",
+                            project.getId());
+                }
             } catch (IOException | RuntimeException e) {
                 int attempts = (project.getDataPurgeAttempts() == null ? 0 : project.getDataPurgeAttempts()) + 1;
                 Duration backoff = purgeBackoff(attempts);
-                LocalDateTime nextAt = LocalDateTime.now().plus(backoff);
+                LocalDateTime failNow = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+                LocalDateTime nextAt = failNow.plus(backoff);
                 String summary = WorkspaceFileSupport.sanitizeSummary(
                         e.getClass().getSimpleName() + ": " + e.getMessage());
                 log.warn("Project data purge failed projectId={} attempts={} nextAt={} summary={}",
                         project.getId(), attempts, nextAt, summary, e);
                 try {
-                    projectMapper.markPurgeFailed(project.getId(), attempts, nextAt, summary,
-                            LocalDateTime.now());
+                    int updated = projectMapper.markPurgeFailed(project.getId(), grant.token(), attempts, nextAt,
+                            summary, failNow);
+                    if (updated == 0) {
+                        log.debug("Skip mark project purge failed because ownership changed projectId={}",
+                                project.getId());
+                    }
                 } catch (RuntimeException updateFailure) {
                     log.error("Failed to persist project purge failure projectId={}", project.getId(),
                             updateFailure);

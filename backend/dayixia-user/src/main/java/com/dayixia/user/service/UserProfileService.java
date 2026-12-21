@@ -123,7 +123,7 @@ public class UserProfileService {
         patch.setPassword(passwordEncoder.encode(request.newPassword()));
         userMapper.updateById(patch);
         // 改密码即失效该用户此前签发的全部凭证，需重新登录
-        tokenRevocationService.revokeUser(userId);
+        tokenRevocationService.revokeUser(userId, userId);
         refreshTokenService.revokeAllByUser(userId, RevokeReason.PASSWORD_CHANGED);
         // 只记录变更事实，不记录任何密码内容
         log.info("Password changed userId={}", userId);
