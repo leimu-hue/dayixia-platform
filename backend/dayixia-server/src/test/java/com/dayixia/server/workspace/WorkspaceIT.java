@@ -10,6 +10,7 @@ import com.dayixia.server.support.IntegrationTestBase;
 import com.dayixia.server.support.LoginSession;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -358,12 +359,14 @@ class WorkspaceIT extends IntegrationTestBase {
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/projects")
                         .with(admin.authorize())
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "zh-CN")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"停用渠道试聊\",\"channelAccountId\":" + qqId + "}"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value(42215))
                 .andExpect(jsonPath("$.msg").value("渠道不可用"));
-        mockMvc.perform(post("/api/projects/" + projectId + "/sessions").with(admin.authorize()))
+        mockMvc.perform(post("/api/projects/" + projectId + "/sessions").with(admin.authorize())
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "zh-CN"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value(42215))
                 .andExpect(jsonPath("$.msg").value("渠道不可用"));
@@ -375,6 +378,7 @@ class WorkspaceIT extends IntegrationTestBase {
                 "SELECT is_deleted FROM ai_session WHERE id = ?", Integer.class, newSessionId)).isZero();
         mockMvc.perform(post("/api/projects/" + projectId + "/sessions/" + newSessionId + "/messages")
                         .with(admin.authorize())
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "zh-CN")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"hello\"}"))
                 .andExpect(status().isUnprocessableContent())
