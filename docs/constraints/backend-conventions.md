@@ -17,6 +17,7 @@
 - 给用户看的文案走国际化，代码里禁止硬编码用户可见中文。
 - 业务代码统一通过 `com.dayixia.common.i18n.MessageHelper` 解析国际化文案，禁止直接注入或调用 `MessageSource`；未命中词条时错误码回落枚举名、普通 key 回落 key 本身，需要本地兜底文案时显式使用 fallback 方法。
 - 非错误码消息 key 统一登记在 `com.dayixia.common.i18n.MessageKeys`（含工具说明等模板 key 的生成方法），业务代码禁止书写消息 key 字面量；错误码消息 key 继续沿用 `ErrorCode` 枚举名。新增 key 必须同时补齐中英文词条并保持占位符一致。
+- 集成测试断言响应中的中文文案时必须显式携带 `Accept-Language: zh-CN` 请求头：MockMvc 默认按英文解析，文案随请求语言变化，不能依赖 JVM 默认 locale 或中文断言碰巧通过。
 - 统一响应和分页结构直接复用公共封装，分页走统一请求参数与结果对象。
 
 ## 字符串操作

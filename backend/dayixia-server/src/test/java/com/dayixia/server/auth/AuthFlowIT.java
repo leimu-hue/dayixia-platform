@@ -4,6 +4,7 @@ import com.dayixia.server.support.IntegrationTestBase;
 import com.dayixia.server.support.LoginSession;
 import com.dayixia.user.api.model.RegisterRequest;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
 import java.util.Map;
@@ -76,6 +77,7 @@ class AuthFlowIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.code").value(0));
 
         mockMvc.perform(post("/api/auth/login")
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "zh-CN")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"account\":\"" + username + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isUnauthorized())
