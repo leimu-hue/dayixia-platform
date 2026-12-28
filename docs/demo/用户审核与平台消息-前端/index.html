@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>搭一下 · 用户审核与平台消息 原型</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- 图标 sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.4 0-8 2.7-8 6v1h16v-1c0-3.3-3.6-6-8-6Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Zm3 5a1.7 1.7 0 0 1 1 3.1V20h-2v-1.9A1.7 1.7 0 0 1 12 15Z"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm9 8 8-5H4l8 5Zm0 2L4 9.2V17h16V9.2L12 15Z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 9 7s-4 7-9 7-9-4.5-9-7 4-7 9-7Zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3.3 2 2 3.3l3 3C2.5 7.7 1 9.7 1 12c0 2.5 4 7 9 7 1.4 0 2.7-.35 3.8-.95l3 3 1.3-1.3L3.3 2ZM12 7c5 0 9 4.5 9 7 0 .95-.9 2.3-2.3 3.5l-2.2-2.2A5 5 0 0 0 9.2 8.1L7 5.9C8.1 5.35 9.4 5 9.4 5H10l2 2Zm0 2a3 3 0 0 1 2.8 2l-3.8-3.8c.3-.13.65-.2 1-.2Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm3.5 12.1-1.4 1.4L12 13.4l-2.1 2.1-1.4-1.4 2.1-2.1-2.1-2.1 1.4-1.4 2.1 2.1 2.1-2.1 1.4 1.4-2.1 2.1 2.1 2.1Z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M10 2a8 8 0 1 0 4.9 14.3l4.4 4.4 1.4-1.4-4.4-4.4A8 8 0 0 0 10 2Zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m12 2.5 9 7.5v11h-6.5v-6h-5v6H3v-11l9-7.5Z"/></symbol>
+    <symbol id="i-team" viewBox="0 0 24 24"><path d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm8 1a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8 13c-3 0-6 1.6-6 4v2h12v-2c0-2.4-3-4-6-4Zm8 1c-.5 0-1 .05-1.5.15 1.2.9 2 2 2 3.35V20h6v-1.7c0-2.1-2.7-3.3-6.5-3.3Z"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M4 3h8v2H6v14h6v2H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm9 5 4 4-4 4v-3H9v-2h4V8Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1 15-4-4 1.4-1.4L11 14.2l5.6-5.6L18 10l-7 7Z"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 2 1 21h22L12 2Zm-1 7h2v6h-2V9Zm0 8h2v2h-2v-2Z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5H7Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.75 6H22l-3.5 4.5L15 10h2.8A6 6 0 1 0 12 18v2a8 8 0 1 1 0-16Z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 2a6 6 0 0 0-6 6v4l-2 3v1h16v-1l-2-3V8a6 6 0 0 0-6-6Zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3Z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 10.4V6h-2v7l5.2 3.1 1-1.7L13 12.4Z"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm8 5-5 5h3v4h4v-4h3l-5-5Z"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 5l7 7h-4v7h-6v-7H5l7-7Z"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip-link" href="#main-content">跳到主要内容</a>
+
+<div id="sr-live" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+<!-- ==================== 登录 / 注册 ==================== -->
+<section id="view-auth">
+  <aside class="auth-brand-panel">
+    <div class="auth-brand-inner">
+      <div class="auth-brand">
+        <div class="auth-logo" aria-hidden="true">搭</div>
+        <h1>搭一下</h1>
+      </div>
+      <p class="auth-subtitle">新账号先审核、通过后再登录；审核进度与结果通过站内平台消息及时触达。</p>
+
+      <div class="review-flow" aria-hidden="true">
+        <p class="review-flow-title">
+          <svg class="icon"><use href="#i-info"/></svg>
+          账号审核状态流转
+        </p>
+        <div class="flow-chart">
+          <div class="flow-row">
+            <span class="flow-node">新用户注册</span>
+            <span class="flow-arrow">→</span>
+            <span class="flow-node pending">待审核</span>
+            <span class="flow-arrow">→ <small>通过</small></span>
+            <span class="flow-node normal">正常</span>
+          </div>
+          <div class="flow-branch">
+            <div class="flow-row">
+              <span class="flow-arrow">↳ <small>驳回（必填原因）</small></span>
+              <span class="flow-node rejected">已驳回</span>
+              <span class="flow-arrow">→ <small>改判通过</small></span>
+              <span class="flow-node normal">正常</span>
+            </div>
+            <div class="flow-row">
+              <span class="flow-arrow">↳ <small>正常 ⇄ 禁用</small></span>
+              <span class="flow-node disabled">禁用</span>
+              <span class="flow-arrow">→ <small>启用</small></span>
+              <span class="flow-node normal">正常</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="auth-main">
+    <div class="auth-box">
+      <div class="tablist" role="tablist" aria-label="账号入口">
+        <button type="button" role="tab" id="tab-login" aria-selected="true">账号登录</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false" tabindex="-1">注册</button>
+      </div>
+
+      <!-- 登录 -->
+      <div role="tabpanel" id="panel-login" aria-labelledby="tab-login">
+        <div id="login-alert-slot"></div>
+        <form id="form-login" action="#" method="post" class="auth-actions" novalidate>
+          <div class="field">
+            <label for="login-account">账号</label>
+            <div class="input-wrap" id="wrap-login-account">
+              <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
+              <input id="login-account" name="account" type="text" required
+                     placeholder="用户名或邮箱" autocomplete="username"
+                     autocorrect="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <div class="field-error" id="err-login-account">
+              <svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg><span></span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="login-password">密码</label>
+            <div class="input-wrap" id="wrap-login-password">
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+              <input id="login-password" name="password" type="password" required
+                     placeholder="请输入密码" autocomplete="current-password">
+              <button type="button" class="input-suffix" data-toggle-pw="login-password" aria-pressed="false" aria-label="显示密码">
+                <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+              </button>
+            </div>
+            <div class="field-error" id="err-login-password">
+              <svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg><span></span>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-lg btn-block" type="button" id="btn-login">登录</button>
+        </form>
+      </div>
+
+      <!-- 注册 -->
+      <div role="tabpanel" id="panel-register" aria-labelledby="tab-register" hidden>
+        <div class="alert alert-info">
+          <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+          <div class="alert-body">注册成功后账号进入待审核状态，需等待管理员审核通过后才能登录。</div>
+        </div>
+        <form id="form-register" action="#" method="post" class="auth-actions" novalidate>
+          <div class="field">
+            <label for="reg-username">用户名</label>
+            <div class="input-wrap" id="wrap-reg-username">
+              <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
+              <input id="reg-username" name="username" type="text" required
+                     placeholder="3–32 位字母、数字或下划线" autocomplete="username"
+                     autocorrect="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <div class="field-error" id="err-reg-username">
+              <svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg><span></span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="reg-email">邮箱</label>
+            <div class="input-wrap" id="wrap-reg-email">
+              <svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>
+              <input id="reg-email" name="email" type="email" required
+                     placeholder="you@example.com" autocomplete="email"
+                     autocorrect="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <div class="field-error" id="err-reg-email">
+              <svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg><span></span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="reg-password">密码</label>
+            <div class="input-wrap" id="wrap-reg-password">
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+              <input id="reg-password" name="password" type="password" required
+                     placeholder="8–64 位，至少含字母与数字" autocomplete="new-password">
+              <button type="button" class="input-suffix" data-toggle-pw="reg-password" aria-pressed="false" aria-label="显示密码">
+                <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+              </button>
+            </div>
+            <div class="field-error" id="err-reg-password">
+              <svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg><span></span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="reg-confirm">确认密码</label>
+            <div class="input-wrap" id="wrap-reg-confirm">
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+              <input id="reg-confirm" name="confirmPassword" type="password" required
+                     placeholder="再次输入密码" autocomplete="new-password">
+              <button type="button" class="input-suffix" data-toggle-pw="reg-confirm" aria-pressed="false" aria-label="显示密码">
+                <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+              </button>
+            </div>
+            <div class="field-error" id="err-reg-confirm">
+              <svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg><span></span>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-lg btn-block" type="button" id="btn-register">注册</button>
+        </form>
+      </div>
+
+      <div class="demo-accounts">
+        <p>演示账号（点击填充，密码均为 <code>dayixia123</code>）</p>
+        <div class="account-chips">
+          <button type="button" class="account-chip" data-account="admin01">
+            <code>admin01</code><span class="tag tag-normal"><span class="dot"></span>管理员·正常</span>
+          </button>
+          <button type="button" class="account-chip" data-account="user01">
+            <code>user01</code><span class="tag tag-normal"><span class="dot"></span>普通用户·正常</span>
+          </button>
+          <button type="button" class="account-chip" data-account="empty01">
+            <code>empty01</code><span class="tag tag-normal"><span class="dot"></span>正常·无消息</span>
+          </button>
+          <button type="button" class="account-chip" data-account="pending01">
+            <code>pending01</code><span class="tag tag-processing"><span class="dot"></span>待审核</span>
+          </button>
+          <button type="button" class="account-chip" data-account="rejected01">
+            <code>rejected01</code><span class="tag tag-error"><span class="dot"></span>已驳回</span>
+          </button>
+          <button type="button" class="account-chip" data-account="disabled01">
+            <code>disabled01</code><span class="tag tag-disabled"><span class="dot"></span>禁用</span>
+          </button>
+        </div>
+        <div class="demo-direct">
+          <span>演示直达</span>
+          <button type="button" class="btn-link" data-demo-direct="admin">管理员视角（用户管理）</button>
+          <button type="button" class="btn-link" data-demo-direct="user">普通用户视角（消息通知）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="auth-footer">
+    <div>搭一下 © 2026，原型仅用于设计评审</div>
+    <div class="meta">ver 1.0.0<span class="sep">|</span>Spring Boot 4.2<span class="sep">|</span>React 19</div>
+  </footer>
+</section>
+
+<!-- ==================== 平台 ==================== -->
+<div id="view-app" hidden>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-logo" aria-hidden="true">搭</div>
+      <h1>搭一下</h1>
+    </div>
+    <span class="demo-tag">演示数据（本地模拟）</span>
+
+    <div class="topbar-right">
+      <div class="demo-role">
+        <span>演示身份</span>
+        <select id="role-switch" aria-label="切换演示身份">
+          <option value="1">管理员（admin01）</option>
+          <option value="2">普通用户（user01）</option>
+        </select>
+      </div>
+
+      <!-- 窄屏（<768px）时消息铃铛与账号区由脚本移到顶栏右侧 -->
+      <div class="topbar-tools-slot" id="topbar-tools-slot"></div>
+      <div class="topbar-account-slot" id="topbar-account-slot"></div>
+    </div>
+  </header>
+
+  <div class="app-body">
+    <nav class="sider" aria-label="主导航">
+      <p class="nav-group-title">工作台</p>
+      <button type="button" class="nav-link" data-route="home" title="首页">
+        <svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span class="label">首页</span>
+      </button>
+      <p class="nav-group-title" id="nav-admin-title">管理端</p>
+      <button type="button" class="nav-link" data-route="admin-users" id="nav-admin" title="用户管理">
+        <svg class="icon" aria-hidden="true"><use href="#i-team"/></svg><span class="label">用户管理</span>
+      </button>
+
+      <!-- 底部区：消息铃铛与账号区并排左下角（对应 ProLayout 侧栏底部账号区） -->
+      <div class="sider-foot" id="sider-foot">
+        <button type="button" class="side-bell" id="btn-bell" aria-expanded="false"
+                aria-controls="msg-drawer" aria-label="平台消息" title="平台消息" data-placement="sider">
+          <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>
+          <span class="bell-badge" id="bell-badge" hidden>0</span>
+        </button>
+        <div class="account-area" id="account-area">
+          <button type="button" class="user-chip" id="user-chip" aria-haspopup="menu"
+                  aria-expanded="false" aria-controls="user-menu-pop" aria-label="账号菜单">
+            <span class="avatar" id="chip-avatar" aria-hidden="true">A</span>
+            <span class="account-name" id="chip-name">admin01</span>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </button>
+          <div class="menu-pop" id="user-menu-pop" role="menu" aria-label="账号菜单" hidden>
+            <div class="menu-meta">
+              <strong id="account-meta-name"></strong>
+              <span id="account-meta-sub"></span>
+            </div>
+            <div class="menu-divider" role="separator"></div>
+            <button type="button" id="btn-logout" role="menuitem">
+              <svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg> 退出登录
+            </button>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <main id="main-content">
+      <!-- 首页 -->
+      <section id="page-home">
+        <div class="card home-hero" id="home-hero"></div>
+
+        <div class="card">
+          <h3>本次原型覆盖</h3>
+          <ul class="cover-list">
+            <li>
+              <div class="cover-text">
+                <p class="cover-name">注册待审核 <span class="tag tag-processing">注册成功不自动登录</span></p>
+                <p class="cover-desc">注册成功后提示「注册成功，请等待管理员审核后登录」并切回登录表单；同时通知全部正常管理员。</p>
+              </div>
+              <button class="btn" type="button" id="btn-go-register">去注册</button>
+            </li>
+            <li>
+              <div class="cover-text">
+                <p class="cover-name">登录状态提示</p>
+                <p class="cover-desc">密码校验通过后分别提示待审核、已驳回原因、已禁用；账号不存在与密码错误统一提示。</p>
+              </div>
+              <button class="btn" type="button" id="btn-go-auth">登录页</button>
+            </li>
+            <li>
+              <div class="cover-text">
+                <p class="cover-name">消息铃铛与抽屉</p>
+                <p class="cover-desc">侧栏左下角铃铛（与账号区同一行）未读角标（超过 99 显示 99+）、右侧抽屉、单条已读、全部已读、加载更多与去审核按用户 ID 定位并高亮对应用户。</p>
+              </div>
+              <button class="btn" type="button" id="btn-open-drawer">打开消息抽屉</button>
+            </li>
+            <li>
+              <div class="cover-text">
+                <p class="cover-name">管理端用户审核</p>
+                <p class="cover-desc">四态筛选、按用户 ID 定位、通过 / 驳回（原因必填 1–200 字）/ 改判通过 / 启用禁用、审核后消息联动；不能操作自己。</p>
+              </div>
+              <button class="btn" type="button" id="btn-go-admin">用户管理</button>
+            </li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>异常态演示 <span class="tag tag-me" style="font-weight:400">评审辅助，非产品界面</span></h3>
+          <p class="hint" style="margin:0 0 12px">模拟接口异常，查看前端错误提示与重试恢复效果；不影响正常数据。</p>
+          <div class="demo-tools">
+            <button type="button" class="btn" id="btn-demo-msg-fail">模拟消息列表加载失败</button>
+            <button type="button" class="btn" id="btn-demo-conflict">模拟审核状态冲突（42247）</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 用户管理 -->
+      <section id="page-admin" hidden>
+        <div class="page-header">
+          <div>
+            <h2>用户管理</h2>
+            <p>审核新注册账号，管理已通过账号的启用与禁用；不能操作当前登录账号自己。</p>
+          </div>
+        </div>
+
+        <div class="card list-card">
+          <search>
+            <form class="filter-bar list-filter" id="form-filter" action="#" method="get">
+              <div class="f-item">
+                <label for="flt-keyword">关键字</label>
+                <div class="input-wrap">
+                  <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+                  <input id="flt-keyword" name="keyword" type="search"
+                         placeholder="用户名或邮箱前缀" autocomplete="off"
+                         autocorrect="off" autocapitalize="none" spellcheck="false">
+                </div>
+              </div>
+              <div class="f-item">
+                <label for="flt-status">账号状态</label>
+                <select id="flt-status" name="status">
+                  <option value="">全部</option>
+                  <option value="0">禁用</option>
+                  <option value="1">正常</option>
+                  <option value="2">待审核</option>
+                  <option value="3">已驳回</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" type="button" id="btn-filter-search">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> 查询
+              </button>
+              <button class="btn" type="button" id="btn-reset">重置</button>
+            </form>
+          </search>
+
+          <div class="filter-tags" id="filter-tags" hidden></div>
+
+          <div class="list-toolbar">
+            <h3 id="user-list-title">用户列表</h3>
+            <button class="btn" type="button" id="btn-refresh">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> 刷新
+            </button>
+          </div>
+
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="user-list-title">
+            <table>
+              <caption class="visually-hidden">平台用户列表（本地模拟数据）</caption>
+              <thead>
+                <tr>
+                  <th scope="col">用户</th>
+                  <th scope="col">邮箱</th>
+                  <th scope="col">角色</th>
+                  <th scope="col">状态</th>
+                  <th scope="col">驳回原因</th>
+                  <th scope="col">最近登录</th>
+                  <th scope="col">创建时间</th>
+                  <th scope="col">操作</th>
+                </tr>
+              </thead>
+              <tbody id="user-tbody"></tbody>
+            </table>
+            <div class="empty" id="table-empty" hidden>
+              <div class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg></div>
+              <p>暂无符合条件的用户</p>
+              <button type="button" class="btn btn-link" id="btn-empty-clear">清空筛选条件</button>
+            </div>
+          </div>
+
+          <div class="pagination" id="pagination"></div>
+        </div>
+      </section>
+
+      <!-- 无权限 -->
+      <section id="page-forbidden" hidden>
+        <div class="card forbidden">
+          <div class="code">403</div>
+          <h2>无权限访问用户管理</h2>
+          <p>当前登录身份不是管理员，无法访问该页面。</p>
+          <button type="button" class="btn btn-primary" id="btn-forbidden-home">返回首页</button>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ==================== 消息抽屉 ==================== -->
+<div class="drawer-mask" id="drawer-mask"></div>
+<aside class="drawer" id="msg-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+  <div class="drawer-head">
+    <h2 id="drawer-title">平台消息</h2>
+    <span class="unread-note" id="drawer-unread-note"></span>
+    <div class="drawer-head-actions">
+      <button type="button" class="btn btn-sm" id="btn-read-all">全部已读</button>
+      <button type="button" class="drawer-close" id="btn-drawer-close" aria-label="关闭消息抽屉">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+  <div class="drawer-foot" id="drawer-foot" hidden></div>
+</aside>
+
+<!-- ==================== 确认弹窗 ==================== -->
+<dialog id="dlg-confirm" aria-labelledby="confirm-title">
+  <div class="dlg-body">
+    <span class="dlg-icon" id="confirm-icon" aria-hidden="true"><svg class="icon"><use href="#i-warn"/></svg></span>
+    <div>
+      <h2 class="dlg-title" id="confirm-title">确认操作</h2>
+      <p class="dlg-text" id="confirm-text"></p>
+    </div>
+  </div>
+  <div class="dlg-actions">
+    <button type="button" class="btn" id="btn-confirm-cancel">取消</button>
+    <button type="button" class="btn btn-primary" id="btn-confirm-ok">确定</button>
+  </div>
+</dialog>
+
+<!-- ==================== 驳回弹窗 ==================== -->
+<dialog class="dlg-reject" id="dlg-reject" aria-labelledby="reject-title">
+  <div class="dlg-reject-head">
+    <h2 id="reject-title">驳回账号申请</h2>
+    <button type="button" class="drawer-close" id="btn-reject-close" aria-label="关闭驳回弹窗">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <form id="form-reject" novalidate>
+    <div class="dlg-reject-body">
+      <p class="target-user">即将驳回 <strong id="reject-target"></strong> 的注册申请，驳回后该用户登录时将看到以下原因。</p>
+      <div class="field">
+        <label for="reject-reason">驳回原因 <span class="req" aria-hidden="true">*</span></label>
+        <div class="textarea-wrap" id="wrap-reject-reason">
+          <textarea id="reject-reason" name="reason" maxlength="200" placeholder="请填写驳回原因（1–200 个字符）" aria-describedby="reject-hint reject-error"></textarea>
+          <span class="textarea-counter" id="reject-counter">0 / 200</span>
+        </div>
+        <span class="hint" id="reject-hint">1–200 个字符，保存时自动去除首尾空白；用户可在管理员改判通过后正常登录。</span>
+        <div class="field-error" id="reject-error">
+          <svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg><span>请填写 1–200 字的驳回原因</span>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn" id="btn-reject-cancel">取消</button>
+      <button type="button" class="btn btn-danger-solid" id="btn-reject-submit">确认驳回</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Toast 容器 -->
+<div id="toast-region" role="region" aria-label="通知"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
