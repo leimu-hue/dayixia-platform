@@ -1,11 +1,11 @@
 package com.dayixia.user.impl.security.token;
 
 import com.dayixia.common.ErrorCode;
-import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.user.api.enums.AuthTokenStatus;
 import com.dayixia.user.api.enums.RevokeReason;
 import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.enums.UserStatus;
 import com.dayixia.user.config.AuthProperties;
 import com.dayixia.user.domain.RotateResult;
 import com.dayixia.user.entity.SysAuthToken;
@@ -62,7 +62,7 @@ class RefreshTokenServiceTest {
         user.setUsername("dayixia_001");
         user.setEmail("dayixia@example.com");
         user.setRole(Role.USER);
-        user.setStatus(EnabledStatus.ENABLED);
+        user.setStatus(UserStatus.NORMAL);
         return user;
     }
 
@@ -234,7 +234,7 @@ class RefreshTokenServiceTest {
         setUpService();
         SysAuthToken record = activeRecord();
         SysUser disabled = user();
-        disabled.setStatus(EnabledStatus.DISABLED);
+        disabled.setStatus(UserStatus.DISABLED);
         when(authTokenMapper.selectByTokenHash(RefreshTokenService.digest(RAW_TOKEN))).thenReturn(record);
         when(authTokenMapper.revokeActive(10L, RevokeReason.ROTATE)).thenReturn(1);
         when(userMapper.selectProfileById(1L)).thenReturn(disabled);
@@ -245,6 +245,24 @@ class RefreshTokenServiceTest {
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_INVALID));
         verify(authTokenMapper).revokeActiveByFamily(record.getFamilyId(), RevokeReason.DISABLED);
         verify(authTokenMapper, never()).insert(any(SysAuthToken.class));
+    }
+
+    @Test
+    void rotate_pendingOrRejectedUser_rejectsAndRevokesFamily() {
+        for (UserStatus status : new UserStatus[]{UserStatus.PENDING, UserStatus.REJECTED}) {
+            setUpService();
+            SysAuthToken record = activeRecord();
+            SysUser blocked = user();
+            blocked.setStatus(status);
+            when(authTokenMapper.selectByTokenHash(RefreshTokenService.digest(RAW_TOKEN))).thenReturn(record);
+            when(authTokenMapper.revokeActive(10L, RevokeReason.ROTATE)).thenReturn(1);
+            when(userMapper.selectProfileById(1L)).thenReturn(blocked);
+
+            assertThatThrownBy(() -> refreshTokenService.rotate(RAW_TOKEN, "127.0.0.1", "JUnit"))
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_INVALID));
+            verify(authTokenMapper, never()).insert(any(SysAuthToken.class));
+        }
     }
 
     @Test

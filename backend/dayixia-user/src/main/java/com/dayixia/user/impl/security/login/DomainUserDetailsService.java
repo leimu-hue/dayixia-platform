@@ -31,7 +31,6 @@ public class DomainUserDetailsService implements UserDetailsService {
         return User.withUsername(account)
                 .password(user.getPassword())
                 .authorities("ROLE_" + user.getRole().code())
-                .disabled(!user.isNormal())
                 .build();
     }
 }

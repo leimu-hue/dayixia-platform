@@ -51,10 +51,13 @@ export default function LoginPage() {
 
   const handleSubmit = async (values: AuthFormValues) => {
     try {
-      const currentUser =
-        mode === 'login'
-          ? await login(values.account.trim(), values.password)
-          : await register(values.username.trim(), values.email.trim(), values.password)
+      if (mode === 'register') {
+        await register(values.username.trim(), values.email.trim(), values.password)
+        message.success('注册成功，请等待管理员审核后登录')
+        switchMode('login')
+        return true
+      }
+      const currentUser = await login(values.account.trim(), values.password)
       // 管理员默认落到管理后台；试聊统一从渠道管理入口在新标签页进入项目工作台
       navigate(loginLandingPath(currentUser.role, searchParams.get('redirect')), { replace: true })
       return true

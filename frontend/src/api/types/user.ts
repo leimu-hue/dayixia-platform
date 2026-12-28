@@ -10,6 +10,16 @@ export const UserRole = {
 
 export type UserRole = (typeof UserRole)[keyof typeof UserRole]
 
+/** 账号审核状态，对齐后端 user.api.enums.UserStatus：0-禁用，1-正常，2-待审核，3-已驳回 */
+export const UserStatus = {
+  Disabled: 0,
+  Normal: 1,
+  Pending: 2,
+  Rejected: 3,
+} as const
+
+export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus]
+
 /** 当前用户信息（API 文档 2.4） */
 export interface UserInfo {
   id: number

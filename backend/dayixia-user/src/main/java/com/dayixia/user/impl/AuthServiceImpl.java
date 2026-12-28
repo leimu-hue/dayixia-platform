@@ -1,12 +1,13 @@
 package com.dayixia.user.impl;
 
 import com.dayixia.common.ErrorCode;
-import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.user.api.AuthService;
 import com.dayixia.user.api.CurrentUserContext;
 import com.dayixia.user.api.enums.RevokeReason;
 import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.enums.UserStatus;
+import com.dayixia.user.api.event.UserRegisteredEvent;
 import com.dayixia.user.api.model.LoginRequest;
 import com.dayixia.user.api.model.LoginSession;
 import com.dayixia.user.api.model.RegisterRequest;
@@ -21,10 +22,10 @@ import com.dayixia.user.impl.security.token.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -54,10 +55,11 @@ public class AuthServiceImpl implements AuthService {
     private final TokenRevocationService tokenRevocationService;
     private final RefreshTokenService refreshTokenService;
     private final LoginAttemptLimiter loginAttemptLimiter;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
-    public LoginSession register(RegisterRequest request, String clientIp, String userAgent) {
+    public void register(RegisterRequest request) {
         if (userMapper.existsByUsername(request.username())) {
             throw new BusinessException(ErrorCode.USERNAME_EXISTS);
         }
@@ -67,18 +69,17 @@ public class AuthServiceImpl implements AuthService {
         SysUser user = userConverter.toEntity(request);
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(Role.USER);
-        user.setStatus(EnabledStatus.ENABLED);
+        user.setStatus(UserStatus.PENDING);
+        user.setRejectReason("");
         user.setAuthVersion(0L);
-        // 注册即登录：最近登录时间由应用写入，避免落到数据库默认值（库时区与 JVM 不一致时差 8 小时）
-        user.setLastLoginTime(LocalDateTime.now());
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException e) {
             // 预检查通过后仍冲突说明是并发注册，落到通用冲突码；不解析索引名，避免与表结构耦合
             throw new BusinessException(ErrorCode.DATA_CONFLICT, e);
         }
+        eventPublisher.publishEvent(new UserRegisteredEvent(user.getId(), user.getUsername(), user.getEmail()));
         log.info("User registered userId={} username={}", user.getId(), user.getUsername());
-        return issueSession(user, clientIp, userAgent);
     }
 
     /**
@@ -95,14 +96,12 @@ public class AuthServiceImpl implements AuthService {
             // 账号不存在与密码错误合并为同一提示，防账号枚举
             loginAttemptLimiter.recordFailure(request.account(), clientIp);
             throw new BusinessException(ErrorCode.LOGIN_FAILED, e);
-        } catch (DisabledException e) {
-            // 禁用账号不计数，避免管理员误锁
-            throw new BusinessException(ErrorCode.ACCOUNT_DISABLED, e);
         }
         SysUser user = userMapper.selectFullByAccount(request.account());
         if (user == null) {
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }
+        enforceAccountStatus(user);
         userMapper.updateLastLogin(user.getId(), LocalDateTime.now());
         LoginSession session = issueSession(user, clientIp, userAgent);
         loginAttemptLimiter.clear(request.account(), clientIp);
@@ -134,6 +133,21 @@ public class AuthServiceImpl implements AuthService {
         }
         log.info("User logout userId={} tokenIdProvided={} familyRevoked={}",
                 userId, tokenId.isPresent(), familyRevoked);
+    }
+
+    private void enforceAccountStatus(SysUser user) {
+        UserStatus status = user.getStatus();
+        if (status == UserStatus.NORMAL) {
+            return;
+        }
+        if (status == UserStatus.PENDING) {
+            throw new BusinessException(ErrorCode.ACCOUNT_PENDING_REVIEW);
+        }
+        if (status == UserStatus.REJECTED) {
+            throw new BusinessException(ErrorCode.ACCOUNT_REJECTED, user.getRejectReason());
+        }
+        // 禁用与未知空状态统一按禁用拒绝，且不计入登录失败限流
+        throw new BusinessException(ErrorCode.ACCOUNT_DISABLED);
     }
 
     private LoginSession issueSession(SysUser user, String clientIp, String userAgent) {

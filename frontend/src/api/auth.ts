@@ -2,9 +2,9 @@ import { request } from '@/api/client'
 import type { LoginResult } from '@/api/types/auth'
 import type { UserInfo } from '@/api/types/user'
 
-/** 注册（2.1）：成功即签发双令牌并写入 Cookie，注册后自动登录 */
-export function register(username: string, email: string, password: string): Promise<LoginResult> {
-  return request<LoginResult>('/auth/register', {
+/** 注册（2.1）：成功后账号进入待审核，不签发令牌、不自动登录，data 固定为 null */
+export function register(username: string, email: string, password: string): Promise<null> {
+  return request<null>('/auth/register', {
     method: 'POST',
     body: JSON.stringify({ username, email, password }),
   })

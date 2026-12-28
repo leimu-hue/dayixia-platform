@@ -1,11 +1,12 @@
 package com.dayixia.user.impl;
 
 import com.dayixia.common.ErrorCode;
-import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.user.api.CurrentUserContext;
 import com.dayixia.user.api.enums.RevokeReason;
 import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.enums.UserStatus;
+import com.dayixia.user.api.event.UserRegisteredEvent;
 import com.dayixia.user.api.model.LoginRequest;
 import com.dayixia.user.api.model.LoginSession;
 import com.dayixia.user.api.model.RegisterRequest;
@@ -25,10 +26,10 @@ import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -39,12 +40,13 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
- * 注册、登录、续期与登出行为测试（对应测试计划 2.1 / 2.2 与令牌治理 T2 / T3 / T7）。
+ * 注册、登录、续期与登出行为测试。
  */
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
@@ -70,17 +72,19 @@ class AuthServiceImplTest {
     private RefreshTokenService refreshTokenService;
     @Mock
     private LoginAttemptLimiter loginAttemptLimiter;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
     private AuthServiceImpl authService;
 
     @BeforeEach
     void setUp() {
         authService = new AuthServiceImpl(authenticationManager, passwordEncoder, tokenProvider,
                 currentUserContext, userMapper, userConverter, tokenRevocationService,
-                refreshTokenService, loginAttemptLimiter);
+                refreshTokenService, loginAttemptLimiter, eventPublisher);
     }
 
     @Test
-    void register_createsAccountAndIssuesTokenPair() {
+    void register_createsPendingAccountAndPublishesEvent() {
         RegisterRequest request = new RegisterRequest("dayixia_001", "dayixia@example.com", RAW_PASSWORD);
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(ENCODED_PASSWORD);
         when(userMapper.insert(any(SysUser.class))).thenAnswer(invocation -> {
@@ -88,16 +92,8 @@ class AuthServiceImplTest {
             inserted.setId(1L);
             return 1;
         });
-        when(tokenProvider.generate(any(UserPrincipal.class), anyLong())).thenReturn("access-1");
-        when(refreshTokenService.issue(1L, CLIENT_IP, USER_AGENT)).thenReturn("refresh-1");
 
-        LoginSession session = authService.register(request, CLIENT_IP, USER_AGENT);
-
-        assertThat(session.accessToken()).isEqualTo("access-1");
-        assertThat(session.refreshToken()).isEqualTo("refresh-1");
-        assertThat(session.user().username()).isEqualTo("dayixia_001");
-        assertThat(session.user().email()).isEqualTo("dayixia@example.com");
-        assertThat(session.user().role()).isEqualTo(Role.USER.code());
+        authService.register(request);
 
         ArgumentCaptor<SysUser> captor = ArgumentCaptor.forClass(SysUser.class);
         verify(userMapper).insert(captor.capture());
@@ -105,10 +101,12 @@ class AuthServiceImplTest {
         assertThat(inserted.getPassword()).isEqualTo(ENCODED_PASSWORD);
         assertThat(inserted.getPassword()).isNotEqualTo(RAW_PASSWORD);
         assertThat(inserted.getRole()).isEqualTo(Role.USER);
-        assertThat(inserted.getStatus()).isEqualTo(EnabledStatus.ENABLED);
-        assertThat(inserted.getLastLoginTime()).isNotNull();
-        assertThat(inserted.getLastLoginTime()).isBeforeOrEqualTo(LocalDateTime.now());
+        assertThat(inserted.getStatus()).isEqualTo(UserStatus.PENDING);
+        assertThat(inserted.getRejectReason()).isEmpty();
+        assertThat(inserted.getLastLoginTime()).isNull();
         assertThat(inserted.getAuthVersion()).isZero();
+        verify(refreshTokenService, never()).issue(any(), anyString(), anyString());
+        verify(eventPublisher).publishEvent(new UserRegisteredEvent(1L, "dayixia_001", "dayixia@example.com"));
     }
 
     @Test
@@ -116,7 +114,7 @@ class AuthServiceImplTest {
         RegisterRequest request = new RegisterRequest("dayixia_001", "dayixia@example.com", RAW_PASSWORD);
         when(userMapper.existsByUsername("dayixia_001")).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.register(request, CLIENT_IP, USER_AGENT))
+        assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.USERNAME_EXISTS));
         verify(userMapper, never()).insert(any(SysUser.class));
@@ -127,7 +125,7 @@ class AuthServiceImplTest {
         RegisterRequest request = new RegisterRequest("dayixia_001", "dayixia@example.com", RAW_PASSWORD);
         when(userMapper.existsByEmail("dayixia@example.com")).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.register(request, CLIENT_IP, USER_AGENT))
+        assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.EMAIL_EXISTS));
         verify(userMapper, never()).insert(any(SysUser.class));
@@ -141,7 +139,7 @@ class AuthServiceImplTest {
                 .thenThrow(new DuplicateKeyException(
                         "Duplicate entry 'dayixia_001' for key 'sys_user.uk_sys_user_username'"));
 
-        assertThatThrownBy(() -> authService.register(request, CLIENT_IP, USER_AGENT))
+        assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.DATA_CONFLICT));
     }
@@ -221,11 +219,40 @@ class AuthServiceImplTest {
 
     @Test
     void login_disabledAccount_notCounted() {
-        when(authenticationManager.authenticate(any())).thenThrow(new DisabledException("disabled"));
+        SysUser user = existingUser();
+        user.setStatus(UserStatus.DISABLED);
+        when(userMapper.selectFullByAccount("dayixia_001")).thenReturn(user);
 
         assertThatThrownBy(() -> authService.login(new LoginRequest("dayixia_001", RAW_PASSWORD), CLIENT_IP, USER_AGENT))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ACCOUNT_DISABLED));
+        verify(loginAttemptLimiter, never()).recordFailure(anyString(), anyString());
+    }
+
+    @Test
+    void login_pendingAccount_rejectedWithoutCounting() {
+        SysUser user = existingUser();
+        user.setStatus(UserStatus.PENDING);
+        when(userMapper.selectFullByAccount("dayixia_001")).thenReturn(user);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("dayixia_001", RAW_PASSWORD), CLIENT_IP, USER_AGENT))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ACCOUNT_PENDING_REVIEW));
+        verify(loginAttemptLimiter, never()).recordFailure(anyString(), anyString());
+    }
+
+    @Test
+    void login_rejectedAccount_returnsReasonWithoutCounting() {
+        SysUser user = existingUser();
+        user.setStatus(UserStatus.REJECTED);
+        user.setRejectReason("资料不完整");
+        when(userMapper.selectFullByAccount("dayixia_001")).thenReturn(user);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("dayixia_001", RAW_PASSWORD), CLIENT_IP, USER_AGENT))
+                .isInstanceOfSatisfying(BusinessException.class, e -> {
+                    assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ACCOUNT_REJECTED);
+                    assertThat(e.getArgs()).containsExactly("资料不完整");
+                });
         verify(loginAttemptLimiter, never()).recordFailure(anyString(), anyString());
     }
 
@@ -310,7 +337,8 @@ class AuthServiceImplTest {
         user.setNickname("");
         user.setAvatarResourceId(0L);
         user.setRole(Role.USER);
-        user.setStatus(EnabledStatus.ENABLED);
+        user.setStatus(UserStatus.NORMAL);
+        user.setRejectReason("");
         return user;
     }
 }

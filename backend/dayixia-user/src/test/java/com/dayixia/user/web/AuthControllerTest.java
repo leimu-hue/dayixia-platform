@@ -26,6 +26,7 @@ import java.util.Locale;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -66,22 +67,17 @@ class AuthControllerTest {
     }
 
     @Test
-    void register_success_returnsProfileOnlyAndWritesCookies() throws Exception {
-        when(authService.register(any(), eq(CLIENT_IP), isNull())).thenReturn(session());
-
+    void register_success_returnsNullDataAndWritesNoCookies() throws Exception {
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"dayixia_001\",\"email\":\"dayixia@example.com\",\"password\":\"abc12345\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.msg").value(""))
-                .andExpect(jsonPath("$.data.user.username").value("dayixia_001"))
-                // 令牌不进入响应体，只经 Set-Cookie 下发
-                .andExpect(jsonPath("$.data.accessToken").doesNotExist())
-                .andExpect(jsonPath("$.data.tokenType").doesNotExist())
-                .andExpect(jsonPath("$.data.expiresIn").doesNotExist());
+                .andExpect(jsonPath("$.data").doesNotExist());
 
-        verify(tokenCookieWriter).writePair(any(HttpServletResponse.class), eq("access-1"), eq("refresh-1"));
+        verify(authService).register(any());
+        verifyNoInteractions(tokenCookieWriter);
     }
 
     @Test
@@ -96,7 +92,8 @@ class AuthControllerTest {
 
     @Test
     void register_duplicateUsername_returns409WithErrorCode() throws Exception {
-        when(authService.register(any(), any(), any())).thenThrow(new BusinessException(ErrorCode.USERNAME_EXISTS));
+        org.mockito.Mockito.doThrow(new BusinessException(ErrorCode.USERNAME_EXISTS))
+                .when(authService).register(any());
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)

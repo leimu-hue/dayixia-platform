@@ -1,27 +1,43 @@
 import { ProTable, type ProColumns, type ProFormInstance } from '@ant-design/pro-components'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Avatar, Button, Popconfirm, Tag, theme } from 'antd'
-import { useRef } from 'react'
+import {
+  Alert,
+  App,
+  Avatar,
+  Button,
+  Input,
+  Modal,
+  Popconfirm,
+  Space,
+  Tag,
+  theme,
+} from 'antd'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { fetchUsers, updateUserStatus } from '@/api/admin'
-import { ADMIN_USER_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
+import { approveUser, fetchUsers, rejectUser, updateUserStatus } from '@/api/admin'
+import {
+  ADMIN_USER_CACHE_PREFIX,
+  MESSAGE_CACHE_PREFIX,
+  cacheKey,
+} from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/errors'
 import type { AdminUserItem, UserPageQuery } from '@/api/types/admin'
 import { EnabledStatus } from '@/api/types/common'
-import { UserRole } from '@/api/types/user'
+import { UserRole, UserStatus } from '@/api/types/user'
 import { useAuth } from '@/context/AuthContext'
 
 /** 搜索表单字段（映射到接口查询参数） */
 interface SearchParams {
   keyword?: string
-  status?: EnabledStatus
+  status?: UserStatus
 }
 
 interface QueryState {
   page: number
   size: number
   keyword: string
-  status: EnabledStatus | undefined
+  status: UserStatus | undefined
+  id: number | undefined
 }
 
 const DEFAULT_PAGE_SIZE = 10
@@ -30,16 +46,26 @@ const INITIAL_QUERY: QueryState = {
   size: DEFAULT_PAGE_SIZE,
   keyword: '',
   status: undefined,
+  id: undefined,
 }
 
-/** 账号状态文案：取值来自公共枚举，漏 key 编译报错 */
-const STATUS_LABELS: Record<EnabledStatus, string> = {
-  [EnabledStatus.Enabled]: '正常',
-  [EnabledStatus.Disabled]: '禁用',
+/** 账号状态文案：取值来自账号四态常量，漏 key 编译报错 */
+const STATUS_LABELS: Record<UserStatus, string> = {
+  [UserStatus.Disabled]: '禁用',
+  [UserStatus.Normal]: '正常',
+  [UserStatus.Pending]: '待审核',
+  [UserStatus.Rejected]: '已驳回',
+}
+
+const STATUS_TAG_COLORS: Record<UserStatus, string> = {
+  [UserStatus.Disabled]: 'default',
+  [UserStatus.Normal]: 'success',
+  [UserStatus.Pending]: 'processing',
+  [UserStatus.Rejected]: 'error',
 }
 
 /** 状态筛选项：与接口取值同源，不另手写数字 */
-const STATUS_OPTIONS = Object.values(EnabledStatus).map((value) => ({
+const STATUS_OPTIONS = Object.values(UserStatus).map((value) => ({
   value,
   label: STATUS_LABELS[value],
 }))
@@ -50,11 +76,17 @@ const ROLE_LABELS: Record<UserRole, string> = {
   [UserRole.Admin]: '管理员',
 }
 
-/** 解析 URL 上的状态取值，非法值按「全部」处理 */
-function parseStatus(raw: string | null): EnabledStatus | undefined {
-  if (raw === String(EnabledStatus.Enabled)) return EnabledStatus.Enabled
-  if (raw === String(EnabledStatus.Disabled)) return EnabledStatus.Disabled
-  return undefined
+/** 解析 URL 上的状态取值，仅接受与枚举库值完全一致的字符串，其他按「全部」处理 */
+function parseStatus(raw: string | null): UserStatus | undefined {
+  if (!raw) return undefined
+  return Object.values(UserStatus).find((status) => String(status) === raw)
+}
+
+/** 解析 URL 上的用户 ID，仅接受正整数字符串 */
+function parseUserId(raw: string | null): number | undefined {
+  if (!raw || !/^[1-9]\d*$/.test(raw)) return undefined
+  const value = Number(raw)
+  return Number.isSafeInteger(value) ? value : undefined
 }
 
 /** 解析 URL 上的正整数，非法值回落到默认值 */
@@ -70,12 +102,14 @@ function readQuery(params: URLSearchParams): QueryState {
     size: parsePositive(params.get('size'), DEFAULT_PAGE_SIZE),
     keyword: params.get('keyword') ?? '',
     status: parseStatus(params.get('status')),
+    id: parseUserId(params.get('id')),
   }
 }
 
 /** 只把非默认值写进 URL，地址栏保持干净 */
 function toSearchParams(query: QueryState): URLSearchParams {
   const params = new URLSearchParams()
+  if (query.id !== undefined) params.set('id', String(query.id))
   if (query.page !== 1) params.set('page', String(query.page))
   if (query.size !== DEFAULT_PAGE_SIZE) params.set('size', String(query.size))
   if (query.keyword) params.set('keyword', query.keyword)
@@ -85,12 +119,13 @@ function toSearchParams(query: QueryState): URLSearchParams {
 
 function toPageQuery(query: QueryState): UserPageQuery {
   const params: UserPageQuery = { page: query.page, size: query.size }
+  if (query.id !== undefined) params.id = query.id
   if (query.keyword) params.keyword = query.keyword
   if (query.status !== undefined) params.status = query.status
   return params
 }
 
-/** 管理端用户管理：分页列表、筛选与账号启用 / 禁用 */
+/** 管理端用户管理：分页列表、四态筛选、按用户 ID 定位与账号审核 */
 export default function AdminUsersPage() {
   const { user } = useAuth()
   const { token } = theme.useToken()
@@ -100,6 +135,9 @@ export default function AdminUsersPage() {
   const searchFormRef = useRef<ProFormInstance | undefined>(undefined)
   const queryClient = useQueryClient()
   const { message } = App.useApp()
+  const [rejectTarget, setRejectTarget] = useState<AdminUserItem | null>(null)
+  const [rejectReason, setRejectReason] = useState('')
+  const [rejectError, setRejectError] = useState('')
 
   /** 写回 URL：调用方只关心新的查询条件，序列化交给 toSearchParams */
   const applyQuery = (next: QueryState) => {
@@ -112,19 +150,104 @@ export default function AdminUsersPage() {
     placeholderData: keepPreviousData,
   })
 
+  // 目标用户行首次出现后滚动到可见区域，遵循减少动态效果偏好
+  useEffect(() => {
+    if (query.id === undefined || !data) return
+    const row = document.querySelector<HTMLElement>(`[data-row-key="${query.id}"]`)
+    if (!row) return
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    row.scrollIntoView?.({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' })
+  }, [query.id, data])
+
+  const refreshAfterAction = () => {
+    void queryClient.invalidateQueries({ queryKey: ADMIN_USER_CACHE_PREFIX.list })
+    void queryClient.invalidateQueries({ queryKey: MESSAGE_CACHE_PREFIX.unreadCount })
+    void queryClient.invalidateQueries({ queryKey: MESSAGE_CACHE_PREFIX.list })
+  }
+
   const statusMutation = useMutation({
     mutationFn: (vars: { id: number; status: EnabledStatus }) =>
       updateUserStatus(vars.id, vars.status),
     onSuccess: (_data, vars) => {
       message.success(vars.status === EnabledStatus.Enabled ? '账号已启用' : '账号已禁用')
-      void queryClient.invalidateQueries({ queryKey: ADMIN_USER_CACHE_PREFIX.list })
     },
-    onError: (error) => {
-      message.error(apiErrorMessage(error))
-      // 失败也刷新列表，保证展示与服务端状态一致
-      void queryClient.invalidateQueries({ queryKey: ADMIN_USER_CACHE_PREFIX.list })
+    onError: (mutationError) => {
+      message.error(apiErrorMessage(mutationError))
     },
+    onSettled: refreshAfterAction,
   })
+
+  const approveMutation = useMutation({
+    mutationFn: (id: number) => approveUser(id),
+    onSuccess: () => {
+      message.success('审核已通过')
+    },
+    onError: (mutationError) => {
+      message.error(apiErrorMessage(mutationError))
+    },
+    onSettled: refreshAfterAction,
+  })
+
+  const rejectMutation = useMutation({
+    mutationFn: (vars: { id: number; reason: string }) => rejectUser(vars.id, vars.reason),
+    onSuccess: () => {
+      message.success('已驳回')
+      setRejectTarget(null)
+      setRejectReason('')
+      setRejectError('')
+    },
+    onError: (mutationError) => {
+      message.error(apiErrorMessage(mutationError))
+    },
+    onSettled: refreshAfterAction,
+  })
+
+  const openRejectDialog = (record: AdminUserItem) => {
+    setRejectTarget(record)
+    setRejectReason('')
+    setRejectError('')
+  }
+
+  const closeRejectDialog = () => {
+    if (rejectMutation.isPending) return
+    setRejectTarget(null)
+    setRejectReason('')
+    setRejectError('')
+  }
+
+  const submitReject = () => {
+    if (!rejectTarget) return
+    const trimmed = rejectReason.trim()
+    if (trimmed.length < 1 || trimmed.length > 200) {
+      setRejectError('请填写 1–200 字的驳回原因')
+      return
+    }
+    setRejectError('')
+    rejectMutation.mutate({ id: rejectTarget.id, reason: trimmed })
+  }
+
+  const removeFilter = (key: 'id' | 'keyword' | 'status') => {
+    if (key === 'id') {
+      applyQuery({ ...query, id: undefined, page: 1 })
+      return
+    }
+    if (key === 'keyword') {
+      applyQuery({ ...query, keyword: '', page: 1 })
+      searchFormRef.current?.setFieldsValue({ keyword: '' })
+      return
+    }
+    applyQuery({ ...query, status: undefined, page: 1 })
+    searchFormRef.current?.setFieldsValue({ status: undefined })
+  }
+
+  const clearFilters = () => {
+    applyQuery(INITIAL_QUERY)
+    searchFormRef.current?.setFieldsValue({ keyword: '', status: undefined })
+  }
+
+  const anyMutationPending =
+    statusMutation.isPending || approveMutation.isPending || rejectMutation.isPending
+  const hasFilter = Boolean(query.keyword) || query.status !== undefined || query.id !== undefined
 
   const columns: ProColumns<AdminUserItem>[] = [
     {
@@ -192,10 +315,20 @@ export default function AdminUsersPage() {
       key: 'statusTag',
       search: false,
       render: (_, record) => (
-        <Tag color={record.status === EnabledStatus.Enabled ? 'success' : 'default'}>
+        <Tag color={STATUS_TAG_COLORS[record.status]}>
           {STATUS_LABELS[record.status]}
         </Tag>
       ),
+    },
+    {
+      title: '驳回原因',
+      dataIndex: 'rejectReason',
+      key: 'rejectReason',
+      search: false,
+      render: (_, record) =>
+        record.status === UserStatus.Rejected && record.rejectReason
+          ? record.rejectReason
+          : '-',
     },
     {
       title: '最近登录时间',
@@ -220,31 +353,108 @@ export default function AdminUsersPage() {
       render: (_, record) => {
         // 不能操作自己：当前登录用户所在行不提供操作入口
         if (record.id === user?.id) return null
-        const nextStatus: EnabledStatus =
-          record.status === EnabledStatus.Enabled ? EnabledStatus.Disabled : EnabledStatus.Enabled
-        const pending = statusMutation.isPending && statusMutation.variables?.id === record.id
-        return (
-          <Popconfirm
-            title={nextStatus === EnabledStatus.Disabled ? '确认禁用该账号？' : '确认启用该账号？'}
-            description={
-              nextStatus === EnabledStatus.Disabled
-                ? '禁用后该账号将无法登录。'
-                : '启用后该账号可以正常登录。'
-            }
-            okText="确认"
-            cancelText="取消"
-            onConfirm={() => statusMutation.mutate({ id: record.id, status: nextStatus })}
-          >
-            <Button
-              size="small"
-              danger={nextStatus === EnabledStatus.Disabled}
-              loading={pending}
-              disabled={statusMutation.isPending && !pending}
+        const statusPending =
+          statusMutation.isPending && statusMutation.variables?.id === record.id
+        const approvePending =
+          approveMutation.isPending && approveMutation.variables === record.id
+        const rejectPending =
+          rejectMutation.isPending && rejectMutation.variables?.id === record.id
+
+        if (record.status === UserStatus.Normal) {
+          return (
+            <Popconfirm
+              title="确认禁用该账号？"
+              description="禁用后该账号将无法登录。"
+              okText="确认"
+              cancelText="取消"
+              onConfirm={() =>
+                statusMutation.mutate({ id: record.id, status: EnabledStatus.Disabled })
+              }
             >
-              {nextStatus === EnabledStatus.Disabled ? '禁用' : '启用'}
-            </Button>
-          </Popconfirm>
-        )
+              <Button
+                size="small"
+                danger
+                loading={statusPending}
+                disabled={anyMutationPending}
+              >
+                禁用
+              </Button>
+            </Popconfirm>
+          )
+        }
+        if (record.status === UserStatus.Disabled) {
+          return (
+            <Popconfirm
+              title="确认启用该账号？"
+              description="启用后该账号可以正常登录。"
+              okText="确认"
+              cancelText="取消"
+              onConfirm={() =>
+                statusMutation.mutate({ id: record.id, status: EnabledStatus.Enabled })
+              }
+            >
+              <Button
+                size="small"
+                loading={statusPending}
+                disabled={anyMutationPending}
+              >
+                启用
+              </Button>
+            </Popconfirm>
+          )
+        }
+        if (record.status === UserStatus.Pending) {
+          return (
+            <Space size="small">
+              <Popconfirm
+                title="确认通过该账号？"
+                description="通过后该账号可立即登录，并收到审核通过通知。"
+                okText="确认"
+                cancelText="取消"
+                onConfirm={() => approveMutation.mutate(record.id)}
+              >
+                <Button
+                  size="small"
+                  type="primary"
+                  loading={approvePending}
+                  disabled={anyMutationPending}
+                >
+                  通过
+                </Button>
+              </Popconfirm>
+              <Button
+                size="small"
+                danger
+                loading={rejectPending}
+                disabled={anyMutationPending}
+                onClick={() => openRejectDialog(record)}
+              >
+                驳回
+              </Button>
+            </Space>
+          )
+        }
+        if (record.status === UserStatus.Rejected) {
+          return (
+            <Popconfirm
+              title="确认改判通过？"
+              description="改判通过后将清空驳回原因，账号可正常登录。"
+              okText="确认"
+              cancelText="取消"
+              onConfirm={() => approveMutation.mutate(record.id)}
+            >
+              <Button
+                size="small"
+                type="primary"
+                loading={approvePending}
+                disabled={anyMutationPending}
+              >
+                通过
+              </Button>
+            </Popconfirm>
+          )
+        }
+        return null
       },
     },
   ]
@@ -266,11 +476,35 @@ export default function AdminUsersPage() {
           }
         />
       ) : null}
+      {hasFilter ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-sm text-fg-secondary">已选条件：</span>
+          {query.id !== undefined ? (
+            <Tag closable onClose={() => removeFilter('id')}>
+              用户 ID：{query.id}
+            </Tag>
+          ) : null}
+          {query.keyword ? (
+            <Tag closable onClose={() => removeFilter('keyword')}>
+              关键字：{query.keyword}
+            </Tag>
+          ) : null}
+          {query.status !== undefined ? (
+            <Tag closable onClose={() => removeFilter('status')}>
+              状态：{STATUS_LABELS[query.status]}
+            </Tag>
+          ) : null}
+          <Button type="link" size="small" onClick={clearFilters}>
+            清空筛选
+          </Button>
+        </div>
+      ) : null}
       <ProTable<AdminUserItem, SearchParams>
         rowKey="id"
         formRef={searchFormRef}
         headerTitle="用户管理"
         columns={columns}
+        rowClassName={(record) => (query.id === record.id ? 'bg-primary-bg' : '')}
         search={{ labelWidth: 'auto' }}
         options={{ reload: false }}
         loading={isLoading || isFetching}
@@ -286,6 +520,7 @@ export default function AdminUsersPage() {
           applyQuery({
             ...query,
             page: 1,
+            id: undefined,
             keyword: params.keyword ?? '',
             status: params.status,
           })
@@ -296,6 +531,41 @@ export default function AdminUsersPage() {
           searchFormRef.current?.setFieldsValue({ keyword: '', status: undefined })
         }}
       />
+      <Modal
+        title="驳回账号申请"
+        open={rejectTarget !== null}
+        okText="确认驳回"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+        confirmLoading={rejectMutation.isPending}
+        cancelButtonProps={{ disabled: rejectMutation.isPending }}
+        closable={!rejectMutation.isPending}
+        mask={{ closable: !rejectMutation.isPending }}
+        onCancel={closeRejectDialog}
+        onOk={submitReject}
+      >
+        {rejectTarget ? (
+          <p className="mb-3 text-fg-secondary">
+            即将驳回 {rejectTarget.username}（{rejectTarget.email}）的注册申请，驳回后该用户登录时将看到以下原因。
+          </p>
+        ) : null}
+        {rejectError ? (
+          <Alert type="error" showIcon message={rejectError} className="mb-3" />
+        ) : null}
+        <Input.TextArea
+          value={rejectReason}
+          onChange={(event) => {
+            setRejectReason(event.target.value)
+            if (rejectError) setRejectError('')
+          }}
+          maxLength={200}
+          rows={4}
+          showCount
+          disabled={rejectMutation.isPending}
+          placeholder="请填写驳回原因（1–200 个字符）"
+          aria-label="驳回原因"
+        />
+      </Modal>
     </div>
   )
 }

@@ -8,20 +8,23 @@
 | `dayixia-cache` | 缓存自动装配、Caffeine 规格配置与缓存名常量 |
 | `dayixia-file-resource` | 统一文件资源契约、存储、登记与异步清理 |
 | `dayixia-ai` | 模型渠道与配置、技能与版本、智能体、项目会话与工作区、AI 运行时 |
-| `dayixia-user` | 账号、认证鉴权、个人资料、头像与管理端用户管理 |
-| `dayixia-server` | 唯一可执行入口：启动类、全局配置、跨模块装配、跨领域对话编排与部署资源 |
+| `dayixia-user` | 账号、认证鉴权、个人资料、头像、账号审核状态机与管理端用户管理 |
+| `dayixia-message` | 平台消息存储、写入、当前用户消息读取与已读状态 |
+| `dayixia-server` | 唯一可执行入口：启动类、全局配置、跨模块装配、跨领域对话与事件编排及部署资源 |
 
 ## 依赖方向
 
 ```text
-server ──> ai / user / file-resource / common
+server ──> ai / user / message / file-resource / common
 ai     ──> common + file-resource 的 api 契约 + cache
 user   ──> common + file-resource 的 api 契约 + cache
+message ──> common
 file-resource ──> common
 cache          ──> common
 ```
 
-- 业务模块可按需引入 `cache`；`cache` 禁止依赖 `ai`、`user`、`file-resource`、`server`。
+- 业务模块可按需引入 `cache`；`cache` 禁止依赖 `ai`、`user`、`message`、`file-resource`、`server`。
+- `message` 只依赖 `common`，不感知 `user` 的事件与实体；用户审核事件监听与跨模块编排集中在 `server`。
 - 跨模块只引用对方 `api` 下的契约，不得引用 `impl`、`service` 等内部包；`common` 可直接使用。
 - `file-resource` 只通过其 `api` 对外提供资源能力，调用方不得直接查询资源表。
 - 使用约束见 `docs/constraints/backend-conventions.md`、`docs/constraints/database.md`、`docs/constraints/file-and-sandbox.md`。

@@ -28,6 +28,7 @@ import java.sql.SQLException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -125,7 +126,24 @@ public abstract class IntegrationTestBase {
     }
 
     /**
-     * 注册并返回登录态（注册成功即自动登录）。
+     * 注册待审核账号（不登录）。
+     *
+     * @param username 用户名
+     * @param email    邮箱
+     * @param password 明文口令
+     * @throws Exception 请求执行失败或响应非 200
+     */
+    protected void registerPending(String username, String email, String password) throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RegisterRequest(username, email, password))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    /**
+     * 注册并把账号置为正常后登录返回登录态，供不关注审核流程的既有用例使用。
      *
      * @param username 用户名
      * @param email    邮箱
@@ -134,12 +152,9 @@ public abstract class IntegrationTestBase {
      * @throws Exception 请求执行失败或响应非 200
      */
     protected LoginSession register(String username, String email, String password) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RegisterRequest(username, email, password))))
-                .andExpect(status().isOk())
-                .andReturn();
-        return LoginSession.of(username, result.getResponse());
+        registerPending(username, email, password);
+        jdbcTemplate.update("UPDATE sys_user SET status = 1 WHERE username = ?", username);
+        return login(username, password);
     }
 
     /**

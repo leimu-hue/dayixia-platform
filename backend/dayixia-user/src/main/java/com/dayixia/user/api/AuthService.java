@@ -16,15 +16,12 @@ import com.dayixia.user.api.model.RegisterRequest;
 public interface AuthService {
 
     /**
-     * 注册账号并自动登录。
+     * 注册待审核账号：写入待审核状态，不签发令牌与登录会话。
      *
-     * @param request   注册请求（用户名 + 邮箱 + 密码）
-     * @param clientIp  客户端地址（记录到刷新令牌，供审计）
-     * @param userAgent 客户端标识（记录到刷新令牌，供审计）
-     * @return 登录会话（用户资料 + 双令牌）
+     * @param request 注册请求（用户名 + 邮箱 + 密码）
      * @throws com.dayixia.common.exception.BusinessException 用户名或邮箱已存在、参数不合法
      */
-    LoginSession register(RegisterRequest request, String clientIp, String userAgent);
+    void register(RegisterRequest request);
 
     /**
      * 以用户名或邮箱登录。

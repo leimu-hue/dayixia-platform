@@ -218,7 +218,7 @@ class UserProfileServiceTest {
         user.setNickname("小搭");
         user.setAvatarResourceId(0L);
         user.setRole(Role.USER);
-        user.setStatus(EnabledStatus.ENABLED);
+        user.setStatus(com.dayixia.user.api.enums.UserStatus.NORMAL);
         return user;
     }
 }

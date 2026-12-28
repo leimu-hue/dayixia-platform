@@ -38,4 +38,11 @@ public class UserDirectoryService implements UserDirectory {
         }
         return result;
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> findNormalAdminIds() {
+        List<Long> adminIds = userMapper.selectNormalAdminIds();
+        return adminIds == null || adminIds.isEmpty() ? List.of() : adminIds;
+    }
 }

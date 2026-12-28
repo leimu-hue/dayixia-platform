@@ -37,14 +37,12 @@ public class AuthController {
     }
 
     /**
-     * 注册（用户名 + 邮箱 + 密码），注册成功即自动登录。
+     * 注册（用户名 + 邮箱 + 密码），账号进入待审核，不签发令牌与登录态。
      */
     @PostMapping("/register")
-    public Result<LoginResultVO> register(@Valid @RequestBody RegisterRequest request,
-                                          HttpServletRequest httpRequest,
-                                          HttpServletResponse httpResponse) {
-        LoginSession session = authService.register(request, clientIp(httpRequest), userAgent(httpRequest));
-        return respondWithCookies(session, httpResponse);
+    public Result<Void> register(@Valid @RequestBody RegisterRequest request) {
+        authService.register(request);
+        return Result.ok();
     }
 
     /**

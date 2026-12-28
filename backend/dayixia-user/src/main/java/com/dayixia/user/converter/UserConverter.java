@@ -2,6 +2,7 @@ package com.dayixia.user.converter;
 
 import com.dayixia.common.mapping.MappingSupport;
 import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.enums.UserStatus;
 import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.RegisterRequest;
 import com.dayixia.user.api.model.UserProfileVO;
@@ -39,7 +40,8 @@ public interface UserConverter extends MappingSupport {
      */
     @Mapping(target = "role", source = "role", qualifiedByName = "roleCode")
     @Mapping(target = "avatar", source = "avatarResourceId", qualifiedByName = "avatarUrl")
-    @Mapping(target = "status", source = "status", qualifiedByName = "statusCode")
+    @Mapping(target = "status", source = "status", qualifiedByName = "userStatusCode")
+    @Mapping(target = "rejectReason", source = "rejectReason")
     @Mapping(target = "lastLoginTime", source = "lastLoginTime", qualifiedByName = "formatTime")
     @Mapping(target = "createTime", source = "createTime", qualifiedByName = "formatTime")
     AdminUserVO toAdminUser(SysUser user);
@@ -53,12 +55,18 @@ public interface UserConverter extends MappingSupport {
     @Mapping(target = "password", ignore = true)
     @Mapping(target = "role", ignore = true)
     @Mapping(target = "status", ignore = true)
+    @Mapping(target = "rejectReason", ignore = true)
     @Mapping(target = "lastLoginTime", ignore = true)
     SysUser toEntity(RegisterRequest request);
 
     @Named("roleCode")
     default String roleCode(Role role) {
         return role == null ? null : role.code();
+    }
+
+    @Named("userStatusCode")
+    default Integer userStatusCode(UserStatus status) {
+        return status == null ? null : status.code();
     }
 
     @Named("avatarUrl")

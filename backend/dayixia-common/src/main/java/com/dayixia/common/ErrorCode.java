@@ -101,6 +101,14 @@ public enum ErrorCode {
      */
     REFRESH_TOKEN_INVALID(40106, HttpStatus.UNAUTHORIZED),
     /**
+     * 账号待审核。
+     */
+    ACCOUNT_PENDING_REVIEW(40107, HttpStatus.UNAUTHORIZED),
+    /**
+     * 账号审核未通过。
+     */
+    ACCOUNT_REJECTED(40108, HttpStatus.UNAUTHORIZED),
+    /**
      * 无权限。
      */
     NO_PERMISSION(40301, HttpStatus.FORBIDDEN),
@@ -396,6 +404,10 @@ public enum ErrorCode {
      * Skill version state does not allow the requested operation.
      */
     SKILL_VERSION_STATE_INVALID(42246, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 当前账号状态不允许该操作。
+     */
+    USER_STATUS_TRANSITION_INVALID(42247, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
      * 登录尝试过于频繁。
      */

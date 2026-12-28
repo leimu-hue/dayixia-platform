@@ -29,6 +29,10 @@
         </dependency>
         <dependency>
             <groupId>com.dayixia</groupId>
+            <artifactId>dayixia-message</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.dayixia</groupId>
             <artifactId>dayixia-file-resource</artifactId>
         </dependency>
         <dependency>

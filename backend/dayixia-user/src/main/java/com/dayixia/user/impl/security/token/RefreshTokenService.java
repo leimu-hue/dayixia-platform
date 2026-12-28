@@ -152,7 +152,7 @@ public class RefreshTokenService {
         }
 
         if (!user.isNormal()) {
-            // 禁用账号不再允许续期：吊销整族令牌，避免批量吊销失败时仍可长期续期
+            // 非正常状态账号不再允许续期：吊销整族令牌，避免批量吊销失败时仍可长期续期
             revokeFamilyQuietly(record.getFamilyId(), RevokeReason.DISABLED);
             throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID);
         }

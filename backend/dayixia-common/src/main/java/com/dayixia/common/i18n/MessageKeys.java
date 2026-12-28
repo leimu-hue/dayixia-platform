@@ -17,6 +17,10 @@ public final class MessageKeys {
     public static final String ADMIN_PROJECT_UNKNOWN_OWNER = "admin.project.unknown_owner";
     public static final String CHANNEL_TYPE_PLATFORM = "channel.type.platform";
     public static final String CHANNEL_TYPE_QQ = "channel.type.qq";
+    public static final String MESSAGE_USER_REVIEW_PENDING_TITLE = "message.user.review.pending.title";
+    public static final String MESSAGE_USER_REVIEW_PENDING_CONTENT = "message.user.review.pending.content";
+    public static final String MESSAGE_USER_APPROVED_TITLE = "message.user.approved.title";
+    public static final String MESSAGE_USER_APPROVED_CONTENT = "message.user.approved.content";
 
     private static final String TOOL_DESCRIPTION_TEMPLATE = "tool.%s.description";
     private static final String TOOL_GROUP_DESCRIPTION_TEMPLATE = "toolgroup.%s.description";

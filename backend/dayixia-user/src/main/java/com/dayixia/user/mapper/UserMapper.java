@@ -3,12 +3,15 @@ package com.dayixia.user.mapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.enums.UserStatus;
 import com.dayixia.user.entity.SysUser;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 
 /**
  * 账号表数据访问。
@@ -22,7 +25,8 @@ public interface UserMapper extends BaseMapper<SysUser> {
         return new LambdaQueryWrapper<SysUser>()
                 .select(SysUser::getId, SysUser::getUsername, SysUser::getEmail, SysUser::getNickname,
                         SysUser::getAvatarResourceId, SysUser::getRole, SysUser::getStatus,
-                        SysUser::getLastLoginTime, SysUser::getAuthVersion, SysUser::getCreateTime);
+                        SysUser::getRejectReason, SysUser::getLastLoginTime, SysUser::getAuthVersion,
+                        SysUser::getCreateTime);
     }
 
     /**
@@ -123,9 +127,10 @@ public interface UserMapper extends BaseMapper<SysUser> {
      * @param page    分页参数
      * @param keyword 用户名或邮箱关键字（前缀匹配），可为空
      * @param status  账号状态筛选，可为空
+     * @param id      用户 ID 精确筛选，可为空
      * @return 分页结果
      */
-    default IPage<SysUser> selectPageUsers(IPage<SysUser> page, String keyword, EnabledStatus status) {
+    default IPage<SysUser> selectPageUsers(IPage<SysUser> page, String keyword, UserStatus status, Long id) {
         LambdaQueryWrapper<SysUser> wrapper = profileWrapper().orderByDesc(SysUser::getCreateTime);
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(condition -> condition
@@ -136,6 +141,49 @@ public interface UserMapper extends BaseMapper<SysUser> {
         if (status != null) {
             wrapper.eq(SysUser::getStatus, status);
         }
+        if (id != null) {
+            wrapper.eq(SysUser::getId, id);
+        }
         return selectPage(page, wrapper);
+    }
+
+    /**
+     * 查询全部正常状态管理员账号 ID，按 ID 升序。
+     *
+     * @return 管理员 ID 列表；无管理员返回空列表
+     */
+    default List<Long> selectNormalAdminIds() {
+        return selectList(new LambdaQueryWrapper<SysUser>()
+                .select(SysUser::getId)
+                .eq(SysUser::getRole, Role.ADMIN)
+                .eq(SysUser::getStatus, UserStatus.NORMAL)
+                .orderByAsc(SysUser::getId))
+                .stream()
+                .map(SysUser::getId)
+                .toList();
+    }
+
+    /**
+     * 按当前状态条件更新账号状态。
+     *
+     * <p>使用实体加条件更新，由审计填充器写入 {@code update_time} 与 {@code update_user_id}，
+     * 逻辑删除条件自动追加；{@code rejectReason} 为 null 时不更新该列，为空串时清空。
+     *
+     * @param userId       目标用户 ID
+     * @param fromStatuses 允许流转的当前状态集合
+     * @param targetStatus 目标状态
+     * @param rejectReason 驳回原因；null 表示不改该列
+     * @return 受影响行数；0 表示当前状态已变化或账号不存在
+     */
+    default int updateStatusByCondition(Long userId, Collection<UserStatus> fromStatuses,
+                                        UserStatus targetStatus, String rejectReason) {
+        SysUser patch = new SysUser();
+        patch.setStatus(targetStatus);
+        if (rejectReason != null) {
+            patch.setRejectReason(rejectReason);
+        }
+        return update(patch, new LambdaQueryWrapper<SysUser>()
+                .eq(SysUser::getId, userId)
+                .in(SysUser::getStatus, fromStatuses));
     }
 }

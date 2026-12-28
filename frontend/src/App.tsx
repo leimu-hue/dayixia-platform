@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { UserRole } from '@/api/types/user'
 import { themeMenuItems } from '@/components/common/theme/ThemeSwitcher'
 import PageLoading from '@/components/common/feedback/PageLoading'
+import MessageBell from '@/components/common/message/MessageBell'
 import { useAuth } from '@/context/AuthContext'
 import { ThemeMode, useThemeMode } from '@/context/ThemeContext'
 import {
@@ -160,6 +161,7 @@ export default function App() {
         if (props.pathname === '/profile') return '个人中心 - 搭一下'
         return defaultTitle ?? '搭一下'
       }}
+      actionsRender={() => (user ? [<MessageBell key="message" />] : [])}
       // 账号区由 ProLayout 摆放（桌面侧栏底部、窄屏顶栏），内容自绘：
       // 它自带的 actions-avatar 容器有自己的内边距和 hover 底色，会和菜单项对不齐、叠出深灰
       avatarProps={{

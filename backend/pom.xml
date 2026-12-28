@@ -24,6 +24,7 @@
         <module>dayixia-file-resource</module>
         <module>dayixia-ai</module>
         <module>dayixia-user</module>
+        <module>dayixia-message</module>
         <module>dayixia-server</module>
     </modules>
 
@@ -90,6 +91,11 @@
             <dependency>
                 <groupId>com.dayixia</groupId>
                 <artifactId>dayixia-user</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dayixia</groupId>
+                <artifactId>dayixia-message</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

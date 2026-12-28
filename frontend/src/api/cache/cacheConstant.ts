@@ -8,6 +8,7 @@ export const CACHE_DOMAIN = {
   Auth: 'auth',
   Admin: 'admin-users',
   Ai: 'ai',
+  Messages: 'messages',
   Project: 'projects',
   AdminProject: 'admin-projects',
 } as const
@@ -38,6 +39,12 @@ export const ADMIN_USER_CACHE_PREFIX = {
   list: [CACHE_DOMAIN.Admin] as const,
 } as const
 
+/** 平台消息缓存前缀 */
+export const MESSAGE_CACHE_PREFIX = {
+  unreadCount: [CACHE_DOMAIN.Messages, 'unread-count'] as const,
+  list: [CACHE_DOMAIN.Messages, 'list'] as const,
+} as const
+
 /** 用户项目与会话缓存前缀：all 用于项目新增 / 删除后的整体失效 */
 export const PROJECT_CACHE_PREFIX = {
   all: [CACHE_DOMAIN.Project] as const,
@@ -61,6 +68,9 @@ export const cacheKey = {
   authMe: AUTH_CACHE_PREFIX.me,
 
   adminUsers: (query: unknown) => [...ADMIN_USER_CACHE_PREFIX.list, query] as const,
+
+  messageUnreadCount: MESSAGE_CACHE_PREFIX.unreadCount,
+  messageList: MESSAGE_CACHE_PREFIX.list,
 
   projectChannels: PROJECT_CACHE_PREFIX.channels,
   projects: (query: unknown) => [...PROJECT_CACHE_PREFIX.list, query] as const,

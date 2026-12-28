@@ -1,7 +1,7 @@
 package com.dayixia.server.persistence;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.user.api.enums.UserStatus;
 import com.dayixia.server.support.IntegrationTestBase;
 import com.dayixia.server.support.LoginSession;
 import com.dayixia.user.api.enums.Role;
@@ -177,7 +177,7 @@ class PersistenceIT extends IntegrationTestBase {
         user.setPassword(PLACEHOLDER_HASH);
         user.setNickname("集成测试账号");
         user.setRole(Role.USER);
-        user.setStatus(EnabledStatus.ENABLED);
+        user.setStatus(UserStatus.NORMAL);
         return user;
     }
 }

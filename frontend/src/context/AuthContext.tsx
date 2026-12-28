@@ -17,8 +17,8 @@ interface AuthContextValue {
   status: AuthStatus
   /** 登录成功后写入用户信息（令牌由服务端写入 HttpOnly Cookie），并返回当前用户供落地页分流 */
   login: (account: string, password: string) => Promise<UserInfo>
-  /** 注册成功即自动登录，并返回当前用户供落地页分流 */
-  register: (username: string, email: string, password: string) => Promise<UserInfo>
+  /** 注册待审核账号：成功后不写入登录态，不自动登录 */
+  register: (username: string, email: string, password: string) => Promise<void>
   /** 登出：服务端失败不阻断本地清理 */
   logout: () => Promise<void>
   /** 用接口返回的最新用户信息刷新登录态 */
@@ -48,10 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     username: string,
     email: string,
     password: string,
-  ): Promise<UserInfo> => {
-    const result = await postRegister(username, email, password)
-    queryClient.setQueryData(cacheKey.authMe, result.user)
-    return result.user
+  ): Promise<void> => {
+    await postRegister(username, email, password)
   }
 
   const logout = async () => {

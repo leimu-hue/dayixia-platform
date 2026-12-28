@@ -10,6 +10,14 @@
 4. 业务请求返回登录态失效错误码时，前端 `client.ts` 串行调用续期入口并重放原请求；续期失败则跳转登录页，不再递归续期。并发请求共用同一次续期。
 5. 规则见 `docs/constraints/auth.md`，前端请求边界见 `docs/architecture/frontend-modules.md`。
 
+## 账号审核与平台消息
+
+1. 账号状态由 `dayixia-user` 独占四态（禁用、正常、待审核、已驳回）；注册只写入待审核账号并登记事务提交后事件，不签发令牌、不自动登录。
+2. 登录在密码校验通过后再判断账号状态；仅正常账号可登录与续期，非正常状态续期会吊销令牌族。
+3. 注册、审核通过、审核驳回事件在业务事务内发布，由 `@TransactionalEventListener` 在事务提交后触发；`dayixia-server` 的监听器调用 `dayixia-message` 写入平台消息或批量标记管理员待审核提醒已读，消息失败只记日志，不影响已提交的业务结果。
+4. 消息模块只依赖 `common`，按当前登录用户隔离查询与已读；前端登录后经头部消息铃铛抽屉查看消息与未读数，待审核通知按消息关联用户 ID 跳转管理端用户列表定位。
+5. 规则见 `docs/constraints/backend-conventions.md`、`docs/constraints/database.md`，接口契约见 `docs/apis/用户模块.md`、`docs/apis/平台消息.md`。
+
 ## 项目、会话与消息
 
 1. 项目与会话数据归属 `dayixia-ai` 的 `workspace` 领域，项目文件落在服务端工作区目录，用户隔离由服务端根据当前登录用户推导。

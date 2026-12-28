@@ -38,24 +38,38 @@ class ArchitectureTest {
                 .resideInAnyPackage(
                         "com.dayixia.ai..",
                         "com.dayixia.user..",
+                        "com.dayixia.message..",
                         "com.dayixia.fileresource..",
                         "com.dayixia.server..")
                 .check(productionClasses);
     }
 
     @Test
-    void aiMustNotDependOnUserOrServer() {
+    void aiMustNotDependOnUserMessageOrServer() {
         noClasses().that().resideInAPackage("com.dayixia.ai..")
                 .should().dependOnClassesThat()
-                .resideInAnyPackage("com.dayixia.user..", "com.dayixia.server..")
+                .resideInAnyPackage("com.dayixia.user..", "com.dayixia.message..", "com.dayixia.server..")
                 .check(productionClasses);
     }
 
     @Test
-    void userMustNotDependOnAiOrServer() {
+    void userMustNotDependOnAiMessageOrServer() {
         noClasses().that().resideInAPackage("com.dayixia.user..")
                 .should().dependOnClassesThat()
-                .resideInAnyPackage("com.dayixia.ai..", "com.dayixia.server..")
+                .resideInAnyPackage("com.dayixia.ai..", "com.dayixia.message..", "com.dayixia.server..")
+                .check(productionClasses);
+    }
+
+    @Test
+    void messageMustNotDependOnBusinessModulesOrServer() {
+        noClasses().that().resideInAPackage("com.dayixia.message..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(
+                        "com.dayixia.ai..",
+                        "com.dayixia.user..",
+                        "com.dayixia.cache..",
+                        "com.dayixia.fileresource..",
+                        "com.dayixia.server..")
                 .check(productionClasses);
     }
 
@@ -66,6 +80,7 @@ class ArchitectureTest {
                 .resideInAnyPackage(
                         "com.dayixia.ai..",
                         "com.dayixia.user..",
+                        "com.dayixia.message..",
                         "com.dayixia.cache..",
                         "com.dayixia.server..")
                 .check(productionClasses);
@@ -78,6 +93,7 @@ class ArchitectureTest {
                 .resideInAnyPackage(
                         "com.dayixia.ai..",
                         "com.dayixia.user..",
+                        "com.dayixia.message..",
                         "com.dayixia.cache..",
                         "com.dayixia.fileresource..",
                         "com.dayixia.server..")

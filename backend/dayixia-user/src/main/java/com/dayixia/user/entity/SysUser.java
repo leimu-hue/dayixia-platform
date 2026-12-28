@@ -1,8 +1,8 @@
 package com.dayixia.user.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
-import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.enums.UserStatus;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -56,9 +56,14 @@ public class SysUser {
     private Role role;
 
     /**
-     * 状态：ENABLED-正常，DISABLED-禁用。
+     * 状态：禁用、正常、待审核、已驳回。
      */
-    private EnabledStatus status;
+    private UserStatus status;
+
+    /**
+     * 最近一次审核驳回原因；审核通过时清空为空串。
+     */
+    private String rejectReason;
 
     /**
      * 最近登录时间。
@@ -102,11 +107,11 @@ public class SysUser {
     private Integer deleted;
 
     /**
-     * 是否处于正常状态（未被禁用）。
+     * 是否处于正常状态。
      *
-     * @return 状态为启用时为 true
+     * @return 状态为正常时为 true
      */
     public boolean isNormal() {
-        return status != null && status.isEnabled();
+        return status == UserStatus.NORMAL;
     }
 }

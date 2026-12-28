@@ -13,6 +13,7 @@ public record AdminUserVO(
         String avatar,
         String role,
         Integer status,
+        String rejectReason,
         String lastLoginTime,
         String createTime) {
 }

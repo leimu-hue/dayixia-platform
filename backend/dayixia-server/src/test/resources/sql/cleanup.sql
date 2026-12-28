@@ -52,5 +52,7 @@ VALUES ('PLATFORM', 'platform-default', '平台用户端', 1, '', '{}', 0);
 DELETE
 FROM sys_auth_token;
 DELETE
+FROM sys_message;
+DELETE
 FROM sys_user
 WHERE username <> 'admin01';

@@ -1,7 +1,7 @@
 package com.dayixia.user.converter;
 
-import com.dayixia.common.enums.EnabledStatus;
 import com.dayixia.user.api.enums.Role;
+import com.dayixia.user.api.enums.UserStatus;
 import com.dayixia.user.api.model.AdminUserVO;
 import com.dayixia.user.api.model.RegisterRequest;
 import com.dayixia.user.api.model.UserProfileVO;
@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 对象转换测试（对应测试计划 2.9）：枚举按库值输出，不改变出参契约。
+ * 对象转换测试：枚举按库值输出，不改变出参契约。
  */
 class UserConverterTest {
 
@@ -48,6 +48,19 @@ class UserConverterTest {
         assertThat(vo.createTime()).isEqualTo("2026-12-03 09:00:00");
         assertThat(vo.role()).isEqualTo("user");
         assertThat(vo.status()).isEqualTo(1);
+        assertThat(vo.rejectReason()).isEmpty();
+    }
+
+    @Test
+    void toAdminUser_mapsRejectedStatusAndReason() {
+        SysUser user = existingUser();
+        user.setStatus(UserStatus.REJECTED);
+        user.setRejectReason("资料不完整");
+
+        AdminUserVO vo = converter.toAdminUser(user);
+
+        assertThat(vo.status()).isEqualTo(3);
+        assertThat(vo.rejectReason()).isEqualTo("资料不完整");
     }
 
     @Test
@@ -72,6 +85,7 @@ class UserConverterTest {
         assertThat(user.getPassword()).isNull();
         assertThat(user.getRole()).isNull();
         assertThat(user.getStatus()).isNull();
+        assertThat(user.getRejectReason()).isNull();
     }
 
     private SysUser existingUser() {
@@ -83,7 +97,8 @@ class UserConverterTest {
         user.setNickname("小搭");
         user.setAvatarResourceId(21L);
         user.setRole(Role.USER);
-        user.setStatus(EnabledStatus.ENABLED);
+        user.setStatus(UserStatus.NORMAL);
+        user.setRejectReason("");
         user.setLastLoginTime(LocalDateTime.of(2026, 12, 3, 10, 0, 0));
         user.setCreateTime(LocalDateTime.of(2026, 12, 3, 9, 0, 0));
         return user;

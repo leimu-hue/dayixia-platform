@@ -9,7 +9,7 @@ import com.dayixia.user.api.enums.Role;
 import com.dayixia.user.entity.SysUser;
 import com.dayixia.user.impl.security.token.TokenRevocationService;
 import com.dayixia.user.mapper.UserMapper;
-import com.dayixia.common.enums.EnabledStatus;
+import com.dayixia.user.api.enums.UserStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -170,7 +170,7 @@ class MultiInstanceGovernanceIT extends IntegrationTestBase {
         user.setNickname("");
         user.setAvatarResourceId(0L);
         user.setRole(Role.USER);
-        user.setStatus(EnabledStatus.ENABLED);
+        user.setStatus(UserStatus.NORMAL);
         user.setAuthVersion(0L);
         user.setDeleted(0);
         userMapper.insert(user);

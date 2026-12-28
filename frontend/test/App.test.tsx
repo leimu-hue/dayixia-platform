@@ -1,7 +1,9 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '@/App'
+import { fetchUnreadMessageCount } from '@/api/message'
 import { useAuth } from '@/context/AuthContext'
 import { ThemeProvider } from '@/context/ThemeContext'
 
@@ -9,7 +11,15 @@ vi.mock('@/context/AuthContext', () => ({
   useAuth: vi.fn(),
 }))
 
+vi.mock('@/api/message', () => ({
+  fetchUnreadMessageCount: vi.fn(),
+  fetchMessages: vi.fn(),
+  markMessageRead: vi.fn(),
+  markAllMessagesRead: vi.fn(),
+}))
+
 const mockedUseAuth = vi.mocked(useAuth)
+const mockedFetchUnread = vi.mocked(fetchUnreadMessageCount)
 
 function LocationProbe() {
   const location = useLocation()
@@ -17,19 +27,25 @@ function LocationProbe() {
 }
 
 function renderApp(initialEntry: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
   return render(
-    <MemoryRouter initialEntries={[initialEntry]}>
-      <ThemeProvider>
-        <LocationProbe />
-        <App />
-      </ThemeProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <ThemeProvider>
+          <LocationProbe />
+          <App />
+        </ThemeProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
 describe('App 外壳菜单', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockedFetchUnread.mockResolvedValue(0)
     mockedUseAuth.mockReturnValue({
       user: {
         id: 1,
@@ -82,6 +98,14 @@ describe('App 外壳菜单', () => {
     fireEvent.click(await screen.findByText('管理后台'))
 
     expect(await screen.findByTestId('location')).toHaveTextContent('/admin/users')
+  })
+
+  it('登录后头部展示消息铃铛与未读数角标', async () => {
+    mockedFetchUnread.mockResolvedValue(3)
+    renderApp('/projects')
+
+    expect(await screen.findByRole('button', { name: '平台消息，3 条未读' })).toBeInTheDocument()
+    expect(await screen.findByText('3')).toBeInTheDocument()
   })
 
   it('普通用户账号菜单不出现管理后台入口', async () => {
