@@ -63,7 +63,7 @@ public class ToolLoopExecutor {
         List<Message> messages = new ArrayList<>(initialMessages);
         int callNo = 0;
         int toolIterations = 0;
-        int maxIterations = chatProperties.maxToolIterations() == null ? 8 : chatProperties.maxToolIterations();
+        int maxIterations = chatProperties.maxToolIterations();
         int promptMaxBytes = chatProperties.toolResultMaxBytes();
         int storeMaxBytes = chatProperties.toolResultStoreMaxBytes();
         while (true) {
@@ -86,8 +86,8 @@ public class ToolLoopExecutor {
             if (assistant == null) {
                 throw failure(new BusinessException(ErrorCode.AI_CHAT_FAILED), usages);
             }
-            String text = assistant.getText() == null ? "" : assistant.getText();
-            assistant.getToolCalls();
+            String rawText = assistant.getText();
+            String text = rawText == null ? "" : rawText;
             List<AssistantMessage.ToolCall> toolCalls = assistant.getToolCalls();
             callNo++;
             ModelUsage usage = extractUsage(callNo, request, response);

@@ -54,7 +54,7 @@ public class LocalResourceStore implements ResourceStore {
     }
 
     private static String normalizeContentType(String contentType) {
-        return contentType == null || contentType.isBlank() ? DEFAULT_CONTENT_TYPE : contentType.trim();
+        return contentType.isBlank() ? DEFAULT_CONTENT_TYPE : contentType.trim();
     }
 
     private static Map<String, ResourceBackend> indexBackends(List<ResourceBackend> backends) {

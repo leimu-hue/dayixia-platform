@@ -83,10 +83,7 @@ public class UserAdminService {
         if (operatorId.equals(userId)) {
             throw new BusinessException(ErrorCode.CANNOT_OPERATE_SELF);
         }
-        SysUser targetUser = userMapper.selectProfileById(userId);
-        if (targetUser == null) {
-            throw new BusinessException(ErrorCode.USER_NOT_FOUND, userId);
-        }
+        SysUser targetUser = requireProfile(userId);
         UserStatus current = targetUser.getStatus();
         if (current != UserStatus.NORMAL && current != UserStatus.DISABLED) {
             throw new BusinessException(ErrorCode.USER_STATUS_TRANSITION_INVALID);
@@ -116,10 +113,7 @@ public class UserAdminService {
     @CacheEvict(cacheNames = CacheNames.USER, key = "'user:' + #userId")
     @Transactional
     public void approveUser(Long operatorId, Long userId) {
-        SysUser target = userMapper.selectProfileById(userId);
-        if (target == null) {
-            throw new BusinessException(ErrorCode.USER_NOT_FOUND, userId);
-        }
+        SysUser target = requireProfile(userId);
         UserStatus current = target.getStatus();
         if (current != UserStatus.PENDING && current != UserStatus.REJECTED) {
             throw new BusinessException(ErrorCode.USER_STATUS_TRANSITION_INVALID);
@@ -148,10 +142,7 @@ public class UserAdminService {
         if (trimmedReason.isEmpty() || trimmedReason.length() > MAX_REJECT_REASON_LENGTH) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "reason");
         }
-        SysUser target = userMapper.selectProfileById(userId);
-        if (target == null) {
-            throw new BusinessException(ErrorCode.USER_NOT_FOUND, userId);
-        }
+        SysUser target = requireProfile(userId);
         if (target.getStatus() != UserStatus.PENDING) {
             throw new BusinessException(ErrorCode.USER_STATUS_TRANSITION_INVALID);
         }
@@ -162,5 +153,13 @@ public class UserAdminService {
         }
         eventPublisher.publishEvent(new UserRejectedEvent(userId));
         log.info("User rejected operatorId={} userId={}", operatorId, userId);
+    }
+
+    private SysUser requireProfile(Long userId) {
+        SysUser user = userMapper.selectProfileById(userId);
+        if (user == null) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND, userId);
+        }
+        return user;
     }
 }

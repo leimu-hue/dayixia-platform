@@ -32,7 +32,7 @@ public final class ImageFileTypeUtils {
      * @return 识别出的图片内容类型；无法识别时为空
      */
     public static Optional<String> detectContentType(byte[] content) {
-        if (content == null || content.length == 0) {
+        if (content == null) {
             return Optional.empty();
         }
         return FORMATS.stream()

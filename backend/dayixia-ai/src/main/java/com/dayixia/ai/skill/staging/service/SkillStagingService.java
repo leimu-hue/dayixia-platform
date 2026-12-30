@@ -203,10 +203,8 @@ public class SkillStagingService {
         if (batch == null) {
             throw new BusinessException(ErrorCode.SKILL_BATCH_NOT_FOUND);
         }
-        if (batch.getStatus() == SkillBatchStatus.EXPIRED) {
-            throw new BusinessException(ErrorCode.SKILL_BATCH_EXPIRED);
-        }
-        if (batch.getStatus().isActive() && batch.isExpiredAt(LocalDateTime.now())) {
+        if (batch.getStatus() == SkillBatchStatus.EXPIRED
+                || (batch.getStatus().isActive() && batch.isExpiredAt(LocalDateTime.now()))) {
             throw new BusinessException(ErrorCode.SKILL_BATCH_EXPIRED);
         }
         return buildVO(batch, candidatePage, candidateSize);

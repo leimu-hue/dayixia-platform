@@ -8,7 +8,7 @@ import java.util.Map;
 /**
  * 缓存规格配置（dayixia.cache.*）：全局默认 + 按缓存名覆盖。
  *
- * <p>覆盖项字段为空表示回落全局默认；配置值非法（小于等于 0）同样回落默认值。
+ * <p>全局配置值非法（小于等于 0）回落默认值；覆盖项字段为空表示回落全局默认。
  */
 @ConfigurationProperties(prefix = "dayixia.cache")
 public record CacheProperties(int maxSize, long ttlSeconds, Map<String, CacheSpec> specs) {

@@ -113,7 +113,7 @@ public class AuthServiceImpl implements AuthService {
     public LoginSession refresh(String refreshToken, String clientIp, String userAgent) {
         RotateResult rotated = refreshTokenService.rotate(refreshToken, clientIp, userAgent);
         SysUser user = rotated.user();
-        String accessToken = tokenProvider.generate(toPrincipal(user), authVersionOf(user));
+        String accessToken = generateAccessToken(user);
         return new LoginSession(userConverter.toProfile(user), accessToken, rotated.newRefreshToken());
     }
 
@@ -151,9 +151,13 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private LoginSession issueSession(SysUser user, String clientIp, String userAgent) {
-        String accessToken = tokenProvider.generate(toPrincipal(user), authVersionOf(user));
+        String accessToken = generateAccessToken(user);
         String refreshToken = refreshTokenService.issue(user.getId(), clientIp, userAgent);
         return new LoginSession(userConverter.toProfile(user), accessToken, refreshToken);
+    }
+
+    private String generateAccessToken(SysUser user) {
+        return tokenProvider.generate(toPrincipal(user), authVersionOf(user));
     }
 
     private long authVersionOf(SysUser user) {

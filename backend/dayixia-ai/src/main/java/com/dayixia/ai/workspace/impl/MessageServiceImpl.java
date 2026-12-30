@@ -172,7 +172,7 @@ public class MessageServiceImpl implements MessageService {
                 content == null ? "" : content,
                 status == null ? MessageStatus.SUCCESS : status,
                 errorCode,
-                truncateChars(errorMessage == null ? "" : errorMessage, MAX_ERROR_MESSAGE_LENGTH));
+                truncateChars(errorMessage, MAX_ERROR_MESSAGE_LENGTH));
         messageMapper.insert(message);
         updateSessionLastMessage(sessionId, message.getCreateTime());
     }

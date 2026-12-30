@@ -124,11 +124,8 @@ public class GrepTool {
             if (matches.isEmpty()) {
                 return "No matches found.";
             }
-            StringBuilder result = new StringBuilder(String.join("\n", matches));
-            if (truncated[0]) {
-                result.append("\n[truncated]");
-            }
-            return result.toString();
+            String joined = String.join("\n", matches);
+            return truncated[0] ? joined + "\n[truncated]" : joined;
         });
     }
 }

@@ -7,8 +7,6 @@ import com.dayixia.ai.workspace.api.model.FileNode;
 import com.dayixia.ai.workspace.api.model.RawFileContent;
 import com.dayixia.ai.workspace.api.model.TextPreview;
 import com.dayixia.ai.workspace.config.ProjectProperties;
-import com.dayixia.ai.workspace.entity.AiProject;
-import com.dayixia.ai.workspace.entity.AiWorkspace;
 import com.dayixia.ai.workspace.mapper.AiProjectMapper;
 import com.dayixia.ai.workspace.mapper.AiWorkspaceMapper;
 import com.dayixia.ai.workspace.service.ProjectDataSizeChecker;

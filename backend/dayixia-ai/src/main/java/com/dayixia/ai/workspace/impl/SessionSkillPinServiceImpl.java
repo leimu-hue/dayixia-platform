@@ -81,12 +81,7 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
             throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, name);
         }
         SkillRuntimeSnapshot snapshot = versionQuery.findSkillRawByName(name);
-        if (snapshot == null || snapshot.deleted()) {
-            throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, name);
-        }
-        if (snapshot.status() != EnabledStatus.ENABLED) {
-            throw new BusinessException(ErrorCode.SKILL_NOT_AVAILABLE, name);
-        }
+        requireEnabledSkill(snapshot, name);
         Long skillId = snapshot.id();
         AiSessionSkill existing = findPin(sessionId, skillId);
         if (existing != null && existing.getStatus() == SessionSkillStatus.ACTIVE) {
@@ -96,12 +91,7 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
             }
         }
         SkillRuntimeSnapshot locked = versionQuery.lockCurrentPublishedForFreeze(skillId);
-        if (locked == null || locked.deleted()) {
-            throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, name);
-        }
-        if (locked.status() != EnabledStatus.ENABLED) {
-            throw new BusinessException(ErrorCode.SKILL_NOT_AVAILABLE, name);
-        }
+        requireEnabledSkill(locked, name);
         Long versionId = locked.currentVersionId();
         if (versionId == null || versionId <= 0) {
             log.error("Skill has no current published version skillId={}", skillId);
@@ -113,8 +103,7 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
                     skillId, versionId);
             throw new BusinessException(ErrorCode.SKILL_NOT_AVAILABLE, name);
         }
-        String descriptionSnapshot = truncateChars(locked.description() == null ? "" : locked.description(),
-                DESCRIPTION_MAX_LENGTH);
+        String descriptionSnapshot = truncateChars(locked.description(), DESCRIPTION_MAX_LENGTH);
         LocalDateTime now = LocalDateTime.now();
         if (existing == null) {
             AiSessionSkill row = converter.newSessionSkill(sessionId, skillId, versionId,
@@ -303,7 +292,7 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
         }
         Map<Long, SessionStateRef> states = sessionStateQuery.findStates(
                 pins.stream().map(AiSessionSkill::getSessionId).filter(Objects::nonNull).distinct().toList());
-        Set<Long> result = new LinkedHashSet<>();
+        Set<Long> result = new HashSet<>();
         for (AiSessionSkill pin : pins) {
             SessionStateRef state = states.get(pin.getSessionId());
             if (state != null && state.status() == SessionStatus.ACTIVE) {
@@ -366,6 +355,15 @@ public class SessionSkillPinServiceImpl implements SessionSkillService, SkillPin
 
     private static boolean isPublishedAvailable(SkillVersionIdentity identity) {
         return identity != null && !identity.deleted() && PUBLISHED.equals(identity.status());
+    }
+
+    private static void requireEnabledSkill(SkillRuntimeSnapshot snapshot, String name) {
+        if (snapshot == null || snapshot.deleted()) {
+            throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, name);
+        }
+        if (snapshot.status() != EnabledStatus.ENABLED) {
+            throw new BusinessException(ErrorCode.SKILL_NOT_AVAILABLE, name);
+        }
     }
 
     private static String truncateChars(String value, int maxLength) {

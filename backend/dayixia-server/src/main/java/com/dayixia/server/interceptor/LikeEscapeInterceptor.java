@@ -135,8 +135,7 @@ public class LikeEscapeInterceptor implements Interceptor {
         }
     }
 
-    private static List<Integer> likeOrdinals(String sql) {
-        String masked = maskLiteralsAndComments(sql);
+    private static List<Integer> likeOrdinals(String sql, String masked) {
         Matcher matcher = LIKE_PLACEHOLDER.matcher(masked);
         List<Integer> ordinals = new ArrayList<>();
         while (matcher.find()) {
@@ -146,11 +145,6 @@ public class LikeEscapeInterceptor implements Interceptor {
             ordinals.add(countPlaceholders(masked, matcher.end()) - 1);
         }
         return ordinals;
-    }
-
-    private static boolean samePlaceholderCount(String sql, int mappingSize) {
-        String masked = maskLiteralsAndComments(sql);
-        return countPlaceholders(masked, masked.length()) == mappingSize;
     }
 
     private static int countPlaceholders(String maskedSql, int end) {
@@ -177,14 +171,15 @@ public class LikeEscapeInterceptor implements Interceptor {
 
     @Override
     public Object intercept(Invocation invocation) throws Throwable {
-        if (invocation.getTarget() instanceof StatementHandler statementHandler) {
+        Object target = invocation.getTarget();
+        if (target instanceof StatementHandler statementHandler) {
             addEscapeClauses(statementHandler.getBoundSql());
             return invocation.proceed();
         }
-        if (!(invocation.getTarget() instanceof ParameterHandler)) {
+        if (!(target instanceof ParameterHandler)) {
             return invocation.proceed();
         }
-        MetaObject handlerMeta = SystemMetaObject.forObject(invocation.getTarget());
+        MetaObject handlerMeta = SystemMetaObject.forObject(target);
         BoundSql boundSql = (BoundSql) handlerMeta.getValue("boundSql");
         Object parameterObject = handlerMeta.getValue("parameterObject");
         if (parameterObject == null) {
@@ -192,7 +187,8 @@ public class LikeEscapeInterceptor implements Interceptor {
         }
         String sql = boundSql.getSql();
         List<ParameterMapping> mappings = boundSql.getParameterMappings();
-        if (!samePlaceholderCount(sql, mappings.size())) {
+        String masked = maskLiteralsAndComments(sql);
+        if (countPlaceholders(masked, masked.length()) != mappings.size()) {
             // 占位符与参数映射对不上时按原样绑定，避免把值改到错误的位置
             return invocation.proceed();
         }
@@ -200,7 +196,7 @@ public class LikeEscapeInterceptor implements Interceptor {
         MetaObject parameterMeta = configuration.newMetaObject(parameterObject);
         List<Runnable> restores = new ArrayList<>();
         Set<String> bound = new HashSet<>();
-        for (int ordinal : likeOrdinals(sql)) {
+        for (int ordinal : likeOrdinals(sql, masked)) {
             ParameterMapping mapping = mappings.get(ordinal);
             String property = mapping.getProperty();
             if (!bound.add(property)) {

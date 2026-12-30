@@ -23,9 +23,8 @@ public class UserDirectoryService implements UserDirectory {
     @Override
     @Transactional(readOnly = true)
     public Map<Long, String> findUsernames(Collection<Long> userIds) {
-        Set<Long> distinctUserIds = Optional.ofNullable(userIds).orElse(new ArrayList<>())
-                .stream().filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+        Set<Long> distinctUserIds = userIds == null ? Set.of()
+                : userIds.stream().filter(Objects::nonNull).collect(Collectors.toSet());
         if (distinctUserIds.isEmpty()) {
             return Map.of();
         }
@@ -42,7 +41,6 @@ public class UserDirectoryService implements UserDirectory {
     @Override
     @Transactional(readOnly = true)
     public List<Long> findNormalAdminIds() {
-        List<Long> adminIds = userMapper.selectNormalAdminIds();
-        return adminIds == null || adminIds.isEmpty() ? List.of() : adminIds;
+        return userMapper.selectNormalAdminIds();
     }
 }

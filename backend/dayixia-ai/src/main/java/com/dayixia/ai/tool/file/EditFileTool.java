@@ -26,11 +26,6 @@ public class EditFileTool {
 
     private final ToolProperties properties;
 
-    private static String replaceFirst(String text, String oldString, String newString) {
-        int index = text.indexOf(oldString);
-        return text.substring(0, index) + newString + text.substring(index + oldString.length());
-    }
-
     /**
      * 替换文件中的文本。
      *
@@ -64,15 +59,13 @@ public class EditFileTool {
                 throw new BusinessException(ErrorCode.AGENT_TOOL_EDIT_MULTIPLE_MATCH);
             }
             String replacement = newString == null ? "" : newString;
-            String updated = all ? text.replace(oldString, replacement)
-                    : replaceFirst(text, oldString, replacement);
+            String updated = text.replace(oldString, replacement);
             byte[] bytes = updated.getBytes(StandardCharsets.UTF_8);
             if (bytes.length > properties.maxFileSizeBytes()) {
                 throw new BusinessException(ErrorCode.AGENT_TOOL_FILE_TOO_LARGE);
             }
             AtomicFileWriter.write(target, bytes);
-            int replaced = all ? occurrences : 1;
-            return "Replaced " + replaced + " occurrence(s) in " + sandbox.relativize(target) + ".";
+            return "Replaced " + occurrences + " occurrence(s) in " + sandbox.relativize(target) + ".";
         });
     }
 }

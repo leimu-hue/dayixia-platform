@@ -258,12 +258,10 @@ public class ToolRegistry {
             return Map.of();
         }
         Set<String> requested = new HashSet<>();
-        if (names != null) {
-            for (String raw : names) {
-                String name = StringUtils.trimToEmpty(raw);
-                if (!name.isEmpty()) {
-                    requested.add(name);
-                }
+        for (String raw : names) {
+            String name = StringUtils.trimToEmpty(raw);
+            if (!name.isEmpty()) {
+                requested.add(name);
             }
         }
         Map<String, ToolCallback> callbacks = new LinkedHashMap<>();

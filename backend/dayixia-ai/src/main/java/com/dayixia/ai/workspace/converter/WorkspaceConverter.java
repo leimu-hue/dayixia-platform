@@ -698,7 +698,7 @@ public interface WorkspaceConverter extends MappingSupport {
      * 消息出参使用的工具结果正文：仅工具结果按上限截断，null 归一化为空串。
      */
     default String messageContent(AiMessage message, int toolResultMaxBytes) {
-        String content = message.getContent() == null ? "" : message.getContent();
+        String content = nullToEmpty(message.getContent());
         if (message.getMessageType() != MessageType.TOOL_RESULT) {
             return content;
         }
@@ -712,7 +712,7 @@ public interface WorkspaceConverter extends MappingSupport {
         if (message.getMessageType() != MessageType.TOOL_RESULT) {
             return false;
         }
-        String content = message.getContent() == null ? "" : message.getContent();
+        String content = nullToEmpty(message.getContent());
         return Utf8Truncation.truncate(content, toolResultMaxBytes).truncated();
     }
 

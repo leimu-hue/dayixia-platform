@@ -79,8 +79,8 @@ public class ChannelAccountService {
                 new Page<>(params.page(), params.size()), channelType, status, keyword);
         List<AiChannelAccount> records = page.getRecords();
         List<Long> ids = records.stream().map(AiChannelAccount::getId).toList();
-        Map<Long, Long> bindingCounts = ids.isEmpty() ? Map.of() : referenceChecker.countActiveByChannelAccountIds(ids);
-        Map<Long, BoundAgentSummary> boundAgents = ids.isEmpty() ? Map.of() : bindingLookup.findBoundAgents(ids);
+        Map<Long, Long> bindingCounts = referenceChecker.countActiveByChannelAccountIds(ids);
+        Map<Long, BoundAgentSummary> boundAgents = bindingLookup.findBoundAgents(ids);
         List<ChannelAccountVO> list = records.stream()
                 .map(account -> toVO(account,
                         bindingCounts.getOrDefault(account.getId(), 0L) > 0,

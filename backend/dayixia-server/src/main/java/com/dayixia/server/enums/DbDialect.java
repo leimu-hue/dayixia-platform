@@ -69,12 +69,13 @@ public enum DbDialect {
             throw new IllegalArgumentException(
                     "Database dialect must not be blank; allowed values: " + allowedCodes());
         }
-        String key = value.trim().toLowerCase(Locale.ROOT);
+        String trimmed = value.trim();
+        String key = trimmed.toLowerCase(Locale.ROOT);
         return Arrays.stream(values())
                 .filter(dialect -> dialect.code.equals(key))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "Unsupported database dialect: '" + value.trim() + "'; allowed values: " + allowedCodes()));
+                        "Unsupported database dialect: '" + trimmed + "'; allowed values: " + allowedCodes()));
     }
 
     private static String allowedCodes() {

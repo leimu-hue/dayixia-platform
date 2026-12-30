@@ -15,6 +15,7 @@ import com.dayixia.ai.workspace.api.model.*;
 import com.dayixia.ai.workspace.entity.AiMessage;
 import com.dayixia.ai.workspace.service.ModelUsageEventService;
 import com.dayixia.ai.workspace.support.Utf8Truncation;
+import com.dayixia.ai.workspace.support.model.Utf8TruncationResult;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.claim.ClaimGrant;
 import com.dayixia.common.claim.ClaimTokenGranter;
@@ -186,8 +187,9 @@ public class ProjectChatService {
         if (window == null) {
             return result;
         }
-        if (window.summaryContent() != null && !window.summaryContent().isBlank()) {
-            result.add(ChatHistoryItem.contextSummary(window.summaryContent()));
+        String summary = window.summaryContent();
+        if (summary != null && !summary.isBlank()) {
+            result.add(ChatHistoryItem.contextSummary(summary));
         }
         if (window.items() == null) {
             return result;
@@ -242,10 +244,9 @@ public class ProjectChatService {
 
     private BusinessException handleRuntimeFailure(Long sessionId, Long userId, Long userMessageId,
                                                    BusinessException original, List<ModelUsage> usages) {
-        ErrorCode code = original.getErrorCode() == ErrorCode.AI_CHAT_TOOL_LIMIT
-                ? ErrorCode.AI_CHAT_TOOL_LIMIT : ErrorCode.AI_CHAT_FAILED;
-        BusinessException normalized = code == original.getErrorCode()
-                ? original : new BusinessException(code, original);
+        ErrorCode originalCode = original.getErrorCode();
+        ErrorCode code = originalCode == ErrorCode.AI_CHAT_TOOL_LIMIT ? originalCode : ErrorCode.AI_CHAT_FAILED;
+        BusinessException normalized = code == originalCode ? original : new BusinessException(code, original);
         String summary = truncateSummary(code.name());
         try {
             messageService.appendPlatformNotice(sessionId, userId, PlatformNoticeType.CHAT_FAILED.code(),
@@ -300,9 +301,9 @@ public class ProjectChatService {
                         "", toolCalls, agent.name(), agent.modelName(), isFinal ? tokens : 0, 0, "",
                         0L, "", 0L, 0, false, now));
             } else if (step.type() == ChatStepType.TOOL_RESULT) {
-                String content = Utf8Truncation.truncate(step.content(), toolResultMaxBytes).content();
-                boolean truncated = step.content() != null
-                        && step.content().getBytes(StandardCharsets.UTF_8).length > toolResultMaxBytes;
+                Utf8TruncationResult truncation = Utf8Truncation.truncate(step.content(), toolResultMaxBytes);
+                String content = truncation.content();
+                boolean truncated = truncation.truncated();
                 var meta = step.skillUse();
                 messages.add(new MessageVO(
                         null, "TOOL_RESULT", "", java.util.Map.of(), content, "SUCCESS",

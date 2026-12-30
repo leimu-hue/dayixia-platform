@@ -47,7 +47,7 @@ public class ChatRoundRunnerImpl implements ChatRoundRunner {
         if (request == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "request");
         }
-        Duration timeout = chatProperties.timeout() == null ? Duration.ofSeconds(120) : chatProperties.timeout();
+        Duration timeout = chatProperties.timeout();
         long deadlineNanos = System.nanoTime() + timeout.toNanos();
         ModelCallConfig callConfig = modelCatalog.findCallConfig(request.modelId());
         if (callConfig == null) {
@@ -76,7 +76,8 @@ public class ChatRoundRunnerImpl implements ChatRoundRunner {
     }
 
     private String buildSystemPrompt(ChatRoundRequest request) {
-        String base = request.systemPrompt() == null ? "" : request.systemPrompt();
+        String rawPrompt = request.systemPrompt();
+        String base = rawPrompt == null ? "" : rawPrompt;
         String catalog = "";
         if (request.sessionId() != null && !request.skillNames().isEmpty()) {
             catalog = sessionSkillCatalog.renderCatalog(request.sessionId(), request.skillNames());
