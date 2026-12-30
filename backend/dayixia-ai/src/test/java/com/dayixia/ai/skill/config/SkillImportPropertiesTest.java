@@ -56,6 +56,15 @@ class SkillImportPropertiesTest {
     }
 
     @Test
+    void hostsAreNormalizedAndDeduplicated() {
+        SkillImportProperties properties = new SkillImportProperties(null, null, null, null, null, null,
+                null, null, null, List.of(" Gitee.com ", "gitee.com", "  "), null, null, null, null, null,
+                null, null);
+
+        assertThat(properties.allowedHosts()).containsExactly("gitee.com");
+    }
+
+    @Test
     void nonPositiveValuesFallBackAndHostsAreNormalized() {
         SkillImportProperties properties = new SkillImportProperties(
                 DataSize.ofBytes(0), null, null, null, 0, -1, Duration.ZERO, Duration.ofSeconds(-1), 99,

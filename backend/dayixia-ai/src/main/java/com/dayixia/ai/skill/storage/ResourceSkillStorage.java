@@ -44,17 +44,18 @@ public class ResourceSkillStorage {
         ResourceDraft draft = resourceStore.begin(properties.versionLocation(),
                 new ResourceMetadata("application/zip", null));
         try {
+            int totalSize = 0;
             try (ZipOutputStream zip = new ZipOutputStream(
                     new LimitedOutputStream(draft.content(), MAX_ARCHIVE_BYTES), StandardCharsets.UTF_8)) {
                 for (Map.Entry<String, String> file : files.entrySet()) {
+                    byte[] content = file.getValue().getBytes(StandardCharsets.UTF_8);
                     zip.putNextEntry(new ZipEntry(file.getKey()));
-                    zip.write(file.getValue().getBytes(StandardCharsets.UTF_8));
+                    zip.write(content);
                     zip.closeEntry();
+                    totalSize += content.length;
                 }
             }
             Long resourceId = resourceStore.commit(draft);
-            int totalSize = files.values().stream()
-                    .mapToInt(text -> text.getBytes(StandardCharsets.UTF_8).length).sum();
             return new StoredPackage(resourceId, files.size() - 1, totalSize);
         } catch (IOException e) {
             resourceStore.abort(draft);

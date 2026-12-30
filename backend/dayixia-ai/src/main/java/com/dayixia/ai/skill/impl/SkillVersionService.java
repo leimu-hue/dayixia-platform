@@ -41,6 +41,7 @@ import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -211,10 +212,10 @@ public class SkillVersionService implements SkillVersionQuery {
         return lockTemplate.executeInNewTransaction(skillId, () -> {
             AiSkill skill = requireSkill(skillId);
             AiSkillVersion edit = versionMapper.selectEditBySkill(skillId);
-            AiSkillVersion base = resolveEnsureBase(skill, edit, baseVersionId);
             if (edit != null && baseVersionId == null) {
                 return toVersionDetail(skill, edit);
             }
+            AiSkillVersion base = resolveEnsureBase(skill, edit, baseVersionId);
             if (edit != null && Objects.equals(edit.getBaseVersionId(), base.getId()) && !overwrite) {
                 return toVersionDetail(skill, edit);
             }
@@ -418,32 +419,19 @@ public class SkillVersionService implements SkillVersionQuery {
                         return new SkillWriteResult(toSkillVO(latest), false, false, pkg.warnings());
                     }
                     StoredPackage stored = storage.store(name, 0, packageFiles(pkg));
-                    try {
-                        return updateEditFromPackage(existing.getId(), pkg, source, sourcePath, digest, stored);
-                    } catch (RuntimeException e) {
-                        storageCleaner.deleteAfterRollback(stored.resourceId());
-                        if (e instanceof DuplicateKeyException) {
-                            throw new BusinessException(ErrorCode.DATA_CONFLICT, e);
-                        }
-                        throw e;
-                    }
+                    return withStoredPackage(stored,
+                            () -> updateEditFromPackage(existing.getId(), pkg, source, sourcePath, digest, stored));
                 });
             }
         }
         StoredPackage stored = storage.store(name, 0, packageFiles(pkg));
-        try {
+        return withStoredPackage(stored, () -> {
             if (existing == null) {
                 return createSkillWithEdit(pkg, source, sourcePath, digest, stored);
             }
             return lockTemplate.executeInNewTransaction(existing.getId(), () ->
                     updateEditFromPackage(existing.getId(), pkg, source, sourcePath, digest, stored));
-        } catch (RuntimeException e) {
-            storageCleaner.deleteAfterRollback(stored.resourceId());
-            if (e instanceof DuplicateKeyException) {
-                throw new BusinessException(ErrorCode.DATA_CONFLICT, e);
-            }
-            throw e;
-        }
+        });
     }
 
     /**
@@ -637,27 +625,34 @@ public class SkillVersionService implements SkillVersionQuery {
             files.put(file.path(), new String(content, StandardCharsets.UTF_8));
         }
         StoredPackage stored = storage.store(skill.getName(), 0, files);
-        try {
-            Long oldResourceId = edit == null ? null : edit.getResourceId();
+        return withStoredPackage(stored, () -> {
+            AiSkillVersion target = edit;
+            Long oldResourceId = target == null ? null : target.getResourceId();
             LocalDateTime now = LocalDateTime.now();
-            if (edit == null) {
-                edit = versionConverter.toEditFromVersion(skill.getId(), base, stored, now);
+            if (target == null) {
+                target = versionConverter.toEditFromVersion(skill.getId(), base, stored, now);
             } else {
-                versionConverter.applyVersionToEdit(base, stored, now, edit);
+                versionConverter.applyVersionToEdit(base, stored, now, target);
             }
-            if (edit.getId() == null) {
-                versionMapper.insert(edit);
+            if (target.getId() == null) {
+                versionMapper.insert(target);
             } else {
-                if (versionMapper.updateById(edit) == 0) {
+                if (versionMapper.updateById(target) == 0) {
                     throw new BusinessException(ErrorCode.DATA_CONFLICT);
                 }
-                fileMapper.deleteByVersionId(edit.getId());
+                fileMapper.deleteByVersionId(target.getId());
             }
-            insertFilesFromDefinition(skill.getId(), edit.getId(), base.getId(), files);
+            insertFilesFromDefinition(skill.getId(), target.getId(), base.getId(), files);
             if (oldResourceId != null) {
                 storageCleaner.requestDelete(oldResourceId);
             }
-            return toVersionDetail(skill, edit);
+            return toVersionDetail(skill, target);
+        });
+    }
+
+    private <T> T withStoredPackage(StoredPackage stored, Supplier<T> action) {
+        try {
+            return action.get();
         } catch (RuntimeException e) {
             storageCleaner.deleteAfterRollback(stored.resourceId());
             if (e instanceof DuplicateKeyException) {
