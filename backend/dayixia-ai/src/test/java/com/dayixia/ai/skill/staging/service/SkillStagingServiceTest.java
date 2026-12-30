@@ -27,6 +27,7 @@ import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
 import com.dayixia.ai.skill.support.SkillWarningCodec;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.tx.TransactionHelper;
 import com.dayixia.fileresource.api.ResourceStore;
 import com.dayixia.fileresource.api.enums.CleanupReason;
 import com.dayixia.fileresource.api.model.ResourceDraft;
@@ -53,6 +54,7 @@ import java.util.zip.ZipOutputStream;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -87,6 +89,8 @@ class SkillStagingServiceTest {
     private SkillWarningCodec warningCodec;
     @Mock
     private ResourceStore resourceStore;
+    @Mock
+    private TransactionHelper transactionHelper;
 
     private SkillStagingService stagingService;
     private ByteArrayOutputStream draftContent;
@@ -140,7 +144,12 @@ class SkillStagingServiceTest {
                 strategyRegistry, locator, anchorScanner, stagingQuota, new SkillStorageProperties("skill"),
                 new SkillImportProperties(null, null, null, null, null, null, null, null,
                         null, null, null, null, null, null, null, null, null),
-                new SkillStagingProperties(null, null, null, null, null), warningCodec, resourceStore);
+                new SkillStagingProperties(null, null, null, null, null), warningCodec, resourceStore,
+                transactionHelper);
+        lenient().doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(0)).run();
+            return null;
+        }).when(transactionHelper).executeInTransactionWithoutResult(any(Runnable.class));
         lenient().when(warningCodec.encode(any())).thenReturn("[]");
         lenient().when(warningCodec.decode(any())).thenReturn(List.of());
         lenient().when(stagingQuota.maxBatchBytes()).thenReturn(200L * 1024 * 1024);
@@ -479,5 +488,34 @@ class SkillStagingServiceTest {
         assertThat(payload.sourceUrl()).isEqualTo("https://github.com/a/b");
         assertThat(payload.sourceRef()).isEqualTo("main");
         assertThat(payload.scanRoot()).isEqualTo("skills");
+    }
+
+    @Test
+    void discardResync_marksAbandonedAndRequestsCleanup() {
+        AiSkillImportBatch batch = batch(SkillBatchStatus.SELECTABLE, LocalDateTime.now().plusHours(1));
+        batch.setPackageResourceId(17L);
+        when(batchMapper.markState(eq(BATCH_ID), eq(SkillBatchStatus.ABANDONED),
+                eq(SkillStagingService.releasedSlot(BATCH_ID)),
+                eq(java.util.Set.of(SkillBatchStatus.PREPARING, SkillBatchStatus.SELECTABLE,
+                        SkillBatchStatus.PARTIAL)),
+                any(), eq(0L))).thenReturn(1);
+        when(batchMapper.selectById(BATCH_ID)).thenReturn(batch);
+
+        stagingService.discardResync(BATCH_ID);
+
+        verify(transactionHelper).executeInTransactionWithoutResult(any(Runnable.class));
+        verify(resourceStore).delete(17L, CleanupReason.SKILL_PACKAGE);
+    }
+
+    @Test
+    void discardResync_swallowsCleanupFailure() {
+        when(batchMapper.markState(eq(BATCH_ID), eq(SkillBatchStatus.ABANDONED),
+                eq(SkillStagingService.releasedSlot(BATCH_ID)), any(), any(), eq(0L)))
+                .thenThrow(new IllegalStateException("db down"));
+
+        assertThatCode(() -> stagingService.discardResync(BATCH_ID)).doesNotThrowAnyException();
+
+        verify(transactionHelper).executeInTransactionWithoutResult(any(Runnable.class));
+        verifyNoInteractions(resourceStore);
     }
 }

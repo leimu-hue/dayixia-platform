@@ -39,7 +39,7 @@ class SkillContentRendererTest {
         String text = renderer.renderCatalog(List.of(
                 new SkillCatalogItemVO("a&b\"c'd", "q\" ' & <x>")));
 
-        assertThat(text).contains("- `a&amp;b&quot;c&apos;d`: q&quot; &apos; &amp; &lt;x&gt;");
+        assertThat(text).contains("- `a&amp;b&quot;c&#39;d`: q&quot; &#39; &amp; &lt;x&gt;");
     }
 
     @Test
@@ -67,8 +67,8 @@ class SkillContentRendererTest {
 
         String text = renderer.renderSkillContent(new SkillDefinition(skill, "body", List.of(file)));
 
-        assertThat(text).startsWith("<skill_content name=\"a&amp;b&quot;c&apos;d&lt;e&gt;\">");
-        assertThat(text).contains("- `refs/a&amp;b&quot;c&apos;d.md` (1 bytes)");
+        assertThat(text).startsWith("<skill_content name=\"a&amp;b&quot;c&#39;d&lt;e&gt;\">");
+        assertThat(text).contains("- `refs/a&amp;b&quot;c&#39;d.md` (1 bytes)");
     }
 
     @Test

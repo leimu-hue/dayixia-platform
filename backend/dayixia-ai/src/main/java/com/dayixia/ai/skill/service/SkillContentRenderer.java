@@ -5,9 +5,10 @@ import com.dayixia.ai.skill.config.SkillCatalogProperties;
 import com.dayixia.ai.skill.domain.SkillDefinition;
 import com.dayixia.ai.skill.entity.AiSkillFile;
 import lombok.RequiredArgsConstructor;
-import org.apache.catalina.manager.JspHelper;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.HtmlUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -35,6 +36,10 @@ public class SkillContentRenderer {
         return value.substring(0, end) + ELLIPSIS;
     }
 
+    private static String escapeXml(String value) {
+        return value == null ? "" : HtmlUtils.htmlEscape(value, StandardCharsets.UTF_8.name());
+    }
+
     /**
      * 渲染技能目录。
      *
@@ -53,8 +58,8 @@ public class SkillContentRenderer {
                 <available_skills>
                 """);
         for (SkillCatalogItemVO item : items) {
-            builder.append("- `").append(JspHelper.escapeXml(item.name())).append("`: ")
-                    .append(JspHelper.escapeXml(normalizeDescription(item.description()))).append('\n');
+            builder.append("- `").append(escapeXml(item.name())).append("`: ")
+                    .append(escapeXml(normalizeDescription(item.description()))).append('\n');
         }
         builder.append("""
                 </available_skills>
@@ -80,7 +85,7 @@ public class SkillContentRenderer {
         builder.append("""
                 <skill_content name="%s">
                 <skill_resources>
-                """.formatted(JspHelper.escapeXml(definition.skill().getName())));
+                """.formatted(escapeXml(definition.skill().getName())));
         List<AiSkillFile> files = definition.files();
         if (files == null || files.isEmpty()) {
             builder.append("This skill has no additional resource files.\n");
@@ -91,7 +96,7 @@ public class SkillContentRenderer {
                     and a path from the list:
                     """);
             for (AiSkillFile file : files) {
-                builder.append("- `").append(JspHelper.escapeXml(file.getPath())).append("` (")
+                builder.append("- `").append(escapeXml(file.getPath())).append("` (")
                         .append(file.getSize()).append(" bytes)\n");
             }
         }
