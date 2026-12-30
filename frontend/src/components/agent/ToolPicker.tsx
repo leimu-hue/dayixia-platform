@@ -1,6 +1,6 @@
-import { Alert, Button, Card, Checkbox, Flex, Space, Tag, Typography } from 'antd'
-import { apiErrorMessage } from '@/api/errors'
+import { Card, Checkbox, Flex, Space, Tag, Typography } from 'antd'
 import type { AgentToolGroup } from '@/api/types/agent'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 
 interface ToolPickerProps {
   groups: AgentToolGroup[]
@@ -19,19 +19,7 @@ interface ToolPickerProps {
  */
 export default function ToolPicker({ groups, loading, error, onRetry, value, onChange }: ToolPickerProps) {
   if (error) {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        title="工具目录加载失败"
-        description={apiErrorMessage(error)}
-        action={
-          <Button size="small" onClick={onRetry}>
-            重试
-          </Button>
-        }
-      />
-    )
+    return <ErrorAlert title="工具目录加载失败" error={error} onRetry={onRetry} />
   }
   if (!loading && groups.length === 0) {
     return <Typography.Text type="secondary">暂无可选工具</Typography.Text>

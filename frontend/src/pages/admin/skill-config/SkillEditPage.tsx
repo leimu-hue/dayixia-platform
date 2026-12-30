@@ -6,6 +6,7 @@ import { apiErrorMessage } from '@/api/errors'
 import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { fetchSkill, resyncSkill } from '@/api/skill'
 import { SkillSourceType } from '@/api/types/skill'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import { formatSkillSize, isRemoteSkill } from '@/components/skill/format'
 import styles from '@/pages/admin/skill-config/SkillVersionPages.module.css'
 
@@ -58,12 +59,10 @@ export default function SkillEditPage({ skillId }: SkillEditPageProps) {
   if (skillQuery.error) {
     return (
       <div className={page}>
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           title="技能信息加载失败"
-          description={apiErrorMessage(skillQuery.error)}
-          action={<Button size="small" onClick={() => void skillQuery.refetch()}>重试</Button>}
+          error={skillQuery.error}
+          onRetry={() => void skillQuery.refetch()}
         />
       </div>
     )

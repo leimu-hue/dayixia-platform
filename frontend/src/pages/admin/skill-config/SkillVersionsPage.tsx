@@ -24,6 +24,7 @@ import {
   fetchSkillVersions,
 } from '@/api/skill'
 import { SkillVersionStatus, type SkillVersion } from '@/api/types/skill'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import { formatSkillSize } from '@/components/skill/format'
 import styles from '@/pages/admin/skill-config/SkillVersionPages.module.css'
 
@@ -126,23 +127,14 @@ export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
     const error = skillQuery.error ?? editVersionQuery.error ?? versionsQuery.error
     return (
       <div className={page}>
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           title={skillQuery.error ? '技能信息加载失败' : '版本列表加载失败'}
-          description={apiErrorMessage(error)}
-          action={
-            <Button
-              size="small"
-              onClick={() => {
-                if (skillQuery.error) void skillQuery.refetch()
-                if (editVersionQuery.error) void editVersionQuery.refetch()
-                if (versionsQuery.error) void versionsQuery.refetch()
-              }}
-            >
-              重试
-            </Button>
-          }
+          error={error}
+          onRetry={() => {
+            if (skillQuery.error) void skillQuery.refetch()
+            if (editVersionQuery.error) void editVersionQuery.refetch()
+            if (versionsQuery.error) void versionsQuery.refetch()
+          }}
         />
       </div>
     )

@@ -50,6 +50,7 @@ import {
   SOURCE_TYPE_LABELS,
   isItemRetryable,
 } from '@/components/skill/constants'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import { formatSkillSize } from '@/components/skill/format'
 import ResumeBatchCard from '@/components/skill/ResumeBatchCard'
 
@@ -744,17 +745,11 @@ export default function SkillImportModal({
     return (
       <>
         {resumableQuery.isError ? (
-          <Alert
-            type="error"
-            showIcon
+          <ErrorAlert
             style={{ marginBottom: 12 }}
             title="无法获取未完成的导入准备"
-            description={apiErrorMessage(resumableQuery.error)}
-            action={
-              <Button size="small" onClick={() => void resumableQuery.refetch()}>
-                重试
-              </Button>
-            }
+            error={resumableQuery.error}
+            onRetry={() => void resumableQuery.refetch()}
           />
         ) : null}
         {renderPrepare()}

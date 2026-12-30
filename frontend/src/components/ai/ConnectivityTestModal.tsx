@@ -1,7 +1,7 @@
-import { Alert, Badge, Button, Descriptions, Flex, Modal, Spin, Typography, theme } from 'antd'
-import { apiErrorMessage } from '@/api/errors'
+import { Badge, Button, Descriptions, Flex, Modal, Spin, Typography, theme } from 'antd'
 import type { AiChannel, AiModel, ModelTestResult } from '@/api/types/ai'
 import { CONNECTIVITY_LABELS, MONO_FONT_FAMILY } from '@/components/ai/constants'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 
 interface ConnectivityTestModalProps {
   model: AiModel
@@ -38,7 +38,7 @@ export default function ConnectivityTestModal({
       )
     }
     if (error) {
-      return <Alert type="error" showIcon title="测试未完成" description={apiErrorMessage(error)} />
+      return <ErrorAlert title="测试未完成" error={error} />
     }
     if (!result) return null
     return (

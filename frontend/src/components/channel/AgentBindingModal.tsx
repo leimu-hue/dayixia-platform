@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Alert, App, Button, Flex, Modal, Select, Typography } from 'antd'
+import { Alert, App, Flex, Modal, Select, Typography } from 'antd'
 import { useState } from 'react'
 import { cacheKey } from '@/api/cache/cacheConstant'
 import { fetchAgents } from '@/api/agent'
@@ -7,6 +7,7 @@ import { setChannelAccountAgentBinding } from '@/api/channel'
 import { apiErrorMessage } from '@/api/errors'
 import type { ChannelAccount, ChannelAccountBindingPayload } from '@/api/types/channel'
 import { EnabledStatus } from '@/api/types/common'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import { AGENT_OPTION_PAGE_SIZE } from '@/components/channel/constants'
 
 /** 解绑在界面上是一个「不绑定」选项，用哨兵字符串和智能体 ID 区分 */
@@ -121,16 +122,10 @@ export default function AgentBindingModal({
           />
         ) : null}
         {agentsQuery.error ? (
-          <Alert
-            type="error"
-            showIcon
+          <ErrorAlert
             title="智能体列表加载失败"
-            description={apiErrorMessage(agentsQuery.error)}
-            action={
-              <Button size="small" onClick={() => void agentsQuery.refetch()}>
-                重试
-              </Button>
-            }
+            error={agentsQuery.error}
+            onRetry={() => void agentsQuery.refetch()}
           />
         ) : null}
         <div>

@@ -2,7 +2,6 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Alert, Breadcrumb, Button, Card, Empty, Flex, Select, Spin, Table, Tag, Typography, type TableProps } from 'antd'
 import { useState, type UIEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { apiErrorMessage } from '@/api/errors'
 import { cacheKey } from '@/api/cache/cacheConstant'
 import { compareSkillVersions, fetchSkill, fetchSkillVersions } from '@/api/skill'
 import {
@@ -11,7 +10,8 @@ import {
   type SkillVersion,
   type SkillVersionResourceChange,
 } from '@/api/types/skill'
-import { formatSkillSize } from '@/components/skill/format'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
+import { formatSkillSize, formatSkillVersionLabel } from '@/components/skill/format'
 import styles from '@/pages/admin/skill-config/SkillVersionPages.module.css'
 
 const {
@@ -38,10 +38,6 @@ const CHANGE_LABELS: Record<SkillVersionResourceChangeType, string> = {
   [SkillVersionResourceChangeType.Added]: '新增',
   [SkillVersionResourceChangeType.Removed]: '删除',
   [SkillVersionResourceChangeType.Modified]: '修改',
-}
-
-function versionLabel(version: { revision: number; status: string }): string {
-  return version.status === SkillVersionStatus.Edit ? 'edit' : `v${version.revision}`
 }
 
 function diffClass(line: string): string {
@@ -100,23 +96,14 @@ export default function SkillVersionComparePage({
         : '版本对比加载失败'
     return (
       <div className={page}>
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           title={errorTitle}
-          description={apiErrorMessage(error)}
-          action={
-            <Button
-              size="small"
-              onClick={() => {
-                if (skillQuery.error) void skillQuery.refetch()
-                if (versionsQuery.error) void versionsQuery.refetch()
-                if (compareQuery.error) void compareQuery.refetch()
-              }}
-            >
-              重试
-            </Button>
-          }
+          error={error}
+          onRetry={() => {
+            if (skillQuery.error) void skillQuery.refetch()
+            if (versionsQuery.error) void versionsQuery.refetch()
+            if (compareQuery.error) void compareQuery.refetch()
+          }}
         />
       </div>
     )
@@ -192,7 +179,8 @@ export default function SkillVersionComparePage({
         <div>
           <Typography.Title level={4} style={{ margin: 0 }}>版本对比</Typography.Title>
           <Typography.Text type="secondary">
-            {skillQuery.data.name} · 基线 {versionLabel(comparison.base)} → 目标 {versionLabel(comparison.target)}
+            {skillQuery.data.name} · 基线 {formatSkillVersionLabel(comparison.base)} → 目标{' '}
+            {formatSkillVersionLabel(comparison.target)}
           </Typography.Text>
         </div>
         <Flex wrap gap={8}>
@@ -208,11 +196,13 @@ export default function SkillVersionComparePage({
       <Card>
         <Flex wrap gap={8} align="center" style={{ marginBottom: 16 }}>
           <Tag>
-            基线 {versionLabel(comparison.base)} · {comparison.base.status === SkillVersionStatus.Edit ? '编辑版本' : '已发布'}
+            基线 {formatSkillVersionLabel(comparison.base)} ·{' '}
+            {comparison.base.status === SkillVersionStatus.Edit ? '编辑版本' : '已发布'}
           </Tag>
           <Typography.Text aria-hidden="true" type="secondary">→</Typography.Text>
           <Tag color="processing">
-            目标 {versionLabel(comparison.target)} · {comparison.target.status === SkillVersionStatus.Edit ? '编辑版本' : '已发布'}
+            目标 {formatSkillVersionLabel(comparison.target)} ·{' '}
+            {comparison.target.status === SkillVersionStatus.Edit ? '编辑版本' : '已发布'}
           </Tag>
           <Flex align="center" gap={8} style={{ marginInlineStart: 'auto' }}>
             <Typography.Text type="secondary">切换基线</Typography.Text>

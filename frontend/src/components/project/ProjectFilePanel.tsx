@@ -8,10 +8,11 @@ import {
   RightOutlined,
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Spin, Tag } from 'antd'
+import { App, Button, Spin, Tag } from 'antd'
 import { lazy, Suspense, useState } from 'react'
 import { PROJECT_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/errors'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import {
   fetchProjectFiles,
   fetchTextPreview,
@@ -185,17 +186,11 @@ function TextPreviewBody({ projectId, file }: { projectId: number; file: FileNod
   }
   if (textQuery.error) {
     return (
-      <Alert
-        type="error"
-        showIcon
+      <ErrorAlert
         className="m-3"
         title="文本预览失败"
-        description={apiErrorMessage(textQuery.error)}
-        action={
-          <Button size="small" onClick={() => void textQuery.refetch()}>
-            重试
-          </Button>
-        }
+        error={textQuery.error}
+        onRetry={() => void textQuery.refetch()}
       />
     )
   }
@@ -271,17 +266,11 @@ export default function ProjectFilePanel({ projectId, project }: ProjectFilePane
     }
     if (rootQuery.error) {
       return (
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           className="m-2"
           title="文件列表加载失败"
-          description={apiErrorMessage(rootQuery.error)}
-          action={
-            <Button size="small" onClick={() => void rootQuery.refetch()}>
-              重试
-            </Button>
-          }
+          error={rootQuery.error}
+          onRetry={() => void rootQuery.refetch()}
         />
       )
     }

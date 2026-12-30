@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Empty, Flex, Input, Modal, Select, Spin, Typography } from 'antd'
+import { App, Button, Card, Empty, Flex, Input, Modal, Select, Spin, Typography } from 'antd'
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import {
   deleteModel,
@@ -24,6 +24,7 @@ import ChannelList from '@/components/ai/ChannelList'
 import ChannelSummary from '@/components/ai/ChannelSummary'
 import ConnectivityTestModal from '@/components/ai/ConnectivityTestModal'
 import ModelTable, { type ModelRowAction } from '@/components/ai/ModelTable'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import styles from '@/pages/admin/model-config/ModelConfigPage.module.css'
 
 // 表单弹窗按需加载：ProForm / ModalForm 体积较大，首屏只需要列表与概览
@@ -231,17 +232,11 @@ export default function ModelConfigPage() {
     }
     if (channelsQuery.error) {
       return (
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           style={{ margin: 8 }}
           title="通道列表加载失败"
-          description={apiErrorMessage(channelsQuery.error)}
-          action={
-            <Button size="small" onClick={() => void channelsQuery.refetch()}>
-              重试
-            </Button>
-          }
+          error={channelsQuery.error}
+          onRetry={() => void channelsQuery.refetch()}
         />
       )
     }
@@ -306,17 +301,11 @@ export default function ModelConfigPage() {
         </Flex>
 
         {modelsQuery.error ? (
-          <Alert
-            type="error"
-            showIcon
+          <ErrorAlert
             style={{ margin: 16 }}
             title="模型列表加载失败"
-            description={apiErrorMessage(modelsQuery.error)}
-            action={
-              <Button size="small" onClick={() => void modelsQuery.refetch()}>
-                重试
-              </Button>
-            }
+            error={modelsQuery.error}
+            onRetry={() => void modelsQuery.refetch()}
           />
         ) : null}
 

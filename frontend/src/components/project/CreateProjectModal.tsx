@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/errors'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import {
   createBlankProject,
   createGithubProject,
@@ -162,16 +163,10 @@ export default function CreateProjectModal({ onClose, onCreated }: CreateProject
           <Alert type="info" showIcon title="正在加载可用渠道…" />
         ) : null}
         {channelsQuery.error ? (
-          <Alert
-            type="error"
-            showIcon
+          <ErrorAlert
             title="可用渠道加载失败"
-            description={apiErrorMessage(channelsQuery.error)}
-            action={
-              <Button size="small" onClick={() => void channelsQuery.refetch()}>
-                重试
-              </Button>
-            }
+            error={channelsQuery.error}
+            onRetry={() => void channelsQuery.refetch()}
           />
         ) : null}
         {!channelsQuery.isLoading && !channelsQuery.error && channelAccountId === null ? (

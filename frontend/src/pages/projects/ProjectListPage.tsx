@@ -1,6 +1,6 @@
 import { FolderAddOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Input, Spin, Tag } from 'antd'
+import { App, Button, Input, Spin, Tag } from 'antd'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { PROJECT_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
@@ -12,6 +12,7 @@ import {
   type ProjectPageQuery,
   type ProjectSummary,
 } from '@/api/types/project'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import ProjectCard from '@/components/project/ProjectCard'
 import RenameModal from '@/components/project/RenameModal'
 import {
@@ -247,17 +248,11 @@ export default function ProjectListPage() {
       </div>
 
       {listQuery.error ? (
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           className="mb-4"
           title="项目列表加载失败"
-          description={apiErrorMessage(listQuery.error)}
-          action={
-            <Button size="small" onClick={() => void listQuery.refetch()}>
-              重试
-            </Button>
-          }
+          error={listQuery.error}
+          onRetry={() => void listQuery.refetch()}
         />
       ) : null}
 

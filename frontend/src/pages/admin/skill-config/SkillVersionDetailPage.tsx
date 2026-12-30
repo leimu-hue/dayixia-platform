@@ -31,9 +31,14 @@ import {
   updateSkillStatus,
 } from '@/api/skill'
 import { EnabledStatus } from '@/api/types/common'
-import { SkillVersionStatus, type SkillVersionDetail } from '@/api/types/skill'
+import { SkillVersionStatus } from '@/api/types/skill'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import FilePreview from '@/components/common/preview/FilePreview'
-import { formatMetadataValue, formatSkillSize } from '@/components/skill/format'
+import {
+  formatMetadataValue,
+  formatSkillSize,
+  formatSkillVersionLabel,
+} from '@/components/skill/format'
 import { SOURCE_TYPE_LABELS, SKILL_ENTRY_FILE } from '@/components/skill/constants'
 import {
   buildResourceTree,
@@ -70,10 +75,6 @@ interface SkillVersionDetailPageProps {
   versionId?: number
 }
 
-function versionLabel(version: SkillVersionDetail): string {
-  return version.status === SkillVersionStatus.Edit ? 'edit' : `v${version.revision}`
-}
-
 function renderResourceTitle(node: ResourceTreeNode) {
   if (!node.isLeaf) return node.title
   return (
@@ -85,19 +86,7 @@ function renderResourceTitle(node: ResourceTreeNode) {
 }
 
 function errorAlert(title: string, error: unknown, retry: () => void) {
-  return (
-    <Alert
-      type="error"
-      showIcon
-      title={title}
-      description={apiErrorMessage(error)}
-      action={
-        <Button size="small" onClick={retry}>
-          重试
-        </Button>
-      }
-    />
-  )
+  return <ErrorAlert title={title} error={error} onRetry={retry} />
 }
 
 /** 展示任意已发布版本或唯一 edit 草稿；内容与资源均按版本快照读取 */
@@ -323,7 +312,11 @@ export default function SkillVersionDetailPage({
       column={{ xs: 1, sm: 1, md: 1 }}
       bordered
       items={[
-        { key: 'revision', label: '版本', children: `${versionLabel(detail)}${isCurrent ? ' · 当前' : ''}` },
+        {
+          key: 'revision',
+          label: '版本',
+          children: `${formatSkillVersionLabel(detail)}${isCurrent ? ' · 当前' : ''}`,
+        },
         { key: 'description', label: '描述', children: detail.description || '—' },
         { key: 'whenToUse', label: '使用提示', children: detail.whenToUse || '—' },
         {
@@ -402,7 +395,7 @@ export default function SkillVersionDetailPage({
         items={[
           { title: <Link to="/admin/skills">技能管理</Link> },
           { title: <Link to={`/admin/skills/${skillId}/versions`}>{skill.name}</Link> },
-          { title: `版本 ${versionLabel(detail)}` },
+          { title: `版本 ${formatSkillVersionLabel(detail)}` },
         ]}
       />
       <div className={pageHead}>
@@ -432,7 +425,7 @@ export default function SkillVersionDetailPage({
       </div>
 
       <div className={stats}>
-        <Card size="small"><div className={statLabel}>查看版本</div><div className={statValue}>{versionLabel(detail)}</div></Card>
+        <Card size="small"><div className={statLabel}>查看版本</div><div className={statValue}>{formatSkillVersionLabel(detail)}</div></Card>
         <Card size="small"><div className={statLabel}>版本状态</div><div className={statValue}>{isEdit ? '编辑版本' : isCurrent ? '当前已发布' : '历史已发布'}</div></Card>
         <Card size="small"><div className={statLabel}>基线版本</div><div className={statValue}>{detail.baseRevision ? `v${detail.baseRevision}` : '无'}</div></Card>
         <Card size="small"><div className={statLabel}>资源与大小</div><div className={statValue}>{detail.fileCount} 个 · {formatSkillSize(detail.totalSize)}</div></Card>

@@ -1,6 +1,16 @@
 import { CheckOutlined, DesktopOutlined, MoonOutlined, SunOutlined } from '@ant-design/icons'
 import { Button, Dropdown, type MenuProps } from 'antd'
-import { ThemeMode, useThemeMode, type ThemeMode as ThemeModeType } from '@/context/ThemeContext'
+import {
+  isThemeMode,
+  ThemeMode,
+  useThemeMode,
+  type ThemeMode as ThemeModeType,
+} from '@/context/ThemeContext'
+
+export function themeModeLabel(mode: ThemeModeType): string {
+  if (mode === ThemeMode.System) return '跟随系统'
+  return mode === ThemeMode.Light ? '浅色' : '深色'
+}
 
 export function themeMenuItems(mode: ThemeModeType): NonNullable<MenuProps['items']> {
   return [
@@ -24,7 +34,7 @@ export function themeMenuItems(mode: ThemeModeType): NonNullable<MenuProps['item
 
 export default function ThemeSwitcher() {
   const { mode, resolvedTheme, setMode } = useThemeMode()
-  const label = mode === ThemeMode.System ? '跟随系统' : mode === ThemeMode.Light ? '浅色' : '深色'
+  const label = themeModeLabel(mode)
   const Icon = resolvedTheme === ThemeMode.Dark ? MoonOutlined : SunOutlined
 
   return (
@@ -33,9 +43,7 @@ export default function ThemeSwitcher() {
       menu={{
         items: themeMenuItems(mode),
         onClick: ({ key }) => {
-          if (key === ThemeMode.System || key === ThemeMode.Light || key === ThemeMode.Dark) {
-            setMode(key)
-          }
+          if (isThemeMode(key)) setMode(key)
         },
       }}
     >

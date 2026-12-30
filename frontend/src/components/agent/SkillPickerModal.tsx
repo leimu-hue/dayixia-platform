@@ -1,25 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Empty,
-  Flex,
-  Input,
-  Listy,
-  Modal,
-  Pagination,
-  Skeleton,
-  Space,
-  Tag,
-  Typography,
-} from 'antd'
+import { Checkbox, Flex, Typography } from 'antd'
 import { useState } from 'react'
 import { cacheKey } from '@/api/cache/cacheConstant'
-import { apiErrorMessage } from '@/api/errors'
 import { fetchSkills } from '@/api/skill'
 import type { AgentSkill } from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'
+import PickerModal from '@/components/agent/PickerModal'
 
 const PICKER_PAGE_SIZE = 10
 
@@ -77,86 +63,47 @@ export default function SkillPickerModal({ value, onCancel, onOk }: SkillPickerM
   }
 
   return (
-    <Modal
-      open
+    <PickerModal
       title="选择技能"
       width={640}
-      okText="确定"
-      cancelText="取消"
-      okButtonProps={{ disabled: skillsQuery.isLoading }}
+      searchPlaceholder="搜索技能名称或说明"
+      emptyText="暂无可选技能"
+      errorTitle="技能列表加载失败"
+      keyword={keyword}
+      onKeywordChange={setKeyword}
+      onSearch={(value) => {
+        setSearch(value)
+        setPage(1)
+      }}
+      items={items}
+      getKey={(skill) => skill.id}
+      renderItem={(skill) => (
+        <Checkbox
+          checked={selected.has(skill.id)}
+          onChange={(event) => toggle(skill.id, skill.name, event.target.checked)}
+        >
+          <Flex vertical>
+            <Typography.Text strong>{skill.name}</Typography.Text>
+            {skill.description ? (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {skill.description}
+              </Typography.Text>
+            ) : null}
+          </Flex>
+        </Checkbox>
+      )}
+      selectedCount={selected.size}
+      loading={skillsQuery.isLoading}
+      error={skillsQuery.error}
+      onRetry={() => void skillsQuery.refetch()}
+      onSelectAll={selectCurrentPage}
+      onClear={() => setSelected(new Map())}
+      page={page}
+      pageSize={PICKER_PAGE_SIZE}
+      total={total}
+      onPageChange={setPage}
       onOk={() => onOk(Array.from(selected, ([id, name]) => ({ id, name })))}
       onCancel={onCancel}
-    >
-      <Flex vertical gap={12}>
-        <Input.Search
-          allowClear
-          placeholder="搜索技能名称或说明"
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-          onSearch={(value) => {
-            setSearch(value.trim())
-            setPage(1)
-          }}
-        />
-        <Space wrap>
-          <Button size="small" onClick={selectCurrentPage} disabled={items.length === 0}>
-            全选当前
-          </Button>
-          <Button size="small" onClick={() => setSelected(new Map())} disabled={selected.size === 0}>
-            清空已选
-          </Button>
-          <Tag color="blue">已选 {selected.size} 个</Tag>
-        </Space>
-        {skillsQuery.error ? (
-          <Alert
-            type="error"
-            showIcon
-            title="技能列表加载失败"
-            description={apiErrorMessage(skillsQuery.error)}
-            action={
-              <Button size="small" onClick={() => void skillsQuery.refetch()}>
-                重试
-              </Button>
-            }
-          />
-        ) : null}
-        {skillsQuery.isLoading ? (
-          <Skeleton active title={false} paragraph={{ rows: 4 }} />
-        ) : items.length === 0 ? (
-          skillsQuery.error ? null : (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无可选技能" />
-          )
-        ) : (
-          <Listy
-            items={items}
-            rowKey="id"
-            itemRender={(skill) => (
-              <Checkbox
-                checked={selected.has(skill.id)}
-                onChange={(event) => toggle(skill.id, skill.name, event.target.checked)}
-              >
-                <Flex vertical>
-                  <Typography.Text strong>{skill.name}</Typography.Text>
-                  {skill.description ? (
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {skill.description}
-                    </Typography.Text>
-                  ) : null}
-                </Flex>
-              </Checkbox>
-            )}
-          />
-        )}
-        <Pagination
-          size="small"
-          current={page}
-          pageSize={PICKER_PAGE_SIZE}
-          total={total}
-          showSizeChanger={false}
-          onChange={setPage}
-          style={{ alignSelf: 'flex-end' }}
-        />
-      </Flex>
-    </Modal>
+    />
   )
 }

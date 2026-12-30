@@ -145,26 +145,8 @@ export function PlatformNoticeBlock({ message }: { message: MessageVO }) {
   )
 }
 
-/** 生成中的历史消息：展示已有内容、生成中状态与元信息 */
-export function StreamingMessageBlock({ message }: { message: MessageVO }) {
-  return (
-    <div className={msg}>
-      {message.content ? <div className={streamBubble}>{message.content}</div> : null}
-      <div className={typing} role="status">
-        正在生成
-        <span className={dots} aria-hidden="true">
-          <span className={dot} />
-          <span className={dot} />
-          <span className={dot} />
-        </span>
-      </div>
-      <MessageMeta text={modelMessageMeta(message)} />
-    </div>
-  )
-}
-
-/** 发送等待中的本地状态指示 */
-export function PendingTypingIndicator() {
+/** 正在生成提示：历史流式消息与本地发送等待共用 */
+function TypingIndicator() {
   return (
     <div className={typing} role="status">
       正在生成
@@ -175,4 +157,20 @@ export function PendingTypingIndicator() {
       </span>
     </div>
   )
+}
+
+/** 生成中的历史消息：展示已有内容、生成中状态与元信息 */
+export function StreamingMessageBlock({ message }: { message: MessageVO }) {
+  return (
+    <div className={msg}>
+      {message.content ? <div className={streamBubble}>{message.content}</div> : null}
+      <TypingIndicator />
+      <MessageMeta text={modelMessageMeta(message)} />
+    </div>
+  )
+}
+
+/** 发送等待中的本地状态指示 */
+export function PendingTypingIndicator() {
+  return <TypingIndicator />
 }

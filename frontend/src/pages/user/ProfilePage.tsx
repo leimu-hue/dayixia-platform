@@ -3,6 +3,12 @@ import { App, Card } from 'antd'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { apiErrorMessage, ApiError } from '@/api/errors'
+import {
+  isPasswordConfirmed,
+  PASSWORD_MISMATCH_MESSAGE,
+  PASSWORD_PATTERN,
+  PASSWORD_RULE_MESSAGE,
+} from '@/components/common/form/validation'
 import AvatarUpload from '@/components/user/AvatarUpload'
 import { useAuth } from '@/context/AuthContext'
 import { changePassword, updateProfile } from '@/api/user'
@@ -130,10 +136,7 @@ export default function ProfilePage() {
                 fieldProps={{ autoComplete: 'new-password' }}
             rules={[
               { required: true, message: '请输入新密码' },
-              {
-                pattern: /^(?=.*[A-Za-z])(?=.*\d)[\S]{8,64}$/,
-                message: '密码为 8–64 位，需同时包含字母与数字',
-              },
+              { pattern: PASSWORD_PATTERN, message: PASSWORD_RULE_MESSAGE },
             ]}
           />
           <ProFormText.Password
@@ -145,10 +148,13 @@ export default function ProfilePage() {
               { required: true, message: '请再次输入新密码' },
               {
                 validator: (_, value) => {
-                  if (!value || value === passwordFormRef.current?.getFieldValue('newPassword')) {
+                  const password = passwordFormRef.current?.getFieldValue('newPassword') as
+                    | string
+                    | undefined
+                  if (isPasswordConfirmed(password, value as string | undefined)) {
                     return Promise.resolve()
                   }
-                  return Promise.reject(new Error('两次输入的密码不一致'))
+                  return Promise.reject(new Error(PASSWORD_MISMATCH_MESSAGE))
                 },
               },
             ]}

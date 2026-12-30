@@ -6,7 +6,7 @@ import {
   ProFormTextArea,
   type ProFormInstance,
 } from '@ant-design/pro-components'
-import { App, Button, Drawer, Space, Tabs, Tag, Typography } from 'antd'
+import { App, Button, Drawer, Tabs, Typography } from 'antd'
 import { useRef, useState } from 'react'
 import {
   updateAgentBasic,
@@ -17,9 +17,8 @@ import {
 import { apiErrorMessage } from '@/api/errors'
 import type { AgentDetail, AgentModelRef, AgentSkill } from '@/api/types/agent'
 import AgentCapabilitiesEditor from '@/components/agent/AgentCapabilitiesEditor'
+import AgentModelSelector from '@/components/agent/AgentModelSelector'
 import { AGENT_ICONS } from '@/components/agent/constants'
-import ModelOptionLabel, { type AgentModelOptionData } from '@/components/agent/ModelOptionLabel'
-import ModelPickerModal from '@/components/agent/ModelPickerModal'
 import { joinQuestions, splitQuestions } from '@/components/agent/questions'
 
 interface AgentEditDrawerProps {
@@ -59,7 +58,6 @@ export default function AgentEditDrawer({ agent, onClose, onSaved }: AgentEditDr
       channelName: model.channelName,
     })),
   )
-  const [modelPickerOpen, setModelPickerOpen] = useState(false)
   const [skills, setSkills] = useState<AgentSkill[]>(agent.skills)
   const [toolKeys, setToolKeys] = useState<string[]>(agent.toolKeys)
   const [capabilitySaving, setCapabilitySaving] = useState(false)
@@ -247,67 +245,7 @@ export default function AgentEditDrawer({ agent, onClose, onSaved }: AgentEditDr
                 submitter={submitter}
                 onFinish={saveModels}
               >
-                <Space wrap style={{ marginBottom: 8 }}>
-                  <Typography.Text strong>已绑定模型</Typography.Text>
-                  <Tag color="blue">已选 {models.length} 个</Tag>
-                  <Button size="small" onClick={() => setModelPickerOpen(true)}>
-                    选择模型
-                  </Button>
-                  {models.length > 0 ? (
-                    <Button size="small" type="text" onClick={() => replaceModels([])}>
-                      清空
-                    </Button>
-                  ) : null}
-                </Space>
-                <div style={{ marginBottom: 16 }}>
-                  {models.length === 0 ? (
-                    <Typography.Text type="secondary">未绑定模型；至少选择一个模型。</Typography.Text>
-                  ) : (
-                    models.map((model) => (
-                      <Tag
-                        key={model.modelId}
-                        color="geekblue"
-                        closable
-                        onClose={() =>
-                          replaceModels(models.filter((item) => item.modelId !== model.modelId))
-                        }
-                        style={{ marginBottom: 4 }}
-                      >
-                        {model.modelName} · {model.channelName}
-                      </Tag>
-                    ))
-                  )}
-                </div>
-                <ProFormSelect
-                  name="defaultModelId"
-                  label="默认模型"
-                  options={models.map((model) => ({
-                    value: model.modelId,
-                    label: `${model.modelName} · ${model.channelName}`,
-                    modelName: model.modelName,
-                    channelName: model.channelName,
-                  }))}
-                  allowClear={false}
-                  disabled={models.length === 0}
-                  rules={[{ required: true, message: '请选择默认模型' }]}
-                  extra="默认模型必须属于已绑定模型集合。"
-                  fieldProps={{
-                    optionFilterProp: 'label',
-                    optionRender: (option) => (
-                      <ModelOptionLabel data={option.data as AgentModelOptionData} />
-                    ),
-                  }}
-                />
-                {modelPickerOpen ? (
-                  <ModelPickerModal
-                    value={models}
-                    onCancel={() => setModelPickerOpen(false)}
-                    onOk={(next) => {
-                      replaceModels(next)
-                      setModelPickerOpen(false)
-                    }}
-                  />
-                ) : null}
+                <AgentModelSelector models={models} onChange={replaceModels} />
               </ProForm>
             ),
           },

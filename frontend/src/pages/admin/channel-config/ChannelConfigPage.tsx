@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Typography } from 'antd'
+import { App, Button, Typography } from 'antd'
 import { Suspense, lazy, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import {
@@ -12,6 +12,8 @@ import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/errors'
 import type { ChannelAccount, ChannelAccountPageQuery } from '@/api/types/channel'
 import { EnabledStatus } from '@/api/types/common'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
+import { parseEnumParam, parsePositiveIntOr } from '@/components/common/shared/queryParams'
 import ChannelAccountTable, {
   type ChannelAccountSearchParams,
 } from '@/components/channel/ChannelAccountTable'
@@ -50,27 +52,14 @@ function toPageQuery(query: ChannelQueryState): ChannelAccountPageQuery {
   return params
 }
 
-/** 解析 URL 上的状态取值，非法值按「全部」处理 */
-function parseStatus(raw: string | null): EnabledStatus | undefined {
-  if (raw === String(EnabledStatus.Enabled)) return EnabledStatus.Enabled
-  if (raw === String(EnabledStatus.Disabled)) return EnabledStatus.Disabled
-  return undefined
-}
-
-/** 解析 URL 上的正整数，非法值回落到默认值 */
-function parsePositive(raw: string | null, fallback: number): number {
-  const value = Number(raw)
-  return Number.isInteger(value) && value > 0 ? value : fallback
-}
-
 /** 从 URL 还原筛选与分页，刷新、分享、回退都能落到同一屏 */
 function readQuery(params: URLSearchParams): ChannelQueryState {
   return {
-    page: parsePositive(params.get('page'), 1),
-    size: parsePositive(params.get('size'), DEFAULT_PAGE_SIZE),
+    page: parsePositiveIntOr(params.get('page'), 1),
+    size: parsePositiveIntOr(params.get('size'), DEFAULT_PAGE_SIZE),
     keyword: params.get('keyword') ?? '',
     channelType: params.get('channelType') || undefined,
-    status: parseStatus(params.get('status')),
+    status: parseEnumParam(params.get('status'), Object.values(EnabledStatus)),
   }
 }
 
@@ -204,32 +193,20 @@ export default function ChannelConfigPage() {
       </div>
 
       {typesQuery.error ? (
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           className="mb-4"
           title="渠道类型加载失败"
-          description={apiErrorMessage(typesQuery.error)}
-          action={
-            <Button size="small" onClick={() => void typesQuery.refetch()}>
-              重试
-            </Button>
-          }
+          error={typesQuery.error}
+          onRetry={() => void typesQuery.refetch()}
         />
       ) : null}
 
       {accountsQuery.error ? (
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           className="mb-4"
           title="渠道账号列表加载失败"
-          description={apiErrorMessage(accountsQuery.error)}
-          action={
-            <Button size="small" onClick={() => void accountsQuery.refetch()}>
-              重试
-            </Button>
-          }
+          error={accountsQuery.error}
+          onRetry={() => void accountsQuery.refetch()}
         />
       ) : null}
 

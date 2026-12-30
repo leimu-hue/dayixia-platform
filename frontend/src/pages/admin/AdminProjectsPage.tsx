@@ -4,9 +4,10 @@ import { Alert, Avatar, Button, Tag } from 'antd'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { cacheKey } from '@/api/cache/cacheConstant'
-import { apiErrorMessage } from '@/api/errors'
 import { fetchAdminProjects } from '@/api/project'
 import type { AdminProjectPageQuery, AdminProjectVO } from '@/api/types/project'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
+import { parsePositiveInt, parsePositiveIntOr } from '@/components/common/shared/queryParams'
 import ProjectStatusTag from '@/components/project/ProjectStatusTag'
 
 /** 搜索表单字段（映射到接口查询参数） */
@@ -37,19 +38,6 @@ const AdminProjectDrawer = lazy(() => import('@/components/project/AdminProjectD
 const PAGE_CLASS =
   'box-border min-h-[calc(100dvh-56px)] px-3.5 pt-4 pb-6 md:min-h-dvh md:p-6'
 
-/** 解析 URL 上的正整数，非法值回落到默认值 */
-function parsePositive(raw: string | null, fallback: number): number {
-  const value = Number(raw)
-  return Number.isInteger(value) && value > 0 ? value : fallback
-}
-
-/** 解析 URL 上可缺省的属主用户 ID：非正整数按未筛选处理 */
-function parseOptionalPositive(raw: string | null): number | undefined {
-  if (!raw) return undefined
-  const value = Number(raw)
-  return Number.isInteger(value) && value > 0 ? value : undefined
-}
-
 /** 筛选表单里的属主用户 ID 只接受正整数 */
 function normalizeOwnerUserId(raw: number | null | undefined): number | undefined {
   if (typeof raw !== 'number') return undefined
@@ -59,10 +47,10 @@ function normalizeOwnerUserId(raw: number | null | undefined): number | undefine
 /** 从 URL 还原筛选与分页，刷新、分享、回退都能落到同一屏 */
 function readQuery(params: URLSearchParams): QueryState {
   return {
-    page: parsePositive(params.get('page'), 1),
-    size: parsePositive(params.get('size'), DEFAULT_PAGE_SIZE),
+    page: parsePositiveIntOr(params.get('page'), 1),
+    size: parsePositiveIntOr(params.get('size'), DEFAULT_PAGE_SIZE),
     keyword: params.get('keyword') ?? '',
-    ownerUserId: parseOptionalPositive(params.get('ownerUserId')),
+    ownerUserId: parsePositiveInt(params.get('ownerUserId')) ?? undefined,
   }
 }
 
@@ -216,17 +204,11 @@ export default function AdminProjectsPage() {
       />
 
       {error ? (
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           className="mb-4"
           title="项目列表加载失败"
-          description={apiErrorMessage(error)}
-          action={
-            <Button size="small" onClick={() => void refetch()}>
-              重试
-            </Button>
-          }
+          error={error}
+          onRetry={() => void refetch()}
         />
       ) : null}
 

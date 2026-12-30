@@ -4,11 +4,11 @@ import { Avatar, Button, Dropdown, Spin, Tooltip, theme, type MenuProps } from '
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { Suspense, useEffect, useState } from 'react'
 import { UserRole } from '@/api/types/user'
-import { themeMenuItems } from '@/components/common/theme/ThemeSwitcher'
+import { themeMenuItems, themeModeLabel } from '@/components/common/theme/ThemeSwitcher'
 import PageLoading from '@/components/common/feedback/PageLoading'
 import MessageBell from '@/components/common/message/MessageBell'
 import { useAuth } from '@/context/AuthContext'
-import { ThemeMode, useThemeMode } from '@/context/ThemeContext'
+import { isThemeMode, useThemeMode } from '@/context/ThemeContext'
 import {
   menuItemsForArea,
   NavArea,
@@ -99,14 +99,14 @@ export default function App() {
       { key: 'profile', label: '个人中心' },
       {
         key: 'appearance',
-        label: `外观（${mode === ThemeMode.System ? '跟随系统' : mode === ThemeMode.Light ? '浅色' : '深色'}）`,
+        label: `外观（${themeModeLabel(mode)}）`,
         children: themeMenuItems(mode),
       },
       { type: 'divider' },
       { key: 'logout', label: '退出登录' },
     ],
     onClick: ({ key }) => {
-      if (key === ThemeMode.System || key === ThemeMode.Light || key === ThemeMode.Dark) {
+      if (isThemeMode(key)) {
         setMode(key)
         return
       }
