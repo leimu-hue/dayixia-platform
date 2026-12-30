@@ -70,7 +70,7 @@ public class GrepTool {
                 throw new BusinessException(ErrorCode.AGENT_TOOL_PATTERN_INVALID);
             }
             var filePattern = glob == null || glob.isBlank() ? null : GlobMatcher.compile(glob);
-            Path base = sandbox.resolve(path == null || path.isBlank() ? "" : path);
+            Path base = sandbox.resolve(path);
             if (!Files.isDirectory(base)) {
                 return "No matches found.";
             }

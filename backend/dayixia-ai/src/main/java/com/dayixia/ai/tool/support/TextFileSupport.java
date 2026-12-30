@@ -48,8 +48,6 @@ public final class TextFileSupport {
                 throw new BusinessException(ErrorCode.AGENT_TOOL_BINARY_UNSUPPORTED);
             }
             return decodeUtf8(bytes);
-        } catch (BusinessException e) {
-            throw e;
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.AGENT_WORKSPACE_ERROR, e);
         }

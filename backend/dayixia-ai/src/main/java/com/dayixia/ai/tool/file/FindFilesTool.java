@@ -45,7 +45,7 @@ public class FindFilesTool {
         return ToolRunner.run("find_files", () -> {
             Sandbox sandbox = ToolContexts.sandbox(context);
             Pattern pattern = GlobMatcher.compile(glob);
-            Path base = sandbox.resolve(path == null || path.isBlank() ? "" : path);
+            Path base = sandbox.resolve(path);
             if (!Files.isDirectory(base)) {
                 return "No files matched.";
             }

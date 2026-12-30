@@ -65,11 +65,10 @@ public class ReadFileTool {
             if (start > total) {
                 return "";
             }
-            int from = start;
             int to = Math.min(start + size - 1, total);
             StringBuilder result = new StringBuilder();
-            result.append("[lines ").append(from).append('-').append(to).append(" of ").append(total).append("]");
-            for (int i = from - 1; i < to; i++) {
+            result.append("[lines ").append(start).append('-').append(to).append(" of ").append(total).append("]");
+            for (int i = start - 1; i < to; i++) {
                 result.append('\n').append(lines.get(i));
             }
             if (to < total) {

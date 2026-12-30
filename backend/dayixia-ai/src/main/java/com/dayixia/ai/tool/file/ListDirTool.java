@@ -7,12 +7,12 @@ import com.dayixia.ai.tool.sandbox.Sandbox;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -51,7 +51,7 @@ public class ListDirTool {
                 throw new BusinessException(ErrorCode.PARAM_INVALID, "depth");
             }
             int maxDepth = Math.min(requested, properties.maxListDepth());
-            Path base = sandbox.resolve(path == null || path.isBlank() ? "" : path);
+            Path base = sandbox.resolve(path);
             if (!Files.exists(base)) {
                 return "Directory not found.";
             }
@@ -63,7 +63,7 @@ public class ListDirTool {
             boolean[] truncated = {false};
             Files.walkFileTree(base, Set.of(), maxDepth, new SimpleFileVisitor<>() {
                 @Override
-                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                public @NonNull FileVisitResult preVisitDirectory(@NonNull Path dir, @NonNull BasicFileAttributes attrs) {
                     if (!dir.equals(base)) {
                         if (directories.size() + files.size() >= properties.maxResults()) {
                             truncated[0] = true;
@@ -75,7 +75,7 @@ public class ListDirTool {
                 }
 
                 @Override
-                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                public @NonNull FileVisitResult visitFile(@NonNull Path file, @NonNull BasicFileAttributes attrs) {
                     // 到达最大深度时，目录由 visitFile 回调而不是 preVisitDirectory
                     if (attrs.isDirectory()) {
                         if (directories.size() + files.size() >= properties.maxResults()) {
