@@ -72,6 +72,14 @@ class SessionServiceImplTest {
     private TransactionHelper transactionHelper;
     @Mock
     private ObjectProvider<SessionSkillService> sessionSkillServiceProvider;
+    @Mock
+    private com.dayixia.ai.workspace.support.WorkspaceMessageWriter messageWriter;
+    @Mock
+    private com.dayixia.ai.runtime.config.ChatProperties chatProperties;
+    @Mock
+    private com.dayixia.common.i18n.MessageHelper messageHelper;
+    @Mock
+    private AiMessageSessionRepository sessionRepository;
 
     private SessionServiceImpl service;
 
@@ -79,7 +87,8 @@ class SessionServiceImplTest {
     void setUp() {
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), "test"), AiSession.class);
         service = new SessionServiceImpl(projectMapper, workspaceMapper, sessionMapper, messageMapper,
-                channelAccountCatalog, properties, converter, transactionHelper, sessionSkillServiceProvider);
+                channelAccountCatalog, properties, converter, transactionHelper, sessionSkillServiceProvider,
+                messageWriter, chatProperties, messageHelper, sessionRepository);
     }
 
     @Test

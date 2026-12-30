@@ -409,6 +409,14 @@ public enum ErrorCode {
      */
     USER_STATUS_TRANSITION_INVALID(42247, HttpStatus.UNPROCESSABLE_CONTENT),
     /**
+     * 工具执行超时。
+     */
+    AGENT_TOOL_TIMEOUT(42248, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
+     * 上下文百分比压缩要求默认模型已配置有效最大上下文。
+     */
+    AGENT_COMPACTION_CONTEXT_REQUIRED(42249, HttpStatus.UNPROCESSABLE_CONTENT),
+    /**
      * 登录尝试过于频繁。
      */
     LOGIN_TOO_MANY_ATTEMPTS(42901, HttpStatus.TOO_MANY_REQUESTS),

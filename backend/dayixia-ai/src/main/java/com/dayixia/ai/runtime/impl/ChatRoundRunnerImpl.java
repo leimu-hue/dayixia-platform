@@ -4,30 +4,34 @@ import com.dayixia.ai.modelconfig.api.ModelCatalog;
 import com.dayixia.ai.modelconfig.api.model.ModelCallConfig;
 import com.dayixia.ai.runtime.api.ChatRoundRunner;
 import com.dayixia.ai.runtime.api.exception.ChatRoundExecutionException;
-import com.dayixia.ai.runtime.api.model.*;
+import com.dayixia.ai.runtime.api.model.ChatRoundRequest;
+import com.dayixia.ai.runtime.api.model.ChatRoundResult;
 import com.dayixia.ai.runtime.config.ChatProperties;
 import com.dayixia.ai.runtime.service.ChatClientFactory;
-import com.dayixia.ai.runtime.service.HistoryConverter;
-import com.dayixia.ai.runtime.service.ToolLoopExecutor;
+import com.dayixia.ai.runtime.service.CompactionAdvisorBuilder;
+import com.dayixia.ai.runtime.service.RuntimeStepCollector;
+import com.dayixia.ai.runtime.service.SessionRuntimeContext;
+import com.dayixia.ai.runtime.service.SystemPromptBuilder;
+import com.dayixia.ai.tool.ToolRegistry;
 import com.dayixia.ai.tool.sandbox.Sandbox;
 import com.dayixia.ai.tool.sandbox.SandboxResolver;
-import com.dayixia.ai.workspace.api.SessionSkillCatalog;
+import com.dayixia.ai.tool.support.ToolContexts;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.messages.SystemMessage;
-import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
+import org.springframework.ai.session.advisor.SessionMemoryAdvisor;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
- * 一轮对话运行时实现：解析模型与沙箱、组装系统提示与历史、驱动手动工具循环。
+ * 一轮对话运行时协调器：装配系统提示词、顾问链与工具，建立会话运行时上下文并执行模型调用。
  */
 @Slf4j
 @Service
@@ -36,10 +40,10 @@ public class ChatRoundRunnerImpl implements ChatRoundRunner {
 
     private final ModelCatalog modelCatalog;
     private final ChatClientFactory chatClientFactory;
-    private final SessionSkillCatalog sessionSkillCatalog;
+    private final SystemPromptBuilder systemPromptBuilder;
+    private final CompactionAdvisorBuilder compactionAdvisorBuilder;
     private final SandboxResolver sandboxResolver;
-    private final ToolLoopExecutor toolLoopExecutor;
-    private final HistoryConverter historyConverter;
+    private final ToolRegistry toolRegistry;
     private final ChatProperties chatProperties;
 
     @Override
@@ -47,50 +51,54 @@ public class ChatRoundRunnerImpl implements ChatRoundRunner {
         if (request == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "request");
         }
-        Duration timeout = chatProperties.timeout();
-        long deadlineNanos = System.nanoTime() + timeout.toNanos();
+        long deadlineNanos = System.nanoTime() + chatProperties.timeout().toNanos();
         ModelCallConfig callConfig = modelCatalog.findCallConfig(request.modelId());
         if (callConfig == null) {
             throw new BusinessException(ErrorCode.SYSTEM_BUSY);
         }
-        Duration remaining = Duration.ofNanos(Math.max(0L, deadlineNanos - System.nanoTime()));
-        ChatClient chatClient = chatClientFactory.create(callConfig, remaining);
-        Sandbox sandbox = sandboxResolver.resolve(request.ownerUserId(), request.projectId());
-        String systemPrompt = buildSystemPrompt(request);
-        List<Message> messages = new ArrayList<>();
-        if (!systemPrompt.isBlank()) {
-            messages.add(new SystemMessage(systemPrompt));
-        }
-        messages.addAll(historyConverter.convert(request.history()));
-        messages.add(new UserMessage(request.content()));
-        try {
-            return toolLoopExecutor.execute(request, chatClient, sandbox, messages, deadlineNanos);
+        RuntimeStepCollector collector = new RuntimeStepCollector();
+        SessionRuntimeContext.Context context = new SessionRuntimeContext.Context(
+                request.sessionId(),
+                request.ownerUserId(),
+                request.agentId(),
+                request.agentName(),
+                request.modelId(),
+                request.modelName(),
+                request.skillNames(),
+                deadlineNanos,
+                collector,
+                request.compactionConfig());
+        try (SessionRuntimeContext.Scope ignored = SessionRuntimeContext.open(context)) {
+            Sandbox sandbox = sandboxResolver.resolve(request.ownerUserId(), request.projectId());
+            String systemPrompt = systemPromptBuilder.build(request);
+            List<Advisor> advisors = compactionAdvisorBuilder.build(request.sessionId(),
+                    request.compactionConfig(), callConfig, collector, deadlineNanos);
+            Duration remaining = Duration.ofNanos(Math.max(0L, deadlineNanos - System.nanoTime()));
+            ChatClient chatClient = chatClientFactory.create(callConfig, remaining, advisors);
+            Map<String, ToolCallback> callbacks = toolRegistry.toolCallbacks(request.toolKeys());
+            ChatClient.ChatClientRequestSpec spec = chatClient.prompt().system(systemPrompt);
+            if (!callbacks.isEmpty()) {
+                spec.tools(callbacks.values().toArray(ToolCallback[]::new));
+            }
+            spec.toolContext(ToolContexts.of(sandbox, request.skillNames(), request.sessionId(), null).getContext());
+            if (request.sessionId() != null) {
+                spec.advisors(advisorsSpec -> advisorsSpec.param(
+                        SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, String.valueOf(request.sessionId())));
+            }
+            spec.call().chatResponse();
+            return new ChatRoundResult(collector.steps(), collector.usages());
         } catch (ChatRoundExecutionException e) {
             throw e;
         } catch (BusinessException e) {
-            throw new ChatRoundExecutionException(e, List.of());
+            ErrorCode code = e.getErrorCode();
+            BusinessException error = code == ErrorCode.AI_CHAT_TOOL_LIMIT
+                    || code == ErrorCode.AGENT_COMPACTION_CONTEXT_REQUIRED
+                    ? e : new BusinessException(ErrorCode.AI_CHAT_FAILED, e);
+            throw new ChatRoundExecutionException(error, collector.usages());
         } catch (RuntimeException e) {
             log.warn("Chat runtime failed sessionId={} agentId={}", request.sessionId(), request.agentId(), e);
-            throw new ChatRoundExecutionException(new BusinessException(ErrorCode.AI_CHAT_FAILED, e), List.of());
+            throw new ChatRoundExecutionException(new BusinessException(ErrorCode.AI_CHAT_FAILED, e),
+                    collector.usages());
         }
-    }
-
-    private String buildSystemPrompt(ChatRoundRequest request) {
-        String rawPrompt = request.systemPrompt();
-        String base = rawPrompt == null ? "" : rawPrompt;
-        String catalog = "";
-        if (request.sessionId() != null && !request.skillNames().isEmpty()) {
-            catalog = sessionSkillCatalog.renderCatalog(request.sessionId(), request.skillNames());
-            if (catalog == null) {
-                catalog = "";
-            }
-        }
-        if (catalog.isBlank()) {
-            return base;
-        }
-        if (base.isBlank()) {
-            return catalog;
-        }
-        return base + "\n\n" + catalog;
     }
 }

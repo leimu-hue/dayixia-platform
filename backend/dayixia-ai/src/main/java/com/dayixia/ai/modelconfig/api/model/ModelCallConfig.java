@@ -17,6 +17,7 @@ import java.util.Map;
  * @param maxTokens      最大输出 token，0 表示模型默认
  * @param extParams      模型扩展参数
  * @param defaultTimeout 默认请求超时
+ * @param contextWindowTokens 模型最大上下文 token 数
  */
 public record ModelCallConfig(
         ModelProtocol protocol,
@@ -26,5 +27,6 @@ public record ModelCallConfig(
         BigDecimal temperature,
         Integer maxTokens,
         Map<String, Object> extParams,
-        Duration defaultTimeout) {
+        Duration defaultTimeout,
+        Integer contextWindowTokens) {
 }

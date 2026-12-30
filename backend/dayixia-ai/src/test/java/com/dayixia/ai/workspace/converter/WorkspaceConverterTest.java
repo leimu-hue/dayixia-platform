@@ -1,6 +1,5 @@
 package com.dayixia.ai.workspace.converter;
 
-import com.dayixia.ai.runtime.api.enums.ChatHistoryItemType;
 import com.dayixia.ai.workspace.api.enums.MessageStatus;
 import com.dayixia.ai.workspace.api.enums.MessageType;
 import com.dayixia.ai.workspace.api.enums.ProjectInitSource;
@@ -69,21 +68,6 @@ class WorkspaceConverterTest {
         assertThat(vo.errorCode()).isZero();
         assertThat(vo.skillId()).isZero();
         assertThat(vo.createTime()).isEqualTo("2026-12-19 11:00:00");
-    }
-
-    @Test
-    void toHistoryMessage_keepsPlainTextArgumentsAndSkillDefaults() {
-        AiMessage row = new AiMessage();
-        row.setId(5L);
-
-        var history = converter.toHistoryMessage(row, ChatHistoryItemType.USER, "hello", List.of(), "", "", false, "", Map.of());
-
-        assertThat(history.kind()).isEqualTo(ChatHistoryItemType.USER);
-        assertThat(history.content()).isEqualTo("hello");
-        assertThat(history.skillId()).isZero();
-        assertThat(history.skillName()).isEmpty();
-        assertThat(history.skillVersionId()).isZero();
-        assertThat(history.skillRevision()).isZero();
     }
 
     @Test

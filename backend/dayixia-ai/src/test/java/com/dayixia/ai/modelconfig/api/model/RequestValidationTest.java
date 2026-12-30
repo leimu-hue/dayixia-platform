@@ -81,9 +81,18 @@ class RequestValidationTest {
     }
 
     @Test
+    void modelContextWindowTokensBoundary() {
+        assertThat(violations(modelWithContextWindowTokens(1))).isEmpty();
+        assertThat(violations(modelWithContextWindowTokens(262144))).isEmpty();
+        assertThat(violations(modelWithContextWindowTokens(10000000))).isEmpty();
+        assertThat(violations(modelWithContextWindowTokens(0))).isNotEmpty();
+        assertThat(violations(modelWithContextWindowTokens(10000001))).isNotEmpty();
+    }
+
+    @Test
     void modelModalitiesMustNotBeEmpty() {
         ModelCreateRequest request = new ModelCreateRequest(1L, "model", "展示名",
-                List.of(), List.of(), null, null, null, null);
+                List.of(), List.of(), null, null, null, null, null);
 
         assertThat(violations(request)).hasSizeGreaterThanOrEqualTo(2);
     }
@@ -118,16 +127,21 @@ class RequestValidationTest {
 
     private ModelCreateRequest model(String modelKey) {
         return new ModelCreateRequest(1L, modelKey, "展示名",
-                List.of(Modality.TEXT), List.of(Modality.TEXT), null, null, Map.of(), 0);
+                List.of(Modality.TEXT), List.of(Modality.TEXT), null, null, null, Map.of(), 0);
     }
 
     private ModelCreateRequest modelWithTemperature(String temperature) {
         return new ModelCreateRequest(1L, "model", "展示名",
-                List.of(Modality.TEXT), List.of(Modality.TEXT), new BigDecimal(temperature), null, Map.of(), 0);
+                List.of(Modality.TEXT), List.of(Modality.TEXT), new BigDecimal(temperature), null, null, Map.of(), 0);
     }
 
     private ModelCreateRequest modelWithMaxTokens(int maxTokens) {
         return new ModelCreateRequest(1L, "model", "展示名",
-                List.of(Modality.TEXT), List.of(Modality.TEXT), null, maxTokens, Map.of(), 0);
+                List.of(Modality.TEXT), List.of(Modality.TEXT), null, maxTokens, null, Map.of(), 0);
+    }
+
+    private ModelCreateRequest modelWithContextWindowTokens(int contextWindowTokens) {
+        return new ModelCreateRequest(1L, "model", "展示名",
+                List.of(Modality.TEXT), List.of(Modality.TEXT), null, null, contextWindowTokens, Map.of(), 0);
     }
 }

@@ -61,23 +61,23 @@ public class GrepTool {
             @ToolParam(required = false, description = "Directory relative to the session workspace root") String path,
             @ToolParam(required = false, description = "Treat pattern as a regular expression") Boolean regex,
             ToolContext context) {
-        return ToolRunner.run("grep", () -> {
-            Sandbox sandbox = ToolContexts.sandbox(context);
-            boolean useRegex = Boolean.TRUE.equals(regex);
-            String literal = pattern == null ? "" : pattern;
-            Pattern compiled = useRegex ? RegexSupport.compile(pattern, properties.regexMaxLength()) : null;
-            if (!useRegex && (literal.isBlank() || literal.length() > MAX_LITERAL_LENGTH)) {
-                throw new BusinessException(ErrorCode.AGENT_TOOL_PATTERN_INVALID);
-            }
-            var filePattern = glob == null || glob.isBlank() ? null : GlobMatcher.compile(glob);
-            Path base = sandbox.resolve(path);
-            if (!Files.isDirectory(base)) {
-                return "No matches found.";
-            }
-            long deadline = System.nanoTime() + properties.regexTimeout().toNanos();
-            List<String> matches = new ArrayList<>();
-            boolean[] truncated = {false};
-            boolean[] timedOut = {false};
+        Sandbox sandbox = ToolContexts.sandbox(context);
+        boolean useRegex = Boolean.TRUE.equals(regex);
+        String literal = pattern == null ? "" : pattern;
+        Pattern compiled = useRegex ? RegexSupport.compile(pattern, properties.regexMaxLength()) : null;
+        if (!useRegex && (literal.isBlank() || literal.length() > MAX_LITERAL_LENGTH)) {
+            throw new BusinessException(ErrorCode.AGENT_TOOL_PATTERN_INVALID);
+        }
+        var filePattern = glob == null || glob.isBlank() ? null : GlobMatcher.compile(glob);
+        Path base = sandbox.resolve(path);
+        if (!Files.isDirectory(base)) {
+            return "No matches found.";
+        }
+        long deadline = System.nanoTime() + properties.regexTimeout().toNanos();
+        List<String> matches = new ArrayList<>();
+        boolean[] truncated = {false};
+        boolean[] timedOut = {false};
+        try {
             FileTraversal.walk(base, MAX_WALK_DEPTH, properties.maxSearchFiles(), file -> {
                 String relative = sandbox.relativize(file);
                 if (filePattern != null && !filePattern.matcher(relative).matches()) {
@@ -118,14 +118,16 @@ public class GrepTool {
                 }
                 return true;
             });
-            if (timedOut[0]) {
-                throw new BusinessException(ErrorCode.AGENT_TOOL_REGEX_TIMEOUT);
-            }
-            if (matches.isEmpty()) {
-                return "No matches found.";
-            }
-            String joined = String.join("\n", matches);
-            return truncated[0] ? joined + "\n[truncated]" : joined;
-        });
+        } catch (IOException e) {
+            throw new BusinessException(ErrorCode.AGENT_WORKSPACE_ERROR, e);
+        }
+        if (timedOut[0]) {
+            throw new BusinessException(ErrorCode.AGENT_TOOL_REGEX_TIMEOUT);
+        }
+        if (matches.isEmpty()) {
+            return "No matches found.";
+        }
+        String joined = String.join("\n", matches);
+        return truncated[0] ? joined + "\n[truncated]" : joined;
     }
 }

@@ -2,6 +2,7 @@ import { request } from '@/api/client'
 import type {
   AgentBasicPayload,
   AgentCapabilitiesPayload,
+  AgentCompactionPayload,
   AgentCreatePayload,
   AgentDetail,
   AgentModelsPayload,
@@ -58,6 +59,17 @@ export function updateAgentPrompt(id: number, payload: AgentPromptPayload): Prom
 /** 保存模型集合与默认模型（2.6）：整体替换 */
 export function updateAgentModels(id: number, payload: AgentModelsPayload): Promise<AgentDetail> {
   return request<AgentDetail>(`/admin/ai/agents/${id}/models`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 保存智能体上下文压缩配置：整体保存触发方式、压缩方式、窗口条数与提示词 */
+export function updateAgentCompaction(
+  id: number,
+  payload: AgentCompactionPayload,
+): Promise<AgentDetail> {
+  return request<AgentDetail>(`/admin/ai/agents/${id}/compaction`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   })

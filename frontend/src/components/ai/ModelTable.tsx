@@ -20,7 +20,11 @@ import {
   ENABLED_STATUS_COLORS,
   ENABLED_STATUS_LABELS,
 } from '@/components/common/shared/constants'
-import { formatMaxTokens, hasTextOutput } from '@/components/ai/modelRules'
+import {
+  formatContextWindowTokens,
+  formatMaxTokens,
+  hasTextOutput,
+} from '@/components/ai/modelRules'
 
 /** 行内「更多」菜单的动作 */
 export type ModelRowAction = 'default' | 'toggle' | 'delete'
@@ -131,6 +135,11 @@ export default function ModelTable({
         hasTextOutput(record.outputModalities)
           ? `${record.temperature.toFixed(2)} / ${formatMaxTokens(record.maxTokens)}`
           : '—',
+    },
+    {
+      title: '最大上下文',
+      key: 'contextWindowTokens',
+      render: (_, record) => formatContextWindowTokens(record.contextWindowTokens),
     },
     {
       title: '操作',

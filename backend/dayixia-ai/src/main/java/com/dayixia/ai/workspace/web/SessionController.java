@@ -1,7 +1,6 @@
 package com.dayixia.ai.workspace.web;
 
 import com.dayixia.ai.runtime.config.ChatProperties;
-import com.dayixia.ai.workspace.api.MessageService;
 import com.dayixia.ai.workspace.api.SessionService;
 import com.dayixia.ai.workspace.api.model.*;
 import com.dayixia.common.Constants;
@@ -23,7 +22,6 @@ public class SessionController {
     private static final int DEFAULT_MESSAGE_PAGE_SIZE = 50;
 
     private final SessionService sessionService;
-    private final MessageService messageService;
     private final ChatProperties chatProperties;
 
     /**
@@ -78,7 +76,7 @@ public class SessionController {
         sessionService.requireOwnedSession(userId, projectId, sessionId);
         int pageSize = size == null ? DEFAULT_MESSAGE_PAGE_SIZE
                 : Math.clamp(size, 1, Constants.MAX_PAGE_SIZE);
-        return Result.ok(messageService.listBySession(sessionId, beforeId, pageSize,
+        return Result.ok(sessionService.listBySession(sessionId, beforeId, pageSize,
                 chatProperties.toolResultMaxBytes()));
     }
 }

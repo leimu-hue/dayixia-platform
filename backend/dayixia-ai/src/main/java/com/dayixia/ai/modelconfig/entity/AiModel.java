@@ -62,6 +62,11 @@ public class AiModel {
     private Integer maxTokens;
 
     /**
+     * 模型支持的最大上下文 token 数，默认 262144。
+     */
+    private Integer contextWindowTokens;
+
+    /**
      * 调用级扩展参数（JSON 文本），MySQL JSON 列经 JDBC 读取为字符串。
      */
     private String extParams;

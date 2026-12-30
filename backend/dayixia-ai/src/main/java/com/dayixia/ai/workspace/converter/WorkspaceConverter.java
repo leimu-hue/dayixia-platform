@@ -1,6 +1,5 @@
 package com.dayixia.ai.workspace.converter;
 
-import com.dayixia.ai.runtime.api.enums.ChatHistoryItemType;
 import com.dayixia.ai.skill.api.model.SkillVersionFileVO;
 import com.dayixia.ai.skill.entity.AiSkill;
 import com.dayixia.ai.skill.entity.AiSkillFile;
@@ -17,8 +16,6 @@ import com.dayixia.ai.workspace.api.enums.SessionStatus;
 import com.dayixia.ai.workspace.api.enums.TokenUsageSource;
 import com.dayixia.ai.workspace.api.model.AdminProjectDetail;
 import com.dayixia.ai.workspace.api.model.AdminProjectRow;
-import com.dayixia.ai.workspace.api.model.HistoryMessage;
-import com.dayixia.ai.workspace.api.model.MessageToolCallVO;
 import com.dayixia.ai.workspace.api.model.MessageVO;
 import com.dayixia.ai.workspace.api.model.ProjectDetail;
 import com.dayixia.ai.workspace.api.model.ProjectSummary;
@@ -95,37 +92,6 @@ public interface WorkspaceConverter extends MappingSupport {
     @Mapping(target = "truncated", expression = "java(isMessageTruncated(message, toolResultMaxBytes))")
     @Mapping(target = "createTime", source = "message.createTime", qualifiedByName = "formatTime")
     MessageVO toMessageVO(AiMessage message, int toolResultMaxBytes);
-
-    /**
-     * 消息实体转模型上下文历史项。
-     *
-     * @param row        消息实体
-     * @param kind       历史项类型
-     * @param content    历史项内容
-     * @param toolCalls  工具调用列表
-     * @param toolCallId 工具调用 ID
-     * @param toolName   工具名
-     * @param fullContent 是否完整内容（不做截断）
-     * @param noticeType 系统通知类型
-     * @param noticeData 系统通知结构化数据
-     * @return 内部历史投影
-     */
-    @Mapping(target = "id", source = "row.id")
-    @Mapping(target = "kind", source = "kind")
-    @Mapping(target = "content", source = "content")
-    @Mapping(target = "toolCalls", source = "toolCalls")
-    @Mapping(target = "toolCallId", source = "toolCallId")
-    @Mapping(target = "toolName", source = "toolName")
-    @Mapping(target = "fullContent", source = "fullContent")
-    @Mapping(target = "noticeType", source = "noticeType")
-    @Mapping(target = "noticeData", source = "noticeData")
-    @Mapping(target = "skillId", source = "row.skillId", qualifiedByName = "zeroIfNullLong")
-    @Mapping(target = "skillName", source = "row.skillName", qualifiedByName = "nullToEmpty")
-    @Mapping(target = "skillVersionId", source = "row.skillVersionId", qualifiedByName = "zeroIfNullLong")
-    @Mapping(target = "skillRevision", source = "row.skillRevision", qualifiedByName = "zeroIfNullInteger")
-    HistoryMessage toHistoryMessage(AiMessage row, ChatHistoryItemType kind, String content,
-                                    List<MessageToolCallVO> toolCalls, String toolCallId, String toolName,
-                                    boolean fullContent, String noticeType, Map<String, Object> noticeData);
 
     /**
      * 项目实体转用户侧分页摘要。

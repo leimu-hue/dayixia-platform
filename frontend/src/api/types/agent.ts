@@ -66,6 +66,35 @@ export interface AgentSkill {
   name: string
 }
 
+/** 上下文压缩触发方式 */
+export const CompactionTriggerType = {
+  ContextPercent: 'CONTEXT_PERCENT',
+  TokenCount: 'TOKEN_COUNT',
+} as const
+
+export type CompactionTriggerType =
+  (typeof CompactionTriggerType)[keyof typeof CompactionTriggerType]
+
+/** 上下文压缩方式 */
+export const CompactionMode = {
+  Window: 'WINDOW',
+  ModelSummary: 'MODEL_SUMMARY',
+} as const
+
+export type CompactionMode = (typeof CompactionMode)[keyof typeof CompactionMode]
+
+/** 智能体上下文压缩配置 */
+export interface AgentCompactionConfig {
+  triggerType: CompactionTriggerType | null
+  triggerValue: number
+  compactionMode: CompactionMode
+  windowSize: number
+  compactionPrompt: string
+}
+
+/** 保存智能体压缩配置入参 */
+export type AgentCompactionPayload = AgentCompactionConfig
+
 /** 智能体详情（API 文档 2.2） */
 export interface AgentDetail extends AgentSummary {
   systemPrompt: string
@@ -75,6 +104,7 @@ export interface AgentDetail extends AgentSummary {
   skills: AgentSkill[]
   toolKeys: string[]
   createTime: string
+  compactionConfig: AgentCompactionConfig
 }
 
 /** 新建智能体入参（API 文档 2.3） */

@@ -104,10 +104,18 @@ class WorkspaceIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data[0].status").value("ACTIVE"))
                 .andExpect(jsonPath("$.data[0].lastMessageAt").value(org.hamcrest.Matchers.nullValue()));
 
-        // 发送消息（运行时测试替身）
-        when(chatRoundRunner.run(any())).thenReturn(new ChatRoundResult(
-                List.of(ChatStep.modelOutput("你好，我是助手", List.of(), 5)),
-                List.of(new ModelUsage(1, "CHAT", modelId, "WS Agent Model", 3L, 5L, "REPORTED"))));
+        // 发送消息（运行时测试替身：模拟会话记忆写入模型输出）
+        when(chatRoundRunner.run(any())).thenAnswer(invocation -> {
+            com.dayixia.ai.runtime.api.model.ChatRoundRequest request = invocation.getArgument(0);
+            jdbcTemplate.update("""
+                    INSERT INTO ai_message (session_id, message_type, content, status, token_count,
+                                            model_id, model_name, agent_name)
+                    VALUES (?, 'MODEL_OUTPUT', '你好，我是助手', 'SUCCESS', 5, ?, 'WS Agent Model', 'ws-agent')
+                    """, request.sessionId(), modelId);
+            return new ChatRoundResult(
+                    List.of(ChatStep.modelOutput("你好，我是助手", List.of(), 5)),
+                    List.of(new ModelUsage(1, "CHAT", modelId, "WS Agent Model", 3L, 5L, "REPORTED")));
+        });
         mockMvc.perform(post("/api/projects/" + projectId + "/sessions/" + activeSessionId + "/messages")
                         .with(user.authorize())
                         .contentType(MediaType.APPLICATION_JSON)

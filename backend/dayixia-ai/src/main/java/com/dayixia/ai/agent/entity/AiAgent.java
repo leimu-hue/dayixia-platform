@@ -55,6 +55,11 @@ public class AiAgent {
     private String suggestedQuestions;
 
     /**
+     * 上下文压缩配置 JSON，空对象表示默认配置。
+     */
+    private String compactionConfig;
+
+    /**
      * 状态：ENABLED-启用，DISABLED-停用。
      */
     private EnabledStatus status;

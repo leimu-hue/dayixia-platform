@@ -27,7 +27,6 @@ import com.dayixia.server.chat.model.MessageSendResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -49,7 +48,6 @@ public class ProjectChatService {
 
     private final ProjectService projectService;
     private final SessionService sessionService;
-    private final MessageService messageService;
     private final ModelUsageEventService modelUsageEventService;
     private final ProjectFileService projectFileService;
     private final SessionSkillService sessionSkillService;
@@ -57,7 +55,6 @@ public class ProjectChatService {
     private final ChatRoundRunner chatRoundRunner;
     private final ChatProperties chatProperties;
     private final MessageHelper messageHelper;
-    private final ObjectMapper objectMapper;
     private final ClaimTokenGranter claimTokenGranter;
 
     /**
@@ -106,19 +103,15 @@ public class ProjectChatService {
             AgentSpec agent = agentSpecProvider.resolveByChannelAccountId(session.channelAccountId());
             projectFileService.assertWithinLimit(userId, projectId);
             sessionSkillService.reconcile(sessionId, agent.skillNames());
-            UserAppendResult append = messageService.appendUser(sessionId, userId, normalizedContent,
+            UserAppendResult append = sessionService.appendUser(sessionId, userId, normalizedContent,
                     clientMessageId);
             int toolResultBytes = chatProperties.toolResultMaxBytes();
             if (append.duplicate()) {
-                List<MessageVO> replayed = messageService.replayByIdempotencyKey(sessionId,
+                List<MessageVO> replayed = sessionService.replayByIdempotencyKey(sessionId,
                         append.message().getClientMessageId(), toolResultBytes);
                 return new MessageSendResult(replayed);
             }
             Long userMessageId = append.message().getId();
-            ChatHistoryWindow window = messageService.loadModelContext(sessionId, userMessageId,
-                    chatProperties.history().maxTurns(), chatProperties.history().maxTokens(),
-                    toolResultBytes, agent.skillNames());
-            List<ChatHistoryItem> history = toRuntimeHistory(window);
             ChatRoundRequest request = new ChatRoundRequest(
                     sessionId,
                     agent.agentId(),
@@ -130,8 +123,8 @@ public class ProjectChatService {
                     agent.skillNames(),
                     userId,
                     projectId,
-                    history,
-                    normalizedContent);
+                    project.name(),
+                    agent.compactionConfig());
             ChatRoundResult result;
             try {
                 result = chatRoundRunner.run(request);
@@ -146,26 +139,10 @@ public class ProjectChatService {
                 throw handleRuntimeFailure(sessionId, userId, userMessageId,
                         new BusinessException(ErrorCode.AI_CHAT_FAILED, e), List.of());
             }
-            try {
-                messageService.appendSteps(sessionId, userId, agent, result.steps());
-            } catch (RuntimeException e) {
-                saveUsages(userMessageId, sessionId, result.usages());
-                log.error("Failed to persist chat steps sessionId={} userMessageId={}",
-                        sessionId, userMessageId, e);
-                try {
-                    messageService.appendPlatformNotice(sessionId, userId,
-                            PlatformNoticeType.CHAT_FAILED.code(), "{}",
-                            messageHelper.get(ErrorCode.SYSTEM_BUSY), MessageStatus.FAILED,
-                            ErrorCode.SYSTEM_BUSY.getCode(), ErrorCode.SYSTEM_BUSY.name());
-                } catch (RuntimeException noticeError) {
-                    log.error("Failed to persist chat failure notice sessionId={}", sessionId, noticeError);
-                }
-                throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);
-            }
             saveUsages(userMessageId, sessionId, result.usages());
-            messageService.touchLastMessageAt(sessionId, LocalDateTime.now());
+            sessionService.touchLastMessageAt(sessionId, LocalDateTime.now());
             try {
-                List<MessageVO> messages = messageService.replayByIdempotencyKey(sessionId,
+                List<MessageVO> messages = sessionService.replayByIdempotencyKey(sessionId,
                         append.message().getClientMessageId(), toolResultBytes);
                 return new MessageSendResult(messages);
             } catch (RuntimeException queryError) {
@@ -179,55 +156,6 @@ public class ProjectChatService {
             } catch (RuntimeException releaseError) {
                 log.warn("Failed to release session generating flag sessionId={}", sessionId, releaseError);
             }
-        }
-    }
-
-    private List<ChatHistoryItem> toRuntimeHistory(ChatHistoryWindow window) {
-        List<ChatHistoryItem> result = new ArrayList<>();
-        if (window == null) {
-            return result;
-        }
-        String summary = window.summaryContent();
-        if (summary != null && !summary.isBlank()) {
-            result.add(ChatHistoryItem.contextSummary(summary));
-        }
-        if (window.items() == null) {
-            return result;
-        }
-        for (HistoryMessage item : window.items()) {
-            if (item == null || item.kind() == null) {
-                continue;
-            }
-            List<ChatToolCall> toolCalls = new ArrayList<>();
-            if (item.toolCalls() != null) {
-                for (MessageToolCallVO call : item.toolCalls()) {
-                    if (call != null) {
-                        toolCalls.add(new ChatToolCall(call.id(), call.name(), call.arguments()));
-                    }
-                }
-            }
-            switch (item.kind()) {
-                case USER -> result.add(ChatHistoryItem.user(item.content()));
-                case ASSISTANT -> result.add(ChatHistoryItem.assistant(item.content(), toolCalls));
-                case TOOL -> result.add(ChatHistoryItem.tool(item.toolCallId(), item.toolName(),
-                        item.content(), item.fullContent()));
-                case SYSTEM_NOTICE -> result.add(ChatHistoryItem.systemNotice(item.content(),
-                        item.noticeType(), writeJson(item.noticeData())));
-                case CONTEXT_SUMMARY -> result.add(ChatHistoryItem.contextSummary(item.content()));
-            }
-        }
-        return result;
-    }
-
-    private String writeJson(Object value) {
-        if (value == null) {
-            return "";
-        }
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (RuntimeException e) {
-            log.warn("Failed to serialize history notice data", e);
-            return "";
         }
     }
 
@@ -249,7 +177,7 @@ public class ProjectChatService {
         BusinessException normalized = code == originalCode ? original : new BusinessException(code, original);
         String summary = truncateSummary(code.name());
         try {
-            messageService.appendPlatformNotice(sessionId, userId, PlatformNoticeType.CHAT_FAILED.code(),
+            sessionService.appendPlatformNotice(sessionId, userId, PlatformNoticeType.CHAT_FAILED.code(),
                     "{}", messageHelper.get(code), MessageStatus.FAILED, code.getCode(), summary);
         } catch (RuntimeException noticeError) {
             log.error("Failed to persist chat failure notice sessionId={} userMessageId={}",

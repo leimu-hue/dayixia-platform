@@ -24,22 +24,18 @@ class ChatPropertiesTest {
             ChatProperties properties = context.getBean(ChatProperties.class);
             assertThat(properties.timeout()).isEqualTo(Duration.ofSeconds(120));
             assertThat(properties.staleAfter()).isEqualTo(Duration.ofMinutes(10));
-            assertThat(properties.maxToolIterations()).isEqualTo(8);
             assertThat(properties.maxContentBytes()).isEqualTo(32 * 1024);
             assertThat(properties.titleMaxCodePoints()).isEqualTo(20);
             assertThat(properties.toolResultMaxBytes()).isEqualTo(16_384);
-            assertThat(properties.toolResultStoreMaxBytes()).isEqualTo(65_536);
         });
     }
 
     @Test
     void nonPositiveValuesFallBackToDefaults() {
-        ChatProperties properties = new ChatProperties(null, null, 0, -1, 0, 0, -1, null);
-        assertThat(properties.maxToolIterations()).isEqualTo(8);
+        ChatProperties properties = new ChatProperties(null, null, -1, 0, -1);
         assertThat(properties.maxContentBytes()).isEqualTo(32 * 1024);
         assertThat(properties.titleMaxCodePoints()).isEqualTo(20);
         assertThat(properties.toolResultMaxBytes()).isEqualTo(16_384);
-        assertThat(properties.toolResultStoreMaxBytes()).isEqualTo(65_536);
     }
 
     @Test
@@ -47,15 +43,13 @@ class ChatPropertiesTest {
         runner.withPropertyValues(
                         "dayixia.ai.chat.max-content-bytes=1024",
                         "dayixia.ai.chat.title-max-code-points=8",
-                        "dayixia.ai.chat.tool-result-max-bytes=2048",
-                        "dayixia.ai.chat.tool-result-store-max-bytes=4096")
+                        "dayixia.ai.chat.tool-result-max-bytes=2048")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     ChatProperties properties = context.getBean(ChatProperties.class);
                     assertThat(properties.maxContentBytes()).isEqualTo(1024);
                     assertThat(properties.titleMaxCodePoints()).isEqualTo(8);
                     assertThat(properties.toolResultMaxBytes()).isEqualTo(2048);
-                    assertThat(properties.toolResultStoreMaxBytes()).isEqualTo(4096);
                 });
     }
 

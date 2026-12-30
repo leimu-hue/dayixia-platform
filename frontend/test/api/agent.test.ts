@@ -12,6 +12,7 @@ import {
   fetchAgents,
   fetchToolCatalog,
   updateAgentCapabilities,
+  updateAgentCompaction,
   updateAgentModels,
   updateAgentStatus,
 } from '@/api/agent'
@@ -73,6 +74,24 @@ describe('agent detail and lifecycle', () => {
     expect(request).toHaveBeenCalledWith('/admin/ai/agents/7/models', {
       method: 'PUT',
       body: JSON.stringify({ modelIds: [3, 2], defaultModelId: 3 }),
+    })
+  })
+
+  it('压缩配置整体提交触发方式与摘要配置', async () => {
+    vi.mocked(request).mockClear()
+    const payload = {
+      triggerType: 'MODEL_SUMMARY' as const,
+      triggerValue: 80,
+      compactionMode: 'MODEL_SUMMARY' as const,
+      windowSize: 40,
+      compactionPrompt: '请总结对话',
+    }
+
+    await updateAgentCompaction(7, { ...payload, triggerType: 'CONTEXT_PERCENT' as const })
+
+    expect(request).toHaveBeenCalledWith('/admin/ai/agents/7/compaction', {
+      method: 'PUT',
+      body: JSON.stringify({ ...payload, triggerType: 'CONTEXT_PERCENT' }),
     })
   })
 

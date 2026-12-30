@@ -155,7 +155,17 @@ public class ModelCatalogService implements ModelCatalog {
                 model.getTemperature(),
                 model.getMaxTokens(),
                 extParamsCodec.decode(model.getExtParams()),
-                DEFAULT_REQUEST_TIMEOUT);
+                DEFAULT_REQUEST_TIMEOUT,
+                model.getContextWindowTokens() == null ? 262144 : model.getContextWindowTokens());
+    }
+
+    @Override
+    public Integer findContextWindowTokens(Long modelId) {
+        if (modelId == null) {
+            return null;
+        }
+        AiModel model = modelMapper.selectById(modelId);
+        return model == null ? null : model.getContextWindowTokens();
     }
 
     @Override

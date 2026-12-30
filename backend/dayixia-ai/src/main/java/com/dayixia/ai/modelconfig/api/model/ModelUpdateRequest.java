@@ -19,6 +19,7 @@ public record ModelUpdateRequest(
         @NotEmpty List<@NotNull Modality> outputModalities,
         @DecimalMin("0.00") @DecimalMax("2.00") @Digits(integer = 1, fraction = 2) BigDecimal temperature,
         @Min(0) @Max(131072) Integer maxTokens,
+        @Min(1) @Max(10000000) Integer contextWindowTokens,
         Map<String, Object> extParams,
         @Min(0) @Max(9999) Integer sort) {
 }

@@ -2,12 +2,18 @@ package com.dayixia.ai.agent.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dayixia.ai.agent.api.model.AgentBasicUpdateRequest;
+import com.dayixia.ai.agent.api.model.AgentCompactionConfig;
+import com.dayixia.ai.agent.api.model.AgentCompactionUpdateRequest;
 import com.dayixia.ai.agent.api.model.AgentCreateRequest;
+import com.dayixia.ai.agent.api.model.AgentModelsUpdateRequest;
 import com.dayixia.ai.agent.api.model.AgentPageQuery;
+import com.dayixia.ai.agent.api.enums.CompactionMode;
+import com.dayixia.ai.agent.api.enums.CompactionTriggerType;
 import com.dayixia.ai.agent.converter.AgentConverter;
 import com.dayixia.ai.agent.entity.AiAgent;
 import com.dayixia.ai.agent.entity.AiAgentModel;
 import com.dayixia.ai.agent.mapper.*;
+import com.dayixia.ai.agent.support.AgentCompactionConfigCodec;
 import com.dayixia.ai.agent.support.AgentSuggestedQuestionsCodec;
 import com.dayixia.ai.modelconfig.api.ModelCatalog;
 import com.dayixia.ai.modelconfig.api.model.ModelAvailability;
@@ -24,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Map;
@@ -62,12 +69,15 @@ class AgentServiceTest {
     @Mock
     private MessageHelper messageHelper;
 
+    private AgentCompactionConfigCodec compactionConfigCodec;
     private AgentService service;
 
     @BeforeEach
     void setUp() {
+        compactionConfigCodec = new AgentCompactionConfigCodec(JsonMapper.builder().build());
         service = new AgentService(agentMapper, agentModelMapper, agentSkillMapper, agentToolMapper, bindingMapper,
-                modelCatalog, skillAvailabilityChecker, toolRegistry, questionsCodec, converter, messageHelper);
+                modelCatalog, skillAvailabilityChecker, toolRegistry, questionsCodec, compactionConfigCodec,
+                converter, messageHelper);
         lenient().when(questionsCodec.normalize(any())).thenReturn("[]");
     }
 
@@ -197,6 +207,66 @@ class AgentServiceTest {
         assertThatThrownBy(() -> service.changeStatus(7L, 5))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+    }
+
+    @Test
+    void updateCompactionRejectsModelSummaryWithoutPrompt() {
+        assertThatThrownBy(() -> service.updateCompaction(7L, new AgentCompactionUpdateRequest(
+                CompactionTriggerType.TOKEN_COUNT, 24000, CompactionMode.MODEL_SUMMARY, 40, "  ")))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+        verify(agentMapper, never()).updateById(any(AiAgent.class));
+    }
+
+    @Test
+    void updateCompactionRejectsContextPercentWhenDefaultModelHasNoContext() {
+        when(agentMapper.selectActiveById(7L)).thenReturn(agent(7L, EnabledStatus.ENABLED));
+        AiAgentModel defaultModel = new AiAgentModel();
+        defaultModel.setAgentId(7L);
+        defaultModel.setModelId(3L);
+        defaultModel.setIsDefault(YesNo.YES);
+        when(agentModelMapper.selectDefaultByAgentId(7L)).thenReturn(defaultModel);
+        when(modelCatalog.checkAvailable(3L)).thenReturn(availableModel(3L));
+        when(modelCatalog.findContextWindowTokens(3L)).thenReturn(0);
+
+        assertThatThrownBy(() -> service.updateCompaction(7L, new AgentCompactionUpdateRequest(
+                CompactionTriggerType.CONTEXT_PERCENT, 80, CompactionMode.WINDOW, 40, "")))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_COMPACTION_CONTEXT_REQUIRED));
+        verify(agentMapper, never()).updateById(any(AiAgent.class));
+    }
+
+    @Test
+    void updateCompactionRejectsUnavailableDefaultModel() {
+        when(agentMapper.selectActiveById(7L)).thenReturn(agent(7L, EnabledStatus.ENABLED));
+        AiAgentModel defaultModel = new AiAgentModel();
+        defaultModel.setAgentId(7L);
+        defaultModel.setModelId(3L);
+        defaultModel.setIsDefault(YesNo.YES);
+        when(agentModelMapper.selectDefaultByAgentId(7L)).thenReturn(defaultModel);
+        when(modelCatalog.checkAvailable(3L)).thenReturn(new ModelAvailability(3L, "m", true, false, true));
+
+        assertThatThrownBy(() -> service.updateCompaction(7L, new AgentCompactionUpdateRequest(
+                CompactionTriggerType.TOKEN_COUNT, 24000, CompactionMode.WINDOW, 40, "")))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_MODEL_UNAVAILABLE));
+        verify(agentMapper, never()).updateById(any(AiAgent.class));
+    }
+
+    @Test
+    void updateModelsRejectsContextPercentCompactionWhenNewDefaultModelHasNoContext() {
+        AiAgent existing = agent(7L, EnabledStatus.ENABLED);
+        existing.setCompactionConfig(compactionConfigCodec.encode(new AgentCompactionConfig(
+                CompactionTriggerType.CONTEXT_PERCENT, 80, CompactionMode.WINDOW, 40, "")));
+        when(agentMapper.selectActiveById(7L)).thenReturn(existing);
+        when(modelCatalog.checkAvailability(List.of(3L))).thenReturn(Map.of(3L, availableModel(3L)));
+        when(modelCatalog.findContextWindowTokens(3L)).thenReturn(0);
+
+        assertThatThrownBy(() -> service.updateModels(7L, new AgentModelsUpdateRequest(List.of(3L), 3L)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_COMPACTION_CONTEXT_REQUIRED));
+        verify(agentModelMapper, never()).logicalDeleteByAgentId(anyLong());
+        verify(agentModelMapper, never()).insert(any(AiAgentModel.class));
     }
 
     private AgentCreateRequest request(List<Long> modelIds, Long defaultModelId, List<Long> skillIds,

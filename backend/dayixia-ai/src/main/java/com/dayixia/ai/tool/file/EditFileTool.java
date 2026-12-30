@@ -4,7 +4,6 @@ import com.dayixia.ai.tool.config.ToolProperties;
 import com.dayixia.ai.tool.support.AtomicFileWriter;
 import com.dayixia.ai.tool.support.TextFileSupport;
 import com.dayixia.ai.tool.support.ToolContexts;
-import com.dayixia.ai.tool.support.ToolRunner;
 import com.dayixia.ai.tool.sandbox.Sandbox;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
@@ -43,29 +42,27 @@ public class EditFileTool {
             @ToolParam(description = "Replacement text") String newString,
             @ToolParam(required = false, description = "Replace every occurrence when true") Boolean replaceAll,
             ToolContext context) {
-        return ToolRunner.run("edit_file", () -> {
-            Sandbox sandbox = ToolContexts.sandbox(context);
-            if (oldString == null || oldString.isEmpty()) {
-                throw new BusinessException(ErrorCode.AGENT_TOOL_EDIT_EMPTY_OLD);
-            }
-            Path target = sandbox.resolve(path);
-            String text = TextFileSupport.readText(target, properties.maxFileSizeBytes());
-            int occurrences = TextFileSupport.countOccurrences(text, oldString);
-            if (occurrences == 0) {
-                throw new BusinessException(ErrorCode.AGENT_TOOL_EDIT_NO_MATCH);
-            }
-            boolean all = Boolean.TRUE.equals(replaceAll);
-            if (occurrences > 1 && !all) {
-                throw new BusinessException(ErrorCode.AGENT_TOOL_EDIT_MULTIPLE_MATCH);
-            }
-            String replacement = newString == null ? "" : newString;
-            String updated = text.replace(oldString, replacement);
-            byte[] bytes = updated.getBytes(StandardCharsets.UTF_8);
-            if (bytes.length > properties.maxFileSizeBytes()) {
-                throw new BusinessException(ErrorCode.AGENT_TOOL_FILE_TOO_LARGE);
-            }
-            AtomicFileWriter.write(target, bytes);
-            return "Replaced " + occurrences + " occurrence(s) in " + sandbox.relativize(target) + ".";
-        });
+        Sandbox sandbox = ToolContexts.sandbox(context);
+        if (oldString == null || oldString.isEmpty()) {
+            throw new BusinessException(ErrorCode.AGENT_TOOL_EDIT_EMPTY_OLD);
+        }
+        Path target = sandbox.resolve(path);
+        String text = TextFileSupport.readText(target, properties.maxFileSizeBytes());
+        int occurrences = TextFileSupport.countOccurrences(text, oldString);
+        if (occurrences == 0) {
+            throw new BusinessException(ErrorCode.AGENT_TOOL_EDIT_NO_MATCH);
+        }
+        boolean all = Boolean.TRUE.equals(replaceAll);
+        if (occurrences > 1 && !all) {
+            throw new BusinessException(ErrorCode.AGENT_TOOL_EDIT_MULTIPLE_MATCH);
+        }
+        String replacement = newString == null ? "" : newString;
+        String updated = text.replace(oldString, replacement);
+        byte[] bytes = updated.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > properties.maxFileSizeBytes()) {
+            throw new BusinessException(ErrorCode.AGENT_TOOL_FILE_TOO_LARGE);
+        }
+        AtomicFileWriter.write(target, bytes);
+        return "Replaced " + occurrences + " occurrence(s) in " + sandbox.relativize(target) + ".";
     }
 }

@@ -3,6 +3,7 @@ package com.dayixia.ai.agent.impl;
 import com.dayixia.ai.agent.api.model.AgentSpec;
 import com.dayixia.ai.agent.entity.*;
 import com.dayixia.ai.agent.mapper.*;
+import com.dayixia.ai.agent.support.AgentCompactionConfigCodec;
 import com.dayixia.ai.agent.support.AgentSuggestedQuestionsCodec;
 import com.dayixia.ai.channel.api.ChannelAccountCatalog;
 import com.dayixia.ai.channel.api.model.ChannelAccountAvailability;
@@ -56,14 +57,19 @@ class AgentSpecServiceTest {
     private ToolRegistry toolRegistry;
     @Mock
     private AgentSuggestedQuestionsCodec questionsCodec;
+    @Mock
+    private AgentCompactionConfigCodec compactionConfigCodec;
 
     private AgentSpecService service;
 
     @BeforeEach
     void setUp() {
         service = new AgentSpecService(agentMapper, agentModelMapper, agentSkillMapper, agentToolMapper,
-                bindingMapper, channelAccountCatalog, modelCatalog, skillCatalog, toolRegistry, questionsCodec);
+                bindingMapper, channelAccountCatalog, modelCatalog, skillCatalog, toolRegistry, questionsCodec,
+                compactionConfigCodec);
         lenient().when(questionsCodec.decode(any())).thenReturn(List.of());
+        lenient().when(compactionConfigCodec.decode(any()))
+                .thenReturn(com.dayixia.ai.agent.api.model.AgentCompactionConfig.defaultConfig());
     }
 
     @Test

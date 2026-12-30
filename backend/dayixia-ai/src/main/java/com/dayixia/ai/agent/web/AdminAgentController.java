@@ -77,6 +77,15 @@ public class AdminAgentController {
     }
 
     /**
+     * 保存智能体上下文压缩配置。
+     */
+    @PutMapping("/{id}/compaction")
+    public Result<AgentDetailVO> updateCompaction(@PathVariable("id") Long id,
+                                                  @Valid @RequestBody AgentCompactionUpdateRequest request) {
+        return Result.ok(agentService.updateCompaction(id, request));
+    }
+
+    /**
      * 保存技能与工具挂载。
      */
     @PutMapping("/{id}/capabilities")

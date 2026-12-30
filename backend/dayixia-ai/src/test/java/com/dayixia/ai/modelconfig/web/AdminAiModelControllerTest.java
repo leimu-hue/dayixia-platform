@@ -249,7 +249,7 @@ class AdminAiModelControllerTest {
     private ModelVO modelVO(boolean isDefault) {
         return new ModelVO(10L, 1L, "小米 MiMo 主通道", "MiMo-V2.5-Pro", "MiMo V2.5 Pro",
                 List.of(Modality.TEXT, Modality.IMAGE), List.of(Modality.TEXT),
-                new BigDecimal("1.00"), 0, Map.of("top_p", 0.9), isDefault, 1, 0,
+                new BigDecimal("1.00"), 0, 262144, Map.of("top_p", 0.9), isDefault, 1, 0,
                 "2026-12-06 11:00:00", "2026-12-06 11:00:00");
     }
 

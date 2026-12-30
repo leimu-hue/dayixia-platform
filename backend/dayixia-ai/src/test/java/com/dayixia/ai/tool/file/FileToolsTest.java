@@ -4,6 +4,8 @@ import com.dayixia.ai.tool.config.ToolProperties;
 import com.dayixia.ai.tool.support.ToolContexts;
 import com.dayixia.ai.tool.sandbox.Sandbox;
 import com.dayixia.ai.tool.sandbox.SandboxResolver;
+import com.dayixia.common.ErrorCode;
+import com.dayixia.common.exception.BusinessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 文件工具测试（对应测试计划 2.11）：读写、按行分页、精确替换、查找、搜索与列目录。
@@ -35,7 +38,7 @@ class FileToolsTest {
 
     @BeforeEach
     void setUp() {
-        ToolProperties properties = new ToolProperties(null, null, null, null, null, null, null);
+        ToolProperties properties = ToolProperties.defaults();
         readTool = new ReadFileTool(properties);
         writeTool = new WriteFileTool(properties);
         editTool = new EditFileTool(properties);
@@ -63,20 +66,23 @@ class FileToolsTest {
 
     @Test
     void readMissingFileReturnsStableError() {
-        assertThat(readTool.readFile("notes/missing.md", null, null, context))
-                .isEqualTo("Error: AGENT_TOOL_FILE_NOT_FOUND file not found");
+        assertThatThrownBy(() -> readTool.readFile("notes/missing.md", null, null, context))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_TOOL_FILE_NOT_FOUND));
     }
 
     @Test
     void readRejectsTraversalPath() {
-        assertThat(readTool.readFile("../secret.md", null, null, context))
-                .isEqualTo("Error: AGENT_WORKSPACE_PATH_INVALID path is invalid");
+        assertThatThrownBy(() -> readTool.readFile("../secret.md", null, null, context))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_WORKSPACE_PATH_INVALID));
     }
 
     @Test
     void readWithoutContextFailsClosed() {
-        assertThat(readTool.readFile("notes/a.md", null, null, new ToolContext(Map.of())))
-                .isEqualTo("Error: SYSTEM_BUSY tool execution failed");
+        assertThatThrownBy(() -> readTool.readFile("notes/a.md", null, null, new ToolContext(Map.of())))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SYSTEM_BUSY));
     }
 
     @Test
@@ -92,8 +98,9 @@ class FileToolsTest {
     void editMultipleMatchesRequiresReplaceAll() {
         writeTool.writeFile("a.txt", "a a", context);
 
-        assertThat(editTool.editFile("a.txt", "a", "b", false, context))
-                .isEqualTo("Error: AGENT_TOOL_EDIT_MULTIPLE_MATCH old_string occurs multiple times");
+        assertThatThrownBy(() -> editTool.editFile("a.txt", "a", "b", false, context))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_TOOL_EDIT_MULTIPLE_MATCH));
         assertThat(editTool.editFile("a.txt", "a", "b", true, context))
                 .isEqualTo("Replaced 2 occurrence(s) in a.txt.");
         assertThat(readTool.readFile("a.txt", null, null, context)).isEqualTo("b b");
@@ -103,10 +110,12 @@ class FileToolsTest {
     void editNoMatchAndEmptyOldStringReturnStableErrors() {
         writeTool.writeFile("a.txt", "hello", context);
 
-        assertThat(editTool.editFile("a.txt", "missing", "x", null, context))
-                .isEqualTo("Error: AGENT_TOOL_EDIT_NO_MATCH old_string was not found");
-        assertThat(editTool.editFile("a.txt", "", "x", null, context))
-                .isEqualTo("Error: AGENT_TOOL_EDIT_EMPTY_OLD old_string must not be empty");
+        assertThatThrownBy(() -> editTool.editFile("a.txt", "missing", "x", null, context))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_TOOL_EDIT_NO_MATCH));
+        assertThatThrownBy(() -> editTool.editFile("a.txt", "", "x", null, context))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AGENT_TOOL_EDIT_EMPTY_OLD));
     }
 
     @Test

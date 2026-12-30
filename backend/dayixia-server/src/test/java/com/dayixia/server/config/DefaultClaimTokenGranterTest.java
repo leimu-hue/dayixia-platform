@@ -27,7 +27,7 @@ class DefaultClaimTokenGranterTest {
             Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
 
     private static ChatProperties chatProperties(Duration staleAfter) {
-        return new ChatProperties(Duration.ofSeconds(120), staleAfter, 8, 32768, 20, 16384, 65536, null);
+        return new ChatProperties(Duration.ofSeconds(120), staleAfter, 32768, 20, 16384);
     }
 
     private static ProjectImportProperties importProperties(Duration totalTimeout) {
@@ -126,7 +126,7 @@ class DefaultClaimTokenGranterTest {
     @Test
     void grant_defaultProperties_fallBackToDocumentedDefaults() {
         DefaultClaimTokenGranter granter = new DefaultClaimTokenGranter(
-                new ChatProperties(null, null, null, null, null, null, null, null),
+                new ChatProperties(null, null, null, null, null),
                 new ProjectProperties(null, null, null));
 
         ClaimGrant session = granter.grant(ClaimDomain.SESSION_GENERATING);

@@ -3,7 +3,6 @@ package com.dayixia.ai.tool.file;
 import com.dayixia.ai.tool.config.ToolProperties;
 import com.dayixia.ai.tool.support.TextFileSupport;
 import com.dayixia.ai.tool.support.ToolContexts;
-import com.dayixia.ai.tool.support.ToolRunner;
 import com.dayixia.ai.tool.sandbox.Sandbox;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
@@ -40,41 +39,39 @@ public class ReadFileTool {
             @ToolParam(required = false, description = "First line to read, 1-based") Integer offset,
             @ToolParam(required = false, description = "Number of lines to read") Integer limit,
             ToolContext context) {
-        return ToolRunner.run("read_file", () -> {
-            Sandbox sandbox = ToolContexts.sandbox(context);
-            int start = offset == null ? 1 : offset;
-            if (start < 1) {
-                throw new BusinessException(ErrorCode.PARAM_INVALID, "offset");
-            }
-            int maxLines = properties.maxReadLines();
-            int size = limit == null ? maxLines : limit;
-            if (size < 1) {
-                throw new BusinessException(ErrorCode.PARAM_INVALID, "limit");
-            }
-            size = Math.min(size, maxLines);
-            Path target = sandbox.resolve(path);
-            String text = TextFileSupport.readText(target, properties.maxFileSizeBytes());
-            if (text.isEmpty()) {
-                return "";
-            }
-            List<String> lines = TextFileSupport.lines(text);
-            int total = lines.size();
-            if (start == 1 && size >= total) {
-                return text;
-            }
-            if (start > total) {
-                return "";
-            }
-            int to = Math.min(start + size - 1, total);
-            StringBuilder result = new StringBuilder();
-            result.append("[lines ").append(start).append('-').append(to).append(" of ").append(total).append("]");
-            for (int i = start - 1; i < to; i++) {
-                result.append('\n').append(lines.get(i));
-            }
-            if (to < total) {
-                result.append("\n[truncated]");
-            }
-            return result.toString();
-        });
+        Sandbox sandbox = ToolContexts.sandbox(context);
+        int start = offset == null ? 1 : offset;
+        if (start < 1) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "offset");
+        }
+        int maxLines = properties.maxReadLines();
+        int size = limit == null ? maxLines : limit;
+        if (size < 1) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "limit");
+        }
+        size = Math.min(size, maxLines);
+        Path target = sandbox.resolve(path);
+        String text = TextFileSupport.readText(target, properties.maxFileSizeBytes());
+        if (text.isEmpty()) {
+            return "";
+        }
+        List<String> lines = TextFileSupport.lines(text);
+        int total = lines.size();
+        if (start == 1 && size >= total) {
+            return text;
+        }
+        if (start > total) {
+            return "";
+        }
+        int to = Math.min(start + size - 1, total);
+        StringBuilder result = new StringBuilder();
+        result.append("[lines ").append(start).append('-').append(to).append(" of ").append(total).append("]");
+        for (int i = start - 1; i < to; i++) {
+            result.append('\n').append(lines.get(i));
+        }
+        if (to < total) {
+            result.append("\n[truncated]");
+        }
+        return result.toString();
     }
 }

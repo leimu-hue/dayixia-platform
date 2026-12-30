@@ -90,8 +90,11 @@ class SkillToolsTest {
 
     @Test
     void skill_missingContextFailsClosed() {
-        assertThat(tools.skill(NAME, new ToolContext(new HashMap<>(Map.of()))))
-                .isEqualTo("Error: SYSTEM_BUSY tool execution failed");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> tools.skill(NAME, new ToolContext(new HashMap<>(Map.of()))))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> org.assertj.core.api.Assertions.assertThat(e.getErrorCode())
+                                .isEqualTo(ErrorCode.SYSTEM_BUSY));
         verifyNoInteractions(catalog);
     }
 
@@ -100,7 +103,10 @@ class SkillToolsTest {
         ToolContext noSession = ToolContexts.of(new SandboxResolver(root.toString()).resolve(1L, 1L),
                 Set.of(NAME));
 
-        assertThat(tools.skill(NAME, noSession)).isEqualTo("Error: SYSTEM_BUSY tool execution failed");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> tools.skill(NAME, noSession))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> org.assertj.core.api.Assertions.assertThat(e.getErrorCode())
+                                .isEqualTo(ErrorCode.SYSTEM_BUSY));
         verifyNoInteractions(catalog);
     }
 

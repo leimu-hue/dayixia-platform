@@ -3,6 +3,7 @@ import {
   ProFormCheckbox,
   ProFormDependency,
   ProFormDigit,
+  ProFormSelect,
   ProFormText,
   type ProFormRef,
 } from '@ant-design/pro-components'
@@ -15,10 +16,22 @@ import { trimText } from '@/components/common/form/formValues'
 import { MODALITY_OPTIONS } from '@/components/ai/constants'
 import ExtParamsField from '@/components/common/form/ExtParamsField'
 import { formatExtParams, validateExtParams } from '@/components/common/form/extParams'
-import { hasTextOutput } from '@/components/ai/modelRules'
+import {
+  CONTEXT_WINDOW_PRESETS,
+  contextWindowTokensValidationError,
+  DEFAULT_CONTEXT_WINDOW_TOKENS,
+  hasTextOutput,
+  isContextWindowPreset,
+  MAX_CONTEXT_WINDOW_TOKENS,
+} from '@/components/ai/modelRules'
 
 /** 模型标识校验：字母、数字与 . _ - : / @；正则提到模块级避免每次渲染重建 */
 const MODEL_KEY_PATTERN = /^[A-Za-z0-9._:/@-]+$/
+
+/** 最大上下文「自定义」选项值，与常用档位的数字 token 数区分 */
+const CUSTOM_CONTEXT_WINDOW = 'custom'
+
+type ContextWindowPresetValue = number | typeof CUSTOM_CONTEXT_WINDOW
 
 interface ModelFormValues {
   modelKey: string
@@ -27,6 +40,8 @@ interface ModelFormValues {
   outputModalities: Modality[]
   temperature: number
   maxTokens: number
+  contextWindowPreset: ContextWindowPresetValue
+  contextWindowCustomTokens: number
   extParamsText: string
   sort: number
 }
@@ -47,6 +62,13 @@ export default function ModelFormModal({ channel, model, onClose, onSaved }: Mod
   const { token } = theme.useToken()
   const { message } = App.useApp()
 
+  const initialContextWindowTokens = model?.contextWindowTokens ?? DEFAULT_CONTEXT_WINDOW_TOKENS
+  const initialContextWindowPreset: ContextWindowPresetValue = isContextWindowPreset(
+    initialContextWindowTokens,
+  )
+    ? initialContextWindowTokens
+    : CUSTOM_CONTEXT_WINDOW
+
   const initialValues: ModelFormValues = model
     ? {
         modelKey: model.modelKey,
@@ -55,6 +77,8 @@ export default function ModelFormModal({ channel, model, onClose, onSaved }: Mod
         outputModalities: model.outputModalities,
         temperature: model.temperature,
         maxTokens: model.maxTokens,
+        contextWindowPreset: initialContextWindowPreset,
+        contextWindowCustomTokens: initialContextWindowTokens,
         extParamsText: formatExtParams(model.extParams),
         sort: model.sort,
       }
@@ -65,6 +89,8 @@ export default function ModelFormModal({ channel, model, onClose, onSaved }: Mod
         outputModalities: [Modality.Text],
         temperature: 1,
         maxTokens: 0,
+        contextWindowPreset: initialContextWindowPreset,
+        contextWindowCustomTokens: initialContextWindowTokens,
         extParamsText: '',
         sort: 0,
       }
@@ -75,6 +101,19 @@ export default function ModelFormModal({ channel, model, onClose, onSaved }: Mod
       message.error(check.reason)
       return false
     }
+    const contextWindowTokens =
+      values.contextWindowPreset === CUSTOM_CONTEXT_WINDOW
+        ? values.contextWindowCustomTokens
+        : values.contextWindowPreset
+    const contextError = contextWindowTokensValidationError(contextWindowTokens)
+    if (contextError) {
+      const field =
+        values.contextWindowPreset === CUSTOM_CONTEXT_WINDOW
+          ? 'contextWindowCustomTokens'
+          : 'contextWindowPreset'
+      formRef.current?.setFields([{ name: field, errors: [contextError] }])
+      return false
+    }
     const payload: ModelUpdatePayload = {
       modelKey: trimText(values.modelKey),
       displayName: trimText(values.displayName),
@@ -82,6 +121,7 @@ export default function ModelFormModal({ channel, model, onClose, onSaved }: Mod
       outputModalities: values.outputModalities,
       temperature: values.temperature ?? 1,
       maxTokens: values.maxTokens ?? 0,
+      contextWindowTokens,
       extParams: check.value,
       sort: values.sort ?? 0,
     }
@@ -90,7 +130,11 @@ export default function ModelFormModal({ channel, model, onClose, onSaved }: Mod
       if (model) {
         await updateModel(model.id, payload)
       } else {
-        await createModel({ channelId: channel.id, ...payload })
+        await createModel({
+          channelId: channel.id,
+          ...payload,
+          contextWindowTokens,
+        })
       }
       message.success(model ? '模型已更新' : '模型已创建')
       onSaved()
@@ -209,6 +253,48 @@ export default function ModelFormModal({ channel, model, onClose, onSaved }: Mod
                 ]}
               />
             </>
+          )
+        }}
+      </ProFormDependency>
+      <ProFormSelect
+        name="contextWindowPreset"
+        label="最大上下文（token）"
+        options={[
+          ...CONTEXT_WINDOW_PRESETS,
+          { value: CUSTOM_CONTEXT_WINDOW, label: '自定义' },
+        ]}
+        extra="常用档位可直接选择；默认 256K（262,144）。"
+        rules={[{ required: true, message: '请选择最大上下文' }]}
+      />
+      <ProFormDependency name={['contextWindowPreset']}>
+        {(values) => {
+          const { contextWindowPreset } = values as {
+            contextWindowPreset?: ContextWindowPresetValue
+          }
+          if (contextWindowPreset !== CUSTOM_CONTEXT_WINDOW) return null
+          return (
+            <ProFormDigit
+              name="contextWindowCustomTokens"
+              label="自定义最大上下文（token）"
+              min={1}
+              max={MAX_CONTEXT_WINDOW_TOKENS}
+              fieldProps={{
+                precision: 0,
+                controls: false,
+                placeholder: '请输入正整数',
+                style: { width: '100%' },
+              }}
+              extra={`范围 1–${MAX_CONTEXT_WINDOW_TOKENS} 的正整数。`}
+              rules={[
+                { required: true, message: '请输入最大上下文' },
+                {
+                  type: 'number',
+                  min: 1,
+                  max: MAX_CONTEXT_WINDOW_TOKENS,
+                  message: '最大上下文必须为 1–10000000 的正整数',
+                },
+              ]}
+            />
           )
         }}
       </ProFormDependency>

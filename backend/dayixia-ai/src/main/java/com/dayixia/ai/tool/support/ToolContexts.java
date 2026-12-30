@@ -75,6 +75,25 @@ public final class ToolContexts {
     }
 
     /**
+     * 复制工具上下文并替换单次调用技能使用记录器，保留沙箱、技能集合与会话 ID。
+     *
+     * @param source   原工具上下文
+     * @param recorder 本次调用全新的技能使用记录器
+     * @return 新的工具上下文
+     */
+    public static ToolContext copyWithRecorder(ToolContext source, SkillUseRecorder recorder) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        if (source != null && source.getContext() != null) {
+            values.putAll(source.getContext());
+        }
+        values.remove(SKILL_USE_RECORDER);
+        if (recorder != null) {
+            values.put(SKILL_USE_RECORDER, recorder);
+        }
+        return new ToolContext(values);
+    }
+
+    /**
      * 取项目沙箱。
      *
      * @param context 工具上下文

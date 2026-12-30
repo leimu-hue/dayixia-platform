@@ -160,6 +160,71 @@ class AgentIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.data.name").value("IT Agent 改"));
     }
 
+    @Test
+    void agentCompactionConfigApiFlow() throws Exception {
+        LoginSession admin = login(SEED_ADMIN_ACCOUNT, SEED_ADMIN_PASSWORD);
+        Seeded seeded = seedModelChannel();
+        mockMvc.perform(post("/api/admin/ai/agents")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody(seeded.modelId(), "IT Compaction Agent", "[]")))
+                .andExpect(status().isOk());
+        Long agentId = jdbcTemplate.queryForObject(
+                "SELECT id FROM ai_agent WHERE name = 'IT Compaction Agent' AND is_deleted = 0", Long.class);
+
+        mockMvc.perform(get("/api/admin/ai/agents/" + agentId).with(admin.authorize()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.compactionConfig.triggerType").value("TOKEN_COUNT"))
+                .andExpect(jsonPath("$.data.compactionConfig.triggerValue").value(24000))
+                .andExpect(jsonPath("$.data.compactionConfig.compactionMode").value("WINDOW"))
+                .andExpect(jsonPath("$.data.compactionConfig.windowSize").value(40))
+                .andExpect(jsonPath("$.data.compactionConfig.compactionPrompt").value(""));
+
+        mockMvc.perform(put("/api/admin/ai/agents/" + agentId + "/compaction")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"triggerType":"CONTEXT_PERCENT","triggerValue":80,
+                                 "compactionMode":"MODEL_SUMMARY",
+                                 "compactionPrompt":"请总结对话"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.compactionConfig.triggerType").value("CONTEXT_PERCENT"))
+                .andExpect(jsonPath("$.data.compactionConfig.triggerValue").value(80))
+                .andExpect(jsonPath("$.data.compactionConfig.compactionMode").value("MODEL_SUMMARY"))
+                .andExpect(jsonPath("$.data.compactionConfig.windowSize").value(40))
+                .andExpect(jsonPath("$.data.compactionConfig.compactionPrompt").value("请总结对话"));
+
+        mockMvc.perform(put("/api/admin/ai/agents/" + agentId + "/compaction")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"triggerType":"TOKEN_COUNT","triggerValue":100,
+                                 "compactionMode":"MODEL_SUMMARY","windowSize":20,
+                                 "compactionPrompt":"   "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        jdbcTemplate.update("UPDATE ai_model SET context_window_tokens = 0 WHERE id = ?", seeded.modelId());
+        mockMvc.perform(put("/api/admin/ai/agents/" + agentId + "/compaction")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"triggerType":"CONTEXT_PERCENT","triggerValue":80,
+                                 "compactionMode":"WINDOW","windowSize":20,"compactionPrompt":""}
+                                """))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value(42249));
+        mockMvc.perform(put("/api/admin/ai/agents/" + agentId + "/models")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"modelIds\":[" + seeded.modelId() + "],\"defaultModelId\":"
+                                + seeded.modelId() + "}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value(42249));
+    }
+
     private Seeded seedModelChannel() {
         jdbcTemplate.update("""
                 INSERT INTO ai_channel (brand, name, protocol, base_url, api_key_cipher, ext_params, status, sort)

@@ -18,7 +18,11 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { deleteAgent, fetchAgent, updateAgentStatus } from '@/api/agent'
 import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/errors'
-import type { AgentDetail } from '@/api/types/agent'
+import {
+  CompactionMode,
+  CompactionTriggerType,
+  type AgentDetail,
+} from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'
 import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 
@@ -208,6 +212,35 @@ export default function AgentDetailPage() {
                 运行时只使用默认模型；其他模型仅作为配置候选。
               </Typography.Text>
             </Flex>
+          </Card>
+
+          <Card size="small" title="上下文压缩" className={CARD_CLASS}>
+            {agent.compactionConfig.triggerType ? (
+              <Descriptions column={2} size="small">
+                <Descriptions.Item label="触发方式">
+                  {agent.compactionConfig.triggerType === CompactionTriggerType.ContextPercent
+                    ? `按上下文百分比（${agent.compactionConfig.triggerValue}%）`
+                    : `按预估 token 数量（${agent.compactionConfig.triggerValue}）`}
+                </Descriptions.Item>
+                <Descriptions.Item label="压缩方式">
+                  {agent.compactionConfig.compactionMode === CompactionMode.ModelSummary
+                    ? '模型摘要'
+                    : '窗口压缩'}
+                </Descriptions.Item>
+                <Descriptions.Item label="保留窗口条数">
+                  {agent.compactionConfig.windowSize}
+                </Descriptions.Item>
+                {agent.compactionConfig.compactionMode === CompactionMode.ModelSummary ? (
+                  <Descriptions.Item label="压缩提示词" span={2}>
+                    <pre className="m-0 rounded-lg bg-fill-quaternary p-3 text-sm wrap-anywhere whitespace-pre-wrap">
+                      {agent.compactionConfig.compactionPrompt || '未配置'}
+                    </pre>
+                  </Descriptions.Item>
+                ) : null}
+              </Descriptions>
+            ) : (
+              <Typography.Text type="secondary">未启用</Typography.Text>
+            )}
           </Card>
 
           <Card size="small" title="系统提示词" className={CARD_CLASS}>

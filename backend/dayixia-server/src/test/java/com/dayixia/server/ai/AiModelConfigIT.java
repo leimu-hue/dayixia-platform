@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -127,6 +128,60 @@ class AiModelConfigIT extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.success").value(false))
                 .andExpect(jsonPath("$.data.category").value("TIMEOUT"));
+    }
+
+    @Test
+    void modelContextWindowTokensDefaultsValidatesAndKeepsOnOmittedEdit() throws Exception {
+        LoginSession admin = login(SEED_ADMIN_ACCOUNT, SEED_ADMIN_PASSWORD);
+        long channelId = createChannel(admin, uniqueName("it_ctx_"));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("channelId", channelId);
+        body.put("modelKey", "ctx-model");
+        body.put("displayName", "上下文模型");
+        body.put("inputModalities", List.of("TEXT"));
+        body.put("outputModalities", List.of("TEXT"));
+        MvcResult created = mockMvc.perform(post("/api/admin/ai/models")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.contextWindowTokens").value(262144))
+                .andReturn();
+        long modelId = dataId(created);
+
+        body.put("contextWindowTokens", 0);
+        mockMvc.perform(post("/api/admin/ai/models")
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+
+        Map<String, Object> update = new LinkedHashMap<>(body);
+        update.remove("channelId");
+        update.put("contextWindowTokens", 128000);
+        mockMvc.perform(put("/api/admin/ai/models/" + modelId)
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(update)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.contextWindowTokens").value(128000));
+
+        update.remove("contextWindowTokens");
+        mockMvc.perform(put("/api/admin/ai/models/" + modelId)
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(update)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.contextWindowTokens").value(128000));
+
+        update.put("contextWindowTokens", 10000001);
+        mockMvc.perform(put("/api/admin/ai/models/" + modelId)
+                        .with(admin.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(update)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
     }
 
     /**

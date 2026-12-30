@@ -1,6 +1,7 @@
 package com.dayixia.ai.workspace.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.dayixia.ai.agent.api.enums.CompactionMode;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -49,6 +50,26 @@ public class AiContextSnapshot {
      * 生成摘要的模型名称；未知为空串。
      */
     private String modelName;
+
+    /**
+     * 压缩方式：WINDOW / MODEL_SUMMARY。
+     */
+    private CompactionMode compactionMode;
+
+    /**
+     * 压缩触发方式快照：CONTEXT_PERCENT / TOKEN_COUNT / 空串。
+     */
+    private String triggerType;
+
+    /**
+     * 压缩触发阈值快照。
+     */
+    private Integer triggerValue;
+
+    /**
+     * 压缩保留窗口条数快照。
+     */
+    private Integer windowSize;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;

@@ -22,6 +22,7 @@ public record ModelVO(
         List<Modality> outputModalities,
         BigDecimal temperature,
         Integer maxTokens,
+        Integer contextWindowTokens,
         Map<String, Object> extParams,
         @JsonProperty("isDefault") boolean defaultModel,
         Integer status,

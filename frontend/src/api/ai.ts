@@ -53,6 +53,22 @@ export function fetchModels(params: ModelPageQuery): Promise<ModelPageResult> {
   return request<ModelPageResult>(`/admin/ai/models?${query.toString()}`)
 }
 
+/**
+ * 按模型 ID 从模型配置中读取完整模型信息（只读模型侧配置，不在智能体处重复存储）。
+ * 模型列表接口按页返回，按页定位，避免默认模型不在第一页时误判为未配置。
+ */
+export async function findModelById(modelId: number): Promise<AiModel | null> {
+  const size = 100
+  let page = 1
+  while (true) {
+    const result = await fetchModels({ page, size })
+    const matched = result.list.find((model) => model.id === modelId)
+    if (matched) return matched
+    if (result.list.length === 0 || page * size >= result.total) return null
+    page += 1
+  }
+}
+
 /** 在指定通道下新增模型（2.7） */
 export function createModel(payload: ModelCreatePayload): Promise<AiModel> {
   return request<AiModel>('/admin/ai/models', {

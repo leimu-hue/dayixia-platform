@@ -113,7 +113,7 @@ class AiModelServiceTest {
         ModelVO created = vo(10L, false);
         when(modelConverter.toVO(any(AiModel.class), eq("MiMo主通道"))).thenReturn(created);
         ModelCreateRequest request = new ModelCreateRequest(1L, "img-model", "图片模型",
-                List.of(Modality.TEXT), List.of(Modality.IMAGE), new BigDecimal("1.50"), 1024, null, null);
+                List.of(Modality.TEXT), List.of(Modality.IMAGE), new BigDecimal("1.50"), 1024, null, null, null);
 
         assertThat(modelService.createModel(request)).isSameAs(created);
 
@@ -124,6 +124,7 @@ class AiModelServiceTest {
         assertThat(inserted.getOutputModalities()).isEqualTo("IMAGE");
         assertThat(inserted.getTemperature()).isEqualByComparingTo("1.00");
         assertThat(inserted.getMaxTokens()).isZero();
+        assertThat(inserted.getContextWindowTokens()).isEqualTo(262144);
         assertThat(inserted.getIsDefault()).isEqualTo(YesNo.NO);
         assertThat(inserted.getStatus()).isEqualTo(EnabledStatus.ENABLED);
         assertThat(inserted.getSort()).isZero();
@@ -138,7 +139,7 @@ class AiModelServiceTest {
         when(modelConverter.toVO(any(AiModel.class), eq("MiMo主通道"))).thenReturn(vo(10L, false));
         ModelCreateRequest request = new ModelCreateRequest(1L, "MiMo-V2.5-Pro", "MiMo V2.5 Pro",
                 List.of(Modality.IMAGE, Modality.TEXT, Modality.IMAGE), List.of(Modality.TEXT),
-                new BigDecimal("0.70"), 4096, Map.of("top_p", 0.9), 5);
+                new BigDecimal("0.70"), 4096, null, Map.of("top_p", 0.9), 5);
 
         modelService.createModel(request);
 
@@ -185,12 +186,50 @@ class AiModelServiceTest {
     }
 
     @Test
+    void createModel_validatesContextWindowTokens() {
+        when(channelMapper.selectById(1L)).thenReturn(channel(1L, "MiMo主通道"));
+        when(modelMapper.existsByChannelIdAndModelKey(1L, "ctx-model", null)).thenReturn(false);
+        for (Integer invalid : new Integer[]{0, -1, 10000001}) {
+            ModelCreateRequest request = new ModelCreateRequest(1L, "ctx-model", "展示名",
+                    List.of(Modality.TEXT), List.of(Modality.TEXT), null, null, invalid, null, null);
+            assertThatThrownBy(() -> modelService.createModel(request))
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+        }
+        verify(modelMapper, never()).insert(any(AiModel.class));
+    }
+
+    @Test
+    void updateModel_contextWindowTokensNullKeepsOriginalAndValueUpdates() {
+        AiModel existing = model(10L, 1L, "MiMo-V2.5-Pro", "TEXT");
+        existing.setContextWindowTokens(128000);
+        when(modelMapper.selectById(10L)).thenReturn(existing);
+        when(modelMapper.updateById(any(AiModel.class))).thenReturn(1);
+        when(channelMapper.selectById(1L)).thenReturn(channel(1L, "MiMo主通道"));
+        when(modelConverter.toVO(any(AiModel.class), eq("MiMo主通道"))).thenReturn(vo(10L, false));
+        ModelUpdateRequest keep = new ModelUpdateRequest("MiMo-V2.5-Pro", "展示名",
+                List.of(Modality.TEXT), List.of(Modality.TEXT), null, null, null, null, 0);
+
+        modelService.updateModel(10L, keep);
+
+        ArgumentCaptor<AiModel> captor = ArgumentCaptor.forClass(AiModel.class);
+        verify(modelMapper).updateById(captor.capture());
+        assertThat(captor.getValue().getContextWindowTokens()).isNull();
+
+        ModelUpdateRequest change = new ModelUpdateRequest("MiMo-V2.5-Pro", "展示名",
+                List.of(Modality.TEXT), List.of(Modality.TEXT), null, null, 128000, null, 0);
+        modelService.updateModel(10L, change);
+        verify(modelMapper, org.mockito.Mockito.times(2)).updateById(captor.capture());
+        assertThat(captor.getValue().getContextWindowTokens()).isEqualTo(128000);
+    }
+
+    @Test
     void updateModel_turnsDefaultModelIntoNonText_throws() {
         AiModel existing = model(10L, 1L, "MiMo-V2.5-Pro", "TEXT");
         existing.setIsDefault(YesNo.YES);
         when(modelMapper.selectById(10L)).thenReturn(existing);
         ModelUpdateRequest request = new ModelUpdateRequest("MiMo-V2.5-Pro", "MiMo V2.5 Pro",
-                List.of(Modality.TEXT), List.of(Modality.IMAGE), new BigDecimal("1.00"), 0, null, 0);
+                List.of(Modality.TEXT), List.of(Modality.IMAGE), new BigDecimal("1.00"), 0, null, null, 0);
 
         assertThatThrownBy(() -> modelService.updateModel(10L, request))
                 .isInstanceOfSatisfying(BusinessException.class,
@@ -206,7 +245,7 @@ class AiModelServiceTest {
         when(channelMapper.selectById(1L)).thenReturn(channel(1L, "MiMo主通道"));
         when(modelConverter.toVO(any(AiModel.class), eq("MiMo主通道"))).thenReturn(vo(10L, false));
         ModelUpdateRequest request = new ModelUpdateRequest("MiMo-V2.5-Pro", "新展示名",
-                List.of(Modality.TEXT), List.of(Modality.TEXT), new BigDecimal("0.50"), 100, null, 0);
+                List.of(Modality.TEXT), List.of(Modality.TEXT), new BigDecimal("0.50"), 100, null, null, 0);
 
         modelService.updateModel(10L, request);
 
@@ -226,7 +265,7 @@ class AiModelServiceTest {
         when(channelMapper.selectById(1L)).thenReturn(channel(1L, "MiMo主通道"));
         when(modelConverter.toVO(any(AiModel.class), eq("MiMo主通道"))).thenReturn(vo(10L, false));
         ModelUpdateRequest request = new ModelUpdateRequest("MiMo-V2.5-Pro", "MiMo V2.5 Pro",
-                List.of(Modality.TEXT), List.of(Modality.TEXT), null, null, Map.of(), 0);
+                List.of(Modality.TEXT), List.of(Modality.TEXT), null, null, null, Map.of(), 0);
 
         modelService.updateModel(10L, request);
 
@@ -241,7 +280,7 @@ class AiModelServiceTest {
         when(modelMapper.selectById(10L)).thenReturn(existing, (AiModel) null);
         when(modelMapper.updateById(any(AiModel.class))).thenReturn(1);
         ModelUpdateRequest request = new ModelUpdateRequest("MiMo-V2.5-Pro", "MiMo V2.5 Pro",
-                List.of(Modality.TEXT), List.of(Modality.TEXT), null, null, null, 0);
+                List.of(Modality.TEXT), List.of(Modality.TEXT), null, null, null, null, 0);
 
         assertThatThrownBy(() -> modelService.updateModel(10L, request))
                 .isInstanceOfSatisfying(BusinessException.class,
@@ -256,7 +295,7 @@ class AiModelServiceTest {
 
         assertThatThrownBy(() -> modelService.updateModel(10L,
                 new ModelUpdateRequest("new-key", "展示名", List.of(Modality.TEXT), List.of(Modality.TEXT),
-                        null, null, null, 0)))
+                        null, null, null, null, 0)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_MODEL_KEY_EXISTS));
     }
@@ -267,7 +306,7 @@ class AiModelServiceTest {
 
         assertThatThrownBy(() -> modelService.updateModel(99L,
                 new ModelUpdateRequest("key", "展示名", List.of(Modality.TEXT), List.of(Modality.TEXT),
-                        null, null, null, 0)))
+                        null, null, null, null, 0)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_MODEL_NOT_FOUND));
     }
@@ -400,7 +439,7 @@ class AiModelServiceTest {
 
     private ModelCreateRequest request(Long channelId, String modelKey) {
         return new ModelCreateRequest(channelId, modelKey, "展示名", List.of(Modality.TEXT), List.of(Modality.TEXT),
-                null, null, null, null);
+                null, null, null, null, null);
     }
 
     private AiModel model(long id, long channelId, String modelKey, String outputModalities) {
@@ -413,6 +452,7 @@ class AiModelServiceTest {
         model.setOutputModalities(outputModalities);
         model.setTemperature(new BigDecimal("1.00"));
         model.setMaxTokens(0);
+        model.setContextWindowTokens(262144);
         model.setExtParams("{}");
         model.setIsDefault(YesNo.NO);
         model.setStatus(EnabledStatus.ENABLED);
@@ -436,7 +476,7 @@ class AiModelServiceTest {
 
     private ModelVO vo(long id, boolean isDefault) {
         return new ModelVO(id, 1L, "MiMo主通道", "MiMo-V2.5-Pro", "MiMo V2.5 Pro",
-                List.of(Modality.TEXT), List.of(Modality.TEXT), new BigDecimal("1.00"), 0,
+                List.of(Modality.TEXT), List.of(Modality.TEXT), new BigDecimal("1.00"), 0, 262144,
                 Map.of(), isDefault, EnabledStatus.ENABLED.code(), 0, "", "");
     }
 }

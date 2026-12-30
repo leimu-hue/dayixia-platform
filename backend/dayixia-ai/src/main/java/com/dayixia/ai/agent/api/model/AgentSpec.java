@@ -15,6 +15,7 @@ import java.util.List;
  * @param welcomeMessage     欢迎语
  * @param suggestedQuestions 推荐问题
  * @param knowledgeBaseIds   知识库 ID，本轮固定空列表
+ * @param compactionConfig   上下文压缩配置
  */
 public record AgentSpec(
         Long agentId,
@@ -26,5 +27,6 @@ public record AgentSpec(
         List<String> toolKeys,
         String welcomeMessage,
         List<String> suggestedQuestions,
-        List<Long> knowledgeBaseIds) {
+        List<Long> knowledgeBaseIds,
+        AgentCompactionConfig compactionConfig) {
 }

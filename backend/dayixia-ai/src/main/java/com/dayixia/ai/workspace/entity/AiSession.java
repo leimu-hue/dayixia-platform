@@ -62,6 +62,11 @@ public class AiSession {
     private Long activeContextSnapshotId;
 
     /**
+     * 会话事件版本，用于事件追加与压缩 CAS。
+     */
+    private Long eventVersion;
+
+    /**
      * 最近消息时间。
      */
     private LocalDateTime lastMessageAt;

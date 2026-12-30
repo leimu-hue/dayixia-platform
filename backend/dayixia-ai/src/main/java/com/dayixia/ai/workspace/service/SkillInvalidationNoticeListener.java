@@ -1,6 +1,6 @@
 package com.dayixia.ai.workspace.service;
 
-import com.dayixia.ai.workspace.api.MessageService;
+import com.dayixia.ai.workspace.api.SessionService;
 import com.dayixia.ai.workspace.api.event.SkillInvalidatedEvent;
 import com.dayixia.ai.workspace.api.model.SkillInvalidationNotice;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SkillInvalidationNoticeListener {
 
-    private final MessageService messageService;
+    private final SessionService sessionService;
 
     /**
      * 写入失效通知；异常向上传播以回滚冻结与事件发布所在事务。
@@ -28,7 +28,7 @@ public class SkillInvalidationNoticeListener {
         if (event == null) {
             return;
         }
-        messageService.appendSkillInvalidationNotices(List.of(new SkillInvalidationNotice(
+        sessionService.appendSkillInvalidationNotices(List.of(new SkillInvalidationNotice(
                 event.sessionId(),
                 event.skillId(),
                 event.skillName(),

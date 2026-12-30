@@ -2,6 +2,7 @@ package com.dayixia.ai.agent.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.dayixia.ai.agent.api.enums.CompactionTriggerType;
 import com.dayixia.ai.agent.api.model.*;
 import com.dayixia.ai.agent.converter.AgentConverter;
 import com.dayixia.ai.agent.entity.AiAgent;
@@ -9,6 +10,7 @@ import com.dayixia.ai.agent.entity.AiAgentModel;
 import com.dayixia.ai.agent.entity.AiAgentSkill;
 import com.dayixia.ai.agent.entity.AiAgentTool;
 import com.dayixia.ai.agent.mapper.*;
+import com.dayixia.ai.agent.support.AgentCompactionConfigCodec;
 import com.dayixia.ai.agent.support.AgentSuggestedQuestionsCodec;
 import com.dayixia.ai.modelconfig.api.ModelCatalog;
 import com.dayixia.ai.modelconfig.api.model.ModelAvailability;
@@ -60,6 +62,7 @@ public class AgentService {
     private final SkillAvailabilityChecker skillAvailabilityChecker;
     private final ToolRegistry toolRegistry;
     private final AgentSuggestedQuestionsCodec questionsCodec;
+    private final AgentCompactionConfigCodec compactionConfigCodec;
     private final AgentConverter converter;
     private final MessageHelper messageHelper;
 
@@ -158,8 +161,9 @@ public class AgentService {
                 .toList();
         List<String> questions = questionsCodec.decode(agent.getSuggestedQuestions());
         boolean bound = bindingMapper.existsActiveByAgentId(id);
+        AgentCompactionConfig compactionConfig = compactionConfigCodec.decode(agent.getCompactionConfig());
         return converter.toDetailVO(agent, defaultModelId, defaultModelName, defaultModelChannelName, models,
-                skills, toolKeys, questions, bound);
+                skills, toolKeys, questions, bound, compactionConfig);
     }
 
     /**
@@ -268,12 +272,65 @@ public class AgentService {
      */
     @Transactional
     public AgentDetailVO updateModels(Long id, AgentModelsUpdateRequest request) {
-        lockAgent(id);
+        AiAgent agent = lockAgent(id);
         List<Long> modelIds = validateModels(request.modelIds(), request.defaultModelId());
+        AgentCompactionConfig compactionConfig = compactionConfigCodec.decode(agent.getCompactionConfig());
+        if (compactionConfig.triggerType() == CompactionTriggerType.CONTEXT_PERCENT) {
+            assertContextWindowAvailable(request.defaultModelId());
+        }
         agentModelMapper.logicalDeleteByAgentId(id);
         insertModels(id, modelIds, request.defaultModelId());
         log.info("Agent models updated agentId={} models={}", id, modelIds.size());
         return detail(id);
+    }
+
+    /**
+     * 保存智能体上下文压缩配置。
+     *
+     * @param id      智能体 ID
+     * @param request 压缩配置入参
+     * @return 更新后的详情
+     * @throws BusinessException 智能体不存在 / 压缩配置非法 / 默认模型无有效最大上下文
+     */
+    @Transactional
+    public AgentDetailVO updateCompaction(Long id, AgentCompactionUpdateRequest request) {
+        lockAgent(id);
+        AgentCompactionConfig config = compactionConfigCodec.validate(request);
+        AiAgentModel defaultModel = requireAvailableDefaultModel(id);
+        if (config.triggerType() == CompactionTriggerType.CONTEXT_PERCENT) {
+            assertContextWindowAvailable(defaultModel.getModelId());
+        }
+        AiAgent patch = new AiAgent();
+        patch.setId(id);
+        patch.setCompactionConfig(compactionConfigCodec.encode(config));
+        if (agentMapper.updateById(patch) == 0) {
+            throw new BusinessException(ErrorCode.AGENT_NOT_FOUND, id);
+        }
+        log.info("Agent compaction updated agentId={} triggerType={} mode={}", id,
+                config.triggerType(), config.compactionMode());
+        return detail(id);
+    }
+
+    private AiAgentModel requireAvailableDefaultModel(Long agentId) {
+        AiAgentModel defaultModel = agentModelMapper.selectDefaultByAgentId(agentId);
+        if (defaultModel == null) {
+            throw new BusinessException(ErrorCode.AGENT_MODEL_UNAVAILABLE, agentId);
+        }
+        ModelAvailability availability = modelCatalog.checkAvailable(defaultModel.getModelId());
+        if (availability == null) {
+            throw new BusinessException(ErrorCode.AI_MODEL_NOT_FOUND, defaultModel.getModelId());
+        }
+        if (!availability.available()) {
+            throw new BusinessException(ErrorCode.AGENT_MODEL_UNAVAILABLE, defaultModel.getModelId());
+        }
+        return defaultModel;
+    }
+
+    private void assertContextWindowAvailable(Long modelId) {
+        Integer contextWindowTokens = modelCatalog.findContextWindowTokens(modelId);
+        if (contextWindowTokens == null || contextWindowTokens <= 0) {
+            throw new BusinessException(ErrorCode.AGENT_COMPACTION_CONTEXT_REQUIRED);
+        }
     }
 
     /**
@@ -346,14 +403,16 @@ public class AgentService {
         log.info("Agent deleted agentId={}", id);
     }
 
-    private void lockAgent(Long id) {
+    private AiAgent lockAgent(Long id) {
         if (id == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "id");
         }
         agentMapper.lockById(id);
-        if (agentMapper.selectActiveById(id) == null) {
+        AiAgent agent = agentMapper.selectActiveById(id);
+        if (agent == null) {
             throw new BusinessException(ErrorCode.AGENT_NOT_FOUND, id);
         }
+        return agent;
     }
 
     private AiAgent requireAgent(Long id) {

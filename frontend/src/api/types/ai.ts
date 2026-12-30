@@ -79,6 +79,8 @@ export interface AiModel {
   temperature: number
   /** 最大输出长度，0 表示模型默认上限 */
   maxTokens: number
+  /** 模型最大上下文 token 数，默认 262144 */
+  contextWindowTokens: number
   extParams: ExtParams
   isDefault: boolean
   status: EnabledStatus
@@ -117,6 +119,7 @@ export interface ModelCreatePayload {
   outputModalities: Modality[]
   temperature: number
   maxTokens: number
+  contextWindowTokens: number
   extParams: ExtParams
   sort: number
 }
@@ -129,6 +132,7 @@ export interface ModelUpdatePayload {
   outputModalities: Modality[]
   temperature: number
   maxTokens: number
+  contextWindowTokens?: number
   /** 省略表示不修改，`{}` 表示清空，对象表示整体替换 */
   extParams: ExtParams
   sort: number

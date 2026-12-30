@@ -2,7 +2,6 @@ package com.dayixia.ai.tool.file;
 
 import com.dayixia.ai.tool.config.ToolProperties;
 import com.dayixia.ai.tool.support.ToolContexts;
-import com.dayixia.ai.tool.support.ToolRunner;
 import com.dayixia.ai.tool.sandbox.Sandbox;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
@@ -44,23 +43,23 @@ public class ListDirTool {
             @ToolParam(required = false, description = "Directory relative to the session workspace root") String path,
             @ToolParam(required = false, description = "Listing depth, default 1") Integer depth,
             ToolContext context) {
-        return ToolRunner.run("list_dir", () -> {
-            Sandbox sandbox = ToolContexts.sandbox(context);
-            int requested = depth == null ? 1 : depth;
-            if (requested < 1) {
-                throw new BusinessException(ErrorCode.PARAM_INVALID, "depth");
-            }
-            int maxDepth = Math.min(requested, properties.maxListDepth());
-            Path base = sandbox.resolve(path);
-            if (!Files.exists(base)) {
-                return "Directory not found.";
-            }
-            if (!Files.isDirectory(base)) {
-                throw new BusinessException(ErrorCode.AGENT_TOOL_FILE_NOT_FOUND);
-            }
-            List<String> directories = new ArrayList<>();
-            List<String> files = new ArrayList<>();
-            boolean[] truncated = {false};
+        Sandbox sandbox = ToolContexts.sandbox(context);
+        int requested = depth == null ? 1 : depth;
+        if (requested < 1) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "depth");
+        }
+        int maxDepth = Math.min(requested, properties.maxListDepth());
+        Path base = sandbox.resolve(path);
+        if (!Files.exists(base)) {
+            return "Directory not found.";
+        }
+        if (!Files.isDirectory(base)) {
+            throw new BusinessException(ErrorCode.AGENT_TOOL_FILE_NOT_FOUND);
+        }
+        List<String> directories = new ArrayList<>();
+        List<String> files = new ArrayList<>();
+        boolean[] truncated = {false};
+        try {
             Files.walkFileTree(base, Set.of(), maxDepth, new SimpleFileVisitor<>() {
                 @Override
                 public @NonNull FileVisitResult preVisitDirectory(@NonNull Path dir, @NonNull BasicFileAttributes attrs) {
@@ -96,20 +95,22 @@ public class ListDirTool {
                     return FileVisitResult.CONTINUE;
                 }
             });
-            if (directories.isEmpty() && files.isEmpty()) {
-                return "Directory is empty.";
-            }
-            directories.sort(String::compareTo);
-            files.sort(String::compareTo);
-            StringBuilder result = new StringBuilder();
-            for (String directory : directories) {
-                result.append("d ").append(directory).append('\n');
-            }
-            for (String file : files) {
-                result.append("f ").append(file).append('\n');
-            }
-            String text = result.toString().stripTrailing();
-            return truncated[0] ? text + "\n[truncated]" : text;
-        });
+        } catch (java.io.IOException e) {
+            throw new BusinessException(com.dayixia.common.ErrorCode.AGENT_WORKSPACE_ERROR, e);
+        }
+        if (directories.isEmpty() && files.isEmpty()) {
+            return "Directory is empty.";
+        }
+        directories.sort(String::compareTo);
+        files.sort(String::compareTo);
+        StringBuilder result = new StringBuilder();
+        for (String directory : directories) {
+            result.append("d ").append(directory).append('\n');
+        }
+        for (String file : files) {
+            result.append("f ").append(file).append('\n');
+        }
+        String text = result.toString().stripTrailing();
+        return truncated[0] ? text + "\n[truncated]" : text;
     }
 }

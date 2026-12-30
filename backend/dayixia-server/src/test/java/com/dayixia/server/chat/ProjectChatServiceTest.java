@@ -4,7 +4,6 @@ import com.dayixia.ai.agent.api.AgentSpecProvider;
 import com.dayixia.ai.agent.api.model.AgentSpec;
 import com.dayixia.ai.runtime.api.ChatRoundRunner;
 import com.dayixia.ai.runtime.config.ChatProperties;
-import com.dayixia.ai.workspace.api.MessageService;
 import com.dayixia.ai.workspace.api.ProjectFileService;
 import com.dayixia.ai.workspace.api.ProjectService;
 import com.dayixia.ai.workspace.api.SessionService;
@@ -28,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -59,8 +57,6 @@ class ProjectChatServiceTest {
     @Mock
     private SessionService sessionService;
     @Mock
-    private MessageService messageService;
-    @Mock
     private ModelUsageEventService modelUsageEventService;
     @Mock
     private ProjectFileService projectFileService;
@@ -75,17 +71,15 @@ class ProjectChatServiceTest {
     @Mock
     private MessageHelper messageHelper;
     @Mock
-    private ObjectMapper objectMapper;
-    @Mock
     private ClaimTokenGranter claimTokenGranter;
 
     private ProjectChatService service;
 
     @BeforeEach
     void setUp() {
-        service = new ProjectChatService(projectService, sessionService, messageService, modelUsageEventService,
+        service = new ProjectChatService(projectService, sessionService, modelUsageEventService,
                 projectFileService, sessionSkillService, agentSpecProvider, chatRoundRunner, chatProperties,
-                messageHelper, objectMapper, claimTokenGranter);
+                messageHelper, claimTokenGranter);
     }
 
     private void stubReadyProjectAndSession() {
@@ -104,11 +98,11 @@ class ProjectChatServiceTest {
         when(claimTokenGranter.grant(ClaimDomain.SESSION_GENERATING)).thenReturn(grant);
         when(sessionService.tryAcquireGenerating(10L, TOKEN, GRANTED_AT, Duration.ofMinutes(10))).thenReturn(true);
         AgentSpec spec = new AgentSpec(5L, "agent", "prompt", 7L, "model", List.of(), List.of(), "", List.of(),
-                List.of());
+                List.of(), com.dayixia.ai.agent.api.model.AgentCompactionConfig.defaultConfig());
         when(agentSpecProvider.resolveByChannelAccountId(3L)).thenReturn(spec);
-        when(messageService.appendUser(10L, 1L, "hello", null))
+        when(sessionService.appendUser(10L, 1L, "hello", null))
                 .thenReturn(new UserAppendResult(new AiMessage(), true));
-        when(messageService.replayByIdempotencyKey(eq(10L), isNull(), anyInt()))
+        when(sessionService.replayByIdempotencyKey(eq(10L), isNull(), anyInt()))
                 .thenReturn(List.<MessageVO>of());
 
         MessageSendResult result = service.send(1L, 2L, 10L, "  hello  ", null);
@@ -139,9 +133,9 @@ class ProjectChatServiceTest {
         when(claimTokenGranter.grant(ClaimDomain.SESSION_GENERATING)).thenReturn(grant);
         when(sessionService.tryAcquireGenerating(10L, TOKEN, GRANTED_AT, Duration.ofMinutes(10))).thenReturn(true);
         AgentSpec spec = new AgentSpec(5L, "agent", "prompt", 7L, "model", List.of(), List.of(), "", List.of(),
-                List.of());
+                List.of(), com.dayixia.ai.agent.api.model.AgentCompactionConfig.defaultConfig());
         when(agentSpecProvider.resolveByChannelAccountId(3L)).thenReturn(spec);
-        when(messageService.appendUser(10L, 1L, "hello", null))
+        when(sessionService.appendUser(10L, 1L, "hello", null))
                 .thenThrow(new BusinessException(ErrorCode.SYSTEM_BUSY));
         doThrow(new RuntimeException("release down")).when(sessionService).releaseGenerating(10L, TOKEN);
 

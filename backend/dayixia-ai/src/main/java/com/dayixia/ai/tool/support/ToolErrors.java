@@ -34,6 +34,7 @@ public final class ToolErrors {
             case AGENT_TOOL_EDIT_NO_MATCH -> "old_string was not found";
             case AGENT_TOOL_EDIT_MULTIPLE_MATCH -> "old_string occurs multiple times";
             case AGENT_TOOL_REGEX_TIMEOUT -> "regex search timed out";
+            case AGENT_TOOL_TIMEOUT -> "tool execution timed out";
             case AGENT_WORKSPACE_ERROR -> "workspace operation failed";
             case PARAM_INVALID -> "invalid argument";
             default -> "tool execution failed";

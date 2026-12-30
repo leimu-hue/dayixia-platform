@@ -128,23 +128,12 @@ dayixia:
       timeout: 120s
       # 生成中标志超时回收阈值，必须大于 timeout
       stale-after: 10m
-      # 单轮工具循环最大轮数
-      max-tool-iterations: 8
       # 用户消息正文 UTF-8 字节上限
       max-content-bytes: 32768
       # 默认会话标题自动截取的码点上限
       title-max-code-points: 20
       # 工具结果回填模型与界面展示截断上限
       tool-result-max-bytes: 16384
-      # 工具结果落库单条上限
-      tool-result-store-max-bytes: 65536
-      history:
-        # 历史回放最大完整回合数
-        max-turns: 20
-        # 历史回放 token 预算
-        max-tokens: 24000
-        # 字符估算 token 的除数
-        chars-per-token: 2
     project:
       quota:
         # 每用户未删除项目上限
@@ -219,6 +208,39 @@ dayixia:
       regex-max-length: 200
       # 单次 grep 扫描截止时间（RE2/J 线性匹配，不需要单次匹配超时线程）
       regex-timeout: 200ms
+      timeouts:
+        "[read_file]":
+          default: 10s
+          min: 100ms
+          max: 30s
+        "[write_file]":
+          default: 10s
+          min: 100ms
+          max: 30s
+        "[edit_file]":
+          default: 10s
+          min: 100ms
+          max: 30s
+        "[list_dir]":
+          default: 5s
+          min: 100ms
+          max: 15s
+        "[find_files]":
+          default: 15s
+          min: 100ms
+          max: 60s
+        "[grep]":
+          default: 15s
+          min: 100ms
+          max: 60s
+        "[skill]":
+          default: 10s
+          min: 100ms
+          max: 30s
+        "[skill_resource]":
+          default: 10s
+          min: 100ms
+          max: 30s
     skill:
       version:
         # 保留当前版本之外的最近发布历史数量；0 表示只保留当前版本

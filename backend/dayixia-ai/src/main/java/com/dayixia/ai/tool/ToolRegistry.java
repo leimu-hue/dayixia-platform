@@ -1,7 +1,11 @@
 package com.dayixia.ai.tool;
 
+import com.dayixia.ai.runtime.config.ChatProperties;
 import com.dayixia.ai.tool.annotations.SandboxTool;
 import com.dayixia.ai.tool.annotations.ToolGroup;
+import com.dayixia.ai.tool.config.ToolProperties;
+import com.dayixia.ai.tool.config.ToolTimeout;
+import com.dayixia.ai.tool.support.ToolRunner;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.common.i18n.MessageHelper;
@@ -40,10 +44,13 @@ public class ToolRegistry {
     private final Map<String, ToolEntry> entries;
     private final Map<String, List<String>> groupTools;
     private final MessageHelper messageHelper;
+    private final ToolProperties toolProperties;
+    private final ChatProperties chatProperties;
 
     @Autowired
-    public ToolRegistry(ApplicationContext applicationContext, MessageHelper messageHelper) {
-        this(applicationContext, messageHelper, DEFAULT_BASE_PACKAGE);
+    public ToolRegistry(ApplicationContext applicationContext, MessageHelper messageHelper,
+                        ToolProperties toolProperties, ChatProperties chatProperties) {
+        this(applicationContext, messageHelper, toolProperties, chatProperties, DEFAULT_BASE_PACKAGE);
     }
 
     /**
@@ -54,11 +61,27 @@ public class ToolRegistry {
      * @param basePackage        扫描基准包
      */
     public ToolRegistry(ApplicationContext applicationContext, MessageHelper messageHelper, String basePackage) {
+        this(applicationContext, messageHelper, ToolProperties.defaults(), ChatProperties.defaults(), basePackage);
+    }
+
+    /**
+     * 构建注册表；测试可指定夹具包与超时 / 截断配置。
+     *
+     * @param applicationContext Spring 容器
+     * @param messageHelper      工具与组说明的国际化解析入口
+     * @param toolProperties     工具超时配置
+     * @param chatProperties     对话运行时配置
+     * @param basePackage        扫描基准包
+     */
+    public ToolRegistry(ApplicationContext applicationContext, MessageHelper messageHelper,
+                        ToolProperties toolProperties, ChatProperties chatProperties, String basePackage) {
         BuiltRegistry built = build(applicationContext, basePackage);
         this.groups = built.groups();
         this.entries = built.entries();
         this.groupTools = built.groupTools();
         this.messageHelper = messageHelper;
+        this.toolProperties = toolProperties;
+        this.chatProperties = chatProperties;
         log.info("Tool registry initialized groups={} tools={}", groups.size(), entries.size());
     }
 
@@ -285,7 +308,8 @@ public class ToolRegistry {
                     .toolCallResultConverter((result, returnType) -> result == null ? ""
                             : result instanceof String text ? text : String.valueOf(result))
                     .build();
-            callbacks.put(name, raw);
+            ToolTimeout timeout = toolProperties.timeoutFor(name);
+            callbacks.put(name, ToolRunner.wrap(name, raw, timeout, chatProperties.toolResultMaxBytes()));
         }
         return Map.copyOf(callbacks);
     }

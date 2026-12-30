@@ -1,5 +1,6 @@
 package com.dayixia.ai.agent.converter;
 
+import com.dayixia.ai.agent.api.model.AgentCompactionConfig;
 import com.dayixia.ai.agent.api.model.AgentDetailVO;
 import com.dayixia.ai.agent.api.model.AgentModelVO;
 import com.dayixia.ai.agent.api.model.AgentSkillVO;
@@ -59,6 +60,7 @@ public interface AgentConverter extends MappingSupport {
      * @param toolKeys         挂载工具名
      * @param questions        推荐问题
      * @param bound            是否被渠道账号绑定
+     * @param compactionConfig 上下文压缩配置
      * @return 智能体详情
      */
     @Mapping(target = "status", source = "agent.status", qualifiedByName = "statusCode")
@@ -73,7 +75,8 @@ public interface AgentConverter extends MappingSupport {
     @Mapping(target = "toolKeys", source = "toolKeys")
     @Mapping(target = "suggestedQuestions", source = "questions")
     @Mapping(target = "bound", source = "bound")
+    @Mapping(target = "compactionConfig", source = "compactionConfig")
     AgentDetailVO toDetailVO(AiAgent agent, Long modelId, String modelName, String modelChannelName,
                              List<AgentModelVO> models, List<AgentSkillVO> skills, List<String> toolKeys,
-                             List<String> questions, boolean bound);
+                             List<String> questions, boolean bound, AgentCompactionConfig compactionConfig);
 }

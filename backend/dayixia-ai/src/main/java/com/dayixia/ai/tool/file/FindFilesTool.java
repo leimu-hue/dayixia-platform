@@ -4,7 +4,6 @@ import com.dayixia.ai.tool.config.ToolProperties;
 import com.dayixia.ai.tool.support.FileTraversal;
 import com.dayixia.ai.tool.support.GlobMatcher;
 import com.dayixia.ai.tool.support.ToolContexts;
-import com.dayixia.ai.tool.support.ToolRunner;
 import com.dayixia.ai.tool.sandbox.Sandbox;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
@@ -42,15 +41,15 @@ public class FindFilesTool {
             @ToolParam(description = "Glob pattern such as **/*.md") String glob,
             @ToolParam(required = false, description = "Directory relative to the session workspace root") String path,
             ToolContext context) {
-        return ToolRunner.run("find_files", () -> {
-            Sandbox sandbox = ToolContexts.sandbox(context);
-            Pattern pattern = GlobMatcher.compile(glob);
-            Path base = sandbox.resolve(path);
-            if (!Files.isDirectory(base)) {
-                return "No files matched.";
-            }
-            List<String> matches = new ArrayList<>();
-            boolean[] truncated = {false};
+        Sandbox sandbox = ToolContexts.sandbox(context);
+        Pattern pattern = GlobMatcher.compile(glob);
+        Path base = sandbox.resolve(path);
+        if (!Files.isDirectory(base)) {
+            return "No files matched.";
+        }
+        List<String> matches = new ArrayList<>();
+        boolean[] truncated = {false};
+        try {
             FileTraversal.walk(base, MAX_WALK_DEPTH, properties.maxSearchFiles(), file -> {
                 String relative = sandbox.relativize(file);
                 if (!pattern.matcher(relative).matches()) {
@@ -63,12 +62,15 @@ public class FindFilesTool {
                 matches.add(relative);
                 return true;
             });
-            if (matches.isEmpty()) {
-                return "No files matched.";
-            }
-            matches.sort(String::compareTo);
-            String joined = String.join("\n", matches);
-            return truncated[0] ? joined + "\n[truncated]" : joined;
-        });
+        } catch (java.io.IOException e) {
+            throw new com.dayixia.common.exception.BusinessException(
+                    com.dayixia.common.ErrorCode.AGENT_WORKSPACE_ERROR, e);
+        }
+        if (matches.isEmpty()) {
+            return "No files matched.";
+        }
+        matches.sort(String::compareTo);
+        String joined = String.join("\n", matches);
+        return truncated[0] ? joined + "\n[truncated]" : joined;
     }
 }

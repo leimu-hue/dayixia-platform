@@ -24,6 +24,7 @@ import java.util.List;
  * @param bound              是否被任一渠道账号绑定
  * @param createTime         创建时间，yyyy-MM-dd HH:mm:ss
  * @param updateTime         更新时间，yyyy-MM-dd HH:mm:ss
+ * @param compactionConfig   上下文压缩配置
  */
 public record AgentDetailVO(
         Long id,
@@ -44,5 +45,6 @@ public record AgentDetailVO(
         Integer sort,
         boolean bound,
         String createTime,
-        String updateTime) {
+        String updateTime,
+        AgentCompactionConfig compactionConfig) {
 }

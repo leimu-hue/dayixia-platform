@@ -54,6 +54,14 @@ public interface ModelCatalog {
     ModelCallConfig findCallConfig(Long modelId);
 
     /**
+     * 查询模型最大上下文 token 数。
+     *
+     * @param modelId 模型 ID
+     * @return 最大上下文 token 数；模型不存在返回 null
+     */
+    Integer findContextWindowTokens(Long modelId);
+
+    /**
      * 锁定模型行，用于智能体保存时与被引用模型停用 / 删除串行化。
      *
      * @param modelId 模型 ID

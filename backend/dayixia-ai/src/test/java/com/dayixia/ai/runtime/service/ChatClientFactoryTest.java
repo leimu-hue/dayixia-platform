@@ -59,7 +59,7 @@ class ChatClientFactoryTest {
         });
         ModelCallConfig config = new ModelCallConfig(ModelProtocol.OPENAI_COMPATIBLE, baseUrl,
                 "test-model", "sk-test", new BigDecimal("0.3"), 128, Map.of("top_p", 0.9),
-                Duration.ofSeconds(5));
+                Duration.ofSeconds(5), 262144);
 
         ChatClient chatClient = factory.create(config, Duration.ofSeconds(5));
         ChatResponse response = chatClient.prompt("hi").call().chatResponse();
@@ -84,7 +84,7 @@ class ChatClientFactoryTest {
             writeResponse(exchange, 500, "{\"error\":{\"message\":\"server error\"}}");
         });
         ModelCallConfig config = new ModelCallConfig(ModelProtocol.OPENAI_COMPATIBLE, baseUrl,
-                "test-model", "sk-test", null, null, null, Duration.ofSeconds(5));
+                "test-model", "sk-test", null, null, null, Duration.ofSeconds(5), 262144);
 
         ChatClient chatClient = factory.create(config, Duration.ofSeconds(5));
 
@@ -105,7 +105,7 @@ class ChatClientFactoryTest {
             writeResponse(exchange, 200, SUCCESS_BODY);
         });
         ModelCallConfig config = new ModelCallConfig(ModelProtocol.OPENAI_COMPATIBLE, baseUrl,
-                "test-model", "sk-test", null, null, null, Duration.ofSeconds(5));
+                "test-model", "sk-test", null, null, null, Duration.ofSeconds(5), 262144);
 
         ChatClient chatClient = factory.create(config, Duration.ofMillis(200));
         long startNanos = System.nanoTime();
@@ -122,7 +122,7 @@ class ChatClientFactoryTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SYSTEM_BUSY));
         ModelCallConfig missingProtocol = new ModelCallConfig(null, "http://127.0.0.1:1/v1",
-                "test-model", "sk-test", null, null, null, Duration.ofSeconds(1));
+                "test-model", "sk-test", null, null, null, Duration.ofSeconds(1), 262144);
         assertThatThrownBy(() -> factory.create(missingProtocol, Duration.ofSeconds(1)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SYSTEM_BUSY));

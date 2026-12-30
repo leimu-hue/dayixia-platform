@@ -44,6 +44,8 @@ public class AiModelService {
 
     private static final int DEFAULT_SORT = 0;
     private static final int DEFAULT_MAX_TOKENS = 0;
+    private static final int DEFAULT_CONTEXT_WINDOW_TOKENS = 262144;
+    private static final int MAX_CONTEXT_WINDOW_TOKENS = 10_000_000;
     private static final BigDecimal DEFAULT_TEMPERATURE = new BigDecimal("1.00");
 
     private final AiModelMapper modelMapper;
@@ -94,6 +96,7 @@ public class AiModelService {
         model.setOutputModalities(outputModalities);
         model.setTemperature(resolveTemperature(outputModalities, request.temperature()));
         model.setMaxTokens(resolveMaxTokens(outputModalities, request.maxTokens()));
+        model.setContextWindowTokens(resolveContextWindowTokens(request.contextWindowTokens(), true));
         model.setExtParams(extParamsCodec.normalizeForModel(request.extParams()));
         model.setIsDefault(YesNo.NO);
         model.setStatus(EnabledStatus.ENABLED);
@@ -137,6 +140,9 @@ public class AiModelService {
         patch.setOutputModalities(outputModalities);
         patch.setTemperature(resolveTemperature(outputModalities, request.temperature()));
         patch.setMaxTokens(resolveMaxTokens(outputModalities, request.maxTokens()));
+        if (request.contextWindowTokens() != null) {
+            patch.setContextWindowTokens(resolveContextWindowTokens(request.contextWindowTokens(), false));
+        }
         patch.setSort(request.sort() == null ? DEFAULT_SORT : request.sort());
         if (request.extParams() != null) {
             patch.setExtParams(extParamsCodec.normalizeForModel(request.extParams()));
@@ -305,6 +311,19 @@ public class AiModelService {
     private int resolveMaxTokens(String outputModalities, Integer requested) {
         if (!Modality.containsText(outputModalities) || requested == null) {
             return DEFAULT_MAX_TOKENS;
+        }
+        return requested;
+    }
+
+    private int resolveContextWindowTokens(Integer requested, boolean useDefaultWhenMissing) {
+        if (requested == null) {
+            if (useDefaultWhenMissing) {
+                return DEFAULT_CONTEXT_WINDOW_TOKENS;
+            }
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "contextWindowTokens");
+        }
+        if (requested <= 0 || requested > MAX_CONTEXT_WINDOW_TOKENS) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "contextWindowTokens");
         }
         return requested;
     }

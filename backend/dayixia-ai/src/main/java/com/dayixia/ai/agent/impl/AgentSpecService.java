@@ -1,9 +1,11 @@
 package com.dayixia.ai.agent.impl;
 
 import com.dayixia.ai.agent.api.AgentSpecProvider;
+import com.dayixia.ai.agent.api.model.AgentCompactionConfig;
 import com.dayixia.ai.agent.api.model.AgentSpec;
 import com.dayixia.ai.agent.entity.*;
 import com.dayixia.ai.agent.mapper.*;
+import com.dayixia.ai.agent.support.AgentCompactionConfigCodec;
 import com.dayixia.ai.agent.support.AgentSuggestedQuestionsCodec;
 import com.dayixia.ai.channel.api.ChannelAccountCatalog;
 import com.dayixia.ai.modelconfig.api.ModelCatalog;
@@ -42,6 +44,7 @@ public class AgentSpecService implements AgentSpecProvider {
     private final SkillCatalog skillCatalog;
     private final ToolRegistry toolRegistry;
     private final AgentSuggestedQuestionsCodec questionsCodec;
+    private final AgentCompactionConfigCodec compactionConfigCodec;
 
     @Override
     @Transactional(readOnly = true)
@@ -76,6 +79,7 @@ public class AgentSpecService implements AgentSpecProvider {
         List<String> toolKeys = toolRegistry.findKnown(agentToolMapper.selectActiveByAgentId(agentId).stream()
                 .map(AiAgentTool::getToolKey)
                 .toList());
+        AgentCompactionConfig compactionConfig = compactionConfigCodec.decode(agent.getCompactionConfig());
         return new AgentSpec(
                 agent.getId(),
                 agent.getName(),
@@ -86,7 +90,8 @@ public class AgentSpecService implements AgentSpecProvider {
                 toolKeys,
                 agent.getWelcomeMessage(),
                 questionsCodec.decode(agent.getSuggestedQuestions()),
-                List.of());
+                List.of(),
+                compactionConfig);
     }
 
     private List<String> resolveSkillNames(Long agentId) {
