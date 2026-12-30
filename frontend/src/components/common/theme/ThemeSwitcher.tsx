@@ -1,22 +1,37 @@
 import { CheckOutlined, DesktopOutlined, MoonOutlined, SunOutlined } from '@ant-design/icons'
 import { Button, Dropdown, type MenuProps } from 'antd'
-import { ThemeMode, useThemeMode, type ThemeMode as ThemeModeType } from '@/context/ThemeContext'
+import {
+  isThemeMode,
+  ThemeMode,
+  useThemeMode,
+  type ThemeMode as ThemeModeType,
+} from '@/context/ThemeContext'
+
+const THEME_MODE_LABELS: Record<ThemeModeType, string> = {
+  [ThemeMode.System]: '跟随系统',
+  [ThemeMode.Light]: '浅色',
+  [ThemeMode.Dark]: '深色',
+}
+
+export function themeModeLabel(mode: ThemeModeType): string {
+  return THEME_MODE_LABELS[mode]
+}
 
 export function themeMenuItems(mode: ThemeModeType): NonNullable<MenuProps['items']> {
   return [
     {
       key: ThemeMode.System,
-      label: '跟随系统',
+      label: THEME_MODE_LABELS[ThemeMode.System],
       icon: mode === ThemeMode.System ? <CheckOutlined /> : <DesktopOutlined />,
     },
     {
       key: ThemeMode.Light,
-      label: '浅色',
+      label: THEME_MODE_LABELS[ThemeMode.Light],
       icon: mode === ThemeMode.Light ? <CheckOutlined /> : <SunOutlined />,
     },
     {
       key: ThemeMode.Dark,
-      label: '深色',
+      label: THEME_MODE_LABELS[ThemeMode.Dark],
       icon: mode === ThemeMode.Dark ? <CheckOutlined /> : <MoonOutlined />,
     },
   ]
@@ -24,7 +39,7 @@ export function themeMenuItems(mode: ThemeModeType): NonNullable<MenuProps['item
 
 export default function ThemeSwitcher() {
   const { mode, resolvedTheme, setMode } = useThemeMode()
-  const label = mode === ThemeMode.System ? '跟随系统' : mode === ThemeMode.Light ? '浅色' : '深色'
+  const label = themeModeLabel(mode)
   const Icon = resolvedTheme === ThemeMode.Dark ? MoonOutlined : SunOutlined
 
   return (
@@ -33,9 +48,7 @@ export default function ThemeSwitcher() {
       menu={{
         items: themeMenuItems(mode),
         onClick: ({ key }) => {
-          if (key === ThemeMode.System || key === ThemeMode.Light || key === ThemeMode.Dark) {
-            setMode(key)
-          }
+          if (isThemeMode(key)) setMode(key)
         },
       }}
     >

@@ -46,14 +46,7 @@ public class ProjectDataSizeChecker {
                             }
                             return FileVisitResult.CONTINUE;
                         }
-
-                        @Override
-                        public FileVisitResult visitFileFailed(Path file, IOException exc) throws IOException {
-                            throw exc;
-                        }
                     });
-        } catch (BusinessException e) {
-            throw e;
         } catch (IOException e) {
             log.error("Failed to measure project directory size root={}", root, e);
             throw new BusinessException(ErrorCode.SYSTEM_BUSY, e);

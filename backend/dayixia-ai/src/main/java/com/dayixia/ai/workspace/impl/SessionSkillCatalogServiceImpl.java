@@ -57,11 +57,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
         Long versionId = sessionSkillService.resolveVersion(sessionId, name, mountedNames);
         SkillVersionDefinition definition = versionQuery.loadVersionDefinition(versionId);
         String rendered = renderContent(skill, definition, name);
-        String skillName = definition.skillName() == null || definition.skillName().isBlank()
-                ? name : definition.skillName();
-        int revision = definition.revision() == null ? 0 : definition.revision();
-        String digest = safe(versionQuery.findVersionDigest(versionId));
-        SkillUseMeta usage = new SkillUseMeta(skill.id(), skillName, versionId, revision, digest, "");
+        SkillUseMeta usage = usageOf(skill, definition, versionId, name, "");
         return new SkillLoadResult(rendered, usage);
     }
 
@@ -79,11 +75,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
             throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, normalizedPath);
         }
         String content = versionQuery.readVersionResource(versionId, normalizedPath);
-        String skillName = definition.skillName() == null || definition.skillName().isBlank()
-                ? name : definition.skillName();
-        int revision = definition.revision() == null ? 0 : definition.revision();
-        String digest = safe(versionQuery.findVersionDigest(versionId));
-        SkillUseMeta usage = new SkillUseMeta(skill.id(), skillName, versionId, revision, digest, normalizedPath);
+        SkillUseMeta usage = usageOf(skill, definition, versionId, name, normalizedPath);
         return new SkillResourceResult(content, usage);
     }
 
@@ -109,7 +101,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
             if (summary.id() != null && pinned.containsKey(summary.id())) {
                 description = pinned.get(summary.id());
             } else {
-                description = summary.description() == null ? "" : summary.description();
+                description = safe(summary.description());
             }
             items.add(new SkillCatalogItemVO(summary.name(), description));
         }
@@ -132,7 +124,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
         if (request == null) {
             return unavailable("", 0, null);
         }
-        String recordedName = request.skillName() == null ? "" : request.skillName();
+        String recordedName = safe(request.skillName());
         int recordedRevision = request.revision() == null ? 0 : request.revision();
         if (recordedName.isBlank() || !NAME_PATTERN.matcher(recordedName).matches()) {
             return unavailable(recordedName, recordedRevision, request.versionId());
@@ -172,7 +164,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
                 return unavailable(recordedName, recordedRevision, request.versionId());
             }
             String content = versionQuery.readVersionResource(request.versionId(), normalized);
-            return new SkillReplayResult(content == null ? "" : content);
+            return new SkillReplayResult(safe(content));
         } catch (RuntimeException e) {
             log.warn("Skill replay reload failed skillId={} versionId={} path={}",
                     request.skillId(), request.versionId(), request.path(), e);
@@ -184,7 +176,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
         if (sessionId == null || sessionId <= 0) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "sessionId");
         }
-        String skillName = name == null ? "" : name;
+        String skillName = safe(name);
         if (!NAME_PATTERN.matcher(skillName).matches()) {
             throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, skillName);
         }
@@ -228,7 +220,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
     }
 
     private SkillReplayResult unavailable(String name, int revision, Long versionId) {
-        String safeName = name == null ? "" : name;
+        String safeName = safe(name);
         if (safeName.codePointCount(0, safeName.length()) > 64) {
             safeName = safeName.substring(0, safeName.offsetByCodePoints(0, 64));
         }
@@ -241,7 +233,7 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
         try {
             return ArchivePaths.requireSafeEntryPath(path, MAX_RESOURCE_PATH_LENGTH);
         } catch (ArchiveException e) {
-            throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, e, path == null ? "" : path);
+            throw new BusinessException(ErrorCode.SKILL_NOT_FOUND, e, safe(path));
         }
     }
 
@@ -251,6 +243,15 @@ public class SessionSkillCatalogServiceImpl implements SessionSkillCatalog {
         } catch (ArchiveException e) {
             return null;
         }
+    }
+
+    private SkillUseMeta usageOf(SkillRuntimeSnapshot skill, SkillVersionDefinition definition, Long versionId,
+                                 String fallbackName, String path) {
+        String definitionName = definition.skillName();
+        String skillName = definitionName == null || definitionName.isBlank() ? fallbackName : definitionName;
+        int revision = definition.revision() == null ? 0 : definition.revision();
+        String digest = safe(versionQuery.findVersionDigest(versionId));
+        return new SkillUseMeta(skill.id(), skillName, versionId, revision, digest, path);
     }
 
     private static String safe(String value) {

@@ -8,7 +8,6 @@ import com.dayixia.ai.agent.mapper.AiAgentMapper;
 import com.dayixia.ai.agent.mapper.AiAgentModelMapper;
 import com.dayixia.ai.channel.api.ChannelAccountBindingCommand;
 import com.dayixia.ai.channel.api.ChannelAccountCatalog;
-import com.dayixia.ai.channel.api.model.ChannelAccountAvailability;
 import com.dayixia.ai.modelconfig.api.enums.Modality;
 import com.dayixia.ai.modelconfig.entity.AiChannel;
 import com.dayixia.ai.modelconfig.entity.AiModel;

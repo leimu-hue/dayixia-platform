@@ -107,8 +107,6 @@ public class JwtTokenProvider {
                 throw new BusinessException(ErrorCode.NOT_LOGGED_IN);
             }
             authVersion = ((Number) rawAuthVersion).longValue();
-        } catch (BusinessException e) {
-            throw e;
         } catch (JwtException | IllegalArgumentException e) {
             throw new BusinessException(ErrorCode.NOT_LOGGED_IN, e);
         }

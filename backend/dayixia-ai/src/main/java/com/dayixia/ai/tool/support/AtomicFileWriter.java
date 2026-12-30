@@ -29,7 +29,7 @@ public final class AtomicFileWriter {
         Path tmp = null;
         try {
             Files.createDirectories(parent);
-            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(target)) {
+            if (Files.isSymbolicLink(target)) {
                 throw new BusinessException(ErrorCode.AGENT_WORKSPACE_PATH_INVALID);
             }
             tmp = parent.resolve(".tmp-" + UUID.randomUUID());
@@ -41,8 +41,6 @@ public final class AtomicFileWriter {
                 Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
             }
             tmp = null;
-        } catch (BusinessException e) {
-            throw e;
         } catch (IOException e) {
             log.error("Failed to write workspace file target={}", target.getFileName(), e);
             throw new BusinessException(ErrorCode.AGENT_WORKSPACE_ERROR, e);

@@ -1,5 +1,5 @@
 import { BellOutlined } from '@ant-design/icons'
-import { Alert, App, Badge, Button, Drawer, Empty, Spin, Tag } from 'antd'
+import { App, Badge, Button, Drawer, Empty, Spin, Tag } from 'antd'
 import {
   useInfiniteQuery,
   useMutation,
@@ -22,6 +22,7 @@ import {
   type MessageItem,
   type MessagePageResult,
 } from '@/api/types/message'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import { cn } from '@/components/common/shared/cn'
 import styles from '@/components/common/message/MessageBell.module.css'
 
@@ -194,16 +195,10 @@ export default function MessageBell() {
       >
         <div className={body}>
           {isError ? (
-            <Alert
-              type="error"
-              showIcon
-              message="消息加载失败"
-              description={apiErrorMessage(error)}
-              action={
-                <Button size="small" onClick={() => void refetch()}>
-                  重试
-                </Button>
-              }
+            <ErrorAlert
+              title="消息加载失败"
+              error={error}
+              onRetry={() => void refetch()}
             />
           ) : null}
           {isLoading ? (

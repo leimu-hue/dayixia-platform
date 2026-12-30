@@ -45,7 +45,7 @@ public class FindFilesTool {
         return ToolRunner.run("find_files", () -> {
             Sandbox sandbox = ToolContexts.sandbox(context);
             Pattern pattern = GlobMatcher.compile(glob);
-            Path base = sandbox.resolve(path == null || path.isBlank() ? "" : path);
+            Path base = sandbox.resolve(path);
             if (!Files.isDirectory(base)) {
                 return "No files matched.";
             }
@@ -67,11 +67,8 @@ public class FindFilesTool {
                 return "No files matched.";
             }
             matches.sort(String::compareTo);
-            StringBuilder result = new StringBuilder(String.join("\n", matches));
-            if (truncated[0]) {
-                result.append("\n[truncated]");
-            }
-            return result.toString();
+            String joined = String.join("\n", matches);
+            return truncated[0] ? joined + "\n[truncated]" : joined;
         });
     }
 }

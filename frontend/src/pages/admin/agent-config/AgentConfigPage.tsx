@@ -2,7 +2,6 @@ import { PlusOutlined } from '@ant-design/icons'
 import { ProFormSelect, ProFormText, QueryFilter } from '@ant-design/pro-components'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Alert,
   App,
   Button,
   Card,
@@ -25,6 +24,9 @@ import { apiErrorMessage } from '@/api/errors'
 import type { AgentPageQuery, AgentSummary } from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'
 import { AGENT_PAGE_SIZE } from '@/components/agent/constants'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
+import { ENABLED_STATUS_OPTIONS } from '@/components/common/shared/constants'
+import { parseEnumParam, parsePositiveIntOr } from '@/components/common/shared/queryParams'
 
 // 新建抽屉体积较大（ProForm + 模型 / 技能 / 工具选择），首屏只加载列表；
 // 悬停 / 聚焦按钮时先拉一次模块，点开时不用等分块加载
@@ -48,12 +50,6 @@ interface AgentSearchValues {
   status?: EnabledStatus
 }
 
-/** 状态筛选项：与接口取值同源，不另写数字 */
-const STATUS_OPTIONS = [
-  { label: '启用', value: EnabledStatus.Enabled },
-  { label: '停用', value: EnabledStatus.Disabled },
-]
-
 const INITIAL_QUERY: AgentQueryState = {
   page: 1,
   size: AGENT_PAGE_SIZE,
@@ -68,26 +64,13 @@ function toPageQuery(query: AgentQueryState): AgentPageQuery {
   return params
 }
 
-/** 解析 URL 上的状态取值，非法值按「全部」处理 */
-function parseStatus(raw: string | null): EnabledStatus | undefined {
-  if (raw === String(EnabledStatus.Enabled)) return EnabledStatus.Enabled
-  if (raw === String(EnabledStatus.Disabled)) return EnabledStatus.Disabled
-  return undefined
-}
-
-/** 解析 URL 上的正整数，非法值回落到默认值 */
-function parsePositive(raw: string | null, fallback: number): number {
-  const value = Number(raw)
-  return Number.isInteger(value) && value > 0 ? value : fallback
-}
-
 /** 从 URL 还原筛选与分页，刷新、分享、回退都能落到同一屏 */
 function readQuery(params: URLSearchParams): AgentQueryState {
   return {
-    page: parsePositive(params.get('page'), 1),
-    size: parsePositive(params.get('size'), AGENT_PAGE_SIZE),
+    page: parsePositiveIntOr(params.get('page'), 1),
+    size: parsePositiveIntOr(params.get('size'), AGENT_PAGE_SIZE),
     keyword: params.get('keyword') ?? '',
-    status: parseStatus(params.get('status')),
+    status: parseEnumParam(params.get('status'), Object.values(EnabledStatus)),
   }
 }
 
@@ -203,23 +186,17 @@ export default function AgentConfigPage() {
           <ProFormSelect
             name="status"
             label="状态"
-            fieldProps={{ allowClear: true, placeholder: '全部', options: STATUS_OPTIONS }}
+            fieldProps={{ allowClear: true, placeholder: '全部', options: ENABLED_STATUS_OPTIONS }}
           />
         </QueryFilter>
       </div>
 
       {agentsQuery.error ? (
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           className="mb-4"
           title="智能体列表加载失败"
-          description={apiErrorMessage(agentsQuery.error)}
-          action={
-            <Button size="small" onClick={() => void agentsQuery.refetch()}>
-              重试
-            </Button>
-          }
+          error={agentsQuery.error}
+          onRetry={() => void agentsQuery.refetch()}
         />
       ) : null}
 

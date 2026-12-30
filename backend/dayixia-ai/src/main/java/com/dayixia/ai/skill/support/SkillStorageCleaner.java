@@ -21,9 +21,6 @@ public class SkillStorageCleaner {
      * 在当前业务事务中登记资源清理。
      */
     public void requestDelete(Long resourceId) {
-        if (resourceId == null || resourceId <= 0) {
-            return;
-        }
         storage.delete(resourceId);
     }
 

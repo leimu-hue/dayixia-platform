@@ -5,7 +5,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query'
-import { Alert, App, Button, Spin, Tag } from 'antd'
+import { App, Button, Spin, Tag } from 'antd'
 import { useEffect, useRef } from 'react'
 import { PROJECT_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/errors'
@@ -19,6 +19,7 @@ import {
   type ProjectDetail,
   type ProjectSession,
 } from '@/api/types/project'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import ChatInput from '@/components/session/ChatInput'
 import ChatMessage, { PendingUserMessage } from '@/components/session/ChatMessage'
 import { PendingTypingIndicator } from '@/components/session/MessageBlocks'
@@ -202,16 +203,10 @@ export default function ChatPanel({
     messagesQuery.error || messagesQuery.hasNextPage ? (
       <div className={listHeaderRow}>
         {messagesQuery.error ? (
-          <Alert
-            type="error"
-            showIcon
+          <ErrorAlert
             title="消息加载失败"
-            description={apiErrorMessage(messagesQuery.error)}
-            action={
-              <Button size="small" onClick={() => void messagesQuery.refetch()}>
-                重试
-              </Button>
-            }
+            error={messagesQuery.error}
+            onRetry={() => void messagesQuery.refetch()}
           />
         ) : null}
         {messagesQuery.hasNextPage ? (

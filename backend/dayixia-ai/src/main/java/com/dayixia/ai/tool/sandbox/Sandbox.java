@@ -3,6 +3,7 @@ package com.dayixia.ai.tool.sandbox;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -50,7 +51,7 @@ public final class Sandbox {
      * @throws BusinessException 路径非法、越界或经过符号链接
      */
     public Path resolve(String relativePath) {
-        String raw = relativePath == null ? "" : relativePath.trim();
+        String raw = StringUtils.trimToEmpty(relativePath);
         if (raw.length() > MAX_RELATIVE_PATH_LENGTH) {
             throw invalidPath(raw);
         }
@@ -107,7 +108,7 @@ public final class Sandbox {
         Path current = sandboxRoot;
         for (Path segment : sandboxRoot.relativize(normalizedTarget)) {
             current = current.resolve(segment);
-            if (Files.exists(current, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(current)) {
+            if (Files.isSymbolicLink(current)) {
                 throw invalidPath(target.toString());
             }
         }

@@ -31,6 +31,7 @@ import com.dayixia.ai.skill.staging.mapper.AiSkillImportCandidateMapper;
 import com.dayixia.ai.skill.support.SkillWarningCodec;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import com.dayixia.common.tx.TransactionHelper;
 import com.dayixia.fileresource.api.ResourceStore;
 import com.dayixia.fileresource.api.enums.CleanupReason;
 import com.dayixia.fileresource.api.model.ResourceDraft;
@@ -99,6 +100,7 @@ public class SkillStagingService {
     private final SkillStagingProperties stagingProperties;
     private final SkillWarningCodec warningCodec;
     private final ResourceStore resourceStore;
+    private final TransactionHelper transactionHelper;
 
     /**
      * 活跃槽位值。
@@ -201,10 +203,8 @@ public class SkillStagingService {
         if (batch == null) {
             throw new BusinessException(ErrorCode.SKILL_BATCH_NOT_FOUND);
         }
-        if (batch.getStatus() == SkillBatchStatus.EXPIRED) {
-            throw new BusinessException(ErrorCode.SKILL_BATCH_EXPIRED);
-        }
-        if (batch.getStatus().isActive() && batch.isExpiredAt(LocalDateTime.now())) {
+        if (batch.getStatus() == SkillBatchStatus.EXPIRED
+                || (batch.getStatus().isActive() && batch.isExpiredAt(LocalDateTime.now()))) {
             throw new BusinessException(ErrorCode.SKILL_BATCH_EXPIRED);
         }
         return buildVO(batch, candidatePage, candidateSize);
@@ -305,18 +305,21 @@ public class SkillStagingService {
      *
      * @param batchId 批次标识
      */
-    @Transactional
     public void discardResync(String batchId) {
         try {
-            int rows = batchMapper.markState(batchId, SkillBatchStatus.ABANDONED, releasedSlot(batchId),
-                    Set.of(SkillBatchStatus.PREPARING, SkillBatchStatus.SELECTABLE, SkillBatchStatus.PARTIAL),
-                    LocalDateTime.now(), 0L);
-            if (rows > 0) {
-                AiSkillImportBatch batch = batchMapper.selectById(batchId);
-                requestPackageCleanup(batch);
-            }
+            transactionHelper.executeInTransactionWithoutResult(() -> discardResyncInTransaction(batchId));
         } catch (RuntimeException e) {
             log.warn("Failed to close resync batch batchId={}", batchId, e);
+        }
+    }
+
+    private void discardResyncInTransaction(String batchId) {
+        int rows = batchMapper.markState(batchId, SkillBatchStatus.ABANDONED, releasedSlot(batchId),
+                Set.of(SkillBatchStatus.PREPARING, SkillBatchStatus.SELECTABLE, SkillBatchStatus.PARTIAL),
+                LocalDateTime.now(), 0L);
+        if (rows > 0) {
+            AiSkillImportBatch batch = batchMapper.selectById(batchId);
+            requestPackageCleanup(batch);
         }
     }
 

@@ -102,8 +102,12 @@ public class RefreshTokenService {
         return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength);
     }
 
+    private static boolean isInvalidRawToken(String rawToken) {
+        return rawToken == null || rawToken.isBlank() || rawToken.length() > MAX_RAW_TOKEN_LENGTH;
+    }
+
     /**
-     * 签发新族的刷新令牌（登录、注册）。
+     * 签发新族的刷新令牌（登录）。
      *
      * @param userId    用户 ID
      * @param clientIp  客户端地址
@@ -129,7 +133,7 @@ public class RefreshTokenService {
      */
     @Transactional(noRollbackFor = BusinessException.class)
     public RotateResult rotate(String rawToken, String clientIp, String userAgent) {
-        if (rawToken == null || rawToken.isBlank() || rawToken.length() > MAX_RAW_TOKEN_LENGTH) {
+        if (isInvalidRawToken(rawToken)) {
             throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID);
         }
         SysAuthToken record = authTokenMapper.selectByTokenHash(digest(rawToken));
@@ -169,7 +173,7 @@ public class RefreshTokenService {
      * @return true 表示命中记录并已按族作废；false 表示未命中，调用方按用户级撤销兜底
      */
     public boolean revokeByRawToken(String rawToken, RevokeReason reason) {
-        if (rawToken == null || rawToken.isBlank() || rawToken.length() > MAX_RAW_TOKEN_LENGTH) {
+        if (isInvalidRawToken(rawToken)) {
             return false;
         }
         SysAuthToken record;

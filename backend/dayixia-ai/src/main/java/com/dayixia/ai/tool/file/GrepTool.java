@@ -70,7 +70,7 @@ public class GrepTool {
                 throw new BusinessException(ErrorCode.AGENT_TOOL_PATTERN_INVALID);
             }
             var filePattern = glob == null || glob.isBlank() ? null : GlobMatcher.compile(glob);
-            Path base = sandbox.resolve(path == null || path.isBlank() ? "" : path);
+            Path base = sandbox.resolve(path);
             if (!Files.isDirectory(base)) {
                 return "No matches found.";
             }
@@ -124,11 +124,8 @@ public class GrepTool {
             if (matches.isEmpty()) {
                 return "No matches found.";
             }
-            StringBuilder result = new StringBuilder(String.join("\n", matches));
-            if (truncated[0]) {
-                result.append("\n[truncated]");
-            }
-            return result.toString();
+            String joined = String.join("\n", matches);
+            return truncated[0] ? joined + "\n[truncated]" : joined;
         });
     }
 }

@@ -98,4 +98,15 @@ class SkillSourceLocatorTest {
         assertThat(location.repo()).isEqualTo("skills");
         assertThat(location.sourceUrl()).isEqualTo("https://github.com/dayixia/skills.git");
     }
+
+    @Test
+    void locate_hostlessAddressIsRejected() {
+        for (String address : new String[]{"github.com/dayixia/skills", "/skills/archive.zip",
+                "https:///skills/archive.zip", "mailto:skills.zip"}) {
+            assertThatThrownBy(() -> locator.locate(address, null, null))
+                    .isInstanceOf(BusinessException.class)
+                    .satisfies(thrown -> assertThat(((BusinessException) thrown).getErrorCode())
+                            .isEqualTo(ErrorCode.SKILL_SOURCE_UNSUPPORTED));
+        }
+    }
 }

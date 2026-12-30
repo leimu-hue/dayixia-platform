@@ -7,6 +7,7 @@ import com.dayixia.common.exception.BusinessException;
 import com.dayixia.common.i18n.MessageHelper;
 import com.dayixia.common.i18n.MessageKeys;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
@@ -141,7 +142,7 @@ public class ToolRegistry {
         }
         LinkedHashSet<String> known = new LinkedHashSet<>();
         for (String raw : names) {
-            String name = raw == null ? "" : raw.trim();
+            String name = StringUtils.trimToEmpty(raw);
             if (entries.containsKey(name)) {
                 known.add(name);
             } else if (!name.isEmpty()) {
@@ -164,7 +165,7 @@ public class ToolRegistry {
         }
         LinkedHashSet<String> selected = new LinkedHashSet<>();
         for (String raw : names) {
-            String name = raw == null ? "" : raw.trim();
+            String name = StringUtils.trimToEmpty(raw);
             if (!entries.containsKey(name)) {
                 throw new BusinessException(ErrorCode.AGENT_TOOL_UNKNOWN, name);
             }
@@ -204,7 +205,7 @@ public class ToolRegistry {
         }
         LinkedHashSet<String> requested = new LinkedHashSet<>();
         for (String raw : names) {
-            String name = raw == null ? "" : raw.trim();
+            String name = StringUtils.trimToEmpty(raw);
             if (name.isEmpty()) {
                 continue;
             }
@@ -257,12 +258,10 @@ public class ToolRegistry {
             return Map.of();
         }
         Set<String> requested = new HashSet<>();
-        if (names != null) {
-            for (String raw : names) {
-                String name = raw == null ? "" : raw.trim();
-                if (!name.isEmpty()) {
-                    requested.add(name);
-                }
+        for (String raw : names) {
+            String name = StringUtils.trimToEmpty(raw);
+            if (!name.isEmpty()) {
+                requested.add(name);
             }
         }
         Map<String, ToolCallback> callbacks = new LinkedHashMap<>();

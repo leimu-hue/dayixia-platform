@@ -16,6 +16,10 @@ import type { AiModel, Modality } from '@/api/types/ai'
 import { EnabledStatus } from '@/api/types/common'
 import { MODALITY_LABELS, MONO_FONT_FAMILY } from '@/components/ai/constants'
 import { countExtParams } from '@/components/common/form/extParams'
+import {
+  ENABLED_STATUS_COLORS,
+  ENABLED_STATUS_LABELS,
+} from '@/components/common/shared/constants'
 import { formatMaxTokens, hasTextOutput } from '@/components/ai/modelRules'
 
 /** 行内「更多」菜单的动作 */
@@ -96,8 +100,8 @@ export default function ModelTable({
             </Typography.Text>
             <Flex gap={4} wrap style={{ marginTop: 4 }}>
               {record.isDefault ? <Tag color="processing">默认</Tag> : null}
-              <Tag color={record.status === EnabledStatus.Enabled ? 'success' : 'default'}>
-                {record.status === EnabledStatus.Enabled ? '已启用' : '已停用'}
+              <Tag color={ENABLED_STATUS_COLORS[record.status]}>
+                {ENABLED_STATUS_LABELS[record.status]}
               </Tag>
               {extCount > 0 ? <Tag>扩展 {extCount}</Tag> : null}
             </Flex>

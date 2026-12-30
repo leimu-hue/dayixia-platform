@@ -74,12 +74,20 @@ public class SkillSourceLocator {
     }
 
     private static String normalizeUrl(URI uri) {
+        String host = requireHost(uri);
         try {
-            return new URI("https", null, uri.getHost().toLowerCase(Locale.ROOT), -1, uri.getPath(), null, null)
-                    .toString();
+            return new URI("https", null, host, -1, uri.getPath(), null, null).toString();
         } catch (URISyntaxException e) {
             throw new BusinessException(ErrorCode.SKILL_SOURCE_UNSUPPORTED, e, "url");
         }
+    }
+
+    private static String requireHost(URI uri) {
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            throw unsupported();
+        }
+        return host.toLowerCase(Locale.ROOT);
     }
 
     private static List<String> segments(String path) {
@@ -116,7 +124,7 @@ public class SkillSourceLocator {
      */
     public SkillSourceLocation locate(String url, String refOverride, String pathOverride) {
         URI uri = parse(url);
-        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        String host = requireHost(uri);
         if (GITHUB_HOST.equals(host) && isGithubPage(uri.getPath())) {
             return locateGithub(uri, refOverride, pathOverride);
         }

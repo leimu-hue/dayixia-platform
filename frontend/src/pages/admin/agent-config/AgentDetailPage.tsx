@@ -1,7 +1,6 @@
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Alert,
   App,
   Button,
   Card,
@@ -21,6 +20,7 @@ import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { apiErrorMessage } from '@/api/errors'
 import type { AgentDetail } from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 
 // 编辑抽屉拆成独立分块：悬停 / 聚焦「编辑」时先预热，点开时不用等分块下载
 const loadAgentEditDrawer = () => import('@/components/agent/AgentEditDrawer')
@@ -166,16 +166,10 @@ export default function AgentDetailPage() {
       </div>
 
       {detailQuery.error ? (
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           title="智能体详情加载失败"
-          description={apiErrorMessage(detailQuery.error)}
-          action={
-            <Button size="small" onClick={() => void detailQuery.refetch()}>
-              重试
-            </Button>
-          }
+          error={detailQuery.error}
+          onRetry={() => void detailQuery.refetch()}
         />
       ) : null}
 

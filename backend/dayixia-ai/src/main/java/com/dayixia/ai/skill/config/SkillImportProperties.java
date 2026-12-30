@@ -1,13 +1,15 @@
 package com.dayixia.ai.skill.config;
 
 import com.dayixia.ai.support.archive.model.ArchiveLimits;
+import org.jspecify.annotations.NonNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.unit.DataSize;
 
 import java.time.Duration;
-import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * 技能导入限制配置（dayixia.ai.skill.import.*）。
@@ -163,7 +165,7 @@ public record SkillImportProperties(
         if (hosts == null || hosts.isEmpty()) {
             return DEFAULT_ALLOWED_HOSTS;
         }
-        List<String> normalized = new ArrayList<>();
+        Set<String> normalized = new LinkedHashSet<>();
         for (String host : hosts) {
             if (host != null && !host.isBlank()) {
                 normalized.add(host.trim().toLowerCase(Locale.ROOT));
@@ -179,7 +181,7 @@ public record SkillImportProperties(
         if (values == null || values.isEmpty()) {
             return DEFAULT_TEXT_EXTENSIONS;
         }
-        List<String> normalized = new ArrayList<>();
+        Set<String> normalized = new LinkedHashSet<>();
         for (String value : values) {
             if (value == null) {
                 continue;
@@ -188,7 +190,7 @@ public record SkillImportProperties(
             if (extension.startsWith(".")) {
                 extension = extension.substring(1);
             }
-            if (!extension.isBlank() && !normalized.contains(extension)) {
+            if (!extension.isBlank()) {
                 normalized.add(extension);
             }
         }
@@ -220,7 +222,7 @@ public record SkillImportProperties(
      * 只列出排查需要的字段，并把 token 打码：record 默认实现会把敏感明文带进日志。
      */
     @Override
-    public String toString() {
+    public @NonNull String toString() {
         return "SkillImportProperties[githubApiBaseUrl=" + githubApiBaseUrl + ", githubToken="
                 + (githubToken.isEmpty() ? "<empty>" : "***") + ", userAgent=" + userAgent + "]";
     }

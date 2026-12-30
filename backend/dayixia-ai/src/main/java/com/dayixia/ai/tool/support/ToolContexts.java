@@ -8,14 +8,13 @@ import org.springframework.ai.chat.model.ToolContext;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * 工具上下文键与取值校验。
  *
- * <p>会话态（项目沙箱、挂载技能名、智能体 ID、会话 ID、技能使用记录器）只由服务端通过
+ * <p>会话态（项目沙箱、挂载技能名、会话 ID、技能使用记录器）只由服务端通过
  * {@link ToolContext} 按调用传入；取不到即失败关闭，不回退默认目录或空挂载集合。
  */
 @Slf4j
@@ -63,10 +62,9 @@ public final class ToolContexts {
      */
     public static ToolContext of(Sandbox sandbox, Collection<String> mountedSkills,
                                  Long sessionId, SkillUseRecorder recorder) {
-        Set<String> skills = mountedSkills == null ? Set.of() : new LinkedHashSet<>(mountedSkills);
         Map<String, Object> values = new LinkedHashMap<>();
         values.put(SANDBOX, sandbox);
-        values.put(MOUNTED_SKILLS, Set.copyOf(skills));
+        values.put(MOUNTED_SKILLS, mountedSkills == null ? Set.of() : Set.copyOf(mountedSkills));
         if (sessionId != null) {
             values.put(SESSION_ID, sessionId);
         }

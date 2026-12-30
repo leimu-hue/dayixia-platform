@@ -38,10 +38,14 @@ import {
   SessionStatus,
   type ProjectSession,
 } from '@/api/types/project'
+import { parsePositiveInt } from '@/components/common/shared/queryParams'
 import ProjectFilePanel from '@/components/project/ProjectFilePanel'
 import ProjectStatusTag from '@/components/project/ProjectStatusTag'
 import RenameModal from '@/components/project/RenameModal'
-import { PROJECT_NAME_MAX_LENGTH } from '@/components/project/constants'
+import {
+  IMPORT_POLL_INTERVAL_MS,
+  PROJECT_NAME_MAX_LENGTH,
+} from '@/components/project/constants'
 import ChatPanel from '@/components/session/ChatPanel'
 import SessionSidebar from '@/components/session/SessionSidebar'
 import { SESSION_LIMIT, SESSION_TITLE_MAX_LENGTH } from '@/components/session/constants'
@@ -78,9 +82,6 @@ const {
   drawerClose,
   drawerBody,
 } = styles
-
-/** 导入轮询间隔：详情处于导入中时定时刷新状态 */
-const IMPORT_POLL_INTERVAL_MS = 2500
 
 /** 窄于该宽度时改用底部抽屉承载会话与文件树，避免三栏互相挤压 */
 const COMPACT_QUERY = '(max-width: 899.98px)'
@@ -143,12 +144,6 @@ function computeSideWidths(
     }
   }
   return { left: Math.round(left), right: Math.round(right) }
-}
-
-function parseProjectId(raw: string | undefined): number | null {
-  if (!raw || !/^\d+$/.test(raw)) return null
-  const value = Number(raw)
-  return Number.isSafeInteger(value) && value > 0 ? value : null
 }
 
 /** 首页快捷创建后经路由状态带入的首条提示词；无效或空白返回 null */
@@ -857,7 +852,7 @@ function Workbench({ projectId }: WorkbenchProps) {
 /** 项目工作台：路由入口，校验项目 ID 后按项目挂载工作台 */
 export default function ProjectWorkbenchPage() {
   const { id } = useParams()
-  const projectId = parseProjectId(id)
+  const projectId = parsePositiveInt(id)
   if (projectId === null) return <Navigate to="/projects" replace />
   return <Workbench key={projectId} projectId={projectId} />
 }

@@ -200,10 +200,10 @@ public class ModelConnectivityTester {
 
     private String buildHttpDetail(int status, String statusText, String body, String apiKey) {
         StringBuilder detail = new StringBuilder("HTTP ").append(status);
-        if (statusText != null && !statusText.isBlank()) {
+        if (!statusText.isBlank()) {
             detail.append(' ').append(statusText);
         }
-        if (body != null && !body.isBlank()) {
+        if (!body.isBlank()) {
             // 先脱敏再截断，避免密钥被截断后仍残留片段
             String safeBody = apiKey == null || apiKey.isBlank() ? body : body.replace(apiKey, MASK);
             String compact = safeBody.strip();

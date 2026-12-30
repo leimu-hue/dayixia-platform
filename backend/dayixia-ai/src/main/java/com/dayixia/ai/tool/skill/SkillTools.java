@@ -69,9 +69,7 @@ public class SkillTools {
             try {
                 SkillLoadResult result = catalog.loadForSession(sessionId, name, mounted);
                 SkillUseMeta usage = result.usage();
-                if (usage != null) {
-                    recorder.record(usage);
-                }
+                recorder.record(usage);
                 return result.rendered();
             } catch (BusinessException e) {
                 log.warn("Skill tool failed name={} errorCode={}", name, e.getErrorCode());
@@ -105,9 +103,7 @@ public class SkillTools {
             try {
                 SkillResourceResult result = catalog.readResourceForSession(sessionId, name, path, mounted);
                 SkillUseMeta usage = result.usage();
-                if (usage != null) {
-                    recorder.record(usage);
-                }
+                recorder.record(usage);
                 return result.content();
             } catch (BusinessException e) {
                 log.warn("Skill resource tool failed name={} path={} errorCode={}", name, path, e.getErrorCode());

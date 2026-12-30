@@ -4,6 +4,7 @@ import { useRef } from 'react'
 import { EnabledStatus } from '@/api/types/common'
 import type { ChannelAccount, ChannelTypeDescriptor } from '@/api/types/channel'
 import { MONO_FONT_FAMILY } from '@/components/channel/constants'
+import { ENABLED_STATUS_OPTIONS } from '@/components/common/shared/constants'
 
 /** 搜索表单字段（映射到接口查询参数） */
 export interface ChannelAccountSearchParams {
@@ -38,12 +39,6 @@ interface ChannelAccountTableProps {
   onBind: (account: ChannelAccount) => void
   onEdit: (account: ChannelAccount) => void
 }
-
-/** 状态筛选项：与接口取值同源，不另手写数字 */
-const STATUS_OPTIONS = [
-  { label: '启用', value: EnabledStatus.Enabled },
-  { label: '停用', value: EnabledStatus.Disabled },
-]
 
 /** 渠道账号清单：查询表单、账号、类型、凭证、绑定、状态与行内操作 */
 export default function ChannelAccountTable({
@@ -100,7 +95,7 @@ export default function ChannelAccountTable({
       fieldProps: {
         allowClear: true,
         placeholder: '全部',
-        options: STATUS_OPTIONS,
+        options: ENABLED_STATUS_OPTIONS,
       },
     },
     {

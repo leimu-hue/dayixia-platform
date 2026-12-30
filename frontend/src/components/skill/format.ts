@@ -1,4 +1,4 @@
-import { SkillSourceType } from '@/api/types/skill'
+import { SkillSourceType, SkillVersionStatus, type SkillVersion } from '@/api/types/skill'
 import { formatByteSize } from '@/components/common/shared/format'
 
 /**
@@ -10,6 +10,13 @@ import { formatByteSize } from '@/components/common/shared/format'
 /** 字节数转可读体积：与原型一致，KB / MB 保留一位小数 */
 export function formatSkillSize(bytes: number): string {
   return formatByteSize(bytes, { invalidAsZero: true })
+}
+
+/** 版本展示名：编辑版本显示 edit，已发布版本显示 v{revision} */
+export function formatSkillVersionLabel(
+  version: Pick<SkillVersion, 'revision' | 'status'>,
+): string {
+  return version.status === SkillVersionStatus.Edit ? 'edit' : `v${version.revision}`
 }
 
 /** 远程来源（GitHub / 远程地址）才支持重新同步；上传来源没有来源地址 */

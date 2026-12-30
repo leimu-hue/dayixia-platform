@@ -6,15 +6,19 @@ import {
   ProFormTextArea,
   type ProFormInstance,
 } from '@ant-design/pro-components'
-import { App, Button, Divider, Space, Tag, Typography } from 'antd'
+import { App, Divider, Typography } from 'antd'
 import { useRef, useState } from 'react'
 import { createAgent } from '@/api/agent'
 import { apiErrorMessage } from '@/api/errors'
 import type { AgentCreatePayload, AgentDetail, AgentModelRef, AgentSkill } from '@/api/types/agent'
 import AgentCapabilitiesEditor from '@/components/agent/AgentCapabilitiesEditor'
+import AgentModelSelector from '@/components/agent/AgentModelSelector'
+import {
+  clearUnboundDefaultModel,
+  modelsValidationError,
+  questionsValidationError,
+} from '@/components/agent/agentRules'
 import { AGENT_ICONS } from '@/components/agent/constants'
-import ModelOptionLabel, { type AgentModelOptionData } from '@/components/agent/ModelOptionLabel'
-import ModelPickerModal from '@/components/agent/ModelPickerModal'
 import { splitQuestions } from '@/components/agent/questions'
 
 interface AgentFormValues {
@@ -38,7 +42,6 @@ interface AgentFormDrawerProps {
 export default function AgentFormDrawer({ onClose, onSaved }: AgentFormDrawerProps) {
   const { message } = App.useApp()
   const [models, setModels] = useState<AgentModelRef[]>([])
-  const [modelPickerOpen, setModelPickerOpen] = useState(false)
   const [skills, setSkills] = useState<AgentSkill[]>([])
   const [toolKeys, setToolKeys] = useState<string[]>([])
   const formRef = useRef<ProFormInstance<AgentFormValues> | undefined>(undefined)
@@ -46,24 +49,23 @@ export default function AgentFormDrawer({ onClose, onSaved }: AgentFormDrawerPro
   /** 模型集合变化后，默认模型若已被移出集合就一并清掉，避免提交非法组合 */
   const replaceModels = (next: AgentModelRef[]) => {
     setModels(next)
-    const currentDefault = formRef.current?.getFieldValue('defaultModelId') as number | undefined
-    if (currentDefault !== undefined && !next.some((model) => model.modelId === currentDefault)) {
-      formRef.current?.setFieldValue('defaultModelId', undefined)
-    }
+    clearUnboundDefaultModel(
+      next,
+      () => formRef.current?.getFieldValue('defaultModelId') as number | undefined,
+      () => formRef.current?.setFieldValue('defaultModelId', undefined),
+    )
   }
 
   const handleFinish = async (values: AgentFormValues) => {
     const questions = splitQuestions(values.questionsText)
-    if (questions.length > 6) {
-      message.error('推荐问题最多 6 条')
+    const questionsError = questionsValidationError(questions)
+    if (questionsError) {
+      message.error(questionsError)
       return false
     }
-    if (models.length === 0) {
-      message.error('请至少选择一个模型')
-      return false
-    }
-    if (!models.some((model) => model.modelId === values.defaultModelId)) {
-      message.error('默认模型必须属于已绑定模型集合')
+    const modelsError = modelsValidationError(models, values.defaultModelId)
+    if (modelsError) {
+      message.error(modelsError)
       return false
     }
     const payload: AgentCreatePayload = {
@@ -182,66 +184,11 @@ export default function AgentFormDrawer({ onClose, onSaved }: AgentFormDrawerPro
       <Typography.Title level={5} style={{ marginTop: 0 }}>
         模型
       </Typography.Title>
-      <Space wrap style={{ marginBottom: 8 }}>
-        <Typography.Text strong>已绑定模型</Typography.Text>
-        <Tag color="blue">已选 {models.length} 个</Tag>
-        <Button size="small" onClick={() => setModelPickerOpen(true)}>
-          选择模型
-        </Button>
-        {models.length > 0 ? (
-          <Button size="small" type="text" onClick={() => replaceModels([])}>
-            清空
-          </Button>
-        ) : null}
-      </Space>
-      <div style={{ marginBottom: 16 }}>
-        {models.length === 0 ? (
-          <Typography.Text type="secondary">未绑定模型；至少选择一个模型。</Typography.Text>
-        ) : (
-          models.map((model) => (
-            <Tag
-              key={model.modelId}
-              color="geekblue"
-              closable
-              onClose={() =>
-                replaceModels(models.filter((item) => item.modelId !== model.modelId))
-              }
-              style={{ marginBottom: 4 }}
-            >
-              {model.modelName} · {model.channelName}
-            </Tag>
-          ))
-        )}
-      </div>
-      <ProFormSelect
-        name="defaultModelId"
-        label="默认模型"
-        options={models.map((model) => ({
-          value: model.modelId,
-          label: `${model.modelName} · ${model.channelName}`,
-          modelName: model.modelName,
-          channelName: model.channelName,
-        }))}
-        allowClear={false}
-        disabled={models.length === 0}
+      <AgentModelSelector
+        models={models}
+        onChange={replaceModels}
         placeholder="从已绑定模型中选择一个默认模型"
-        rules={[{ required: true, message: '请选择默认模型' }]}
-        extra="默认模型必须属于已绑定模型集合。"
-        fieldProps={{
-          optionFilterProp: 'label',
-          optionRender: (option) => <ModelOptionLabel data={option.data as AgentModelOptionData} />,
-        }}
       />
-      {modelPickerOpen ? (
-        <ModelPickerModal
-          value={models}
-          onCancel={() => setModelPickerOpen(false)}
-          onOk={(next) => {
-            replaceModels(next)
-            setModelPickerOpen(false)
-          }}
-        />
-      ) : null}
 
       <Divider />
       <Typography.Title level={5} style={{ marginTop: 0 }}>

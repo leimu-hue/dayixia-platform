@@ -30,7 +30,7 @@ public class SkillVersionDiffService {
 
     private static int utf8PrefixLength(byte[] bytes, int limit) {
         int end = Math.min(bytes.length, limit);
-        while (end > 0 && (bytes[end] & 0b1100_0000) == 0b1000_0000) {
+        while (end > 0 && end < bytes.length && (bytes[end] & 0b1100_0000) == 0b1000_0000) {
             end--;
         }
         return end;

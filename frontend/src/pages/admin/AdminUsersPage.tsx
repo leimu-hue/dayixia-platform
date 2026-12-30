@@ -24,6 +24,8 @@ import { apiErrorMessage } from '@/api/errors'
 import type { AdminUserItem, UserPageQuery } from '@/api/types/admin'
 import { EnabledStatus } from '@/api/types/common'
 import { UserRole, UserStatus } from '@/api/types/user'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
+import { parseEnumParam, parsePositiveInt, parsePositiveIntOr } from '@/components/common/shared/queryParams'
 import { useAuth } from '@/context/AuthContext'
 
 /** 搜索表单字段（映射到接口查询参数） */
@@ -76,33 +78,14 @@ const ROLE_LABELS: Record<UserRole, string> = {
   [UserRole.Admin]: '管理员',
 }
 
-/** 解析 URL 上的状态取值，仅接受与枚举库值完全一致的字符串，其他按「全部」处理 */
-function parseStatus(raw: string | null): UserStatus | undefined {
-  if (!raw) return undefined
-  return Object.values(UserStatus).find((status) => String(status) === raw)
-}
-
-/** 解析 URL 上的用户 ID，仅接受正整数字符串 */
-function parseUserId(raw: string | null): number | undefined {
-  if (!raw || !/^[1-9]\d*$/.test(raw)) return undefined
-  const value = Number(raw)
-  return Number.isSafeInteger(value) ? value : undefined
-}
-
-/** 解析 URL 上的正整数，非法值回落到默认值 */
-function parsePositive(raw: string | null, fallback: number): number {
-  const value = Number(raw)
-  return Number.isInteger(value) && value > 0 ? value : fallback
-}
-
 /** 从 URL 还原筛选与分页，刷新、分享、回退都能落到同一屏 */
 function readQuery(params: URLSearchParams): QueryState {
   return {
-    page: parsePositive(params.get('page'), 1),
-    size: parsePositive(params.get('size'), DEFAULT_PAGE_SIZE),
+    page: parsePositiveIntOr(params.get('page'), 1),
+    size: parsePositiveIntOr(params.get('size'), DEFAULT_PAGE_SIZE),
     keyword: params.get('keyword') ?? '',
-    status: parseStatus(params.get('status')),
-    id: parseUserId(params.get('id')),
+    status: parseEnumParam(params.get('status'), Object.values(UserStatus)),
+    id: parsePositiveInt(params.get('id')) ?? undefined,
   }
 }
 
@@ -463,17 +446,11 @@ export default function AdminUsersPage() {
     // 外壳内容区不留白，页面自己决定内边距
     <div style={{ padding: 24 }}>
       {error ? (
-        <Alert
-          type="error"
-          showIcon
+        <ErrorAlert
           style={{ marginBottom: 16 }}
-          message="用户列表加载失败"
-          description={apiErrorMessage(error)}
-          action={
-            <Button size="small" onClick={() => void refetch()}>
-              重试
-            </Button>
-          }
+          title="用户列表加载失败"
+          error={error}
+          onRetry={() => void refetch()}
         />
       ) : null}
       {hasFilter ? (

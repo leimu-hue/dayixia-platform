@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons'
 import { ProFormSelect, ProFormText, QueryFilter } from '@ant-design/pro-components'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Modal, Typography } from 'antd'
+import { App, Button, Card, Modal, Typography } from 'antd'
 import { lazy, Suspense, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { apiErrorMessage } from '@/api/errors'
@@ -9,6 +9,7 @@ import { AI_CACHE_PREFIX, cacheKey } from '@/api/cache/cacheConstant'
 import { deleteSkill, fetchSkills } from '@/api/skill'
 import { EnabledStatus } from '@/api/types/common'
 import type { Skill, SkillPageQuery, SkillSourceType } from '@/api/types/skill'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import { SOURCE_TYPE_OPTIONS, STATUS_OPTIONS } from '@/components/skill/constants'
 import SkillTable from '@/components/skill/SkillTable'
 
@@ -152,13 +153,11 @@ export default function SkillListPage() {
 
       <Card size="small" styles={{ body: { padding: 0 } }}>
         {skillsQuery.error ? (
-          <Alert
-            type="error"
-            showIcon
+          <ErrorAlert
             className="m-4"
             title="技能列表加载失败"
-            description={apiErrorMessage(skillsQuery.error)}
-            action={<Button size="small" onClick={() => void skillsQuery.refetch()}>重试</Button>}
+            error={skillsQuery.error}
+            onRetry={() => void skillsQuery.refetch()}
           />
         ) : null}
         <SkillTable

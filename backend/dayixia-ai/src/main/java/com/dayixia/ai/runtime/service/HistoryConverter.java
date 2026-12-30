@@ -51,12 +51,12 @@ public class HistoryConverter {
             }
             if (type == ChatHistoryItemType.TOOL) {
                 String callId = item.toolCallId();
-                String toolName = item.toolName() == null ? "" : item.toolName();
-                if (callId == null || callId.isBlank() || !pendingToolCallIds.remove(callId)) {
+                String toolName = item.toolName();
+                if (callId.isBlank() || !pendingToolCallIds.remove(callId)) {
                     log.warn("Drop orphan tool result toolCallId={} toolName={}", callId, toolName);
                     continue;
                 }
-                String content = item.content() == null ? "" : item.content();
+                String content = item.content();
                 if (!item.fullContent()) {
                     content = truncateUtf8(content);
                 }
@@ -67,37 +67,31 @@ public class HistoryConverter {
             switch (type) {
                 case USER -> {
                     pendingToolCallIds.clear();
-                    messages.add(new UserMessage(item.content() == null ? "" : item.content()));
+                    messages.add(new UserMessage(item.content()));
                 }
                 case ASSISTANT -> {
                     pendingToolCallIds.clear();
                     List<AssistantMessage.ToolCall> toolCalls = new ArrayList<>();
-                    if (item.toolCalls() != null) {
-                        for (ChatToolCall call : item.toolCalls()) {
-                            if (call == null) {
-                                continue;
-                            }
-                            String id = call.id() == null ? "" : call.id();
-                            toolCalls.add(new AssistantMessage.ToolCall(id, "function",
-                                    call.name() == null ? "" : call.name(),
-                                    call.arguments() == null ? "" : call.arguments()));
-                            if (!id.isEmpty()) {
-                                pendingToolCallIds.add(id);
-                            }
+                    for (ChatToolCall call : item.toolCalls()) {
+                        String id = call.id() == null ? "" : call.id();
+                        toolCalls.add(new AssistantMessage.ToolCall(id, "function",
+                                call.name() == null ? "" : call.name(),
+                                call.arguments() == null ? "" : call.arguments()));
+                        if (!id.isEmpty()) {
+                            pendingToolCallIds.add(id);
                         }
                     }
                     messages.add(AssistantMessage.builder()
-                            .content(item.content() == null ? "" : item.content())
+                            .content(item.content())
                             .toolCalls(toolCalls)
                             .build());
                 }
                 case CONTEXT_SUMMARY ->
-                        messages.add(new SystemMessage("Conversation summary:\n"
-                                + (item.content() == null ? "" : item.content())));
+                        messages.add(new SystemMessage("Conversation summary:\n" + item.content()));
                 case SYSTEM_NOTICE ->
                         messages.add(new SystemMessage("System notice: a skill used earlier in this conversation "
                                 + "is no longer available; do not rely on its previous instructions. "
-                                + (item.content() == null ? "" : item.content())));
+                                + item.content()));
             }
         }
         flushToolResponses(messages, pendingToolResponses);

@@ -7,19 +7,13 @@ import { ApiError, apiErrorMessage } from '@/api/errors'
 import { createBlankProject, fetchProjectChannels } from '@/api/project'
 import { ErrorCode } from '@/api/types/common'
 import type { ProjectDetail } from '@/api/types/project'
+import { parsePositiveInt } from '@/components/common/shared/queryParams'
 import {
   PROJECT_NAME_MAX_LENGTH,
   trialProjectBaseName,
 } from '@/components/project/constants'
 
 const MAX_NAME_ATTEMPTS = 20
-
-function parseChannelAccountId(raw: string | null): number | null {
-  if (!raw || !/^\d+$/.test(raw)) return null
-  const value = Number(raw)
-  if (!Number.isSafeInteger(value) || value <= 0) return null
-  return value
-}
 
 function truncateByCodePoint(value: string, maxLength: number): string {
   const points = Array.from(value)
@@ -59,7 +53,7 @@ export default function ProjectStartPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const channelAccountId = parseChannelAccountId(searchParams.get('channelAccountId'))
+  const channelAccountId = parsePositiveInt(searchParams.get('channelAccountId'))
   const startedRef = useRef(false)
 
   const { mutate, isError, error } = useMutation({

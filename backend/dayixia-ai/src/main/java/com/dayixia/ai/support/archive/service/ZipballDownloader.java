@@ -111,8 +111,6 @@ public class ZipballDownloader {
                 throw new ArchiveException(Kind.INVALID, "downloaded archive is empty");
             }
             return new ArchiveDownloadResult(resolvedRef, bytes);
-        } catch (ArchiveException e) {
-            throw e;
         } catch (IOException e) {
             if (containsTimeout(e)) {
                 throw new ArchiveException(Kind.TIMEOUT, "GitHub download timed out", e);

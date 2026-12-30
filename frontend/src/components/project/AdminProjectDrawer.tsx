@@ -1,9 +1,9 @@
 import { InfoCircleOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Descriptions, Drawer, Spin, Table, Tag, type TableColumnsType } from 'antd'
+import { Alert, Descriptions, Drawer, Spin, Table, Tag, type TableColumnsType } from 'antd'
 import { cacheKey } from '@/api/cache/cacheConstant'
-import { apiErrorMessage } from '@/api/errors'
 import { fetchAdminProject } from '@/api/project'
+import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import { SessionStatus, type ProjectSession } from '@/api/types/project'
 import { INIT_SOURCE_LABELS } from '@/components/project/constants'
 import { SESSION_STATUS_LABELS } from '@/components/session/constants'
@@ -81,16 +81,10 @@ export default function AdminProjectDrawer({ projectId, onClose }: AdminProjectD
             <Spin />
           </div>
         ) : detailQuery.error ? (
-          <Alert
-            type="error"
-            showIcon
+          <ErrorAlert
             title="项目详情加载失败"
-            description={apiErrorMessage(detailQuery.error)}
-            action={
-              <Button size="small" onClick={() => void detailQuery.refetch()}>
-                重试
-              </Button>
-            }
+            error={detailQuery.error}
+            onRetry={() => void detailQuery.refetch()}
           />
         ) : detail ? (
           <>

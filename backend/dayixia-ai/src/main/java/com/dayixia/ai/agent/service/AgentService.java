@@ -413,20 +413,13 @@ public class AgentService {
         if (modelIds == null) {
             throw new BusinessException(ErrorCode.AGENT_MODEL_REQUIRED);
         }
-        LinkedHashSet<Long> distinct = new LinkedHashSet<>();
-        for (Long modelId : modelIds) {
-            if (modelId == null) {
-                throw new BusinessException(ErrorCode.PARAM_INVALID, "modelIds");
-            }
-            distinct.add(modelId);
-        }
-        if (distinct.isEmpty()) {
+        List<Long> ordered = dedupeIds(modelIds, "modelIds");
+        if (ordered.isEmpty()) {
             throw new BusinessException(ErrorCode.AGENT_MODEL_REQUIRED);
         }
-        if (defaultModelId == null || !distinct.contains(defaultModelId)) {
+        if (defaultModelId == null || !ordered.contains(defaultModelId)) {
             throw new BusinessException(ErrorCode.AGENT_DEFAULT_MODEL_INVALID);
         }
-        List<Long> ordered = List.copyOf(distinct);
         ordered.stream().sorted().forEach(modelCatalog::lockForReference);
         Map<Long, ModelAvailability> availability = modelCatalog.checkAvailability(ordered);
         for (Long modelId : ordered) {
@@ -445,14 +438,7 @@ public class AgentService {
         if (skillIds == null || skillIds.isEmpty()) {
             return Map.of();
         }
-        LinkedHashSet<Long> distinct = new LinkedHashSet<>();
-        for (Long skillId : skillIds) {
-            if (skillId == null) {
-                throw new BusinessException(ErrorCode.PARAM_INVALID, "skillIds");
-            }
-            distinct.add(skillId);
-        }
-        List<Long> ordered = List.copyOf(distinct);
+        List<Long> ordered = dedupeIds(skillIds, "skillIds");
         skillAvailabilityChecker.lockForReference(ordered);
         Map<Long, SkillAvailability> availability = skillAvailabilityChecker.checkByIds(ordered);
         Map<Long, SkillAvailability> result = new LinkedHashMap<>();
@@ -469,6 +455,17 @@ public class AgentService {
 
     private List<String> validateTools(List<String> toolKeys) {
         return toolRegistry.validateSelection(toolKeys);
+    }
+
+    private static List<Long> dedupeIds(List<Long> ids, String field) {
+        LinkedHashSet<Long> distinct = new LinkedHashSet<>();
+        for (Long id : ids) {
+            if (id == null) {
+                throw new BusinessException(ErrorCode.PARAM_INVALID, field);
+            }
+            distinct.add(id);
+        }
+        return List.copyOf(distinct);
     }
 
     private void insertModels(Long agentId, List<Long> modelIds, Long defaultModelId) {
