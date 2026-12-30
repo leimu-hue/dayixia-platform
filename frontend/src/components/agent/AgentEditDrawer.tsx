@@ -18,6 +18,11 @@ import { apiErrorMessage } from '@/api/errors'
 import type { AgentDetail, AgentModelRef, AgentSkill } from '@/api/types/agent'
 import AgentCapabilitiesEditor from '@/components/agent/AgentCapabilitiesEditor'
 import AgentModelSelector from '@/components/agent/AgentModelSelector'
+import {
+  clearUnboundDefaultModel,
+  modelsValidationError,
+  questionsValidationError,
+} from '@/components/agent/agentRules'
 import { AGENT_ICONS } from '@/components/agent/constants'
 import { joinQuestions, splitQuestions } from '@/components/agent/questions'
 
@@ -68,12 +73,11 @@ export default function AgentEditDrawer({ agent, onClose, onSaved }: AgentEditDr
   /** 模型集合变化后，默认模型若已被移出集合就一并清掉，避免提交非法组合 */
   const replaceModels = (next: AgentModelRef[]) => {
     setModels(next)
-    const currentDefault = modelsFormRef.current?.getFieldValue('defaultModelId') as
-      | number
-      | undefined
-    if (currentDefault !== undefined && !next.some((model) => model.modelId === currentDefault)) {
-      modelsFormRef.current?.setFieldValue('defaultModelId', undefined)
-    }
+    clearUnboundDefaultModel(
+      next,
+      () => modelsFormRef.current?.getFieldValue('defaultModelId') as number | undefined,
+      () => modelsFormRef.current?.setFieldValue('defaultModelId', undefined),
+    )
   }
 
   const saveBasic = async (values: BasicValues) => {
@@ -95,8 +99,9 @@ export default function AgentEditDrawer({ agent, onClose, onSaved }: AgentEditDr
 
   const savePrompt = async (values: PromptValues) => {
     const questions = splitQuestions(values.questionsText)
-    if (questions.length > 6) {
-      message.error('推荐问题最多 6 条')
+    const questionsError = questionsValidationError(questions)
+    if (questionsError) {
+      message.error(questionsError)
       return false
     }
     try {
@@ -115,12 +120,9 @@ export default function AgentEditDrawer({ agent, onClose, onSaved }: AgentEditDr
   }
 
   const saveModels = async (values: ModelsValues) => {
-    if (models.length === 0) {
-      message.error('请至少选择一个模型')
-      return false
-    }
-    if (!models.some((model) => model.modelId === values.defaultModelId)) {
-      message.error('默认模型必须属于已绑定模型集合')
+    const modelsError = modelsValidationError(models, values.defaultModelId)
+    if (modelsError) {
+      message.error(modelsError)
       return false
     }
     try {

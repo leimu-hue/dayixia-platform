@@ -47,6 +47,16 @@ type VersionAction =
   | { kind: 'rollback'; version: SkillVersion }
   | null
 
+function actionDescription(action: VersionAction, hasEditVersion: boolean): string | null {
+  if (!action) return null
+  if (action.kind === 'discard') {
+    return '放弃后会清理当前 edit 草稿资源，所有已发布版本和当前版本保持不变。'
+  }
+  return hasEditVersion
+    ? `将以 v${action.version.revision} 覆盖当前 edit 编辑版本，现有未发布内容会被替换。已发布版本不受影响。`
+    : `将以 v${action.version.revision} 创建 edit 编辑版本；发布后才会成为当前版本。`
+}
+
 /** 展示 edit 草稿与历史已发布版本；历史版本只能带入 edit，不能直接回滚当前指针 */
 export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
   const navigate = useNavigate()
@@ -321,13 +331,7 @@ export default function SkillVersionsPage({ skillId }: SkillVersionsPageProps) {
           if (action?.kind === 'rollback') rollbackMutation.mutate(action.version)
         }}
       >
-        {action?.kind === 'discard'
-          ? '放弃后会清理当前 edit 草稿资源，所有已发布版本和当前版本保持不变。'
-          : action?.kind === 'rollback'
-            ? editVersion
-              ? `将以 v${action.version.revision} 覆盖当前 edit 编辑版本，现有未发布内容会被替换。已发布版本不受影响。`
-              : `将以 v${action.version.revision} 创建 edit 编辑版本；发布后才会成为当前版本。`
-            : null}
+        {actionDescription(action, Boolean(editVersion))}
       </Modal>
     </div>
   )

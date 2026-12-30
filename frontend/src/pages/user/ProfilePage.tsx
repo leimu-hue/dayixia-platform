@@ -4,10 +4,9 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { apiErrorMessage, ApiError } from '@/api/errors'
 import {
-  isPasswordConfirmed,
-  PASSWORD_MISMATCH_MESSAGE,
   PASSWORD_PATTERN,
   PASSWORD_RULE_MESSAGE,
+  validateConfirmPassword,
 } from '@/components/common/form/validation'
 import AvatarUpload from '@/components/user/AvatarUpload'
 import { useAuth } from '@/context/AuthContext'
@@ -147,15 +146,13 @@ export default function ProfilePage() {
             rules={[
               { required: true, message: '请再次输入新密码' },
               {
-                validator: (_, value) => {
-                  const password = passwordFormRef.current?.getFieldValue('newPassword') as
-                    | string
-                    | undefined
-                  if (isPasswordConfirmed(password, value as string | undefined)) {
-                    return Promise.resolve()
-                  }
-                  return Promise.reject(new Error(PASSWORD_MISMATCH_MESSAGE))
-                },
+                validator: (_, value) =>
+                  validateConfirmPassword(
+                    passwordFormRef.current?.getFieldValue('newPassword') as
+                      | string
+                      | undefined,
+                    value as string | undefined,
+                  ),
               },
             ]}
           />

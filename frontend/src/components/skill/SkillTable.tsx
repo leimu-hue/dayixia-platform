@@ -1,6 +1,9 @@
 import { Button, Empty, Space, Table, Tag, Tooltip, Typography, type TableProps } from 'antd'
-import { EnabledStatus } from '@/api/types/common'
 import type { Skill } from '@/api/types/skill'
+import {
+  ENABLED_STATUS_COLORS,
+  ENABLED_STATUS_LABELS,
+} from '@/components/common/shared/constants'
 import { MONO_FONT_FAMILY, SOURCE_TYPE_LABELS } from '@/components/skill/constants'
 import { formatSkillSize, isRemoteSkill, shortenSourceUrl } from '@/components/skill/format'
 
@@ -132,8 +135,8 @@ export default function SkillTable({
       key: 'status',
       width: 100,
       render: (_, record) => (
-        <Tag color={record.status === EnabledStatus.Enabled ? 'success' : 'default'}>
-          {record.status === EnabledStatus.Enabled ? '已启用' : '已停用'}
+        <Tag color={ENABLED_STATUS_COLORS[record.status]}>
+          {ENABLED_STATUS_LABELS[record.status]}
         </Tag>
       ),
     },

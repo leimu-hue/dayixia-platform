@@ -25,6 +25,7 @@ import type { AgentPageQuery, AgentSummary } from '@/api/types/agent'
 import { EnabledStatus } from '@/api/types/common'
 import { AGENT_PAGE_SIZE } from '@/components/agent/constants'
 import ErrorAlert from '@/components/common/feedback/ErrorAlert'
+import { ENABLED_STATUS_OPTIONS } from '@/components/common/shared/constants'
 import { parseEnumParam, parsePositiveIntOr } from '@/components/common/shared/queryParams'
 
 // 新建抽屉体积较大（ProForm + 模型 / 技能 / 工具选择），首屏只加载列表；
@@ -48,12 +49,6 @@ interface AgentSearchValues {
   keyword?: string
   status?: EnabledStatus
 }
-
-/** 状态筛选项：与接口取值同源，不另写数字 */
-const STATUS_OPTIONS = [
-  { label: '启用', value: EnabledStatus.Enabled },
-  { label: '停用', value: EnabledStatus.Disabled },
-]
 
 const INITIAL_QUERY: AgentQueryState = {
   page: 1,
@@ -191,7 +186,7 @@ export default function AgentConfigPage() {
           <ProFormSelect
             name="status"
             label="状态"
-            fieldProps={{ allowClear: true, placeholder: '全部', options: STATUS_OPTIONS }}
+            fieldProps={{ allowClear: true, placeholder: '全部', options: ENABLED_STATUS_OPTIONS }}
           />
         </QueryFilter>
       </div>

@@ -10,3 +10,14 @@ export function isPasswordConfirmed(
 ): boolean {
   return !confirm || confirm === password
 }
+
+/** 确认密码校验：不一致时返回可展示错误，一致或确认框留空时通过 */
+export function validateConfirmPassword(
+  password: string | undefined,
+  confirm: string | undefined,
+): Promise<void> {
+  if (isPasswordConfirmed(password, confirm)) {
+    return Promise.resolve()
+  }
+  return Promise.reject(new Error(PASSWORD_MISMATCH_MESSAGE))
+}

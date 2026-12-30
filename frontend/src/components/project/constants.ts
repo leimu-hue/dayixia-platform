@@ -28,6 +28,8 @@ export const INIT_STATUS_COLORS: Record<InitStatus, string> = {
 export const PROJECT_LIMIT = 20
 /** 项目列表页一次取全（上限 20 个，正好一页） */
 export const PROJECT_PAGE_SIZE = 20
+/** 项目导入轮询间隔：列表或详情处于导入中时定时刷新状态 */
+export const IMPORT_POLL_INTERVAL_MS = 2500
 
 export const PROJECT_NAME_MAX_LENGTH = 64
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 512

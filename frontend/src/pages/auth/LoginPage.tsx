@@ -4,10 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { apiErrorMessage, ApiError, takeLoginNotice } from '@/api/errors'
 import {
-  isPasswordConfirmed,
-  PASSWORD_MISMATCH_MESSAGE,
   PASSWORD_PATTERN,
   PASSWORD_RULE_MESSAGE,
+  validateConfirmPassword,
 } from '@/components/common/form/validation'
 import ThemeSwitcher from '@/components/common/theme/ThemeSwitcher'
 import { useAuth } from '@/context/AuthContext'
@@ -169,15 +168,11 @@ export default function LoginPage() {
                 rules={[
                   { required: true, message: '请再次输入密码' },
                   {
-                    validator: (_, value) => {
-                      const password = formRef.current?.getFieldValue('password') as
-                        | string
-                        | undefined
-                      if (isPasswordConfirmed(password, value as string | undefined)) {
-                        return Promise.resolve()
-                      }
-                      return Promise.reject(new Error(PASSWORD_MISMATCH_MESSAGE))
-                    },
+                    validator: (_, value) =>
+                      validateConfirmPassword(
+                        formRef.current?.getFieldValue('password') as string | undefined,
+                        value as string | undefined,
+                      ),
                   },
                 ]}
               />

@@ -35,6 +35,10 @@ import { SkillVersionStatus } from '@/api/types/skill'
 import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import FilePreview from '@/components/common/preview/FilePreview'
 import {
+  ENABLED_STATUS_COLORS,
+  ENABLED_STATUS_LABELS,
+} from '@/components/common/shared/constants'
+import {
   formatMetadataValue,
   formatSkillSize,
   formatSkillVersionLabel,
@@ -402,8 +406,8 @@ export default function SkillVersionDetailPage({
         <div>
           <Typography.Title level={4} style={{ margin: 0 }}>{skill.name}</Typography.Title>
           <Flex wrap gap={6} style={{ marginTop: 8 }}>
-            <Tag color={skill.status === EnabledStatus.Enabled ? 'success' : 'default'}>
-              {skill.status === EnabledStatus.Enabled ? '已启用' : '已停用'}
+            <Tag color={ENABLED_STATUS_COLORS[skill.status]}>
+              {ENABLED_STATUS_LABELS[skill.status]}
             </Tag>
             <Tag>{SOURCE_TYPE_LABELS[detail.sourceType]}</Tag>
             {isEdit ? (

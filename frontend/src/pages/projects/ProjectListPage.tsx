@@ -16,6 +16,7 @@ import ErrorAlert from '@/components/common/feedback/ErrorAlert'
 import ProjectCard from '@/components/project/ProjectCard'
 import RenameModal from '@/components/project/RenameModal'
 import {
+  IMPORT_POLL_INTERVAL_MS,
   PROJECT_LIMIT,
   PROJECT_NAME_MAX_LENGTH,
   PROJECT_PAGE_SIZE,
@@ -31,9 +32,6 @@ const PAGE_CLASS =
 const GRID_CLASS = 'grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4'
 // 空态文案限宽约 36em，避免长句在宽屏上撑成一整行
 const EMPTY_TEXT_CLASS = 'm-0 mb-2.5 max-w-[36em] text-sm leading-relaxed text-fg-secondary'
-
-/** 导入轮询间隔：列表中存在导入中的项目时定时刷新状态 */
-const IMPORT_POLL_INTERVAL_MS = 2500
 
 /** 我的项目：卡片列表、搜索、配额与项目生命周期操作 */
 export default function ProjectListPage() {

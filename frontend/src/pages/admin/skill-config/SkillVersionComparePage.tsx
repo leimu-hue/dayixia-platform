@@ -49,6 +49,12 @@ function diffClass(line: string): string {
   return ''
 }
 
+function compareErrorTitle(skillError: unknown, versionsError: unknown): string {
+  if (skillError) return '技能信息加载失败'
+  if (versionsError) return '版本列表加载失败'
+  return '版本对比加载失败'
+}
+
 /** 对比正文行级差异与资源新增、修改、删除 */
 export default function SkillVersionComparePage({
   skillId,
@@ -89,11 +95,7 @@ export default function SkillVersionComparePage({
 
   const error = skillQuery.error ?? versionsQuery.error ?? compareQuery.error
   if (error) {
-    const errorTitle = skillQuery.error
-      ? '技能信息加载失败'
-      : versionsQuery.error
-        ? '版本列表加载失败'
-        : '版本对比加载失败'
+    const errorTitle = compareErrorTitle(skillQuery.error, versionsQuery.error)
     return (
       <div className={page}>
         <ErrorAlert
