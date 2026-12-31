@@ -26,6 +26,7 @@ import com.dayixia.common.mapping.MappingSupport;
 import com.dayixia.server.chat.model.MessageSendResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -79,7 +80,7 @@ public class ProjectChatService {
         if (ProjectInitStatus.FAILED.code().equals(project.initStatus())) {
             throw new BusinessException(ErrorCode.PROJECT_INIT_FAILED);
         }
-        String normalizedContent = content == null ? "" : content.trim();
+        String normalizedContent = StringUtils.trimToEmpty(content);
         if (normalizedContent.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "content");
         }
