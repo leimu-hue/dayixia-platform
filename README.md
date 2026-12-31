@@ -71,7 +71,7 @@
 
 | 工具 | 最低支持版本 | CLI / CI 基线 | 说明 |
 | --- | --- | --- | --- |
-| JDK | 21+ | CI 与后端镜像使用 21 | `backend/pom.xml` 的 `java.version` 为 21 |
+| JDK | 25+ | CI 与后端镜像使用 25 | `backend/pom.xml` 的 `java.version` 为 25 |
 | Maven | 3.6+ | 后端镜像使用 3.9；CI 使用 runner 自带 Maven | 构建命令统一在 `backend/` 执行 |
 | Node.js | 20+ | CI 与前端构建镜像使用 22 | 本地最低 20，CI 以 22 回归 |
 | pnpm | 随 Node 20 自带 Corepack 可用 | CI 与前端构建镜像使用 12 | 依赖只用 pnpm 安装并锁定 `pnpm-lock.yaml` |
@@ -146,7 +146,7 @@ cp .env.example .env
 
 ### 3. 启动后端
 
-要求 JDK 21+、Maven 3.6+（最低版本与命令基线见上文）。
+要求 JDK 25+、Maven 3.6+（最低版本与命令基线见上文）。
 
 ```bash
 cd backend
