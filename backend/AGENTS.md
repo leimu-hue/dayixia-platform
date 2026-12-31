@@ -11,7 +11,7 @@
 | 表结构、迁移、索引、MyBatis、LIKE | `docs/constraints/database.md` |
 | Cookie、CSRF、RBAC、加密与跨源安全 | `docs/constraints/auth.md` |
 | 工作区路径、远程取源、压缩包、文件资源存储 | `docs/constraints/file-and-sandbox.md` |
-| 编码、错误码、i18n、分层、日志、缓存 | `docs/constraints/backend-conventions.md` |
+| 编码、错误码、i18n、分层、日志、缓存、输入校验 | `docs/constraints/backend-conventions.md` |
 | 配置、画像、容器、持久化、运维端点 | `docs/constraints/deployment.md` |
 | 接口契约与文档规则 | `docs/constraints/contracts-and-docs.md` |
 

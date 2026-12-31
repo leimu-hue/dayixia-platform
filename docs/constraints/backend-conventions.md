@@ -4,7 +4,8 @@
 
 - Controller 只管 HTTP 出入参绑定与响应包装，不写业务分支、不注入 Mapper、不手拼 SQL、不 `try-catch` 后手拼错误响应。
 - 业务规则和事务边界在 Service；`@Transactional` 内不捕获异常后吞掉不回滚；不把 Servlet/HTTP 对象带进业务层。
-- 外部输入在边界校验：接口请求模型使用 record 与 Jakarta Validation（`@Valid`、`@NotBlank`、`@Size` 等），契约请求对象的紧凑构造器也做必要边界校验，不依赖调用方自觉。
+- 外部输入在边界校验：接口请求模型使用 record 与 Jakarta Validation（`@Valid`、`@NotBlank`、`@Size`、`@Max` 等），控制器请求体加 `@Valid`；能用 Bean Validation 注解表达的约束必须写在请求模型上，不得在紧凑构造器或 Service 中重复手写校验；紧凑构造器只做归一化（如 `trim`/`strip`）或跨字段、依赖业务状态的补充校验，不依赖调用方自觉。
+- 请求体大小与字段长度分层限制：网关层（Nginx `client_max_body_size`）先拒绝明显超大请求；应用层自定义 Filter 对已知长度 JSON 检查 `Content-Length`；解析层通过 `spring.jackson.factory.constraints.read.max-string-length` 与 `max-document-length` 兜底未知长度请求；DTO 层用 Bean Validation 注解做业务字段级限制（如消息正文去空白后的 UTF-8 字节数用带 `@Max` 的只读属性校验，不在业务层手写字节数判断）。
 - 出参使用 VO 或契约模型，不直接返回实体；敏感字段不得出现在出参中；密码等内部字段默认不查询。
 - 实体与出入参转换统一放 MapStruct 转换器，显式忽略敏感字段，写清空值语义，枚举与基本类型转换走具名方法。
 - 实体只承载本行数据与本行派生判断，不碰 I/O、不注入协作者、不抛业务异常，见 `docs/constraints/database.md`。
