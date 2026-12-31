@@ -138,10 +138,8 @@ class ToolRunnerTest {
                 1L, 2L, 3L, "agent", 4L, "model", List.of(), System.nanoTime() + Duration.ofMillis(50).toNanos(),
                 new RuntimeStepCollector(), AgentCompactionConfig.defaultConfig());
         long start = System.nanoTime();
-        String result;
-        try (SessionRuntimeContext.Scope ignored = SessionRuntimeContext.open(context)) {
-            result = wrapped.call("{\"text\":\"hi\"}", ToolContexts.of(null, List.of()));
-        }
+        String result = SessionRuntimeContext.call(context,
+                () -> wrapped.call("{\"text\":\"hi\"}", ToolContexts.of(null, List.of())));
         long elapsedMillis = (System.nanoTime() - start) / 1_000_000L;
 
         assertThat(result).isEqualTo(ToolErrors.of(ErrorCode.AGENT_TOOL_TIMEOUT));
@@ -223,11 +221,11 @@ class ToolRunnerTest {
         SessionRuntimeContext.Context context = new SessionRuntimeContext.Context(
                 1L, 2L, 3L, "agent", 4L, "model", List.of(), System.nanoTime() + Duration.ofSeconds(10).toNanos(),
                 new RuntimeStepCollector(), AgentCompactionConfig.defaultConfig());
-        try (SessionRuntimeContext.Scope ignored = SessionRuntimeContext.open(context)) {
+        SessionRuntimeContext.run(context, () -> {
             context.beginToolBatch(List.of("call_1", "call_2"));
             decorated.call("{}", ToolContexts.of(null, List.of()));
             decorated.call("{}", ToolContexts.of(null, List.of()));
-        }
+        });
 
         assertThat(context.skillUse("call_1")).isEqualTo(first);
         assertThat(context.skillUse("call_2")).isEqualTo(second);

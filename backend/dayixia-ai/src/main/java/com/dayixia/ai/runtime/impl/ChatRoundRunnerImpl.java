@@ -68,25 +68,27 @@ public class ChatRoundRunnerImpl implements ChatRoundRunner {
                 deadlineNanos,
                 collector,
                 request.compactionConfig());
-        try (SessionRuntimeContext.Scope ignored = SessionRuntimeContext.open(context)) {
-            Sandbox sandbox = sandboxResolver.resolve(request.ownerUserId(), request.projectId());
-            String systemPrompt = systemPromptBuilder.build(request);
-            List<Advisor> advisors = compactionAdvisorBuilder.build(request.sessionId(),
-                    request.compactionConfig(), callConfig, collector, deadlineNanos);
-            Duration remaining = Duration.ofNanos(Math.max(0L, deadlineNanos - System.nanoTime()));
-            ChatClient chatClient = chatClientFactory.create(callConfig, remaining, advisors);
-            Map<String, ToolCallback> callbacks = toolRegistry.toolCallbacks(request.toolKeys());
-            ChatClient.ChatClientRequestSpec spec = chatClient.prompt().system(systemPrompt);
-            if (!callbacks.isEmpty()) {
-                spec.tools(callbacks.values().toArray(ToolCallback[]::new));
-            }
-            spec.toolContext(ToolContexts.of(sandbox, request.skillNames(), request.sessionId(), null).getContext());
-            if (request.sessionId() != null) {
-                spec.advisors(advisorsSpec -> advisorsSpec.param(
-                        SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, String.valueOf(request.sessionId())));
-            }
-            spec.call().chatResponse();
-            return new ChatRoundResult(collector.steps(), collector.usages());
+        try {
+            return SessionRuntimeContext.call(context, () -> {
+                Sandbox sandbox = sandboxResolver.resolve(request.ownerUserId(), request.projectId());
+                String systemPrompt = systemPromptBuilder.build(request);
+                List<Advisor> advisors = compactionAdvisorBuilder.build(request.sessionId(),
+                        request.compactionConfig(), callConfig, collector, deadlineNanos);
+                Duration remaining = Duration.ofNanos(Math.max(0L, deadlineNanos - System.nanoTime()));
+                ChatClient chatClient = chatClientFactory.create(callConfig, remaining, advisors);
+                Map<String, ToolCallback> callbacks = toolRegistry.toolCallbacks(request.toolKeys());
+                ChatClient.ChatClientRequestSpec spec = chatClient.prompt().system(systemPrompt);
+                if (!callbacks.isEmpty()) {
+                    spec.tools(callbacks.values().toArray(ToolCallback[]::new));
+                }
+                spec.toolContext(ToolContexts.of(sandbox, request.skillNames(), request.sessionId(), null).getContext());
+                if (request.sessionId() != null) {
+                    spec.advisors(advisorsSpec -> advisorsSpec.param(
+                            SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, String.valueOf(request.sessionId())));
+                }
+                spec.call().chatResponse();
+                return new ChatRoundResult(collector.steps(), collector.usages());
+            });
         } catch (ChatRoundExecutionException e) {
             throw e;
         } catch (BusinessException e) {

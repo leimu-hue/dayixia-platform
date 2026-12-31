@@ -11,29 +11,41 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * 运行时请求作用域上下文：用户、智能体、模型、挂载技能、token、技能使用与截止时间。
  *
- * <p>通过 {@link #open(Context)} 建立并在线程内传播；框架顾问与工具装饰器读取同一作用域。
+ * <p>通过 {@link #call(Context, Supplier)} 或 {@link #run(Context, Runnable)} 绑定到当前作用域；
+ * 绑定不可变，离开作用域自动恢复。框架顾问与工具装饰器读取同一作用域。
  */
 public final class SessionRuntimeContext {
 
-    private static final ThreadLocal<Context> CURRENT = new ThreadLocal<>();
+    private static final ScopedValue<Context> CURRENT = ScopedValue.newInstance();
 
     private SessionRuntimeContext() {
     }
 
     /**
-     * 建立当前线程的运行时上下文作用域。
+     * 在绑定运行时上下文的作用域内执行并返回结果。
      *
      * @param context 本轮上下文
-     * @return 离开作用域时恢复原上下文的句柄
+     * @param action  作用域内执行的动作
+     * @param <T>     返回值类型
+     * @return 动作返回值
      */
-    public static Scope open(Context context) {
-        Context previous = CURRENT.get();
-        CURRENT.set(context);
-        return new Scope(previous);
+    public static <T> T call(Context context, Supplier<T> action) {
+        return ScopedValue.where(CURRENT, context).call(action::get);
+    }
+
+    /**
+     * 在绑定运行时上下文的作用域内执行动作。
+     *
+     * @param context 本轮上下文
+     * @param action  作用域内执行的动作
+     */
+    public static void run(Context context, Runnable action) {
+        ScopedValue.where(CURRENT, context).run(action);
     }
 
     /**
@@ -42,33 +54,7 @@ public final class SessionRuntimeContext {
      * @return 当前上下文
      */
     public static Optional<Context> current() {
-        return Optional.ofNullable(CURRENT.get());
-    }
-
-    /**
-     * 作用域关闭句柄。
-     */
-    public static final class Scope implements AutoCloseable {
-
-        private final Context previous;
-        private boolean closed;
-
-        private Scope(Context previous) {
-            this.previous = previous;
-        }
-
-        @Override
-        public void close() {
-            if (closed) {
-                return;
-            }
-            closed = true;
-            if (previous == null) {
-                CURRENT.remove();
-            } else {
-                CURRENT.set(previous);
-            }
-        }
+        return CURRENT.isBound() ? Optional.of(CURRENT.get()) : Optional.empty();
     }
 
     /**

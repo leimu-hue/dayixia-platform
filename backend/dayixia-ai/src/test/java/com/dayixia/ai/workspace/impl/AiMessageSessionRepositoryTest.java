@@ -202,10 +202,8 @@ class AiMessageSessionRepositoryTest {
         SessionRuntimeContext.Context context = new SessionRuntimeContext.Context(1L, 2L, 3L, "agent", 7L,
                 "model-x", List.of(), System.nanoTime() + 10_000_000_000L, new RuntimeStepCollector(), config);
 
-        boolean appended;
-        try (SessionRuntimeContext.Scope ignored = SessionRuntimeContext.open(context)) {
-            appended = repository.appendEvents("1", List.of(boundary, summary), 3L);
-        }
+        boolean appended = SessionRuntimeContext.call(context,
+                () -> repository.appendEvents("1", List.of(boundary, summary), 3L));
 
         assertThat(appended).isTrue();
         ArgumentCaptor<AiContextSnapshot> captor = ArgumentCaptor.forClass(AiContextSnapshot.class);
@@ -272,9 +270,7 @@ class AiMessageSessionRepositoryTest {
                         .build())
                 .build();
 
-        try (SessionRuntimeContext.Scope ignored = SessionRuntimeContext.open(context)) {
-            repository.appendEvent(event);
-        }
+        SessionRuntimeContext.run(context, () -> repository.appendEvent(event));
 
         ArgumentCaptor<AiMessage> captor = ArgumentCaptor.forClass(AiMessage.class);
         verify(messageMapper).insert(captor.capture());
@@ -309,9 +305,7 @@ class AiMessageSessionRepositoryTest {
                         .build())
                 .build();
 
-        try (SessionRuntimeContext.Scope ignored = SessionRuntimeContext.open(context)) {
-            repository.appendEvent(event);
-        }
+        SessionRuntimeContext.run(context, () -> repository.appendEvent(event));
 
         ArgumentCaptor<AiMessage> captor = ArgumentCaptor.forClass(AiMessage.class);
         verify(messageMapper, org.mockito.Mockito.times(2)).insert(captor.capture());
@@ -343,10 +337,8 @@ class AiMessageSessionRepositoryTest {
                 "model", List.of("demo-skill"), System.nanoTime() + 10_000_000_000L, new RuntimeStepCollector(),
                 AgentCompactionConfig.defaultConfig());
 
-        List<SessionEvent> events;
-        try (SessionRuntimeContext.Scope ignored = SessionRuntimeContext.open(context)) {
-            events = repository.findEvents("1", EventFilter.active());
-        }
+        List<SessionEvent> events = SessionRuntimeContext.call(context,
+                () -> repository.findEvents("1", EventFilter.active()));
 
         assertThat(events).hasSize(2);
         ToolResponseMessage response = (ToolResponseMessage) events.get(1).getMessage();
