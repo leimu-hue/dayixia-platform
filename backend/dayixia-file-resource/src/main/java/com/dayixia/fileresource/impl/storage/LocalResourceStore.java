@@ -1,7 +1,6 @@
 package com.dayixia.fileresource.impl.storage;
 
 import com.dayixia.common.ErrorCode;
-import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.common.tx.TransactionHelper;
 import com.dayixia.fileresource.api.ResourceStore;
@@ -40,17 +39,14 @@ public class LocalResourceStore implements ResourceStore {
     private final FileResourceMapper resourceMapper;
     private final Map<String, ResourceBackend> resourceBackends;
     private final TransactionHelper transactionHelper;
-    private final OperatorProvider operatorProvider;
 
     public LocalResourceStore(FileResourceProperties properties, FileResourceMapper resourceMapper,
                               List<ResourceBackend> resourceBackends,
-                              TransactionHelper transactionHelper,
-                              OperatorProvider operatorProvider) {
+                              TransactionHelper transactionHelper) {
         this.properties = properties;
         this.resourceMapper = resourceMapper;
         this.resourceBackends = indexBackends(resourceBackends);
         this.transactionHelper = transactionHelper;
-        this.operatorProvider = operatorProvider;
     }
 
     private static String normalizeContentType(String contentType) {
@@ -102,9 +98,8 @@ public class LocalResourceStore implements ResourceStore {
             if (declaredLength != null && declaredLength != actualSize) {
                 throw new BusinessException(ErrorCode.SYSTEM_BUSY);
             }
-            Long operatorId = currentOperatorId();
             int updated = transactionHelper.executeInTransaction(() ->
-                    resourceMapper.markActive(resource.getId(), actualSize, LocalDateTime.now(), operatorId));
+                    resourceMapper.markActive(resource.getId(), actualSize));
             if (updated == 0) {
                 throw new BusinessException(ErrorCode.SYSTEM_BUSY);
             }
@@ -235,15 +230,9 @@ public class LocalResourceStore implements ResourceStore {
                 .orElseThrow(() -> new BusinessException(ErrorCode.SYSTEM_BUSY));
     }
 
-    private Long currentOperatorId() {
-        Long userId = operatorProvider.currentUserId();
-        return userId == null ? 0L : userId;
-    }
-
     private void markDeleted(Long resourceId, CleanupReason reason) {
         // 到期时间列是秒精度：带亚秒的 now 写入 MySQL datetime 会被进位到下一秒，当轮清理查不到
-        resourceMapper.markDeleted(resourceId, reason, LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS),
-                currentOperatorId());
+        resourceMapper.markDeleted(resourceId, reason, LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
     }
 
     private void markDeletedSafely(Long resourceId, CleanupReason reason, RuntimeException original) {

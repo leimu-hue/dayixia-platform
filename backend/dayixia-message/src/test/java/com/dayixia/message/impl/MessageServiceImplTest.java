@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import com.dayixia.common.ErrorCode;
-import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.exception.BusinessException;
 import com.dayixia.message.api.enums.MessageBizType;
@@ -37,8 +36,6 @@ class MessageServiceImplTest {
 
     @Mock
     private MessageMapper messageMapper;
-    @Mock
-    private OperatorProvider operatorProvider;
     private final MessageConverter messageConverter = new MessageConverter();
     private MessageServiceImpl messageService;
 
@@ -49,7 +46,7 @@ class MessageServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        messageService = new MessageServiceImpl(messageMapper, messageConverter, operatorProvider);
+        messageService = new MessageServiceImpl(messageMapper, messageConverter);
     }
 
     @Test
@@ -136,25 +133,22 @@ class MessageServiceImplTest {
     }
 
     @Test
-    void markRead_usesCurrentOperatorAndIgnoresAffectedRows() {
-        when(operatorProvider.currentUserId()).thenReturn(7L);
+    void markRead_ignoresAffectedRows() {
         when(messageMapper.markRead(eq(2L), eq(11L), eq(MessageChannel.PLATFORM),
-                eq(MessageConverter.UNREAD_TIME), any(LocalDateTime.class), eq(7L))).thenReturn(0);
+                eq(MessageConverter.UNREAD_TIME), any(LocalDateTime.class))).thenReturn(0);
 
         messageService.markRead(2L, 11L);
 
         verify(messageMapper).markRead(eq(2L), eq(11L), eq(MessageChannel.PLATFORM),
-                eq(MessageConverter.UNREAD_TIME), any(LocalDateTime.class), eq(7L));
+                eq(MessageConverter.UNREAD_TIME), any(LocalDateTime.class));
     }
 
     @Test
-    void markAllRead_usesCurrentOperator() {
-        when(operatorProvider.currentUserId()).thenReturn(7L);
-
+    void markAllRead_updatesAllUnreadMessages() {
         messageService.markAllRead(2L);
 
         verify(messageMapper).markAllRead(eq(2L), eq(MessageChannel.PLATFORM),
-                eq(MessageConverter.UNREAD_TIME), any(LocalDateTime.class), eq(7L));
+                eq(MessageConverter.UNREAD_TIME), any(LocalDateTime.class));
     }
 
     @Test
@@ -167,22 +161,10 @@ class MessageServiceImplTest {
 
     @Test
     void markBizRead_updatesByBusinessObject() {
-        when(operatorProvider.currentUserId()).thenReturn(7L);
-
         messageService.markBizRead(MessageChannel.PLATFORM, "USER_REVIEW_PENDING", 9L);
 
         verify(messageMapper).markBizRead(eq(MessageChannel.PLATFORM), eq("USER_REVIEW_PENDING"), eq(9L),
-                eq(MessageConverter.UNREAD_TIME), any(LocalDateTime.class), eq(7L));
-    }
-
-    @Test
-    void markRead_nullOperator_defaultsToZero() {
-        when(operatorProvider.currentUserId()).thenReturn(null);
-
-        messageService.markRead(2L, 11L);
-
-        verify(messageMapper).markRead(eq(2L), eq(11L), eq(MessageChannel.PLATFORM),
-                eq(MessageConverter.UNREAD_TIME), any(LocalDateTime.class), eq(0L));
+                eq(MessageConverter.UNREAD_TIME), any(LocalDateTime.class));
     }
 
     @Test

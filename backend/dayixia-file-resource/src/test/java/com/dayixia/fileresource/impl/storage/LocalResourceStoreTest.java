@@ -55,7 +55,7 @@ class LocalResourceStoreTest {
         properties = new FileResourceProperties("LOCAL", new FileResourceProperties.Local(tempDir.toString()),
                 new FileResourceProperties.Cleanup(true, 10, null, null), Duration.ofMinutes(10));
         backend = new LocalResourceBackend(properties);
-        store = new LocalResourceStore(properties, resourceMapper, List.of(backend), transactionHelper, () -> 7L);
+        store = new LocalResourceStore(properties, resourceMapper, List.of(backend), transactionHelper);
     }
 
     private void stubTransactions() {
@@ -88,7 +88,7 @@ class LocalResourceStoreTest {
     }
 
     private void stubMarkDeleted() {
-        when(resourceMapper.markDeleted(eq(17L), any(CleanupReason.class), any(), anyLong()))
+        when(resourceMapper.markDeleted(eq(17L), any(CleanupReason.class), any()))
                 .thenAnswer(invocation -> {
                     resource.setStatus(ResourceStatus.PENDING_DELETE);
                     resource.setReason(invocation.getArgument(1));
@@ -97,7 +97,7 @@ class LocalResourceStoreTest {
     }
 
     private void stubCommit() {
-        when(resourceMapper.markActive(eq(17L), anyLong(), any(), anyLong())).thenAnswer(invocation -> {
+        when(resourceMapper.markActive(eq(17L), anyLong())).thenAnswer(invocation -> {
             resource.setStatus(ResourceStatus.ACTIVE);
             resource.setSizeBytes(invocation.getArgument(1));
             return 1;
@@ -126,7 +126,7 @@ class LocalResourceStoreTest {
             assertThat(input.readAllBytes()).containsExactly(expected);
         }
         assertThat(store.metadata(17L)).isEqualTo(new ResourceMetadata("application/octet-stream", 4L));
-        verify(resourceMapper).markActive(eq(17L), eq(4L), any(LocalDateTime.class), eq(7L));
+        verify(resourceMapper).markActive(eq(17L), eq(4L));
     }
 
     @Test
@@ -172,7 +172,7 @@ class LocalResourceStoreTest {
         store.delete(17L, CleanupReason.USER_AVATAR);
 
         ArgumentCaptor<LocalDateTime> dueAt = ArgumentCaptor.forClass(LocalDateTime.class);
-        verify(resourceMapper).markDeleted(eq(17L), eq(CleanupReason.USER_AVATAR), dueAt.capture(), eq(7L));
+        verify(resourceMapper).markDeleted(eq(17L), eq(CleanupReason.USER_AVATAR), dueAt.capture());
         // 到期时间列是秒精度，写入带亚秒的时间会被 MySQL 进位到下一秒，当轮清理查不到
         assertThat(dueAt.getValue().getNano()).isZero();
         assertThat(resource.getStatus()).isEqualTo(ResourceStatus.PENDING_DELETE);
@@ -222,7 +222,7 @@ class LocalResourceStoreTest {
         when(failingBackend.type()).thenReturn(StoreType.LOCAL.code());
         when(failingBackend.openWrite(any())).thenThrow(failure);
         LocalResourceStore failingStore =
-                new LocalResourceStore(properties, resourceMapper, List.of(failingBackend), transactionHelper, () -> 7L);
+                new LocalResourceStore(properties, resourceMapper, List.of(failingBackend), transactionHelper);
 
         assertThatThrownBy(() -> failingStore.begin(new ResourceLocation("skill/version"), ResourceMetadata.empty()))
                 .isSameAs(failure);

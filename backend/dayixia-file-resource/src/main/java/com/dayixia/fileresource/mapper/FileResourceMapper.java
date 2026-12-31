@@ -1,7 +1,9 @@
 package com.dayixia.fileresource.mapper;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.dayixia.fileresource.api.enums.CleanupReason;
+import com.dayixia.fileresource.api.enums.ResourceStatus;
 import com.dayixia.fileresource.entity.FileResource;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -45,23 +47,28 @@ public interface FileResourceMapper extends BaseMapper<FileResource> {
             """)
     long sumSizeByRelativePath(@Param("relativePath") String relativePath);
 
-    @Update("""
-            UPDATE file_resource
-            SET status = 'ACTIVE', size_bytes = #{sizeBytes}, update_time = #{now}, update_user_id = #{userId}
-            WHERE id = #{id} AND status = 'WRITING' AND is_deleted = 0
-            """)
-    int markActive(@Param("id") Long id, @Param("sizeBytes") long sizeBytes,
-                   @Param("now") LocalDateTime now, @Param("userId") Long userId);
+    default int markActive(Long id, long sizeBytes) {
+        FileResource patch = new FileResource();
+        patch.setStatus(ResourceStatus.ACTIVE);
+        patch.setSizeBytes(sizeBytes);
+        return update(patch, new LambdaUpdateWrapper<FileResource>()
+                .eq(FileResource::getId, id)
+                .eq(FileResource::getStatus, ResourceStatus.WRITING)
+                .eq(FileResource::getDeleted, 0));
+    }
 
-    @Update("""
-            UPDATE file_resource
-            SET status = 'PENDING_DELETE', reason = #{reason}, next_attempt_at = #{now},
-                cleanup_claim_token = '', cleanup_claim_expires_at = #{now},
-                update_time = #{now}, update_user_id = #{userId}
-            WHERE id = #{id} AND status IN ('ACTIVE', 'WRITING') AND is_deleted = 0
-            """)
-    int markDeleted(@Param("id") Long id, @Param("reason") CleanupReason reason,
-                    @Param("now") LocalDateTime now, @Param("userId") Long userId);
+    default int markDeleted(Long id, CleanupReason reason, LocalDateTime now) {
+        FileResource patch = new FileResource();
+        patch.setStatus(ResourceStatus.PENDING_DELETE);
+        patch.setReason(reason);
+        patch.setNextAttemptAt(now);
+        patch.setCleanupClaimToken("");
+        patch.setCleanupClaimExpiresAt(now);
+        return update(patch, new LambdaUpdateWrapper<FileResource>()
+                .eq(FileResource::getId, id)
+                .in(FileResource::getStatus, ResourceStatus.ACTIVE, ResourceStatus.WRITING)
+                .eq(FileResource::getDeleted, 0));
+    }
 
     // 清理任务无登录态，固定记系统操作人 0，刻意不走自动填充
     @Update("""

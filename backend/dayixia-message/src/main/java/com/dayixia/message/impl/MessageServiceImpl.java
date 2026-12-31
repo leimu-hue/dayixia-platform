@@ -3,7 +3,6 @@ package com.dayixia.message.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.dayixia.common.OperatorProvider;
 import com.dayixia.common.PageParams;
 import com.dayixia.common.PageResult;
 import com.dayixia.common.exception.BusinessException;
@@ -33,7 +32,6 @@ public class MessageServiceImpl implements MessageService {
 
     private final MessageMapper messageMapper;
     private final MessageConverter messageConverter;
-    private final OperatorProvider operatorProvider;
 
     @Override
     @Transactional
@@ -104,17 +102,15 @@ public class MessageServiceImpl implements MessageService {
         if (messageId == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "id");
         }
-        Long operatorId = currentOperatorId();
         messageMapper.markRead(userId, messageId, MessageChannel.PLATFORM,
-                MessageConverter.UNREAD_TIME, LocalDateTime.now(), operatorId);
+                MessageConverter.UNREAD_TIME, LocalDateTime.now());
     }
 
     @Override
     @Transactional
     public void markAllRead(Long userId) {
-        Long operatorId = currentOperatorId();
         messageMapper.markAllRead(userId, MessageChannel.PLATFORM,
-                MessageConverter.UNREAD_TIME, LocalDateTime.now(), operatorId);
+                MessageConverter.UNREAD_TIME, LocalDateTime.now());
     }
 
     @Override
@@ -123,13 +119,7 @@ public class MessageServiceImpl implements MessageService {
         if (channel == null || bizType == null || bizType.isBlank() || bizId == null) {
             return;
         }
-        Long operatorId = currentOperatorId();
         messageMapper.markBizRead(channel, bizType, bizId,
-                MessageConverter.UNREAD_TIME, LocalDateTime.now(), operatorId);
-    }
-
-    private Long currentOperatorId() {
-        Long operatorId = operatorProvider.currentUserId();
-        return operatorId == null ? 0L : operatorId;
+                MessageConverter.UNREAD_TIME, LocalDateTime.now());
     }
 }
