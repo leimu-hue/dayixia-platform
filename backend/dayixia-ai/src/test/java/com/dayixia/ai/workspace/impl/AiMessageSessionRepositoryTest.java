@@ -255,6 +255,41 @@ class AiMessageSessionRepositoryTest {
     }
 
     @Test
+    void appendUserEventWritesIdempotencyKeyFromContextTracksMessageIdAndAutoTitle() {
+        AiSession session = session(1L, 0L);
+        session.setTitle("新会话");
+        when(sessionMapper.selectById(1L)).thenReturn(session);
+        when(messageMapper.insert(any(AiMessage.class))).thenAnswer(invocation -> {
+            AiMessage row = invocation.getArgument(0);
+            row.setId(101L);
+            return 1;
+        });
+        SessionRuntimeContext.Context context = new SessionRuntimeContext.Context(1L, 2L, 3L, "agent", 7L,
+                "model", List.of(), System.nanoTime() + 10_000_000_000L, new RuntimeStepCollector(),
+                AgentCompactionConfig.defaultConfig());
+        context.setClientMessageId("client-1");
+        SessionEvent event = SessionEvent.builder()
+                .id("user-1")
+                .sessionId("1")
+                .message(new UserMessage("你好"))
+                .build();
+
+        SessionRuntimeContext.run(context, () -> repository.appendEvent(event));
+
+        ArgumentCaptor<AiMessage> messageCaptor = ArgumentCaptor.forClass(AiMessage.class);
+        verify(messageMapper).insert(messageCaptor.capture());
+        AiMessage row = messageCaptor.getValue();
+        assertThat(row.getMessageType()).isEqualTo(MessageType.USER_INPUT);
+        assertThat(row.getContent()).isEqualTo("你好");
+        assertThat(row.getClientMessageId()).isEqualTo("client-1");
+        assertThat(context.userMessageId()).isEqualTo(101L);
+        ArgumentCaptor<AiSession> sessionCaptor = ArgumentCaptor.forClass(AiSession.class);
+        verify(sessionMapper).updateById(sessionCaptor.capture());
+        assertThat(sessionCaptor.getValue().getTitle()).isEqualTo("你好");
+        verify(sessionMapper).increaseEventVersionAndLastMessageAt(eqLong(1L), any(LocalDateTime.class));
+    }
+
+    @Test
     void appendAssistantEventFillsTokenAndAgentModelSnapshotFromRuntimeContext() {
         when(sessionMapper.selectById(1L)).thenReturn(session(1L, 0L));
         SessionRuntimeContext.Context context = new SessionRuntimeContext.Context(1L, 2L, 3L, "agent-a", 7L,

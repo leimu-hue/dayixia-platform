@@ -41,6 +41,13 @@ spring:
     init:
       mode: never
 
+  # JSON 解析兜底约束：限制单字符串与单文档长度，未知长度请求也受内存边界保护
+  jackson:
+    factory:
+      constraints:
+        read:
+          max-string-length: 262144
+          max-document-length: 262144
   # 项目 zip 上传上限 50MB，请求体再留 2MB 表单余量；技能包业务上限仍由模块配置校验
   servlet:
     multipart:

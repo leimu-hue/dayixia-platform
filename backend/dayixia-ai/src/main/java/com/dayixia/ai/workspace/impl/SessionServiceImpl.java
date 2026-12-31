@@ -44,7 +44,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -57,9 +56,8 @@ import java.util.*;
 @Service
 public class SessionServiceImpl implements SessionService, org.springframework.ai.session.SessionService {
 
-    private static final String DEFAULT_TITLE = "新会话";
+    static final String DEFAULT_TITLE = "新会话";
     private static final int MAX_CLAIM_TOKEN_LENGTH = 36;
-    private static final int MAX_CLIENT_MESSAGE_ID_LENGTH = 64;
     private static final int MAX_ERROR_MESSAGE_LENGTH = 255;
 
     private final AiProjectMapper projectMapper;
@@ -323,50 +321,6 @@ public class SessionServiceImpl implements SessionService, org.springframework.a
     }
 
     @Override
-    public UserAppendResult appendUser(Long sessionId, Long userId, String content, String clientMessageId) {
-        String normalized = content == null ? "" : content.trim();
-        if (normalized.isEmpty()) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "content");
-        }
-        if (normalized.getBytes(StandardCharsets.UTF_8).length > chatProperties.maxContentBytes()) {
-            throw new BusinessException(ErrorCode.MSG_CONTENT_TOO_LONG);
-        }
-        String key;
-        if (clientMessageId == null || clientMessageId.isBlank()) {
-            key = UUID.randomUUID().toString();
-        } else {
-            if (clientMessageId.length() > MAX_CLIENT_MESSAGE_ID_LENGTH) {
-                throw new BusinessException(ErrorCode.PARAM_INVALID, "clientMessageId");
-            }
-            key = clientMessageId;
-        }
-        AiSession session = sessionId == null ? null : sessionMapper.selectById(sessionId);
-        if (session == null) {
-            throw new BusinessException(ErrorCode.SESSION_NOT_FOUND);
-        }
-        String messageKey = key;
-        try {
-            return transactionHelper.executeInTransaction(() -> {
-                AiMessage message = converter.newMessage(sessionId, MessageType.USER_INPUT);
-                converter.applyUserInput(message, normalized, messageKey);
-                messageMapper.insert(message);
-                LocalDateTime time = message.getCreateTime() == null ? LocalDateTime.now() : message.getCreateTime();
-                String newTitle = DEFAULT_TITLE.equals(session.getTitle())
-                        ? truncateCodePoints(normalized, chatProperties.titleMaxCodePoints()) : null;
-                sessionMapper.updateById(converter.toSessionLastMessageAndTitlePatch(sessionId, time, newTitle));
-                sessionMapper.increaseEventVersion(sessionId);
-                return new UserAppendResult(message, false);
-            });
-        } catch (DuplicateKeyException e) {
-            AiMessage existing = findUserMessage(sessionId, key);
-            if (existing != null) {
-                return new UserAppendResult(existing, true);
-            }
-            throw e;
-        }
-    }
-
-    @Override
     public void appendPlatformNotice(Long sessionId, Long userId, String noticeType, String noticeData,
                                      String content, MessageStatus status, int errorCode, String errorMessage) {
         AiSession session = sessionId == null ? null : sessionMapper.selectById(sessionId);
@@ -611,7 +565,7 @@ public class SessionServiceImpl implements SessionService, org.springframework.a
         return messageHelper.get(key, skillName, version);
     }
 
-    private static String truncateCodePoints(String value, int maxCodePoints) {
+    static String truncateCodePoints(String value, int maxCodePoints) {
         if (value == null || value.isEmpty()) {
             return "";
         }

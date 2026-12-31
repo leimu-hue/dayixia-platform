@@ -173,19 +173,14 @@ class ChatRoundRunnerImplTest {
     }
 
     private ChatRoundRequest request(List<String> toolKeys) {
-        return new ChatRoundRequest(1L, 2L, "agent", "system prompt", 10L, "test-model", toolKeys,
-                List.of(), 100L, 20L, "示例项目", AgentCompactionConfig.defaultConfig());
+        return new ChatRoundRequest(1L, "hi", "client-msg-1", 2L, "agent", "system prompt", 10L, "test-model",
+                toolKeys, List.of(), 100L, 20L, "示例项目", AgentCompactionConfig.defaultConfig());
     }
 
     @Test
     void finalAnswerCollectsSingleStepAndUsageAndPersistsOnlyAssistantMessage() {
         stubModel(FINAL_RESPONSE);
         when(toolRegistry.toolCallbacks(any())).thenReturn(Map.of());
-        synchronized (storedEvents) {
-            storedEvents.add(SessionEvent.builder().id("user-1").sessionId("1")
-                    .message(new UserMessage("hi")).build());
-        }
-
         ChatRoundResult result = runner.run(request(List.of()));
 
         assertThat(result.steps()).hasSize(1);
@@ -203,6 +198,8 @@ class ChatRoundRunnerImplTest {
                 .contains("示例项目");
         synchronized (storedEvents) {
             assertThat(storedEvents).hasSize(2);
+            assertThat(storedEvents.get(0).getMessage()).isInstanceOf(UserMessage.class);
+            assertThat(storedEvents.get(0).getMessage().getText()).isEqualTo("hi");
         }
     }
 
@@ -210,10 +207,6 @@ class ChatRoundRunnerImplTest {
     void toolLoopCollectsStepsAndPersistsToolResultThroughSessionService() {
         stubModel(TOOL_CALL_RESPONSE, FINAL_RESPONSE);
         stubTool();
-        synchronized (storedEvents) {
-            storedEvents.add(SessionEvent.builder().id("user-1").sessionId("1")
-                    .message(new UserMessage("hi")).build());
-        }
 
         ChatRoundResult result = runner.run(request(List.of("fixture_echo")));
 

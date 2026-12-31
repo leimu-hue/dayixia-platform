@@ -12,8 +12,6 @@ import com.dayixia.ai.workspace.api.enums.SessionStatus;
 import com.dayixia.ai.workspace.api.model.MessageVO;
 import com.dayixia.ai.workspace.api.model.ProjectDetail;
 import com.dayixia.ai.workspace.api.model.SessionRef;
-import com.dayixia.ai.workspace.api.model.UserAppendResult;
-import com.dayixia.ai.workspace.entity.AiMessage;
 import com.dayixia.ai.workspace.service.ModelUsageEventService;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.claim.ClaimGrant;
@@ -37,7 +35,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -86,7 +83,6 @@ class ProjectChatServiceTest {
         when(projectService.getOwned(1L, 2L)).thenReturn(new ProjectDetail(
                 2L, "demo", "", "BLANK", "READY", 1, 10L, 0, "", "", ""));
         when(sessionService.requireActive(1L, 2L, 10L)).thenReturn(new SessionRef(10L, 2L, 3L, SessionStatus.ACTIVE));
-        when(chatProperties.maxContentBytes()).thenReturn(32_768);
         when(chatProperties.staleAfter()).thenReturn(Duration.ofMinutes(10));
     }
 
@@ -100,14 +96,15 @@ class ProjectChatServiceTest {
         AgentSpec spec = new AgentSpec(5L, "agent", "prompt", 7L, "model", List.of(), List.of(), "", List.of(),
                 List.of(), com.dayixia.ai.agent.api.model.AgentCompactionConfig.defaultConfig());
         when(agentSpecProvider.resolveByChannelAccountId(3L)).thenReturn(spec);
-        when(sessionService.appendUser(10L, 1L, "hello", null))
-                .thenReturn(new UserAppendResult(new AiMessage(), true));
-        when(sessionService.replayByIdempotencyKey(eq(10L), isNull(), anyInt()))
-                .thenReturn(List.<MessageVO>of());
+        when(sessionService.replayByIdempotencyKey(eq(10L), any(), anyInt()))
+                .thenReturn(List.of(new MessageVO(
+                        1L, "USER_INPUT", "", java.util.Map.of(), "hello", "SUCCESS", "", List.of(), "", "",
+                        0, 0, "", 0L, "", 0L, 0, false, "2026-12-21 10:00:00")));
 
         MessageSendResult result = service.send(1L, 2L, 10L, "  hello  ", null);
 
-        assertThat(result.messages()).isEmpty();
+        assertThat(result.messages()).hasSize(1);
+        verify(chatRoundRunner, never()).run(any());
         verify(claimTokenGranter).grant(ClaimDomain.SESSION_GENERATING);
         verify(sessionService).tryAcquireGenerating(10L, TOKEN, GRANTED_AT, Duration.ofMinutes(10));
         verify(sessionService).releaseGenerating(10L, TOKEN);
@@ -135,7 +132,7 @@ class ProjectChatServiceTest {
         AgentSpec spec = new AgentSpec(5L, "agent", "prompt", 7L, "model", List.of(), List.of(), "", List.of(),
                 List.of(), com.dayixia.ai.agent.api.model.AgentCompactionConfig.defaultConfig());
         when(agentSpecProvider.resolveByChannelAccountId(3L)).thenReturn(spec);
-        when(sessionService.appendUser(10L, 1L, "hello", null))
+        when(sessionService.replayByIdempotencyKey(eq(10L), any(), anyInt()))
                 .thenThrow(new BusinessException(ErrorCode.SYSTEM_BUSY));
         doThrow(new RuntimeException("release down")).when(sessionService).releaseGenerating(10L, TOKEN);
 

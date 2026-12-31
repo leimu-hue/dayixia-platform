@@ -51,6 +51,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -133,7 +134,7 @@ public class AiMessageSessionRepository implements SessionRepository {
         if (!EventType.MESSAGE.equals(event.getType()) || !event.hasMessage()) {
             return;
         }
-        LocalDateTime lastTime = insertEventMessages(sessionId, event);
+        LocalDateTime lastTime = insertEventMessages(sessionId, session, event);
         if (lastTime != null) {
             sessionMapper.increaseEventVersionAndLastMessageAt(sessionId, lastTime);
         } else {
@@ -186,7 +187,7 @@ public class AiMessageSessionRepository implements SessionRepository {
                 continue;
             }
             if (EventType.MESSAGE.equals(event.getType()) && event.hasMessage()) {
-                LocalDateTime time = insertEventMessages(id, event);
+                LocalDateTime time = insertEventMessages(id, session, event);
                 if (time != null) {
                     lastTime = time;
                 }
@@ -392,7 +393,7 @@ public class AiMessageSessionRepository implements SessionRepository {
         return Utf8Truncation.truncate(row.getContent(), chatProperties.toolResultMaxBytes()).content();
     }
 
-    private LocalDateTime insertEventMessages(Long sessionId, SessionEvent event) {
+    private LocalDateTime insertEventMessages(Long sessionId, AiSession session, SessionEvent event) {
         Message message = event.getMessage();
         if (message == null) {
             return null;
@@ -400,9 +401,17 @@ public class AiMessageSessionRepository implements SessionRepository {
         SessionRuntimeContext.Context runtime = SessionRuntimeContext.current().orElse(null);
         switch (message.getMessageType()) {
             case USER -> {
+                String content = safe(message.getText());
+                String clientMessageId = runtime == null || runtime.clientMessageId() == null
+                        || runtime.clientMessageId().isBlank()
+                        ? UUID.randomUUID().toString() : runtime.clientMessageId();
                 AiMessage row = converter.newMessage(sessionId, MessageType.USER_INPUT);
-                converter.applyUserInput(row, safe(message.getText()), "");
+                converter.applyUserInput(row, content, clientMessageId);
                 messageMapper.insert(row);
+                if (runtime != null) {
+                    runtime.setUserMessageId(row.getId());
+                }
+                updateAutoTitle(sessionId, session, content, messageTime(row));
                 return messageTime(row);
             }
             case ASSISTANT -> {
@@ -444,6 +453,14 @@ public class AiMessageSessionRepository implements SessionRepository {
                 return null;
             }
         }
+    }
+
+    private void updateAutoTitle(Long sessionId, AiSession session, String content, LocalDateTime messageTime) {
+        if (session == null || !SessionServiceImpl.DEFAULT_TITLE.equals(session.getTitle()) || content.isBlank()) {
+            return;
+        }
+        String title = SessionServiceImpl.truncateCodePoints(content, chatProperties.titleMaxCodePoints());
+        sessionMapper.updateById(converter.toSessionLastMessageAndTitlePatch(sessionId, messageTime, title));
     }
 
     private void insertCompaction(Long sessionId, List<SessionEvent> events, SessionEvent boundaryEvent) {

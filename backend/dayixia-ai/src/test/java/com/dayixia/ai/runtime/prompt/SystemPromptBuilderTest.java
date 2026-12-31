@@ -25,8 +25,8 @@ class SystemPromptBuilderTest {
 
     private ChatRoundRequest request(String systemPrompt, List<String> toolKeys, List<String> skills,
                                      String projectName) {
-        return new ChatRoundRequest(1L, 2L, "agent", systemPrompt, 3L, "model", toolKeys, skills,
-                4L, 5L, projectName, AgentCompactionConfig.defaultConfig());
+        return new ChatRoundRequest(1L, "hi", "client-msg-1", 2L, "agent", systemPrompt, 3L, "model",
+                toolKeys, skills, 4L, 5L, projectName, AgentCompactionConfig.defaultConfig());
     }
 
     @Test

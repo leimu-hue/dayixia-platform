@@ -8,6 +8,8 @@ import java.util.List;
  * 一轮对话运行时请求。
  *
  * @param sessionId        会话 ID
+ * @param content          本轮用户输入正文
+ * @param clientMessageId  本轮用户输入幂等键
  * @param agentId          智能体 ID
  * @param agentName        智能体名称快照
  * @param systemPrompt     系统提示词
@@ -22,6 +24,8 @@ import java.util.List;
  */
 public record ChatRoundRequest(
         Long sessionId,
+        String content,
+        String clientMessageId,
         Long agentId,
         String agentName,
         String systemPrompt,
@@ -35,6 +39,8 @@ public record ChatRoundRequest(
         AgentCompactionConfig compactionConfig) {
 
     public ChatRoundRequest {
+        content = content == null ? "" : content;
+        clientMessageId = clientMessageId == null ? "" : clientMessageId;
         toolKeys = toolKeys == null ? List.of() : List.copyOf(toolKeys);
         skillNames = skillNames == null ? List.of() : List.copyOf(skillNames);
         projectName = projectName == null ? "" : projectName;

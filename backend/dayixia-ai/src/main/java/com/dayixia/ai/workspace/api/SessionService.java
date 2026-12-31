@@ -90,17 +90,6 @@ public interface SessionService extends SessionStateQuery {
     void releaseGenerating(Long sessionId, String token);
 
     /**
-     * 追加用户输入消息并更新会话最近消息时间；默认标题会话按输入前 20 个码点自动生成标题。
-     *
-     * @param sessionId       会话 ID
-     * @param userId          当前登录用户 ID
-     * @param content         用户输入正文
-     * @param clientMessageId 可选幂等键；空白时由服务端生成
-     * @return 追加结果；同一会话幂等键冲突时返回已有消息并标记 duplicate
-     */
-    UserAppendResult appendUser(Long sessionId, Long userId, String content, String clientMessageId);
-
-    /**
      * 追加平台通知消息。
      *
      * @param sessionId    会话 ID

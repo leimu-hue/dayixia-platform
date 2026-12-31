@@ -12,7 +12,6 @@ import com.dayixia.ai.workspace.api.enums.MessageStatus;
 import com.dayixia.ai.workspace.api.enums.PlatformNoticeType;
 import com.dayixia.ai.workspace.api.enums.ProjectInitStatus;
 import com.dayixia.ai.workspace.api.model.*;
-import com.dayixia.ai.workspace.entity.AiMessage;
 import com.dayixia.ai.workspace.service.ModelUsageEventService;
 import com.dayixia.ai.workspace.support.Utf8Truncation;
 import com.dayixia.ai.workspace.support.model.Utf8TruncationResult;
@@ -29,10 +28,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
@@ -43,7 +42,6 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class ProjectChatService {
 
-    private static final int MAX_CLIENT_MESSAGE_ID_LENGTH = 64;
     private static final Pattern SECRET_PATTERN = Pattern.compile(
             "(?i)(api[_-]?key|token|secret|password|authorization|sk-[a-z0-9_-]{8,})\\s*[:=]?\\s*\\S*");
 
@@ -81,16 +79,8 @@ public class ProjectChatService {
             throw new BusinessException(ErrorCode.PROJECT_INIT_FAILED);
         }
         String normalizedContent = StringUtils.trimToEmpty(content);
-        if (normalizedContent.isEmpty()) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "content");
-        }
-        if (normalizedContent.getBytes(StandardCharsets.UTF_8).length > chatProperties.maxContentBytes()) {
-            throw new BusinessException(ErrorCode.MSG_CONTENT_TOO_LONG);
-        }
-        if (clientMessageId != null && !clientMessageId.isBlank()
-                && clientMessageId.length() > MAX_CLIENT_MESSAGE_ID_LENGTH) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "clientMessageId");
-        }
+        String messageKey = clientMessageId == null || clientMessageId.isBlank()
+                ? UUID.randomUUID().toString() : clientMessageId;
         SessionRef session = sessionService.requireActive(userId, projectId, sessionId);
         ClaimGrant grant = claimTokenGranter.grant(ClaimDomain.SESSION_GENERATING);
         LocalDateTime acquiredAt = grant.grantedAt();
@@ -104,17 +94,16 @@ public class ProjectChatService {
             AgentSpec agent = agentSpecProvider.resolveByChannelAccountId(session.channelAccountId());
             projectFileService.assertWithinLimit(userId, projectId);
             sessionSkillService.reconcile(sessionId, agent.skillNames());
-            UserAppendResult append = sessionService.appendUser(sessionId, userId, normalizedContent,
-                    clientMessageId);
             int toolResultBytes = chatProperties.toolResultMaxBytes();
-            if (append.duplicate()) {
-                List<MessageVO> replayed = sessionService.replayByIdempotencyKey(sessionId,
-                        append.message().getClientMessageId(), toolResultBytes);
+            List<MessageVO> replayed = sessionService.replayByIdempotencyKey(sessionId, messageKey,
+                    toolResultBytes);
+            if (!replayed.isEmpty()) {
                 return new MessageSendResult(replayed);
             }
-            Long userMessageId = append.message().getId();
             ChatRoundRequest request = new ChatRoundRequest(
                     sessionId,
+                    normalizedContent,
+                    messageKey,
                     agent.agentId(),
                     agent.name(),
                     agent.systemPrompt(),
@@ -130,26 +119,28 @@ public class ProjectChatService {
             try {
                 result = chatRoundRunner.run(request);
             } catch (ChatRoundExecutionException e) {
-                saveUsages(userMessageId, sessionId, e.usages());
-                throw handleRuntimeFailure(sessionId, userId, userMessageId, e.businessException(), e.usages());
+                saveUsages(e.userMessageId(), sessionId, e.usages());
+                throw handleRuntimeFailure(sessionId, userId, e.userMessageId(), e.businessException(),
+                        e.usages());
             } catch (BusinessException e) {
-                throw handleRuntimeFailure(sessionId, userId, userMessageId, e, List.of());
+                throw handleRuntimeFailure(sessionId, userId, null, e, List.of());
             } catch (RuntimeException e) {
-                log.error("Unexpected chat runtime failure sessionId={} userMessageId={}",
-                        sessionId, userMessageId, e);
-                throw handleRuntimeFailure(sessionId, userId, userMessageId,
+                log.error("Unexpected chat runtime failure sessionId={}", sessionId, e);
+                throw handleRuntimeFailure(sessionId, userId, null,
                         new BusinessException(ErrorCode.AI_CHAT_FAILED, e), List.of());
             }
+            Long userMessageId = result.userMessageId();
             saveUsages(userMessageId, sessionId, result.usages());
             sessionService.touchLastMessageAt(sessionId, LocalDateTime.now());
             try {
-                List<MessageVO> messages = sessionService.replayByIdempotencyKey(sessionId,
-                        append.message().getClientMessageId(), toolResultBytes);
+                List<MessageVO> messages = sessionService.replayByIdempotencyKey(sessionId, messageKey,
+                        toolResultBytes);
                 return new MessageSendResult(messages);
             } catch (RuntimeException queryError) {
                 log.error("Failed to query persisted chat messages sessionId={} userMessageId={}",
                         sessionId, userMessageId, queryError);
-                return new MessageSendResult(fallbackMessages(append.message(), agent, result, toolResultBytes));
+                return new MessageSendResult(fallbackMessages(userMessageId, normalizedContent, agent, result,
+                        toolResultBytes));
             }
         } finally {
             try {
@@ -162,6 +153,10 @@ public class ProjectChatService {
 
     private void saveUsages(Long userMessageId, Long sessionId, List<ModelUsage> usages) {
         if (usages == null || usages.isEmpty()) {
+            return;
+        }
+        if (userMessageId == null || userMessageId <= 0) {
+            log.warn("Skip persisting model usage without persisted user message sessionId={}", sessionId);
             return;
         }
         try {
@@ -203,15 +198,13 @@ public class ProjectChatService {
         return cleaned.length() > 255 ? cleaned.substring(0, 255) : cleaned;
     }
 
-    private List<MessageVO> fallbackMessages(AiMessage userMessage, AgentSpec agent, ChatRoundResult result,
-                                             int toolResultMaxBytes) {
+    private List<MessageVO> fallbackMessages(Long userMessageId, String userContent, AgentSpec agent,
+                                             ChatRoundResult result, int toolResultMaxBytes) {
         List<MessageVO> messages = new ArrayList<>();
         String now = MappingSupport.TIME_FORMATTER.format(LocalDateTime.now());
-        String userTime = userMessage.getCreateTime() == null ? now
-                : MappingSupport.TIME_FORMATTER.format(userMessage.getCreateTime());
         messages.add(new MessageVO(
-                userMessage.getId(), "USER_INPUT", "", java.util.Map.of(), userMessage.getContent(), "SUCCESS",
-                "", List.of(), "", "", 0, 0, "", 0L, "", 0L, 0, false, userTime));
+                userMessageId, "USER_INPUT", "", java.util.Map.of(), userContent, "SUCCESS",
+                "", List.of(), "", "", 0, 0, "", 0L, "", 0L, 0, false, now));
         List<ChatStep> steps = result.steps();
         for (int index = 0; index < steps.size(); index++) {
             ChatStep step = steps.get(index);

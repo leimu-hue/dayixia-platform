@@ -108,11 +108,22 @@ class WorkspaceIT extends IntegrationTestBase {
         when(chatRoundRunner.run(any())).thenAnswer(invocation -> {
             com.dayixia.ai.runtime.api.model.ChatRoundRequest request = invocation.getArgument(0);
             jdbcTemplate.update("""
+                    INSERT INTO ai_message (session_id, message_type, content, status, client_message_id)
+                    VALUES (?, 'USER_INPUT', ?, 'SUCCESS', ?)
+                    """, request.sessionId(), request.content(), request.clientMessageId());
+            Long userMessageId = jdbcTemplate.queryForObject(
+                    "SELECT id FROM ai_message WHERE session_id = ? AND client_message_id = ?",
+                    Long.class, request.sessionId(), request.clientMessageId());
+            jdbcTemplate.update("""
+                    UPDATE ai_session SET title = ? WHERE id = ? AND title = '新会话'
+                    """, request.content(), request.sessionId());
+            jdbcTemplate.update("""
                     INSERT INTO ai_message (session_id, message_type, content, status, token_count,
                                             model_id, model_name, agent_name)
                     VALUES (?, 'MODEL_OUTPUT', '你好，我是助手', 'SUCCESS', 5, ?, 'WS Agent Model', 'ws-agent')
                     """, request.sessionId(), modelId);
             return new ChatRoundResult(
+                    userMessageId,
                     List.of(ChatStep.modelOutput("你好，我是助手", List.of(), 5)),
                     List.of(new ModelUsage(1, "CHAT", modelId, "WS Agent Model", 3L, 5L, "REPORTED")));
         });
@@ -153,6 +164,23 @@ class WorkspaceIT extends IntegrationTestBase {
                         .content("{\"content\":\"  你好，帮我看看  \",\"clientMessageId\":\"msg-1\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.messages.length()").value(2));
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ai_message", Integer.class))
+                .isEqualTo(2);
+
+        // 超出正文上限由请求 DTO 校验拒绝
+        mockMvc.perform(post("/api/projects/" + projectId + "/sessions/" + activeSessionId + "/messages")
+                        .with(user.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"" + "a".repeat(32_769) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+        // 明显超大的 JSON 请求在应用过滤器按 Content-Length 拒绝
+        mockMvc.perform(post("/api/projects/" + projectId + "/sessions/" + activeSessionId + "/messages")
+                        .with(user.authorize())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"" + "a".repeat(300_000) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40015));
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ai_message", Integer.class))
                 .isEqualTo(2);
 

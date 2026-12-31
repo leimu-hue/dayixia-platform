@@ -21,7 +21,7 @@
 ## 项目、会话与消息
 
 1. 项目与会话数据归属 `dayixia-ai` 的 `workspace` 领域，项目文件落在服务端工作区目录，用户隔离由服务端根据当前登录用户推导。
-2. 发送消息接口位于 `server.chat.web`，由 `server.chat` 服务编排：校验项目、会话与技能冻结状态，写入用户消息，调用 `ai.runtime` 完成模型调用与工具循环，再落库助手消息和工具结果。
+2. 发送消息接口位于 `server.chat.web`，由 `server.chat` 服务编排：校验项目、会话与技能冻结状态，把用户消息正文交给 `ai.runtime` 的 `ChatClient` 输入，由会话顾问统一完成用户消息、助手消息与工具结果的读取和落库。
 3. 工具只通过受控工作区解析器访问项目目录；沙箱未就绪时返回明确错误，不降级执行。
 4. 当前消息发送为同步 HTTP 请求，不是 SSE 流式接口。前端若引入流式交互，需要使用独立于 JSON 请求出口的流式客户端通道。
 5. 规则见 `docs/constraints/file-and-sandbox.md`、`docs/constraints/database.md`，模型与智能体配置见 `docs/constraints/backend-conventions.md`。

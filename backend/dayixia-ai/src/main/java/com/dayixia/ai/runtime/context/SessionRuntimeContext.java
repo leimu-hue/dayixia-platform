@@ -77,6 +77,8 @@ public final class SessionRuntimeContext {
         private final Deque<String> pendingToolCallIds = new ArrayDeque<>();
         private final Map<String, SkillUseMeta> skillUses = new ConcurrentHashMap<>();
         private volatile int completionTokens;
+        private String clientMessageId = "";
+        private volatile Long userMessageId;
 
         public Context(Long sessionId, Long userId, Long agentId, String agentName, Long modelId,
                        String modelName, List<String> mountedSkillNames, long deadlineNanos,
@@ -95,6 +97,24 @@ public final class SessionRuntimeContext {
 
         public void setCompletionTokens(int completionTokens) {
             this.completionTokens = Math.max(0, completionTokens);
+        }
+
+        /**
+         * 写入本轮用户输入幂等键，供会话顾问落库用户消息时使用。
+         *
+         * @param clientMessageId 幂等键
+         */
+        public void setClientMessageId(String clientMessageId) {
+            this.clientMessageId = clientMessageId == null ? "" : clientMessageId;
+        }
+
+        /**
+         * 写入会话顾问已落库的用户输入消息 ID。
+         *
+         * @param userMessageId 用户输入消息 ID
+         */
+        public void setUserMessageId(Long userMessageId) {
+            this.userMessageId = userMessageId;
         }
 
         /**

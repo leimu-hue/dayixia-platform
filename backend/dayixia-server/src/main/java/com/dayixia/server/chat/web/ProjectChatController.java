@@ -5,6 +5,7 @@ import com.dayixia.common.annotation.CurrentUser;
 import com.dayixia.server.chat.ProjectChatService;
 import com.dayixia.server.chat.model.MessageSendResult;
 import com.dayixia.server.chat.model.SendMessageRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,7 +26,7 @@ public class ProjectChatController {
     public Result<MessageSendResult> send(@CurrentUser Long userId,
                                           @PathVariable("id") Long projectId,
                                           @PathVariable("sid") Long sessionId,
-                                          @RequestBody(required = false) SendMessageRequest request) {
+                                          @Valid @RequestBody(required = false) SendMessageRequest request) {
         return Result.ok(projectChatService.send(userId, projectId, sessionId,
                 request == null ? null : request.content(),
                 request == null ? null : request.clientMessageId()));

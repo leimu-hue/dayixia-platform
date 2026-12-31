@@ -68,6 +68,7 @@ public class ChatRoundRunnerImpl implements ChatRoundRunner {
                 deadlineNanos,
                 collector,
                 request.compactionConfig());
+        context.setClientMessageId(request.clientMessageId());
         try {
             return SessionRuntimeContext.call(context, () -> {
                 Sandbox sandbox = sandboxResolver.resolve(request.ownerUserId(), request.projectId());
@@ -77,9 +78,11 @@ public class ChatRoundRunnerImpl implements ChatRoundRunner {
                 Duration remaining = Duration.ofNanos(Math.max(0L, deadlineNanos - System.nanoTime()));
                 ChatClient chatClient = chatClientFactory.create(callConfig, remaining, advisors);
                 Map<String, ToolCallback> callbacks = toolRegistry.toolCallbacks(request.toolKeys());
-                ChatClient.ChatClientRequestSpec spec = chatClient.prompt().system(systemPrompt);
+                ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
+                        .system(systemPrompt)
+                        .user(request.content());
                 if (!callbacks.isEmpty()) {
-                    spec.tools(callbacks.values().toArray(ToolCallback[]::new));
+                    spec.tools(callbacks.values().toArray(Object[]::new));
                 }
                 spec.toolContext(ToolContexts.of(sandbox, request.skillNames(), request.sessionId(), null).getContext());
                 if (request.sessionId() != null) {
@@ -87,7 +90,7 @@ public class ChatRoundRunnerImpl implements ChatRoundRunner {
                             SessionMemoryAdvisor.SESSION_ID_CONTEXT_KEY, String.valueOf(request.sessionId())));
                 }
                 spec.call().chatResponse();
-                return new ChatRoundResult(collector.steps(), collector.usages());
+                return new ChatRoundResult(context.userMessageId(), collector.steps(), collector.usages());
             });
         } catch (ChatRoundExecutionException e) {
             throw e;
@@ -96,11 +99,11 @@ public class ChatRoundRunnerImpl implements ChatRoundRunner {
             BusinessException error = code == ErrorCode.AI_CHAT_TOOL_LIMIT
                     || code == ErrorCode.AGENT_COMPACTION_CONTEXT_REQUIRED
                     ? e : new BusinessException(ErrorCode.AI_CHAT_FAILED, e);
-            throw new ChatRoundExecutionException(error, collector.usages());
+            throw new ChatRoundExecutionException(error, collector.usages(), context.userMessageId());
         } catch (RuntimeException e) {
             log.warn("Chat runtime failed sessionId={} agentId={}", request.sessionId(), request.agentId(), e);
             throw new ChatRoundExecutionException(new BusinessException(ErrorCode.AI_CHAT_FAILED, e),
-                    collector.usages());
+                    collector.usages(), context.userMessageId());
         }
     }
 }
