@@ -1,6 +1,6 @@
 package com.dayixia.ai.tool.support;
 
-import com.dayixia.ai.runtime.service.SessionRuntimeContext;
+import com.dayixia.ai.runtime.context.SessionRuntimeContext;
 import com.dayixia.ai.skill.api.model.SkillUseMeta;
 import com.dayixia.ai.tool.config.ToolTimeout;
 import com.dayixia.ai.workspace.support.Utf8Truncation;

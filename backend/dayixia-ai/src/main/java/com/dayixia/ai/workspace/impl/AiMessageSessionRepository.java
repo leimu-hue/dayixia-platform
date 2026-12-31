@@ -3,7 +3,7 @@ package com.dayixia.ai.workspace.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.dayixia.ai.agent.api.enums.CompactionMode;
 import com.dayixia.ai.agent.api.model.AgentCompactionConfig;
-import com.dayixia.ai.runtime.service.SessionRuntimeContext;
+import com.dayixia.ai.runtime.context.SessionRuntimeContext;
 import com.dayixia.ai.skill.api.model.SkillUseMeta;
 import com.dayixia.ai.workspace.api.SessionSkillCatalog;
 import com.dayixia.ai.workspace.api.enums.MessageStatus;

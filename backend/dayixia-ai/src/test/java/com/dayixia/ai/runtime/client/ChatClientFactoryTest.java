@@ -1,4 +1,4 @@
-package com.dayixia.ai.runtime.service;
+package com.dayixia.ai.runtime.client;
 
 import com.dayixia.ai.modelconfig.api.enums.ModelProtocol;
 import com.dayixia.ai.modelconfig.api.model.ModelCallConfig;

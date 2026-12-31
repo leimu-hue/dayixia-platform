@@ -1,5 +1,7 @@
-package com.dayixia.ai.runtime.service;
+package com.dayixia.ai.runtime.client;
 
+import com.dayixia.ai.runtime.context.RuntimeStepCollector;
+import org.jspecify.annotations.NonNull;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -23,17 +25,13 @@ public final class MeteredChatModel implements ChatModel {
     }
 
     @Override
-    public ChatResponse call(Prompt prompt) {
+    public @NonNull ChatResponse call(@NonNull Prompt prompt) {
         ChatResponse response = delegate.call(prompt);
-        long promptTokens = 0L;
-        long completionTokens = 0L;
-        Usage usage = response == null || response.getMetadata() == null ? null : response.getMetadata().getUsage();
-        if (usage != null) {
-            Integer promptValue = usage.getPromptTokens();
-            Integer completionValue = usage.getCompletionTokens();
-            promptTokens = promptValue == null ? 0L : Math.max(0L, promptValue);
-            completionTokens = completionValue == null ? 0L : Math.max(0L, completionValue);
-        }
+        Usage usage = response.getMetadata().getUsage();
+        Integer promptValue = usage.getPromptTokens();
+        Integer completionValue = usage.getCompletionTokens();
+        long promptTokens = Math.max(0L, promptValue);
+        long completionTokens = Math.max(0L, completionValue);
         collector.recordCompactionUsage(modelId, modelName, promptTokens, completionTokens);
         return response;
     }

@@ -1,9 +1,11 @@
-package com.dayixia.ai.runtime.service;
+package com.dayixia.ai.runtime.advisor;
 
 import com.dayixia.ai.runtime.api.model.ChatToolCall;
+import com.dayixia.ai.runtime.context.SessionRuntimeContext;
 import com.dayixia.ai.skill.api.model.SkillUseMeta;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
+import org.jspecify.annotations.NonNull;
 import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
@@ -34,27 +36,27 @@ public class RuntimeToolCallingAdvisor extends ToolCallingAdvisor {
     }
 
     @Override
-    public String getName() {
+    public @NonNull String getName() {
         return getClass().getSimpleName();
     }
 
     @Override
-    protected ChatClientRequest doInitializeLoop(ChatClientRequest request, CallAdvisorChain chain) {
+    protected @NonNull ChatClientRequest doInitializeLoop(@NonNull ChatClientRequest request, @NonNull CallAdvisorChain chain) {
         ensureBeforeDeadline();
         return request;
     }
 
     @Override
-    protected ChatClientRequest doBeforeCall(ChatClientRequest request, CallAdvisorChain chain) {
+    protected @NonNull ChatClientRequest doBeforeCall(@NonNull ChatClientRequest request, @NonNull CallAdvisorChain chain) {
         ensureBeforeDeadline();
         return request;
     }
 
     @Override
-    protected ChatClientResponse doAfterCall(ChatClientResponse response, CallAdvisorChain chain) {
+    protected @NonNull ChatClientResponse doAfterCall(@NonNull ChatClientResponse response, @NonNull CallAdvisorChain chain) {
         checkLimit(response);
         SessionRuntimeContext.Context context = requireContext();
-        if (response != null && response.chatResponse() != null) {
+        if (response.chatResponse() != null) {
             ChatResponse chatResponse = response.chatResponse();
             Generation generation = chatResponse.getResult();
             AssistantMessage assistant = generation == null ? null : generation.getOutput();
@@ -84,23 +86,23 @@ public class RuntimeToolCallingAdvisor extends ToolCallingAdvisor {
     }
 
     @Override
-    protected List<Message> doGetNextInstructionsForToolCall(ChatClientRequest request,
-                                                              ChatClientResponse response,
-                                                              ToolExecutionResult toolExecutionResult) {
+    protected @NonNull List<Message> doGetNextInstructionsForToolCall(@NonNull ChatClientRequest request,
+                                                                      @NonNull ChatClientResponse response,
+                                                                      ToolExecutionResult toolExecutionResult) {
         SessionRuntimeContext.Context context = requireContext();
         List<Message> history = toolExecutionResult.conversationHistory();
-        if (!history.isEmpty() && history.get(history.size() - 1) instanceof ToolResponseMessage toolResponse) {
+        if (!history.isEmpty() && history.getLast() instanceof ToolResponseMessage toolResponse) {
             for (ToolResponseMessage.ToolResponse toolResult : toolResponse.getResponses()) {
                 SkillUseMeta skillUse = context.skillUse(toolResult.id());
                 context.collector().addToolResult(toolResult.id(), toolResult.name(),
-                        toolResult.responseData() == null ? "" : toolResult.responseData(), skillUse);
+                        toolResult.responseData(), skillUse);
             }
         }
         return super.doGetNextInstructionsForToolCall(request, response, toolExecutionResult);
     }
 
     @Override
-    protected ChatClientResponse doFinalizeLoop(ChatClientResponse response, CallAdvisorChain chain) {
+    protected @NonNull ChatClientResponse doFinalizeLoop(@NonNull ChatClientResponse response, @NonNull CallAdvisorChain chain) {
         checkLimit(response);
         return super.doFinalizeLoop(response, chain);
     }
@@ -110,8 +112,7 @@ public class RuntimeToolCallingAdvisor extends ToolCallingAdvisor {
             return;
         }
         for (Generation generation : response.chatResponse().getResults()) {
-            if (generation.getMetadata() != null
-                    && ToolCallLimitExceededException.FINISH_REASON
+            if (ToolCallLimitExceededException.FINISH_REASON
                     .equals(generation.getMetadata().getFinishReason())) {
                 throw new BusinessException(ErrorCode.AI_CHAT_TOOL_LIMIT);
             }

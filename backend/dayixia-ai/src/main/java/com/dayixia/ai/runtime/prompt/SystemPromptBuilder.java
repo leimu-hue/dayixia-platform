@@ -1,4 +1,4 @@
-package com.dayixia.ai.runtime.service;
+package com.dayixia.ai.runtime.prompt;
 
 import com.dayixia.ai.runtime.api.model.ChatRoundRequest;
 import com.dayixia.ai.workspace.api.SessionSkillCatalog;

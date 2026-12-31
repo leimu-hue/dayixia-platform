@@ -1,7 +1,9 @@
-package com.dayixia.ai.runtime.service;
+package com.dayixia.ai.runtime.context;
 
 import com.dayixia.ai.agent.api.model.AgentCompactionConfig;
 import com.dayixia.ai.skill.api.model.SkillUseMeta;
+import lombok.Getter;
+import lombok.experimental.Accessors;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -72,6 +74,8 @@ public final class SessionRuntimeContext {
     /**
      * 一轮运行时请求的上下文数据。
      */
+    @Getter
+    @Accessors(fluent = true)
     public static final class Context {
 
         private final Long sessionId;
@@ -101,50 +105,6 @@ public final class SessionRuntimeContext {
             this.deadlineNanos = deadlineNanos;
             this.collector = collector;
             this.compactionConfig = compactionConfig;
-        }
-
-        public Long sessionId() {
-            return sessionId;
-        }
-
-        public Long userId() {
-            return userId;
-        }
-
-        public Long agentId() {
-            return agentId;
-        }
-
-        public String agentName() {
-            return agentName;
-        }
-
-        public Long modelId() {
-            return modelId;
-        }
-
-        public String modelName() {
-            return modelName;
-        }
-
-        public List<String> mountedSkillNames() {
-            return mountedSkillNames;
-        }
-
-        public long deadlineNanos() {
-            return deadlineNanos;
-        }
-
-        public RuntimeStepCollector collector() {
-            return collector;
-        }
-
-        public AgentCompactionConfig compactionConfig() {
-            return compactionConfig;
-        }
-
-        public int completionTokens() {
-            return completionTokens;
         }
 
         public void setCompletionTokens(int completionTokens) {

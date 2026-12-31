@@ -1,9 +1,13 @@
-package com.dayixia.ai.runtime.service;
+package com.dayixia.ai.runtime.advisor;
 
 import com.dayixia.ai.agent.api.enums.CompactionMode;
 import com.dayixia.ai.agent.api.model.AgentCompactionConfig;
 import com.dayixia.ai.modelconfig.api.model.ModelCallConfig;
+import com.dayixia.ai.runtime.client.ChatClientFactory;
+import com.dayixia.ai.runtime.client.MeteredChatModel;
 import com.dayixia.ai.runtime.config.ChatProperties;
+import com.dayixia.ai.runtime.context.RuntimeStepCollector;
+import com.dayixia.ai.runtime.context.SessionRuntimeContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.model.ChatModel;

@@ -1,5 +1,7 @@
-package com.dayixia.ai.runtime.service;
+package com.dayixia.ai.runtime.advisor;
 
+import com.dayixia.ai.runtime.context.SessionRuntimeContext;
+import org.jspecify.annotations.NonNull;
 import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisor;
@@ -18,7 +20,7 @@ public class RuntimeUsageCaptureAdvisor implements CallAdvisor {
     public static final int DEFAULT_ORDER = 1100;
 
     @Override
-    public String getName() {
+    public @NonNull String getName() {
         return getClass().getSimpleName();
     }
 
@@ -28,25 +30,18 @@ public class RuntimeUsageCaptureAdvisor implements CallAdvisor {
     }
 
     @Override
-    public ChatClientResponse adviseCall(ChatClientRequest request, CallAdvisorChain chain) {
+    public @NonNull ChatClientResponse adviseCall(@NonNull ChatClientRequest request, CallAdvisorChain chain) {
         ChatClientResponse response = chain.nextCall(request);
-        if (response == null) {
-            return null;
-        }
         ChatResponse chatResponse = response.chatResponse();
         SessionRuntimeContext.Context context = SessionRuntimeContext.current().orElse(null);
         if (chatResponse != null && context != null) {
-            long prompt = 0L;
-            long completion = 0L;
-            Usage usage = chatResponse.getMetadata() == null ? null : chatResponse.getMetadata().getUsage();
-            if (usage != null) {
-                Integer promptTokens = usage.getPromptTokens();
-                Integer completionTokens = usage.getCompletionTokens();
-                prompt = promptTokens == null ? 0L : Math.max(0L, promptTokens);
-                completion = completionTokens == null ? 0L : Math.max(0L, completionTokens);
-            }
+            Usage usage = chatResponse.getMetadata().getUsage();
+            Integer promptTokens = usage.getPromptTokens();
+            Integer completionTokens = usage.getCompletionTokens();
+            long prompt = Math.max(0L, promptTokens);
+            long completion = Math.max(0L, completionTokens);
             context.collector().recordChatUsage(context.modelId(), context.modelName(), prompt, completion);
-            context.setCompletionTokens((int) Math.min(Integer.MAX_VALUE, completion));
+            context.setCompletionTokens((int) completion);
         }
         return response;
     }

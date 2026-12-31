@@ -1,4 +1,4 @@
-package com.dayixia.ai.runtime.service;
+package com.dayixia.ai.runtime.prompt;
 
 import com.dayixia.ai.agent.api.model.AgentCompactionConfig;
 import com.dayixia.ai.runtime.api.model.ChatRoundRequest;
