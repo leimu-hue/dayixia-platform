@@ -15,9 +15,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class SystemPromptBuilder {
 
-    private static final Set<String> WORKSPACE_FILE_TOOLS = Set.of(
-            "read_file", "write_file", "edit_file", "find_files", "grep", "list_dir");
-
     private static final String WORKSPACE_TEMPLATE = """
             ## 当前工作区
             当前项目为「%s」。所有文件路径均相对于项目工作区根目录，并使用 "/" 分隔。禁止使用绝对路径、盘符、反斜杠以及 "." 或 ".." 路径段。访问工作区根目录时省略 path 参数或传入空字符串，不要传入 "."。查阅文件结构前优先使用目录列表或文件查找工具。""";
@@ -39,9 +36,7 @@ public class SystemPromptBuilder {
         if (!base.isEmpty()) {
             builder.append(base);
         }
-        if (hasWorkspaceTool(request.toolKeys())) {
-            appendBlock(builder, workspaceBlock(request.projectName()));
-        }
+        appendBlock(builder, workspaceBlock(request.projectName()));
         String catalog = "";
         if (request.sessionId() != null && !request.skillNames().isEmpty()) {
             catalog = sessionSkillCatalog.renderCatalog(request.sessionId(), request.skillNames());
@@ -51,18 +46,6 @@ public class SystemPromptBuilder {
             appendBlock(builder, catalog);
         }
         return builder.toString();
-    }
-
-    private static boolean hasWorkspaceTool(List<String> toolKeys) {
-        if (toolKeys == null || toolKeys.isEmpty()) {
-            return false;
-        }
-        for (String toolKey : toolKeys) {
-            if (toolKey != null && WORKSPACE_FILE_TOOLS.contains(toolKey)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static String workspaceBlock(String projectName) {

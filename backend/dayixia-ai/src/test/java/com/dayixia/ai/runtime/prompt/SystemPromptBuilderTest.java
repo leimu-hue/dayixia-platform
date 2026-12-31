@@ -50,19 +50,6 @@ class SystemPromptBuilderTest {
     }
 
     @Test
-    void skillOnlyToolsSkipWorkspaceBlock() {
-        when(sessionSkillCatalog.renderCatalog(1L, List.of("demo-skill")))
-                .thenReturn("Available skills: demo-skill");
-        SystemPromptBuilder builder = new SystemPromptBuilder(sessionSkillCatalog);
-
-        String prompt = builder.build(request("You are an agent.", List.of("skill", "skill_resource"),
-                List.of("demo-skill"), "示例项目"));
-
-        assertThat(prompt).isEqualTo("You are an agent.\n\nAvailable skills: demo-skill");
-        assertThat(prompt).doesNotContain("当前工作区");
-    }
-
-    @Test
     void workspaceBlockUsesGenericNameWhenProjectNameBlankAndNeverLeaksPaths() {
         SystemPromptBuilder builder = new SystemPromptBuilder(sessionSkillCatalog);
 
@@ -71,14 +58,5 @@ class SystemPromptBuilderTest {
         assertThat(prompt).contains("当前项目");
         assertThat(prompt).doesNotContain("100", "{userId}", "{projectId}", "C:\\", "/home/");
         verifyNoInteractions(sessionSkillCatalog);
-    }
-
-    @Test
-    void emptyBaseAndNoToolsReturnsEmptyPrompt() {
-        SystemPromptBuilder builder = new SystemPromptBuilder(sessionSkillCatalog);
-
-        String prompt = builder.build(request("   ", List.of(), List.of(), null));
-
-        assertThat(prompt).isEmpty();
     }
 }

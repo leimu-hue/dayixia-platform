@@ -199,7 +199,8 @@ class ChatRoundRunnerImplTest {
                 .contains("system prompt")
                 .contains("\"role\":\"user\"")
                 .contains("\"content\":\"hi\"")
-                .doesNotContain("当前工作区");
+                .contains("当前工作区")
+                .contains("示例项目");
         synchronized (storedEvents) {
             assertThat(storedEvents).hasSize(2);
         }
