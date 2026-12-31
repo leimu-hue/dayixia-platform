@@ -55,10 +55,10 @@ class AgentCompactionConfigCodecTest {
                 CompactionTriggerType.TOKEN_COUNT, 24000, CompactionMode.MODEL_SUMMARY, 40, "   ")))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
-        assertThatThrownBy(() -> codec.validate(new AgentCompactionUpdateRequest(
-                CompactionTriggerType.TOKEN_COUNT, 24000, CompactionMode.MODEL_SUMMARY, 40, "a".repeat(16385))))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+        assertThat(jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator().validate(
+                new AgentCompactionUpdateRequest(
+                        CompactionTriggerType.TOKEN_COUNT, 24000, CompactionMode.MODEL_SUMMARY, 40,
+                        "a".repeat(16385)))).isNotEmpty();
         AgentCompactionConfig ok = codec.validate(new AgentCompactionUpdateRequest(
                 CompactionTriggerType.TOKEN_COUNT, 24000, CompactionMode.MODEL_SUMMARY, 40, "a".repeat(16384)));
         assertThat(ok.compactionPrompt()).hasSize(16384);

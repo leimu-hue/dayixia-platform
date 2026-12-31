@@ -45,7 +45,6 @@ public class AiModelService {
     private static final int DEFAULT_SORT = 0;
     private static final int DEFAULT_MAX_TOKENS = 0;
     private static final int DEFAULT_CONTEXT_WINDOW_TOKENS = 262144;
-    private static final int MAX_CONTEXT_WINDOW_TOKENS = 10_000_000;
     private static final BigDecimal DEFAULT_TEMPERATURE = new BigDecimal("1.00");
 
     private final AiModelMapper modelMapper;
@@ -320,9 +319,6 @@ public class AiModelService {
             if (useDefaultWhenMissing) {
                 return DEFAULT_CONTEXT_WINDOW_TOKENS;
             }
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "contextWindowTokens");
-        }
-        if (requested <= 0 || requested > MAX_CONTEXT_WINDOW_TOKENS) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "contextWindowTokens");
         }
         return requested;

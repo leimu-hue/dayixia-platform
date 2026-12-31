@@ -1,7 +1,5 @@
 package com.dayixia.user.api.model;
 
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.exception.BusinessException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -13,13 +11,4 @@ import jakarta.validation.constraints.Size;
 public record LoginRequest(
         @NotBlank @Size(max = 128) String account,
         @NotBlank @Size(max = 64) String password) {
-
-    public LoginRequest {
-        if (account == null || account.isBlank()) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "account");
-        }
-        if (password == null || password.isBlank()) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "password");
-        }
-    }
 }

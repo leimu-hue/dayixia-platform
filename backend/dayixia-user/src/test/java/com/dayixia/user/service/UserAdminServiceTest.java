@@ -293,16 +293,6 @@ class UserAdminServiceTest {
     }
 
     @Test
-    void rejectUser_blankOrOversizedReason_rejected() {
-        for (String reason : new String[]{null, "", "   ", "x".repeat(201)}) {
-            assertThatThrownBy(() -> userAdminService.rejectUser(1L, 2L, reason))
-                    .isInstanceOfSatisfying(BusinessException.class,
-                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
-        }
-        verifyNoInteractions(userMapper);
-    }
-
-    @Test
     void rejectUser_nonPendingAccount_rejected() {
         SysUser target = existingUser();
         target.setStatus(UserStatus.REJECTED);

@@ -1,105 +1,109 @@
 package com.dayixia.user.api.model;
 
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.exception.BusinessException;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
-import static org.assertj.core.api.Assertions.*;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 请求对象边界校验测试（对应测试计划第四章边界条件）。
+ * 请求对象 Bean Validation 边界测试（对应测试计划第四章边界条件）。
  */
 class RequestValidationTest {
 
+    private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
     @Test
     void username_lengthAndCharsetBoundary() {
-        assertThatCode(() -> new RegisterRequest("abc", "dayixia@example.com", "abc12345")).doesNotThrowAnyException();
-        assertThatCode(() -> new RegisterRequest("a".repeat(32), "dayixia@example.com", "abc12345"))
-                .doesNotThrowAnyException();
+        assertThat(violations(new RegisterRequest("abc", "dayixia@example.com", "abc12345"))).isEmpty();
+        assertThat(violations(new RegisterRequest("a".repeat(32), "dayixia@example.com", "abc12345"))).isEmpty();
 
-        assertParamInvalid(() -> new RegisterRequest("ab", "dayixia@example.com", "abc12345"));
-        assertParamInvalid(() -> new RegisterRequest("a".repeat(33), "dayixia@example.com", "abc12345"));
-        assertParamInvalid(() -> new RegisterRequest("bad-name!", "dayixia@example.com", "abc12345"));
+        assertThat(violations(new RegisterRequest("ab", "dayixia@example.com", "abc12345"))).isNotEmpty();
+        assertThat(violations(new RegisterRequest("a".repeat(33), "dayixia@example.com", "abc12345"))).isNotEmpty();
+        assertThat(violations(new RegisterRequest("bad-name!", "dayixia@example.com", "abc12345"))).isNotEmpty();
     }
 
     @Test
     void password_lengthAndContentBoundary() {
-        assertThatCode(() -> new RegisterRequest("dayixia_001", "dayixia@example.com", "abcd1234"))
-                .doesNotThrowAnyException();
-        assertThatCode(() -> new RegisterRequest("dayixia_001", "dayixia@example.com", "a1".repeat(32)))
-                .doesNotThrowAnyException();
+        assertThat(violations(new RegisterRequest("dayixia_001", "dayixia@example.com", "abcd1234"))).isEmpty();
+        assertThat(violations(new RegisterRequest("dayixia_001", "dayixia@example.com", "a1".repeat(32)))).isEmpty();
 
-        assertParamInvalid(() -> new RegisterRequest("dayixia_001", "dayixia@example.com", "abc1234"));
-        assertParamInvalid(() -> new RegisterRequest("dayixia_001", "dayixia@example.com", "a1".repeat(32) + "x"));
-        assertParamInvalid(() -> new RegisterRequest("dayixia_001", "dayixia@example.com", "abcdefgh"));
-        assertParamInvalid(() -> new RegisterRequest("dayixia_001", "dayixia@example.com", "12345678"));
+        assertThat(violations(new RegisterRequest("dayixia_001", "dayixia@example.com", "abc1234"))).isNotEmpty();
+        assertThat(violations(new RegisterRequest("dayixia_001", "dayixia@example.com", "a1".repeat(32) + "x")))
+                .isNotEmpty();
+        assertThat(violations(new RegisterRequest("dayixia_001", "dayixia@example.com", "abcdefgh"))).isNotEmpty();
+        assertThat(violations(new RegisterRequest("dayixia_001", "dayixia@example.com", "12345678"))).isNotEmpty();
     }
 
     @Test
     void email_formatAndLengthBoundary() {
-        assertThatCode(() -> new RegisterRequest("dayixia_001", "a".repeat(116) + "@example.com", "abc12345"))
-                .doesNotThrowAnyException();
+        assertThat(violations(new RegisterRequest("dayixia_001", "a".repeat(116) + "@example.com", "abc12345")))
+                .isEmpty();
 
-        assertParamInvalid(() -> new RegisterRequest("dayixia_001", "dayixiaexample.com", "abc12345"));
-        assertParamInvalid(() -> new RegisterRequest("dayixia_001", "dayixia@", "abc12345"));
-        assertParamInvalid(() -> new RegisterRequest("dayixia_001", "a".repeat(117) + "@example.com", "abc12345"));
-        assertParamInvalid(() -> new RegisterRequest("dayixia_001", "", "abc12345"));
+        assertThat(violations(new RegisterRequest("dayixia_001", "dayixiaexample.com", "abc12345"))).isNotEmpty();
+        assertThat(violations(new RegisterRequest("dayixia_001", "dayixia@", "abc12345"))).isNotEmpty();
+        assertThat(violations(new RegisterRequest("dayixia_001", "a".repeat(117) + "@example.com", "abc12345")))
+                .isNotEmpty();
+        assertThat(violations(new RegisterRequest("dayixia_001", "", "abc12345"))).isNotEmpty();
     }
 
     @Test
     void nickname_lengthBoundary() {
-        assertThatCode(() -> new UpdateProfileRequest("小", null)).doesNotThrowAnyException();
-        assertThatCode(() -> new UpdateProfileRequest("a".repeat(32), null)).doesNotThrowAnyException();
+        assertThat(violations(new UpdateProfileRequest("小", null))).isEmpty();
+        assertThat(violations(new UpdateProfileRequest("a".repeat(32), null))).isEmpty();
 
-        assertParamInvalid(() -> new UpdateProfileRequest("", null));
-        assertParamInvalid(() -> new UpdateProfileRequest("a".repeat(33), null));
+        assertThat(violations(new UpdateProfileRequest("", null))).isNotEmpty();
+        assertThat(violations(new UpdateProfileRequest("a".repeat(33), null))).isNotEmpty();
     }
 
     @Test
     void avatarResourceId_supportsUnchangedClearedAndPositiveValues() {
-        assertThatCode(() -> new UpdateProfileRequest("小搭", null)).doesNotThrowAnyException();
-        assertThatCode(() -> new UpdateProfileRequest("小搭", 0L)).doesNotThrowAnyException();
-        assertThatCode(() -> new UpdateProfileRequest("小搭", 42L)).doesNotThrowAnyException();
+        assertThat(violations(new UpdateProfileRequest("小搭", null))).isEmpty();
+        assertThat(violations(new UpdateProfileRequest("小搭", 0L))).isEmpty();
+        assertThat(violations(new UpdateProfileRequest("小搭", 42L))).isEmpty();
 
-        assertParamInvalid(() -> new UpdateProfileRequest("小搭", -1L));
-    }
-
-    @Test
-    void avatarResourceIdIsOptionalForBeanValidation() {
-        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
-
-        assertThat(validator.validate(new UpdateProfileRequest("小搭", null))).isEmpty();
-        assertThat(validator.validate(new UpdateProfileRequest("小搭", 42L))).isEmpty();
+        assertThat(violations(new UpdateProfileRequest("小搭", -1L))).isNotEmpty();
     }
 
     @Test
     void loginRequest_requiresAccountAndPassword() {
-        assertThatCode(() -> new LoginRequest("dayixia_001", "abc12345")).doesNotThrowAnyException();
+        assertThat(violations(new LoginRequest("dayixia_001", "abc12345"))).isEmpty();
 
-        assertParamInvalid(() -> new LoginRequest("", "abc12345"));
-        assertParamInvalid(() -> new LoginRequest("dayixia_001", " "));
+        assertThat(violations(new LoginRequest("", "abc12345"))).isNotEmpty();
+        assertThat(violations(new LoginRequest("dayixia_001", " "))).isNotEmpty();
     }
 
     @Test
     void changePasswordRequest_requiresOldAndValidNewPassword() {
-        assertThatCode(() -> new ChangePasswordRequest("abc12345", "xyz67890")).doesNotThrowAnyException();
+        assertThat(violations(new ChangePasswordRequest("abc12345", "xyz67890"))).isEmpty();
 
-        assertParamInvalid(() -> new ChangePasswordRequest("", "xyz67890"));
-        assertParamInvalid(() -> new ChangePasswordRequest("abc12345", "xyz6789"));
+        assertThat(violations(new ChangePasswordRequest("", "xyz67890"))).isNotEmpty();
+        assertThat(violations(new ChangePasswordRequest("abc12345", "xyz6789"))).isNotEmpty();
     }
 
     @Test
     void userStatusRequest_requiresStatus() {
         assertThat(new UserStatusRequest(1).status()).isEqualTo(1);
-        assertParamInvalid(() -> new UserStatusRequest(null));
+        assertThat(violations(new UserStatusRequest(1))).isEmpty();
+        assertThat(violations(new UserStatusRequest(null))).isNotEmpty();
     }
 
-    private void assertParamInvalid(ThrowingCallable executable) {
-        assertThatThrownBy(executable)
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+    @Test
+    void userRejectRequest_trimsAndValidatesReasonLength() {
+        assertThat(new UserRejectRequest("  资料不完整  ").reason()).isEqualTo("资料不完整");
+        assertThat(violations(new UserRejectRequest("原因"))).isEmpty();
+        assertThat(violations(new UserRejectRequest("x".repeat(200)))).isEmpty();
+
+        assertThat(violations(new UserRejectRequest(null))).isNotEmpty();
+        assertThat(violations(new UserRejectRequest(""))).isNotEmpty();
+        assertThat(violations(new UserRejectRequest("   "))).isNotEmpty();
+        assertThat(violations(new UserRejectRequest("x".repeat(201)))).isNotEmpty();
+    }
+
+    private Set<ConstraintViolation<Object>> violations(Object request) {
+        return validator.validate(request);
     }
 }

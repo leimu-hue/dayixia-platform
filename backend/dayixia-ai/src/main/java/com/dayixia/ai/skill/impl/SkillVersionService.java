@@ -235,9 +235,6 @@ public class SkillVersionService implements SkillVersionQuery {
      * @return 已发布版本
      */
     public SkillVersionVO publishEditVersion(Long skillId, String note, Long operatorId) {
-        if (note != null && note.length() > 255) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "note");
-        }
         return lockTemplate.executeInNewTransaction(skillId, () -> {
             AiSkill skill = requireSkill(skillId);
             AiSkillVersion edit = versionMapper.selectEditBySkill(skillId);

@@ -42,10 +42,6 @@ import java.util.regex.Pattern;
 public class ChannelAccountService {
 
     private static final int DEFAULT_SORT = 0;
-    private static final int MIN_SORT = 0;
-    private static final int MAX_SORT = 9999;
-    private static final int MAX_ACCOUNT_KEY = 128;
-    private static final int MAX_DISPLAY_NAME = 128;
     private static final int MAX_KEYWORD = 64;
 
     private final AiChannelAccountMapper accountMapper;
@@ -125,7 +121,7 @@ public class ChannelAccountService {
             throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_KEY_EXISTS, accountKey);
         }
         String displayName = normalizeDisplayName(request.displayName(), accountKey);
-        int sort = request.sort() == null ? DEFAULT_SORT : validateSort(request.sort());
+        int sort = request.sort() == null ? DEFAULT_SORT : request.sort();
         String credentialJson = credentialCodec.normalize(request.credential(), descriptor);
         String credentialCipher = encryptCredential(credentialJson);
 
@@ -177,7 +173,7 @@ public class ChannelAccountService {
             patch.setExtParams(extParamsCodec.normalizeForChannelAccount(request.extParams()));
         }
         if (request.sort() != null) {
-            patch.setSort(validateSort(request.sort()));
+            patch.setSort(request.sort());
         }
         if (accountMapper.updateById(patch) == 0) {
             throw new BusinessException(ErrorCode.CHANNEL_ACCOUNT_NOT_FOUND, id);
@@ -269,8 +265,7 @@ public class ChannelAccountService {
 
     private String normalizeAccountKey(String accountKey, ChannelTypeDescriptor descriptor) {
         String normalized = accountKey == null ? "" : accountKey.trim();
-        if (normalized.isEmpty() || normalized.length() > MAX_ACCOUNT_KEY
-                || !Pattern.matches(descriptor.accountKeyPattern(), normalized)) {
+        if (normalized.isEmpty() || !Pattern.matches(descriptor.accountKeyPattern(), normalized)) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "accountKey");
         }
         return normalized;
@@ -278,20 +273,7 @@ public class ChannelAccountService {
 
     private String normalizeDisplayName(String displayName, String accountKey) {
         String normalized = displayName == null ? "" : displayName.trim();
-        if (normalized.isEmpty()) {
-            return accountKey;
-        }
-        if (normalized.length() > MAX_DISPLAY_NAME) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "displayName");
-        }
-        return normalized;
-    }
-
-    private int validateSort(int sort) {
-        if (sort < MIN_SORT || sort > MAX_SORT) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "sort");
-        }
-        return sort;
+        return normalized.isEmpty() ? accountKey : normalized;
     }
 
     private String normalizeKeyword(String keyword) {

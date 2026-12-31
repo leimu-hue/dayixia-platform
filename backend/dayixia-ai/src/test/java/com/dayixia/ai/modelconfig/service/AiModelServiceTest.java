@@ -187,14 +187,11 @@ class AiModelServiceTest {
 
     @Test
     void createModel_validatesContextWindowTokens() {
-        when(channelMapper.selectById(1L)).thenReturn(channel(1L, "MiMo主通道"));
-        when(modelMapper.existsByChannelIdAndModelKey(1L, "ctx-model", null)).thenReturn(false);
+        var validator = jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator();
         for (Integer invalid : new Integer[]{0, -1, 10000001}) {
             ModelCreateRequest request = new ModelCreateRequest(1L, "ctx-model", "展示名",
                     List.of(Modality.TEXT), List.of(Modality.TEXT), null, null, invalid, null, null);
-            assertThatThrownBy(() -> modelService.createModel(request))
-                    .isInstanceOfSatisfying(BusinessException.class,
-                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+            assertThat(validator.validate(request)).isNotEmpty();
         }
         verify(modelMapper, never()).insert(any(AiModel.class));
     }

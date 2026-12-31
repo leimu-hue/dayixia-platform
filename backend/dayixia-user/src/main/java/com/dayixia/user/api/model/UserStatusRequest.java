@@ -1,7 +1,5 @@
 package com.dayixia.user.api.model;
 
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.exception.BusinessException;
 import jakarta.validation.constraints.NotNull;
 
 /**
@@ -11,10 +9,4 @@ import jakarta.validation.constraints.NotNull;
  * 不适用于待审核与已驳回账号，取值合法性由服务层校验。
  */
 public record UserStatusRequest(@NotNull Integer status) {
-
-    public UserStatusRequest {
-        if (status == null) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "status");
-        }
-    }
 }

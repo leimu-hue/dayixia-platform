@@ -6,6 +6,7 @@ import com.dayixia.ai.workspace.api.model.*;
 import com.dayixia.common.Constants;
 import com.dayixia.common.Result;
 import com.dayixia.common.annotation.CurrentUser;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -49,7 +50,7 @@ public class SessionController {
     public Result<SessionVO> rename(@CurrentUser Long userId,
                                     @PathVariable("id") Long projectId,
                                     @PathVariable("sid") Long sessionId,
-                                    @RequestBody(required = false) SessionRenameRequest request) {
+                                    @Valid @RequestBody(required = false) SessionRenameRequest request) {
         return Result.ok(sessionService.rename(userId, projectId, sessionId,
                 request == null ? null : request.title()));
     }

@@ -1,8 +1,7 @@
 package com.dayixia.user.api.model;
 
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.exception.BusinessException;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -12,15 +11,6 @@ import jakarta.validation.constraints.Size;
  */
 public record ChangePasswordRequest(
         @NotBlank @Size(max = 64) String oldPassword,
-        @NotBlank @Size(min = 8, max = 64) String newPassword) {
-
-    public ChangePasswordRequest {
-        if (oldPassword == null || oldPassword.isBlank()) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "oldPassword");
-        }
-        if (newPassword == null || newPassword.length() < 8 || newPassword.length() > 64
-                || !newPassword.matches(".*[A-Za-z].*") || !newPassword.matches(".*[0-9].*")) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "newPassword");
-        }
-    }
+        @NotBlank @Size(min = 8, max = 64)
+        @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*[0-9])[\\s\\S]{8,64}$") String newPassword) {
 }

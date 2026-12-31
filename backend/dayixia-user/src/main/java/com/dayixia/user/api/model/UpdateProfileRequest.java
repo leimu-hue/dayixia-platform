@@ -1,8 +1,7 @@
 package com.dayixia.user.api.model;
 
-import com.dayixia.common.ErrorCode;
-import com.dayixia.common.exception.BusinessException;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -12,14 +11,5 @@ import jakarta.validation.constraints.Size;
  */
 public record UpdateProfileRequest(
         @NotBlank @Size(min = 1, max = 32) String nickname,
-        Long avatarResourceId) {
-
-    public UpdateProfileRequest {
-        if (nickname == null || nickname.isBlank() || nickname.length() > 32) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "nickname");
-        }
-        if (avatarResourceId != null && avatarResourceId < 0) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "avatarResourceId");
-        }
-    }
+        @PositiveOrZero Long avatarResourceId) {
 }

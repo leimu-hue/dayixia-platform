@@ -36,8 +36,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class UserAdminService {
 
-    private static final int MAX_REJECT_REASON_LENGTH = 200;
-
     private final UserMapper userMapper;
     private final UserConverter userConverter;
     private final TokenRevocationService tokenRevocationService;
@@ -139,9 +137,6 @@ public class UserAdminService {
     @Transactional
     public void rejectUser(Long operatorId, Long userId, String reason) {
         String trimmedReason = reason == null ? "" : reason.strip();
-        if (trimmedReason.isEmpty() || trimmedReason.length() > MAX_REJECT_REASON_LENGTH) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "reason");
-        }
         SysUser target = requireProfile(userId);
         if (target.getStatus() != UserStatus.PENDING) {
             throw new BusinessException(ErrorCode.USER_STATUS_TRANSITION_INVALID);

@@ -4,7 +4,8 @@ import com.dayixia.ai.agent.api.enums.CompactionMode;
 import com.dayixia.ai.agent.api.enums.CompactionTriggerType;
 import com.dayixia.common.ErrorCode;
 import com.dayixia.common.exception.BusinessException;
-import jakarta.validation.constraints.Size;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.Max;
 
 import java.nio.charset.StandardCharsets;
 
@@ -22,15 +23,12 @@ public record AgentCompactionUpdateRequest(
         Integer triggerValue,
         CompactionMode compactionMode,
         Integer windowSize,
-        @Size(max = AgentCompactionConfig.MAX_PROMPT_BYTES) String compactionPrompt) {
+        String compactionPrompt) {
 
     public static final int DEFAULT_WINDOW_SIZE = AgentCompactionConfig.DEFAULT_WINDOW_SIZE;
 
     public AgentCompactionUpdateRequest {
         compactionPrompt = compactionPrompt == null ? "" : compactionPrompt.strip();
-        if (compactionPrompt.getBytes(StandardCharsets.UTF_8).length > AgentCompactionConfig.MAX_PROMPT_BYTES) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "compactionPrompt");
-        }
         if (triggerType == null) {
             compactionMode = compactionMode == null ? CompactionMode.WINDOW : compactionMode;
             windowSize = windowSize == null ? DEFAULT_WINDOW_SIZE : windowSize;
@@ -63,5 +61,17 @@ public record AgentCompactionUpdateRequest(
                 throw new BusinessException(ErrorCode.PARAM_INVALID, "compactionPrompt");
             }
         }
+    }
+
+    /**
+     * 校验压缩提示词 UTF-8 字节数，供 Bean Validation 的 {@link Max} 约束使用。
+     *
+     * @return 压缩提示词 UTF-8 字节数
+     */
+    @JsonIgnore
+    @Max(value = AgentCompactionConfig.MAX_PROMPT_BYTES,
+            message = "compactionPrompt must be at most 16384 UTF-8 bytes")
+    public int getCompactionPromptUtf8Bytes() {
+        return compactionPrompt == null ? 0 : compactionPrompt.getBytes(StandardCharsets.UTF_8).length;
     }
 }

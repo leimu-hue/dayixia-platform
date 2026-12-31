@@ -6,6 +6,8 @@ import com.dayixia.ai.agent.api.model.AgentCompactionConfig;
 import com.dayixia.ai.agent.api.model.AgentCompactionUpdateRequest;
 import com.dayixia.ai.agent.api.model.AgentCreateRequest;
 import com.dayixia.ai.agent.api.model.AgentModelsUpdateRequest;
+import com.dayixia.ai.agent.api.model.AgentPromptUpdateRequest;
+import jakarta.validation.Validation;
 import com.dayixia.ai.agent.api.model.AgentPageQuery;
 import com.dayixia.ai.agent.api.enums.CompactionMode;
 import com.dayixia.ai.agent.api.enums.CompactionTriggerType;
@@ -135,13 +137,13 @@ class AgentServiceTest {
     }
 
     @Test
-    void createRejectsOversizedPrompt() {
-        String prompt = "a".repeat(AgentService.MAX_PROMPT_BYTES + 1);
+    void createRejectsOversizedPromptByBeanValidation() {
+        String prompt = "a".repeat(AgentPromptUpdateRequest.MAX_SYSTEM_PROMPT_BYTES + 1);
+        AgentCreateRequest request = new AgentCreateRequest("name", "", "", prompt, List.of(3L), 3L,
+                List.of(), List.of(), "", List.of(), 0);
 
-        assertThatThrownBy(() -> service.create(new AgentCreateRequest("name", "", "", prompt, List.of(3L), 3L,
-                List.of(), List.of(), "", List.of(), 0)))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
+        assertThat(Validation.buildDefaultValidatorFactory().getValidator().validate(request)).isNotEmpty();
+        verify(agentMapper, never()).insert(any(AiAgent.class));
     }
 
     @Test

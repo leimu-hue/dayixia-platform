@@ -155,10 +155,6 @@ public class SessionServiceImpl implements SessionService, org.springframework.a
     public SessionVO rename(Long ownerUserId, Long projectId, Long sessionId, String title) {
         requireOwnedProject(ownerUserId, projectId);
         String normalized = title == null ? "" : title.trim();
-        int length = normalized.codePointCount(0, normalized.length());
-        if (length < 1 || length > 100) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "title");
-        }
         AiSession session = selectOwnedSession(sessionId, projectId);
         if (session == null) {
             throw new BusinessException(ErrorCode.SESSION_NOT_FOUND);

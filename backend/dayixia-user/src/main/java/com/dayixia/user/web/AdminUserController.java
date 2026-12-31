@@ -62,7 +62,7 @@ public class AdminUserController {
     @PostMapping("/{id}/reject")
     public Result<Void> rejectUser(@CurrentUser UserPrincipal principal,
                                    @PathVariable("id") Long id,
-                                   @RequestBody UserRejectRequest request) {
+                                   @Valid @RequestBody UserRejectRequest request) {
         userAdminService.rejectUser(principal.id(), id, request.reason());
         return Result.ok();
     }

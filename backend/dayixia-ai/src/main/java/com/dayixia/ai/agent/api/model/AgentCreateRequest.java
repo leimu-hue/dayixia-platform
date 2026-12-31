@@ -1,7 +1,9 @@
 package com.dayixia.ai.agent.api.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.*;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -31,4 +33,16 @@ public record AgentCreateRequest(
         @Size(max = 2048) String welcomeMessage,
         @Size(max = 6) List<@Size(max = 200) String> suggestedQuestions,
         @Min(0) @Max(9999) Integer sort) {
+
+    /**
+     * 校验系统提示词 UTF-8 字节数，供 Bean Validation 的 {@link Max} 约束使用。
+     *
+     * @return 系统提示词 UTF-8 字节数
+     */
+    @JsonIgnore
+    @Max(value = AgentPromptUpdateRequest.MAX_SYSTEM_PROMPT_BYTES,
+            message = "systemPrompt must be at most 16384 UTF-8 bytes")
+    public int getSystemPromptUtf8Bytes() {
+        return systemPrompt == null ? 0 : systemPrompt.getBytes(StandardCharsets.UTF_8).length;
+    }
 }

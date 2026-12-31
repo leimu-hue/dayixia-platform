@@ -200,15 +200,6 @@ class UserProfileServiceTest {
         verify(refreshTokenService, never()).revokeAllByUser(any(), any());
     }
 
-    @Test
-    void changePassword_invalidNewPassword_rejected() {
-        assertThatThrownBy(() -> userProfileService.changePassword(1L,
-                new ChangePasswordRequest(OLD_PASSWORD, "abcdefg")))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARAM_INVALID));
-        verify(userMapper, never()).selectById(any());
-    }
-
     private SysUser existingUser() {
         SysUser user = new SysUser();
         user.setId(1L);

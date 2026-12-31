@@ -31,7 +31,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -45,13 +44,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AgentService {
-
-    static final int MAX_NAME_LENGTH = 64;
-    static final int MAX_DESCRIPTION_LENGTH = 512;
-    static final int MAX_ICON_LENGTH = 64;
-    static final int MAX_PROMPT_BYTES = 16 * 1024;
-    static final int MAX_WELCOME_LENGTH = 2048;
-    static final int MAX_SORT = 9999;
 
     private final AiAgentMapper agentMapper;
     private final AiAgentModelMapper agentModelMapper;
@@ -178,9 +170,9 @@ public class AgentService {
         String name = normalizeName(request.name());
         assertNameAvailable(name, null);
         String systemPrompt = normalizePrompt(request.systemPrompt());
-        String description = normalizeText(request.description(), MAX_DESCRIPTION_LENGTH, "description");
-        String icon = normalizeText(request.icon(), MAX_ICON_LENGTH, "icon");
-        String welcome = normalizeText(request.welcomeMessage(), MAX_WELCOME_LENGTH, "welcomeMessage");
+        String description = normalizeText(request.description());
+        String icon = normalizeText(request.icon());
+        String welcome = normalizeText(request.welcomeMessage());
         String questions = questionsCodec.normalize(request.suggestedQuestions());
         int sort = normalizeSort(request.sort());
         List<Long> modelIds = validateModels(request.modelIds(), request.defaultModelId());
@@ -225,8 +217,8 @@ public class AgentService {
         AiAgent patch = new AiAgent();
         patch.setId(id);
         patch.setName(name);
-        patch.setDescription(normalizeText(request.description(), MAX_DESCRIPTION_LENGTH, "description"));
-        patch.setIcon(normalizeText(request.icon(), MAX_ICON_LENGTH, "icon"));
+        patch.setDescription(normalizeText(request.description()));
+        patch.setIcon(normalizeText(request.icon()));
         patch.setSort(normalizeSort(request.sort()));
         try {
             if (agentMapper.updateById(patch) == 0) {
@@ -253,7 +245,7 @@ public class AgentService {
         AiAgent patch = new AiAgent();
         patch.setId(id);
         patch.setSystemPrompt(normalizePrompt(request.systemPrompt()));
-        patch.setWelcomeMessage(normalizeText(request.welcomeMessage(), MAX_WELCOME_LENGTH, "welcomeMessage"));
+        patch.setWelcomeMessage(normalizeText(request.welcomeMessage()));
         patch.setSuggestedQuestions(questionsCodec.normalize(request.suggestedQuestions()));
         if (agentMapper.updateById(patch) == 0) {
             throw new BusinessException(ErrorCode.AGENT_NOT_FOUND, id);
@@ -424,11 +416,7 @@ public class AgentService {
     }
 
     private String normalizeName(String name) {
-        String value = name == null ? "" : name.trim();
-        if (value.isEmpty() || value.length() > MAX_NAME_LENGTH) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "name");
-        }
-        return value;
+        return name == null ? "" : name.trim();
     }
 
     private void assertNameAvailable(String name, Long excludeId) {
@@ -438,22 +426,11 @@ public class AgentService {
     }
 
     private String normalizePrompt(String prompt) {
-        String value = prompt == null ? "" : prompt;
-        if (value.isBlank()) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "systemPrompt");
-        }
-        if (value.getBytes(StandardCharsets.UTF_8).length > MAX_PROMPT_BYTES) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "systemPrompt");
-        }
-        return value;
+        return prompt == null ? "" : prompt;
     }
 
-    private String normalizeText(String value, int maxLength, String field) {
-        String text = value == null ? "" : value.trim();
-        if (text.length() > maxLength) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, field);
-        }
-        return text;
+    private String normalizeText(String value) {
+        return value == null ? "" : value.trim();
     }
 
     private String deletedModelName() {
@@ -461,11 +438,7 @@ public class AgentService {
     }
 
     private int normalizeSort(Integer sort) {
-        int value = sort == null ? 0 : sort;
-        if (value < 0 || value > MAX_SORT) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "sort");
-        }
-        return value;
+        return sort == null ? 0 : sort;
     }
 
     private List<Long> validateModels(List<Long> modelIds, Long defaultModelId) {
